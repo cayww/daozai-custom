@@ -53,13 +53,17 @@ pub(crate) struct Expressions {
     next:[usize;4],
     /// 正在播放的表情序列图；换表情或换皮肤时原地替换内容，播完释放。
     sheet:Option<(Expression,Option<Palette>,TextureHandle)>,
+    /// 每种表情的 PNG 只解码一次。音乐表情之外的切换（日常/悬停/反馈/画布 pet 轮换）
+    /// 同样会换 expression 并重新解码 144×1440 的序列图；首次加载那一帧会闪一下。
+    /// 这里按表情缓存解码结果，纹理仍只在播放时上传一张，避免显存常驻全部表情。
+    decoded:Vec<(Expression,egui::ColorImage)>,
     #[cfg(feature="sdk-js")]
     plugin_sheets:Option<std::sync::Arc<ExpressionSheets>>,
 }
 
 impl Default for Expressions {
     fn default()->Self {
-        Self{clip:None,wait:8.0,cooldown:0.0,hovered:false,next:[0;4],sheet:None,
+        Self{clip:None,wait:8.0,cooldown:0.0,hovered:false,next:[0;4],sheet:None,decoded:Vec::new(),
             #[cfg(feature="sdk-js")]
             plugin_sheets:None,
         }
@@ -74,7 +78,7 @@ impl Expressions {
             (Some(a),Some(b))=>std::sync::Arc::ptr_eq(a,b),
             _=>false,
         };
-        if !unchanged {self.plugin_sheets=sheets;self.sheet=None;}
+        if !unchanged {self.plugin_sheets=sheets;self.sheet=None;self.decoded.clear();}
     }
 
     fn sheet_bytes(&self,expression:Expression)->&[u8] {
@@ -135,10 +139,20 @@ impl Expressions {
     pub fn draw(&mut self,c:&Card,cx:f32,palette:Option<Palette>)->bool {
         let Some((expression,time))=self.clip else{return false;};
         if self.sheet.as_ref().is_none_or(|(previous,previous_palette,_)|(*previous,*previous_palette)!=(expression,palette)) {
-            let decoded=image::load_from_memory_with_format(self.sheet_bytes(expression),image::ImageFormat::Png)
-                .expect("已校验的表情序列图").into_rgba8();
-            let mut image=egui::ColorImage::from_rgba_unmultiplied([decoded.width() as usize,decoded.height() as usize],decoded.as_raw());
-            drop(decoded);
+            // 解码结果按表情缓存：画布 pet 的轮换、日常/悬停/反馈表情都和音乐一样
+            // 会被外部时钟反复 play_at/clear。此前每种表情切换都要重新解码
+            // 144×1440 PNG，首帧闪一下；缓存后只有首次遇到该表情才解码。
+            // 纹理仍然只保留当前一张（播完释放），不把 12 张序列图都塞进显存。
+            let mut image=if let Some((_,cached))=self.decoded.iter().find(|(cached_expression,_)|*cached_expression==expression) {
+                cached.clone()
+            } else {
+                let decoded=image::load_from_memory_with_format(self.sheet_bytes(expression),image::ImageFormat::Png)
+                    .expect("已校验的表情序列图").into_rgba8();
+                let image=egui::ColorImage::from_rgba_unmultiplied([decoded.width() as usize,decoded.height() as usize],decoded.as_raw());
+                drop(decoded);
+                self.decoded.push((expression,image.clone()));
+                image
+            };
             if let Some(palette)=palette {for pixel in image.pixels_mut() {if pixel.a()>0 {*pixel=crate::skin_paint::map_color(*pixel,&palette);}}}
             if let Some((previous,previous_palette,texture))=&mut self.sheet {*previous=expression;*previous_palette=palette;texture.set(image,egui::TextureOptions::LINEAR);}
             else {
@@ -260,6 +274,25 @@ mod tests {
         assert!(expressions.current().is_none() && expressions.sheet.is_none(),"播完释放纹理，不常驻显存");
         let mut output=ctx.run_ui(Default::default(), |_| {});assert!(output.textures_delta.free.contains(&id));
         output.textures_delta.clear();
+    }
+
+    #[test]
+    fn switching_expressions_reuses_decoded_sheets(){
+        let ctx=egui::Context::default();let mut expressions=Expressions::default();
+        let frame=|expressions:&mut Expressions|ctx.run_ui(Default::default(), |ui|{
+            egui::CentralPanel::default().show(ui,|ui|{
+                let card=Card::new(ui,egui::Pos2::ZERO,ui.max_rect());assert!(expressions.draw(&card,24.0,None));
+            });
+        });
+        // 画布 pet 轮换 / 日常表情切换：每种表情只解码一次，来回切换不再重解码。
+        for expression in [Expression::Wink,Expression::Smug,Expression::Wink,Expression::Smug] {
+            expressions.play(expression);frame(&mut expressions);
+        }
+        assert_eq!(expressions.decoded.len(),2,"已播放过的表情应留在解码缓存里");
+        expressions.clear();
+        assert_eq!(expressions.decoded.len(),2,"clip 结束只释放纹理，不丢解码缓存");
+        expressions.play(Expression::Wink);frame(&mut expressions);
+        assert_eq!(expressions.decoded.len(),2,"重新播放旧表情不应再解码");
     }
 
     #[test]
