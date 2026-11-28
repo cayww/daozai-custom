@@ -103,10 +103,7 @@ impl Engine {
                     let charging = if status.charging_known { status.charging } else { None };
                     let current = (level, charging, coarse);
                     let previous = self.observed.get(&key).copied();
-                    let (fresh, age_ms) = if previous.is_some_and(|p| p.1 == current) {
-                        let at = previous.expect("checked above").0;
-                        (true, Some(now.saturating_duration_since(at).as_millis() as u64))
-                    } else { (false, None) };
+                    let (fresh, age_ms) = freshness(previous, current, now);
                     out.push(Reading {
                         key, name: status.name.chars().take(256).collect(), kind: status.kind,
                         level, charging, online: status.online, approximate: coarse, fresh, age_ms,
@@ -125,11 +122,28 @@ impl Engine {
         let mut next = HashMap::new();
         for d in &out {
             let current = (d.level, d.charging, d.approximate);
-            if d.fresh { next.insert(d.key.clone(), (now, current)); }
-            else if let Some(v) = self.observed.get(&d.key) { next.insert(d.key.clone(), *v); }
+            // 每一条实际产出的读数都要留下热度：首次/变化后的读数同样 fresh，
+            // 否则宿主（halo_worker::validate_reply / receivers::merge_enhanced）
+            // 会因为 sampled_at 为空直接丢掉，且缓存永远建不起来。
+            next.insert(d.key.clone(), (now, current));
         }
         self.observed = next;
         out
+    }
+}
+
+/// 同值读数用上次观测时间算 age_ms；首次或数值变化的读数是刚采到的，age=0。
+/// 旧实现把首次/变化都判为 `fresh=false`，与宿主的 fresh 语义相反。
+fn freshness(
+    previous: Option<(Instant, (Option<u8>, Option<bool>, bool))>,
+    current: (Option<u8>, Option<bool>, bool),
+    now: Instant,
+) -> (bool, Option<u64>) {
+    match previous {
+        Some((at, value)) if value == current => {
+            (true, Some(now.saturating_duration_since(at).as_millis() as u64))
+        }
+        _ => (true, Some(0)),
     }
 }
 
@@ -220,5 +234,24 @@ mod tests {
         let sources = ["other"];
         dedup_offline_razer_siblings(&mut out, &sources);
         assert_eq!(out.len(), 1);
+    }
+
+    #[test]
+    fn first_and_changed_readings_are_fresh_and_seed_observation_cache() {
+        let now = Instant::now();
+        let current = (Some(100), Some(false), false);
+        // 首次读数：宿主只显示 fresh=true，age=0 表示刚刚采到。
+        let (fresh, age) = freshness(None, current, now);
+        assert!(fresh, "首次读数必须 fresh，否则宿主会丢掉鼠标电量");
+        assert_eq!(age, Some(0));
+        // 同值：用上次观测时间算 age，宿主可据此给出采样时刻。
+        let (fresh, age) = freshness(Some((now - Duration::from_secs(60), current)), current, now);
+        assert!(fresh);
+        assert_eq!(age, Some(60_000));
+        // 电量变化：同样是刚采到的新值，不能判成过期。
+        let changed = (Some(99), Some(false), false);
+        let (fresh, age) = freshness(Some((now, current)), changed, now);
+        assert!(fresh, "电量变化后的读数也必须 fresh");
+        assert_eq!(age, Some(0));
     }
 }

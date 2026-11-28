@@ -1,5 +1,11 @@
 # 更新记录
 
+## 定制版：修复无线设备电量不显示（2026-11-28）
+
+- Rust 版 HaloBattery 把「首次读数」和「电量变化后的读数」误判成 `fresh=false`，宿主只显示 fresh 读数，导致雷蛇 DeathAdder V3 Pro 等鼠标明明读到 100% 却不显示。
+- 修正 `fresh/age_ms` 语义：首次和变化都按刚采到处理（`age=0`），每次实际产出的读数都写入观测缓存；同值读数继续用上次观测时间算 age。
+- 组件测试 170 passed + hid-probe 3 passed；实机 stdio 探测确认 DeathAdder V3 Pro 返回 fresh=true。已替换已安装组件，旧版备份为 `daozai-halo.exe.bak-before-fresh-fix`。
+
 ## 定制版：pet 表情切换不再重复解码（2026-11-28）
 
 - 音乐表情之外，画布 pet 轮换、日常/悬停/反馈表情切换时也会重新解码 144×1440 的 PNG 序列图，首帧闪一下。
