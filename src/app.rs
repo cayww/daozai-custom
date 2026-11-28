@@ -4341,8 +4341,8 @@ impl App {
                 if !music||!has||self.side() {return None;}
                 (Rect::from_min_size(Pos2::new(279.0,108.0),Vec2::new(68.0,20.0)),10.0)
             }
-            Ctl::NavL=>{if !self.nav_shown() || chrome_gone {return None;} disc(21.0,arrow_y,12.0)}
-            Ctl::NavR=>{if !self.nav_shown() || chrome_gone {return None;} disc(398.0,arrow_y,12.0)}
+            Ctl::NavL=>{if !self.nav_arrows_visible() || chrome_gone {return None;} disc(21.0,arrow_y,12.0)}
+            Ctl::NavR=>{if !self.nav_arrows_visible() || chrome_gone {return None;} disc(398.0,arrow_y,12.0)}
             // 进度条圆钮：位置随播放进度移动，和 pages.rs 共用 seek_geom() 保证对齐。
             // 形状按 LiquidGlass-Pack-v2 的滑块圆钮标准：未拖是横向小胶囊（50×36 的
             // 比例 → 本坐标 28×20）、不着重放大（mag=1，就是一块浅玻璃）；拖动时整体
@@ -4436,6 +4436,12 @@ impl App {
     /// 翻页箭头只在可见页 ≥ 2 时画（见 `nav()`）。
     fn nav_shown(&self)->bool{
         self.settings.page_order.iter().zip(self.settings.visible_pages.iter()).filter(|(_,on)|**on).count()>=2
+    }
+
+    /// 箭头图标与 GPU 液态透镜必须共用这一处判据；以前 `nav()` 看了
+    /// `hide_page_arrows`，`ctl_geom()` 没看，隐藏箭头后透镜留在原地。
+    fn nav_arrows_visible(&self)->bool{
+        self.nav_shown() && (!self.page_shortcuts_enabled() || !self.settings.hide_page_arrows)
     }
 
     /// 控件弹簧：入场跟着 `reveal` 走（带过冲，就是「弹出来」），按压给 300/0.5 的果冻回弹。
@@ -5639,7 +5645,7 @@ impl App {
         let all_pages: Vec<_>=self.navigation_pages().collect();
         if all_pages.len()<2 { return; }
         let shortcuts = self.page_shortcuts_enabled();
-        if !shortcuts || !self.settings.hide_page_arrows {
+        if self.nav_arrows_visible() {
         let arrow_y=self.nav_arrow_y();
         let l = c.hit(8.0, arrow_y-13.0, 26.0, 26.0, "nav-l");
         let r = c.hit(385.0, arrow_y-13.0, 26.0, 26.0, "nav-r");

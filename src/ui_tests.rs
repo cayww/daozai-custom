@@ -5686,6 +5686,9 @@ fn bottom_page_shortcuts_share_a_row_with_dots_on_every_dock() {
         h.app.settings=crate::model::Settings::load();
         settle(&mut h);
         check_arrows(&h,false);
+        // 隐藏箭头后 GPU 透镜也必须消失，否则会留下两颗没有图标的液态玻璃。
+        assert!(h.app.ctl_geom(crate::app::Ctl::NavL).is_none(),"隐藏箭头后左侧 GPU 玻璃应消失");
+        assert!(h.app.ctl_geom(crate::app::Ctl::NavR).is_none(),"隐藏箭头后右侧 GPU 玻璃应消失");
         assert!(control(&h,"page-shortcut",FOCUS_PAGE).is_some());
         let pos=control(&h,"dot",FOCUS_PAGE).unwrap().center();
         frame_control_draw(&mut h,Some(pos),vec![egui::Event::PointerMoved(pos),egui::Event::MouseWheel {

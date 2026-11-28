@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$WorkPath, [Parameter(Mandatory=$true)][string]$TargetExe, [int]$ParentProcessId)
+﻿param([Parameter(Mandatory=$true)][string]$WorkPath, [Parameter(Mandatory=$true)][string]$TargetExe, [int]$ParentProcessId)
 $ErrorActionPreference = 'Stop'
 # 更新只使用当前 PowerShell 自带模块，避免继承其他终端版本的模块路径。
 $env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
@@ -6,9 +6,15 @@ $cacheRoot = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'Daozai\Updates
 $workRoot = [IO.Path]::GetFullPath($WorkPath).TrimEnd('\')
 $target = [IO.Path]::GetFullPath($TargetExe)
 $targetDir = Split-Path $target -Parent
-$staged = Join-Path $targetDir ('daozai-update-' + [Guid]::NewGuid().ToString('N') + '.exe')
-$backup = Join-Path $workRoot 'previous.exe'
-$replaced = $false
+$guid = [Guid]::NewGuid().ToString('N')
+$stagedMain = Join-Path $targetDir ('daozai-update-' + $guid + '.exe')
+$stagedHalo = Join-Path $targetDir ('daozai-halo-update-' + $guid + '.exe')
+$stagedBridge = Join-Path $targetDir ('daozai-bridge-update-' + $guid + '.exe')
+$backupMain = Join-Path $workRoot 'previous.exe'
+$backupHalo = Join-Path $workRoot 'previous-halo.exe'
+$backupBridge = Join-Path $workRoot 'previous-bridge.exe'
+$plans = @()
+$done = @()
 $exited = $false
 function Assert-PlainPath([string]$PathToCheck) {
     $ancestor = [IO.Path]::GetFullPath($PathToCheck)
@@ -30,12 +36,26 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead($archive)
     try {
-        $name = 'Daozai-v' + $version + '-windows-x64/daozai.exe'
-        $entries = @($zip.Entries | Where-Object {$_.FullName.Replace('\','/') -ceq $name})
-        if ($entries.Count -ne 1 -or $entries[0].Length -gt 200MB) { throw '更新包中缺少唯一的岛仔程序。' }
-        [IO.Compression.ZipFileExtensions]::ExtractToFile($entries[0], $staged)
+        $prefix = 'Daozai-v' + $version + '-windows-x64/'
+        $plans = @(
+            [pscustomobject]@{ Name='daozai.exe'; Entry=($prefix + 'daozai.exe'); Target=$target; Staged=$stagedMain; Backup=$backupMain; Required=$true },
+            [pscustomobject]@{ Name='daozai-halo.exe'; Entry=($prefix + 'daozai-halo.exe'); Target=(Join-Path $targetDir 'daozai-halo.exe'); Staged=$stagedHalo; Backup=$backupHalo; Required=$false },
+            [pscustomobject]@{ Name='daozai-bridge.exe'; Entry=($prefix + 'daozai-bridge.exe'); Target=(Join-Path $targetDir 'bridge\daozai_bridge.exe'); Staged=$stagedBridge; Backup=$backupBridge; Required=$false }
+        )
+        foreach ($plan in $plans) {
+            $entries = @($zip.Entries | Where-Object {$_.FullName.Replace('\','/') -ceq $plan.Entry})
+            if ($entries.Count -eq 0) {
+                if ($plan.Required) { throw ('更新包中缺少：' + $plan.Name) }
+                continue
+            }
+            if ($entries.Count -ne 1 -or $entries[0].Length -gt 200MB) { throw ('更新包中缺少唯一有效的：' + $plan.Name) }
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entries[0], $plan.Staged)
+            if (-not (Test-Path -LiteralPath $plan.Target -PathType Leaf)) { throw ('找不到当前文件：' + $plan.Name) }
+            [IO.File]::Copy($plan.Target, $plan.Backup, $true)
+            $done += $plan
+        }
     } finally { $zip.Dispose() }
-    $actual = [Diagnostics.FileVersionInfo]::GetVersionInfo($staged).FileVersion
+    $actual = [Diagnostics.FileVersionInfo]::GetVersionInfo($stagedMain).FileVersion
     if ($actual -ne $version -and $actual -ne "$version.0") { throw '安装包版本不匹配。' }
     Set-Content -LiteralPath (Join-Path $workRoot 'ready') -Value 'ok'
     if ($ParentProcessId -gt 0) {
@@ -43,17 +63,17 @@ try {
         if ($parent -and -not $parent.WaitForExit(60000)) { throw '岛仔尚未退出，请稍后重试。' }
     }
     $exited = $true
-    # 缓存可能启用 EFS；先复制备份，避免原子替换时跨加密边界移动旧程序。
-    [IO.File]::Copy($target, $backup, $true)
-    [IO.File]::Replace($staged, $target, [NullString]::Value)
-    $replaced = $true
+    # 缓存可能启用 EFS；先复制备份，避免原子替换时跨加密边界移动旧文件。
+    foreach ($plan in $done) {
+        [IO.File]::Replace($plan.Staged, $plan.Target, [NullString]::Value)
+    }
     Start-Process -FilePath $target -WorkingDirectory $targetDir -WindowStyle Hidden
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Daozai'
     $registered = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
     if ($registered -and [string]::Equals($registered.InstallLocation.TrimEnd('\'), $targetDir, [StringComparison]::OrdinalIgnoreCase)) {
         Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value $version -ErrorAction SilentlyContinue
         # 只统计岛仔自己的文件，软件管家不会把共享安装文件夹的大小算到岛仔头上。
-        $own = @('daozai.exe','Uninstall.exe','LICENSE','THIRD_PARTY_NOTICES.txt') | ForEach-Object { Join-Path $targetDir $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
+        $own = @('daozai.exe','daozai-halo.exe','bridge\daozai_bridge.exe','Uninstall.exe','LICENSE','THIRD_PARTY_NOTICES.txt') | ForEach-Object { Join-Path $targetDir $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
         $sizeKb = [int][Math]::Ceiling((($own | ForEach-Object { (Get-Item -LiteralPath $_).Length }) | Measure-Object -Sum).Sum / 1KB)
         if ($sizeKb -gt 0) { Set-ItemProperty -LiteralPath $key -Name EstimatedSize -Value $sizeKb -Type DWord -ErrorAction SilentlyContinue }
         # 将旧版诊断快捷方式统一指向程序的诊断入口。失败不影响更新。
@@ -74,8 +94,18 @@ try {
     }
 } catch {
     $message = $_.Exception.Message
-    if ($replaced -and (Test-Path -LiteralPath $backup)) { [IO.File]::Copy($backup, $target, $true) }
-    if (Test-Path -LiteralPath $staged) { Remove-Item -LiteralPath $staged -Force }
+    if ($done.Count -gt 0) {
+        foreach ($plan in $done) {
+            if (Test-Path -LiteralPath $plan.Backup -PathType Leaf) {
+                [IO.File]::Copy($plan.Backup, $plan.Target, $true)
+            }
+        }
+    }
+    foreach ($plan in $plans) {
+        if ($plan.Staged -and (Test-Path -LiteralPath $plan.Staged -PathType Leaf)) {
+            Remove-Item -LiteralPath $plan.Staged -Force
+        }
+    }
     if (-not $exited) {
         if ($workRoot.StartsWith($cacheRoot + '\', [StringComparison]::OrdinalIgnoreCase)) {
             [IO.File]::WriteAllText((Join-Path $workRoot 'error.txt'), $message)
@@ -84,6 +114,6 @@ try {
     }
     if ($exited) { Start-Process -FilePath $target -WorkingDirectory $targetDir -WindowStyle Hidden }
     Add-Type -AssemblyName System.Windows.Forms
-    [System.Windows.Forms.MessageBox]::Show("更新未完成：$message`r`n原版本已保留，可稍后重试或通过浏览器下载。", '岛仔更新') | Out-Null
+    [System.Windows.Forms.MessageBox]::Show("更新未完成：$message`r`n原版本已保留，可稍后重试或通过浏览器下载后安装。", '岛仔更新') | Out-Null
     exit 1
 }
