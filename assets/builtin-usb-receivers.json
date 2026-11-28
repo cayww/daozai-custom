@@ -1530,6 +1530,16 @@
     "name": "Kysona Uranus"
   },
   {
+    "vid": "320F",
+    "pid": "5088",
+    "name": "VGN V98pro V2 2.4G Dongle"
+  },
+  {
+    "vid": "320F",
+    "pid": "5055",
+    "name": "VGN V98pro V2"
+  },
+  {
     "vid": "3329",
     "pid": "4B18",
     "name": "Audeze Maxwell (Xbox)"
