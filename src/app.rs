@@ -1496,6 +1496,11 @@ pub struct App {
 }
 
 impl App {
+    /// 取出 frame() 之后由设置页等推迟入队的命令，交给外壳当帧执行。
+    pub fn take_deferred_cmds(&mut self)->Vec<Cmd>{std::mem::take(&mut self.pending)}
+    /// 未当场消费的命令放回队列，下一帧照常处理。
+    pub fn requeue_cmds(&mut self,cmds:Vec<Cmd>){self.pending.extend(cmds);}
+
     pub fn new(ctx: &egui::Context, opts: Options) -> Self {
         // 液态玻璃的深/浅材质跟壁纸走。开机抓屏尚未就绪时会采到过渡暗帧、
         // 把玻璃判成黑色且不易恢复；用壁纸文件亮度播种锚值，第一帧就正确。

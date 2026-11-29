@@ -969,20 +969,20 @@ impl Shell {
         // cmds.append(&mut self.pending) 已经过去；等下一帧再消费会受主视口重绘
         // 节奏影响，点击「关于岛仔」里的仓库链接看起来像没反应。这里把本帧后段
         // 产生的打开命令立刻执行，其余命令原样留到下一帧。
-        let deferred=std::mem::take(&mut self.app.pending);
+        let deferred=self.app.take_deferred_cmds();
+        let mut rest=Vec::new();
         for cmd in deferred {
-            if let crate::app::Cmd::Open(p)=cmd {
-                if let Err(e)=open_path(&p){self.app.say(e);}
-            } else if let crate::app::Cmd::OpenUrl(url)=cmd {
-                if let Some(url)=daozai::mail::web_url(&url) {
+            match cmd {
+                Cmd::Open(p)=>if let Err(e)=open_path(&p){self.app.say(e);},
+                Cmd::OpenUrl(url)=>if let Some(url)=daozai::mail::web_url(&url) {
                     if open_path(std::path::Path::new(&url)).is_err(){
                         self.app.say("无法打开默认浏览器，请检查 Windows 默认应用设置");
                     }
-                }
-            } else {
-                self.app.pending.push(cmd);
+                },
+                other=>rest.push(other),
             }
         }
+        self.app.requeue_cmds(rest);
         let settings_cost=settings_start.elapsed();
         #[cfg(windows)] let repaint_after=if self.hidden{Duration::from_secs(1)}else{out.repaint_after};
         #[cfg(not(windows))] let repaint_after=out.repaint_after;
