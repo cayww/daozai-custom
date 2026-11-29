@@ -2635,22 +2635,18 @@ impl App {
         self.adding || self.editing.is_some() || self.todo_choosing || self.task_dialog.is_some() || self.calendar.draft.is_some() || self.clip_search_open || self.settings_editing
     }
 
+    #[allow(deprecated)]
     pub fn filter_todo_input(&mut self,input:&mut egui::RawInput) {
         self.todo_ime_frame=false;
         if !self.adding && self.editing.is_none(){self.todo_ime_active=false;return;}
-        // egui 0.37 已移除 ImeEvent::Enabled/Disabled：非空 Preedit 表示 IME 正在组合，
-        // 空 Preedit 与 Commit 表示组合结束。保留首帧/结束帧的按键过滤语义。
-        let composing=|event:&egui::Event|match event {
-            egui::Event::Ime(egui::ImeEvent::Preedit{text,..})=>!text.is_empty(),
-            _=>false,
-        };
-        self.todo_ime_frame=self.todo_ime_active
-            || input.events.iter().any(composing)
-            || input.events.iter().any(|event|matches!(event,egui::Event::Ime(egui::ImeEvent::Commit(_))));
+        // egui 0.37 把 Enabled/Disabled 标为 deprecated 但仍会派发；组合首帧和结束帧
+        // 仍要吞掉按键与失焦，否则退格会删掉已提交文字、候选窗口失焦会取消草稿。
+        self.todo_ime_frame=self.todo_ime_active || input.events.iter().any(|event|matches!(event,
+            egui::Event::Ime(egui::ImeEvent::Enabled|egui::ImeEvent::Preedit { .. }|egui::ImeEvent::Commit(_))));
         for event in &input.events {
             match event {
-                egui::Event::Ime(egui::ImeEvent::Preedit{text,..})=>self.todo_ime_active=!text.is_empty(),
-                egui::Event::Ime(egui::ImeEvent::Commit(_))=>self.todo_ime_active=false,
+                egui::Event::Ime(egui::ImeEvent::Enabled|egui::ImeEvent::Preedit { .. })=>self.todo_ime_active=true,
+                egui::Event::Ime(egui::ImeEvent::Commit(_)|egui::ImeEvent::Disabled)=>self.todo_ime_active=false,
                 _=>{},
             }
         }
