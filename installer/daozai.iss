@@ -10,7 +10,7 @@
 ; 版本号由 build-innosetup.ps1 从 Cargo.toml 读出来传进来，避免和 exe 的
 ; FileVersion 漂移（exe 版本来自 Cargo.toml）。手工编译时才用这里的默认值。
 #ifndef MyAppVersion
-#define MyAppVersion "1.4.4"
+#define MyAppVersion "1.4.5"
 #endif
 #define MyAppBuild "custom-isolated"
 ; 从哪个 cargo profile 的产物目录取 exe（release / dev-release）。
@@ -60,6 +60,8 @@ Source: "..\assets\daozai.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\target\{#TargetProfile}\daozai-bridge.exe"; DestDir: "{app}\bridge"; DestName: "daozai_bridge.exe"; Flags: ignoreversion
 ; 无线设备电量组件：Rust 实现（约 514KB），随应用分发，主程序直接启动。
 Source: "..\vendor\halo-rust\target\{#TargetProfile}\daozai-halo.exe"; DestDir: "{app}"; Flags: ignoreversion
+; HID 身份探针：关于页「收集诊断」生成 hid-dump.txt 时用（product string / VID PID / usage）。
+Source: "..\vendor\halo-rust\target\{#TargetProfile}\hid-probe.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\browser-bridge\extension\manifest.json"; DestDir: "{app}\bridge\extension"; Flags: ignoreversion
 Source: "..\browser-bridge\extension\sw.js"; DestDir: "{app}\bridge\extension"; Flags: ignoreversion
 ; 同一份扩展的压缩包：换电脑 / 发给别人时用。Chrome/Edge 的扩展页不认 zip，
@@ -88,6 +90,7 @@ Name: "{autodesktop}\岛仔"; Filename: "{app}\daozai.exe"; IconFilename: "{app}
 [UninstallDelete]
 Type: files; Name: "{app}\bridge\daozai_bridge.exe"
 Type: files; Name: "{app}\daozai-halo.exe"
+Type: files; Name: "{app}\hid-probe.exe"
 Type: files; Name: "{app}\bridge\com.daozai.island.json"
 Type: files; Name: "{app}\CUSTOM_BUILD.txt"
 Type: dirifempty; Name: "{app}\bridge"

@@ -54,6 +54,10 @@
   日历同步 / 导入失败
     calendar.log
   卡顿 / 慢帧        frames.log
+  无线设备电量不准 / 不显示 / 充电状态不对
+    halo.log、halo.log.prev（每 60 秒轮询一次，每设备一行；默认常驻收集）
+    hid-dump.txt（USB HID 接收器的产品字符串 / VID PID / usage，随诊断包自动收集；
+                  找不到 hid-probe.exe 时会写明未收集到）
 
 诊断包里没有的（只有这类问题才需要单独补交）
   浏览器下载进度 / 打不开网页

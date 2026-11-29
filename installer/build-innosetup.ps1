@@ -41,6 +41,7 @@ $targetDir = Join-Path $projectRoot ('target\' + $CargoProfile)
 $exe = Join-Path $targetDir 'daozai.exe'
 $bridge = Join-Path $targetDir 'daozai-bridge.exe'
 $haloExe = Join-Path $projectRoot ('vendor\halo-rust\target\' + $CargoProfile + '\daozai-halo.exe')
+$hidProbe = Join-Path $projectRoot ('vendor\halo-rust\target\' + $CargoProfile + '\hid-probe.exe')
 $dist = Join-Path $projectRoot 'dist'
 
 $cargoVersion = [regex]::Match((Get-Content (Join-Path $projectRoot 'Cargo.toml') -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
@@ -106,7 +107,7 @@ if (-not $iscc) {
 }
 
 # ---------- 前置检查 ----------
-foreach ($f in @($iss, $exe, $bridge, $haloExe)) {
+foreach ($f in @($iss, $exe, $bridge, $haloExe, $hidProbe)) {
     if (-not (Test-Path -LiteralPath $f)) {
         throw "缺少文件：$f（去掉 -SkipBuild 重新运行，或先手动构建对应 profile）"
     }
@@ -186,6 +187,7 @@ if (Test-Path -LiteralPath $archive) { [IO.File]::Delete($archive) }
 New-Item -ItemType Directory -Path $staging -Force | Out-Null
 Copy-Item -LiteralPath $exe -Destination (Join-Path $staging 'daozai.exe')
 Copy-Item -LiteralPath $haloExe -Destination (Join-Path $staging 'daozai-halo.exe')
+Copy-Item -LiteralPath $hidProbe -Destination (Join-Path $staging 'hid-probe.exe')
 Copy-Item -LiteralPath $bridge -Destination (Join-Path $staging 'daozai-bridge.exe')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'browser-bridge\extension\sw.js') -Destination (Join-Path $staging 'sw.js')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'browser-bridge\extension\manifest.json') -Destination (Join-Path $staging 'manifest.json')

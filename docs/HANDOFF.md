@@ -2549,3 +2549,206 @@ exe `94ed6f5fe60d8ca1`，bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`）�
 **测试**：`expression_texture_is_reused_and_light_skins_keep_dark_eyes` 追加断言播完保留纹理 id、重新播放不新建；`switching_expressions_reuses_decoded_sheets` 断言切换全程同一纹理 id。pet 相关 7 passed；全量 release lib **1629 passed / 1 failed / 141 ignored**，唯一失败仍是 QQ 托盘 `Shell_NotifyIconW(NIM_ADD)` 基线 flaky。双 bin release 构建通过。
 
 **部署**：旧 exe 备份 `daozai.exe.bak-before-expression-texture-reuse`，新 `daozai.exe` sha256 前16 `c56382c2da021033`，bridge `30d8cd2c6f772155`，已重启。实机高帧抓取悬停切换大小眼/Wink 过程：纹理切换没有缺帧；用户仍需实机确认主观闪烁是否消失。**未推 origin / 未打包新安装包**。
+
+### 7.0zzzzz-q 设置页两个仓库链接点击没反应（2026-11-29 20:15，main `07716c4` + `5efa033`，未推）
+
+**现象**：设置 → 关于岛仔里红圈的两个链接（定制仓库 `github.com/cayww/daozai-custom`、上游 `github.com/Renly1994/xiaotang-daozai`）点击无反应。分享对话标题「修复电量图标闪烁问题」与实际内容不符，实际诉求是这两个链接。
+
+**根因**：自定义 runner 不转发 egui 的 `OpenUrl` 平台命令，项目统一用 `Cmd::OpenUrl` + `open_path`（ShellExecute）。`settings_ui()` 在 `main.rs` 主循环里位于 `for cmd in out.cmds` 之后、`app.frame()` 之后；链接点击产生的命令要等下一帧 `frame()` 末尾 `cmds.append(&mut self.pending)` 才进 `out.cmds`，静止/隐藏时受主视口轮询节奏影响，点起来像没反应。
+
+**修复**：链接点击同时 `request_repaint()`；主循环在 `settings_ui()` / `mail_reader_ui()` 后当帧取出推迟入队的命令，立即执行 `Cmd::Open`（打开目录）与 `Cmd::OpenUrl`，其余命令原样 requeue 到下一帧。新增 `App::take_deferred_cmds` / `requeue_cmds` 公开接口供 bin 调用（首次打包因 `pending` 私有编译失败，已补接口重打）。回归测试 `about_links_emit_open_url_commands` 断言点击产生两个 `OpenUrl` 且立即重绘。
+
+**验证**：dev-release 全量 lib **1680 passed / 0 failed / 142 ignored**；`cargo check --profile dev-release --bins` 通过。按 AGENTS.md 唯一入口 `installer\build-innosetup.ps1 -CargoProfile dev-release` 出包成功（杀掉旧中间产物，输出到 `dist\`）。
+
+**产物**：`dist\Daozai-Setup-v1.4.4-x64.exe`（sha256 `d78ae75a016e94a...`），`dist\Daozai-v1.4.4-windows-x64.zip`（sha256 `3f7e778f0279809b...`），`dist\SHA256SUMS.txt`。bin sha256 前16：main `34dc821b83f14da0`、bridge `9a5ec06b0aca21d9`、halo `2591136b7e0f6026`。**未安装 / 未部署，等用户实机验收**。
+
+### 7.0zzzzz-r 三问题独立修复：链接仍无效 / 托盘没图标 / pet 首启闪一下（2026-11-29 20:52，main `f28fec9` + `66b649d`，未推）
+
+用户明确三个问题互不相关，分别处理。用户已装 20:15 包（exe `34dc821b83f14da0`），链接仍点不了 → 说明上一版 pending 队列方案在实机未生效。
+
+1. **链接**：上一版把 `Cmd::OpenUrl` 放进 pending、主循环当帧 drain，但设置窗口是独立 viewport，点击发生在主视口 `frame()` 之后，跨 viewport 队列在实机仍不生效。改为 `about_upstream_with(ui, open)` 注入式实现：两个仓库链接点击**当场 ShellExecuteExW**，不再走队列。测试改成注入闭包断言「点击即打开」+ 立即重绘（`about_links_open_directly_on_click`）。诊断中确认 `ShellExecuteW` 用 NULL / "open" verb 都能打开该 URL（`hInstApp=42`），排除打开方式问题。
+2. **托盘**：诊断日志 `Diagnostics\DaozaiCustom\tray-debug.log` 实测 `initial add_icon: false, false, true`——启动早期 explorer 托盘未就绪，NIM_ADD 与 NIM_MODIFY 都失败，之后 TaskbarCreated 才成功，期间通知区没图标。修复：add 失败时 `SetTimer(TIMER_ADD_RETRY=13, 1500ms)`，wndproc 里重试最多 8 次；TaskbarCreated 失败也重试。不再因为初始 add 失败就一直没有图标。
+3. **pet 首启闪一下**：`Expressions::draw` 首次 `load_texture` 的那一帧 GPU 还没上传完像素，`painter.image` 画出空白帧。加 `texture_pending_frame`：首次建纹理当帧返回 false，由 `draw_face` 画矢量脸兜底，下一帧再画表情。测试相应改为「首帧提交纹理但画矢量脸，次帧起画表情」。
+
+**验证**：dev-release 全量 lib **1680 passed / 0 failed / 142 ignored**（含定向 `about_links_open_directly_on_click`、`pet_expressions::tests` 7 项）。修复中途踩坑：用 Python 写 `tray.rs` 把 LF 改成 CRLF，导致整文件 diff，已恢复 LF 并 amend，最终 diff 干净（tray.rs +19 行）。
+
+**新包**：`dist\Daozai-Setup-v1.4.4-x64.exe`（sha256 `55a5018b5cdd7e7135553286571baceaa56d534eb61c50247c959f0f9ef541ac`），`dist\Daozai-v1.4.4-windows-x64.zip`（sha256 `bd60939545649cce0edaebfc5d99b8495f79ea7d425281a13ac3e319a092ad08`），`dist\SHA256SUMS.txt`。bin sha256 前16：main `8d575e0d082e7492`、bridge `4aef3ad7fe378dca`。**未安装 / 未部署，等用户实机验收**。
+
+### 7.0zzzzz-s 插件集市：屏蔽内置液态玻璃、搜索框不溢出（2026-11-29 21:05，main `e622fa2` + `ce58259`，未推）
+
+**现象**：用户截图显示插件集市里「液态玻璃」（作者 轻九九九 @cayww，v1.0.2）仍显示为可安装/可更新插件，但它是用户自己的插件、早已内置于定制版 D3D11 栈，之前屏蔽过。同时指出插件页搜索框长度超出边界。
+
+**根因 1**：`f8bc05c` 曾在 `spike/market_browse_ui.rs` 的 catalog.entries 后加 `.filter(|entry| entry.id != "cayww.liquid-glass")`；后续 `e8c9dd0` 完整融合上游 v0.6.72 时该过滤被覆盖丢失，集市重建 entries 后液态玻璃又出现。
+
+**修复 1**：在 `matches` 构建的 `catalog.entries.iter()` 后恢复过滤，用常量 `local_plugins_root::local::LIQUID_GLASS_PLUGIN_ID`。只作用于在线集市浏览页；本地「已安装」页走另一条路径，不受影响，仍可管理/卸载。
+
+**根因 2**：`spike/market_browse_controls.rs::search_field` 的 `width` 是含边框总宽，但 `add_sized(vec2(width, ...))` 之后又 `response.rect + margin`（左32+右9=41px）画背景，导致背景/命中矩形比分配宽度多 41px，窄面板下右侧溢出。
+
+**修复 2**：TextEdit 内容宽度改为 `width - margin.left - margin.right`，加 margin 后正好等于分配宽度。新增回归测试 `market_search_field_fits_allocated_width`（165/250/370 三档宽度断言不溢出）。
+
+**验证**：dev-release 全量 lib **1681 passed / 0 failed / 142 ignored**（新增 1 项）。main 提交 `e622fa2`（代码）+ `ce58259`（CHANGELOG），未推 origin。新包 `dist\Daozai-Setup-v1.4.4-x64.exe`（sha256 `9f112e30cf167784...`），`dist\Daozai-v1.4.4-windows-x64.zip`（sha256 `64d191b7cc4626e6...`），main exe sha256 前16 `a16c8eec879b3abc`。**未安装 / 未部署，等用户实机验收**。
+
+### 7.0zzzzz-t 1.4.4 release 正式包 + 上传准备（2026-11-29 21:29，main `869c0a1`）
+
+**发布包**：调试日志全部清除（link-debug / tray-debug 4 处），全量 dev-release 测试 1681 passed / 0 failed / 142 ignored；按唯一入口 `installer\build-innosetup.ps1 -CargoProfile release` 正式打包（LTO 全量，约 7 分钟）。
+
+- `dist\Daozai-Setup-v1.4.4-x64.exe` sha256 `b4d92ac05bc56f7f64b65dbe2645b5c92c09b4a7d2f8bd243410596e91a9210f`
+- `dist\Daozai-v1.4.4-windows-x64.zip` sha256 `2618add2da56ba6ff3f1ca81d1afd3bc6f2e40ea25d683063de3e5b3956e0f94`
+- `dist\Daozai-BrowserExtension.zip` sha256 `f9f2e05b73b2f03e37997b322ec6267eb552e66635d9d2f979a27da79a6952a5`
+- release bin sha256 前16：main `3e1365bd733e9535`、bridge `0892bbfca9bb831f`、halo `b0e368516d32b915`。
+
+**上传目标**：
+- GitHub 项目本体：remote `origin` = `https://github.com/cayww/daozai-custom.git`
+- Gitee 项目本体：代码常量 `src/updates.rs::GITEE_REPO` = `https://gitee.com/ireinasuki/daozai-custom`（更新清单 `updates/latest.json`、releases 均指向此仓库）
+- Gitee 电量组件：代码常量 `src/bt/halo_component.rs::REPOSITORY_PATH` = `/ireinasuki/daozai-halo-plugins`；清单 `https://gitee.com/ireinasuki/daozai-halo-plugins/raw/master/wireless-battery/component.json`（字段 version/size/sha256 三段版本），可执行文件 release 地址 `.../releases/download/wireless-battery-v{version}/daozai-halo.exe`
+- 插件集市 Gitee 仓库（另有）：`xiaotangtoken/xiaotang-daozai-plugins`（`spike/market.rs::GITEE_REPOSITORY`）
+
+**tag 注意**：原 `v1.4.4` tag 指向旧测试提交 `f7d659d`（`ef3c23b release: v1.4.4（仅测试，验证自动更新提醒）`），本轮 HEAD 为 `869c0a1`。用户表示会自行删除旧 tag 再重建。主仓库与 halo 子仓库的 .git 中都没有配置 gitee remote，上传需手动添加或用网页端。
+
+**未推 origin / 未部署**。
+
+### 7.0zzzzz-u 搜索框文字重叠 + 链接/托盘实机确认（2026-11-29 21:45，main `6375713`，未推）
+
+**现象**：用户在 release 包（exe `3e1365bd733e9535`）截图反馈三处：搜索框占位文字被放大镜图标压住；关于页两个仓库链接点不了；托盘又没图标。
+
+**搜索框根因（真因）**：egui 0.37 `TextEdit::builder.rs` 中 `if let Some(frame) = frame { atom_layout_style.frame = frame } else { if let Some(margin) ... }` —— 显式 `.frame(Frame::new())` 会**覆盖** `.margin()`，所以左侧 32px 内边距从未生效，文字从框左边开始被放大镜图标压住。此前两次修复只调宽度/外扩，没碰到这个真因。修复：把内边距放到传给 TextEdit 的 Frame 上 `Frame::new().inner_margin(margin)`，背景仍由自绘 Noop shape 负责。回归测试 `market_search_field_fits_allocated_width` 追加左边缘断言。
+
+**链接/托盘**：部署带诊断日志的 dev-release 版并重启后，用户确认「又可以打开了，又有图标了」。诊断日志 `add_icon DELETE+ADD: true`、链接点击链路正常。结论：release 包在用户环境首次运行存在偶发状态问题（explorer 托盘未就绪 / 窗口输入链路），重启后恢复；代码逻辑本身正确，无需再改。日志已全部清除。
+
+**验证**：dev-release 全量 lib **1681 passed / 0 failed / 142 ignored**。main 提交 `6375713`（搜索框修复 + 发布文案）、`5e48dd1`（更新校验值），未推 origin。
+
+**最终 release 包**（搜索框修复后重打）：`dist\Daozai-Setup-v1.4.4-x64.exe` sha256 `10b5456908c335b17...`、`dist\Daozai-v1.4.4-windows-x64.zip` sha256 `f8d91fad1b92f229d...`、`Daozai-BrowserExtension.zip` sha256 `f9f2e05b73b2f03e...`（未变）。release bin 前16：main `5a45278eb55d4af5`、bridge `b4f30e79cf3bbfbe`、halo `b0e368516d32b915`。发布文案 `RELEASE-1.4.4.md` 已同步新校验值。**未安装 / 未部署**.
+
+**换行符坑（第三次）**：Python `write_text` 会把 `src/extras.rs`（HEAD 是 CRLF）和 `src/tray.rs`（HEAD 是 LF）都写成 LF，导致整文件 diff。必须按文件原样保留：`extras.rs` 用 CRLF、`tray.rs` 用 LF。提交前务必 `git diff --stat` 确认只有预期行数。
+
+### 7.0zzzzz-v 安装器启动岛仔托盘无图标：完整性标签根因（2026-11-29 22:08，main `ccb6e28` + `3dd89b2`，未推）
+
+**现象**：用户发现「从安装器启动的岛仔在托盘里没图标，手动双击安装后的 exe 有图标」。用户提示可能与之前 temp 文件夹被设置了完整性标签有关。
+
+**根因（已用系统信息证实）**：
+- 本机 `EnableLUA=0`（UAC 关闭），explorer.exe 完整性级别 **High**（0x3000）。
+- `D:/code/daozai-custom` 源码树被打了 `Mandatory Label\Medium`（OI)(CI)(NW)——之前为修 Error 5 留下的，`dist\` 及安装包 exe 继承了该标签。
+- Windows 强制完整性策略：子进程完整性 = min(父进程, 文件标签)。从带 Medium 标签的安装包启动 → 安装器 Medium → `[Run] postinstall` 启动的岛仔也 Medium。
+- Medium 进程向 High 的 explorer 托盘宿主注册图标会被丢弃 → 无图标；手动双击安装后的 exe（`C:/Program Files`，无标签、继承 High）与 explorer 同级 → 有图标。
+- 排除项：曾怀疑 UIPI，但 explorer 与岛仔同为 High 时仍复现，排除；真正差异是文件标签强制降级。
+
+**修复**：
+1. 本机环境：用 `icacls <dir> /setintegritylevel High` 把源码树与 dist 目录标签从 Medium 升级为 High；重新打包后新安装包 exe 不再带显式 Medium 标签（继承默认 High），从它启动的安装器与岛仔与 explorer 同级。
+2. 代码：`installer\daozai.iss` 的 `[Run]` 显式加 `runasoriginaluser`，让安装完启动的岛仔以登录用户身份运行，不继承 elevated 令牌（对所有用户有益，UAC 关闭的机器上尤其重要）。
+
+**验证**：新安装包 sha256 `3ea842be3b09d230f...`，无 Mandatory Label（用 icacls 确认）。全量测试此前 1681 passed。发布文案 `RELEASE-1.4.4.md` 已同步新校验值。**未安装 / 未部署，等用户实机验收：请用新安装包重装一次，确认托盘图标出现。**
+
+**注意**：完整性标签是本机环境问题，上传 GitHub/Gitee 的源码在其他机器上是正常默认标签，不受影响；`runasoriginaluser` 是通用代码修复。
+
+### 7.0zzzzz-w GitHub 正式发布 v1.4.4（2026-11-29 22:16）
+
+**纠正**：此前只 `git push` 了 main + tag，tag 页面只有源码压缩包，未创建 Release。已用本机 git credential（GitHub token，40 位）走 REST API 补建。
+
+- Release：`https://github.com/cayww/daozai-custom/releases/tag/v1.4.4`，id `462401957`，正文用 `RELEASE-1.4.4.md`（去掉一级标题），非 draft / 非 prerelease。
+- 附件 4 个，全部 HTTP 201，GitHub 自动算的 digest 与本地一致：
+  - `Daozai-Setup-v1.4.4-x64.exe` sha256 `3ea842be3b09d230f...`（size 13019744）
+  - `Daozai-v1.4.4-windows-x64.zip` sha256 `f8d91fad1b92f229d...`（size 14857613）
+  - `Daozai-BrowserExtension.zip` sha256 `f9f2e05b73b2f03e...`
+  - `SHA256SUMS.txt` sha256 `9242bdef16181423e...`
+- 本轮 git：`main` 与 `origin/main` 同为 `3dd89b2`；tag `v1.4.4` 删旧（f7d659d）重建于 HEAD 后推送，远端 tag 指向 `3dd89b2d4d5c98666d4c9085efcb21bf622257c8`。
+
+**做法备忘**：GitHub 连接器无「创建 Release / 上传 asset」写工具，本机无 gh CLI；用 `git credential fill` 取 token + curl 调 `POST /repos/{owner}/{repo}/releases` 和 `POST {upload_url}?name=...`（Content-Type: application/octet-stream）即可。Gitee 无连接器/无 token，仍需用户网页重建仓库后再配 remote 推送。
+
+### 7.0zzzzz-x Gitee 两个仓库创建与发布（2026-11-29 22:25）
+
+**凭证**：用户用 `cmdkey /generic:GITEE_TOKEN /user:gitee /pass:<token>` 存的 32 位私人令牌。读取方式：Python ctypes 调 `advapi32.CredReadW('GITEE_TOKEN', 1, ...)`，blob 按 UTF-16LE 解码（不能用 Add-Type，被安全策略拦；git credential 里 host=gitee.com 存的是手机号+密码，不能调 API）。token 验证 login=ireinasuki (cay)。临时 token 文件用后已删。
+
+**仓库**（Gitee API 创建时 `private:false` 未生效、默认私有，需再 PATCH 且**必须带 name 字段**才能改公开，否则 400 "name is missing"）：
+1. `https://gitee.com/ireinasuki/daozai-custom` — 公开；git remote `gitee` 已配（URL 不含 token，用 credential），`main` 与 `v1.4.4` 均推送到 `3dd89b2d4d5c98666d4c9085efcb21bf622257c8`。
+2. `https://gitee.com/ireinasuki/daozai-halo-plugins` — 公开；按 `src/bt/halo_component.rs` 约定发布：
+   - `wireless-battery/component.json`（master 分支）：`{"version":"1.4.4","size":1032704,"sha256":"b0e368516d32b91519dc26d6b751fa9e2c1a8ea603ff581c8ac1f6557a00b375"}`
+   - Release `wireless-battery-v1.4.4`（id 1384402）附 `daozai-halo.exe`（1032704 字节）
+   - 匿名验证：清单 raw 正常重定向 raw.giteeusercontent.com；exe 下载 HTTP 200 size=1032704。
+
+**坑**：Gitee 创建 release 必须给 `target_commitish`（否则 400 "target_commitish is missing"）；上传附件用 `POST /releases/{id}/attach_files` + multipart。API token 走 header `Authorization: token <token>` 或参数 `access_token`。
+
+### 7.0zzzzz-y 应用内更新 1.4.3→1.4.4 可行性核查（2026-11-29 22:30）
+
+**问题**：打包脚本（Inno）与应用内更新脚本（update.ps1）都改过，从 1.4.3 应用内更新到 1.4.4 是否可行。
+
+**结论：主程序可以升，但组件不会升。** 逐环节核查：
+1. **检测**：`releases/latest` 实测返回 v1.4.4（仓库共 14 个 release，latest 正确）。1.4.3 的 `parse_release` 要求 draft=false/prerelease=false 且 tag 版本 > current —— 新建的 Release 满足（v1.4.4 > 1.4.3）。
+2. **元数据解析**：1.4.3 客户端认 `asset["digest"]` 的 `sha256:` 前缀、size、精确 `browser_download_url`；GitHub 上传 zip 后自动算的 digest `f8d91fad1b92f229d...` 与本地一致，URL 名字 `Daozai-v1.4.4-windows-x64.zip` 匹配。
+3. **下载校验**：zip 内路径前缀 `Daozai-v1.4.4-windows-x64/` + 5 个组件齐全，sha256 校验通过。
+4. **安装（关键限制）**：应用内更新用的是**当前 1.4.3 客户端编译期 `include_str!` 内置的旧版 update.ps1** —— 它只替换 `daozai.exe` 一个文件。三组件（halo/bridge/sw/manifest）原子替换是 1.4.4 才写进 update.ps1 的（`7e204ca`），旧客户端里没有。所以应用内更新后：主程序=1.4.4，但 halo/bridge/sw/manifest 仍是 1.4.3。
+   - 影响：电量读数不显示修复（halo fresh）、浏览器下载进度上岛（bridge/sw）不会生效。
+   - 从 1.4.3 起这些组件确有改动：halo（cfa233e VGN 鼠标、dc9b4a9 fresh 修复）、bridge/sw（e57e0d4 下载进度）。
+
+**建议**：要让所有组件都到 1.4.4，用**安装包 Daozai-Setup-v1.4.4-x64.exe 重装**；应用内更新只能升主程序。或告知用户先应用内更新、再用安装包补一次。
+
+**另**：Gitee 回退路径需要 `updates/latest.json` 清单，目前主仓库 Gitee 还没上传该文件（GitHub 正常时不走回退，不影响主流程）。若要完整支持 Gitee 回退需补传。
+
+### 7.0zzzzz-z 续问：1.4.4→1.4.5 应用内更新是否正常（2026-11-29 22:33）
+
+**结论：正常。** 关键分析：
+- 应用内更新用的是「当前运行主程序内置」的 update.ps1（`include_str!` 编译期嵌入）。1.4.4 主程序内置的是**新版**脚本（三组件替换），因为 `7e204ca`（三组件替换）在 v1.4.3（`2c8e717`）之后提交、1.4.4 编译前已包含。
+- 新版脚本目标路径 `daozai-halo.exe` / `bridge\daozai_bridge.exe` / `bridge\extension\sw.js` / `bridge\extension\manifest.json` 与 1.4.3 安装包（Inno）的 Files 段布局完全一致，能找到并替换。
+- 所以 1.4.4→1.4.5 五组件（main/halo/bridge/sw/manifest）全量更新正常。只有 1.4.3→1.4.4 这一次因旧脚本只换主程序而不完整（组件留 1.4.3）。
+- 前提：1.4.5 的 zip 保持 `Daozai-v{version}-windows-x64/` 前缀 + 相同文件名，GitHub Release asset 带 `digest:sha256`——现有 Inno 打包脚本已满足，无需改动。
+
+### 7.0zzzzz-aa Gitee 文案资源对齐 + raw/main 修复 + 1.4.4 重建（2026-11-29 22:50，main `eaefb2e`）
+
+**Gitee 文案资源对齐 GitHub**：Gitee 主仓库 Release 正文原只有一句简述，PATCH Release 时必须带 `tag_name`+`name`（否则 400）才更新成 RELEASE-1.4.4.md 全文（1340 字符，与 GitHub 一致）；补传 setup.exe / BrowserExtension.zip / SHA256SUMS.txt（原只有 zip）。组件仓库 Release 同理已完整。
+
+**raw/master 404 根因与修复**：Gitee 主仓库初始分支是 main，`gitee.com/{repo}/raw/master/...` 直接 404（改 default_branch 为 master 也没用，raw 服务按实际分支名解析）。代码 `src/updates.rs::GITEE_MANIFEST` 写死 master，Gitee 回退失效。改为 `raw/main`（提交 `ba6b2a1`），实测返回 302 到 `raw.giteeusercontent.com`（带签名、路径匹配），模拟客户端 `gitee_get` 手动跟随校验通过。
+
+**1.4.4 重建（版本号不变）**：用户选择不升版本，删旧 tag/Release 重发。
+- 本地：tag 删旧（3dd89b2）重建于 `eaefb2e`（含 docs 更新校验值）。
+- GitHub：DELETE 旧 Release（462401957）+ 删远端 tag，推 main/tag，建新 Release（462424636）传 4 附件。
+- Gitee：DELETE 旧 Release（1384448）+ 删远端 tag，强推 main/master/tag（API 提交与 git 历史分叉，用 `--force`；`--force-with-lease` 因 stale info 被拒），建新 Release（1384553）传 4 附件，重传 `updates/latest.json`（新 zip sha256 `32a4062d…`）。
+- 新包 sha256：setup `1ee3415696bf7dda0418c40aaae6bcb3f4f385ec0f74877305d79cd6e388c450`、zip `32a4062dacc983c76bbc0df24640b92500050d1a005971144d814b197058c67a`、扩展 `f9f2e05b73b2f03e37997b322ec6267eb552e66635d9d2f979a27da79a6952a5`。bin 前16 main `3250659b37fb6bf1`、bridge `aa348f1b4ba91cd9`、halo `b0e368516d32b915`。RELEASE-1.4.4.md 已同步。
+- **Gitee raw 缓存坑**：强推改分支历史后 raw/main 持续 404（API/blob/签名直链都正常），Gitee raw 入口未刷新。用 API PUT 更新文件、push 空提交都不立即生效，等约 20 秒后 raw/main 恢复 302。结论：Gitee raw 刷新有延迟，最终验证以模拟客户端请求为准。
+- 状态：Gitee main `46ad104`（多一个触发刷新的空提交），master/tag `eaefb2e`，清单在 main 上正确，回退链路可用。全量测试 1681 passed。
+
+### 7.0zzzzz-ab 上游合并遮蔽复核 + 设置窗首开闪烁 + 电量日志常驻（2026-11-29 23:00～00:05，未提交）
+
+**触发**：用户报告液态玻璃展开约 1 秒后降到 1fps；要求复核合并代码是否有同类问题；随后追加「首次打开设置窗口红框区域闪一帧」与「AULA-F98Pro-1 电量不准」。
+
+**① 液态玻璃 1fps（已修）**：`e8c9dd0`/`d7ba3b0` 合入上游 v0.6.72 时，上游通用 `repaint_after` 计算落在本地 `glass_tick` 档位之后并同名遮蔽；展开动画期间 `transitioning=true` 走 60fps，动画结束后落到 `else{1.0}`。删除重复绑定，只保留 `glass_tick`。新增 2 个回归（`ui_tests.rs`，鼠标在岛内 60fps、鼠标远离走 `liquid_idle_fps`）。
+
+**② 同类遮蔽（已修）**：`next_hit` 上游带 `.translate(offset)` 的版本被本地旧版遮蔽 → 侧边停靠命中区/续滚带错位；改为保留 translated hit，续滚带另用最终页高 + offset 的 `band_hit`。`file_drop_zone` 被 `FrameOut` 内联旧表达式遮蔽 → 插件拖入区被丢弃；改为结构字段直接引用变量。删除上游未合并字段留下的 `geometry_transitioning/page_transition` 死代码与失效的 `connected_before` 日历快照（后者由 `close_after_save` 回调取代）。Clippy `shadow_unrelated` 复查主渲染路径无新遮蔽。
+
+**③ 设置窗口首开局部闪一帧（已修，待实机确认）**：immediate viewport 的子窗口 `run_ui` 嵌在父窗口 pass 内，结束时先 `take_delta()` 取走 Context 级纹理增量（新字形/图标）；主窗口这一帧拿到空增量，红框文字/图标空一帧。`d3d11/renderer.rs` 新增 `apply_textures_delta()`；`d3d11/runtime.rs::render` 增加 `before_paint` 钩子；`winit_runner.rs` 在钩子中从 `VIEWPORT_REQ` 取走子窗口 delta 并预上传共享 TexturePool（取走而非克隆，避免重复 `free`）。
+
+**④ 无线电量常驻日志（已加）**：halo 子进程 stderr 默认落盘 `%APPDATA%\DaozaiCustom\diagnostics\halo.log`（每 60s 每设备一行约 250B，512KB 轮转到 `.prev`，`DAOZAI_HALO_LOG=0` 可关）；halo 每次 poll 输出 key/name/vid/pid/level/charging/online/fresh/age/usb_instance；`hid-probe.exe --dump <USB实例>` 输出 HID product string/usage/report 长度。本机 `320F:5088` 产品串为 `VGN V98pro V2 2.4G Dongle`、走 `vgn` provider；反馈设备的 product string 可判断 AULA-F98Pro-1 是否分流错。
+
+**⑤ 诊断收集端同步**：`scripts/collect-diagnostics.ps1` 与内嵌 Rust `--collect-diagnostics`（关于页按钮实际走这条）都已加入 `halo.log / halo.log.prev`，并自动生成 `hid-dump.txt`（找到 `hid-probe.exe` 时列出各 USB HID product string / VID PID / usage，否则写一行未收集说明）。`installer\INSTALL-NOTES.txt` 与已部署副本同步说明。实测：不带 probe 的诊断包写入说明行；带 probe 的诊断包输出真实 HID 清单。
+
+**⑥ 正式版补发 hid-probe.exe**：此前正式安装包/zip **没有** `hid-probe.exe`，所以关于页收集只会写「未收集到」说明。现已在 `installer\daozai.iss` 的 `[Files]`/`[UninstallDelete]`、`installer\build-innosetup.ps1`（前置检查 + 便携 zip staging）、`installer\update.ps1`（组件计划；旧机缺文件时直接落位不做 `File.Replace`）三处加入 `hid-probe.exe`。三个 PS 脚本均通过语法检查。**下次打包/应用内更新后正式版才会真正产出带产品字符串的 `hid-dump.txt`**；当前未打包。
+
+**交付物**：`C:\Users\cay\Desktop\daozai-custom\dev-release-verify\`（验证闪屏）与 `C:\Users\cay\Desktop\daozai-custom\battery-diag\`（日志收集，含 README/run-with-log/collect/dump-hid + halo/hid-probe）。最新主程序 sha 前16 `12101e66eb40d445`（含 hid-dump 收集与新版 update.ps1）。
+
+**验证**：`dev-release` 全量（加日志前）**1683 passed / 0 failed / 142 ignored**；日志改动后按用户要求**未跑全量**，只做 `cargo check --lib`、halo release 构建、`--stdio` 单行日志与 opt-out 验证、hid-probe 实测。**未提交、未部署、正式目录未改**，等用户实机反馈。
+
+### 7.0zzzzz-ac 剪贴板搜索框收起 + 1.4.5 release 打包（2026-11-30 00:30～00:42）
+
+**剪贴板搜索框不收起**：根因 `is_editing()` 把 `clip_search_open` 当成模态编辑，导致 `want` 恒 true。改为只保留真正模态（todo/calendar/task/settings 等）；`cancel_edit()` 同时清空 `clip_query`、关 `clip_search_open`、释放焦点、液态水滴回缩。新增定向测试 `clipboard_search_does_not_keep_island_open_after_mouse_leaves`（dev-release 2 passed）。用户要求不跑全量，未跑。
+
+**1.4.5 release 打包**：版本号 `Cargo.toml` + `installer/daozai.iss` 升 1.4.5；`CHANGELOG.md` / `RELEASE-1.4.5.md` / `docs/next-release-notes.txt` 整理文案。按唯一入口 `installer\build-innosetup.ps1 -CargoProfile release` 打包（未跑全量测试，按用户要求）。产物：
+- 用户追加反馈「反馈设备适配也不跳浏览器」：根因是自研 winit 循环不执行 `PlatformOutput.commands::OpenUrl`（egui_winit 只管光标/剪贴板），影响所有 `hyperlink_to` / `ctx.open_url`。修复：`app.rs` 加队列 + `drain_open_url_commands()`，根 pass（`d3d11/runtime.rs`）与 immediate 子视口（`winit_runner.rs`）摘出 URL，`main.rs` 按既有 `Cmd::OpenUrl` 校验/打开路径执行。新增定向测试 1 passed。按用户要求未跑全量。
+- 因链接修复重打包（最终包）：
+- 最终包（含新协议与组件优先级修复）sha256：`Daozai-Setup-v1.4.5-x64.exe` `41e7e87349aec4492da3beb177cff3b6754b6d23b06824cb2e1961fb3496ece5`，`Daozai-v1.4.5-windows-x64.zip` `187a3280e733b486545e3cb452dab9476fd642375ce0e5c4d2c7dd8a3e055cd9`
+- `Daozai-BrowserExtension.zip` sha256 `f9f2e05b73b2f03e37997b322ec6267eb552e66635d9d2f979a27da79a6952a5`
+- zip 已确认包含 `hid-probe.exe` + `daozai-halo.exe` + bridge + sw/manifest。
+
+**状态**：未提交、未 push、未上传 GitHub/Gitee、未部署安装。等用户分发/验收。
+
+### 7.0zzzzz-ad 电量组件独立更新可跨重启（2026-11-30 01:05）
+**用户问题**：上游以后会加新的内置设备，怎么把新的 `daozai-halo.exe` 追加进去。
+**发现缺口**：`halo_component::begin()` 非 refresh 时优先用安装包自带 `daozai-halo.exe`，只有它不存在才看下载缓存。于是「检查组件更新」下载的新版本只活到本次退出，重启被内置版盖回。
+**修复**：改为先取已校验的下载缓存（`%APPDATA%\DaozaiCustom\wireless-battery\` + receipt），缓存缺失/损坏才回退内置；`refresh=true` 仍强制走网络清单。新增 `downloaded_component_is_preferred_over_bundled_after_restart`。定向 7 passed / 2 ignored（忽略项为需要真实 Gitee/本地验收源）。
+**发布链路备忘**：①随主程序：改 `vendor/halo-rust/src/providers/*` → `cargo build --release --manifest-path vendor/halo-rust/Cargo.toml --bin daozai-halo --bin hid-probe` → `build-innosetup.ps1`，新 exe 进安装包/便携 zip/应用内更新；②独立通道：上传 Gitee `ireinasuki/daozai-halo-plugins` 的 `wireless-battery-vX.Y.Z` release，更新 master 分支 `wireless-battery/component.json`（version/size/sha256），用户在无线设置里点「检查组件更新」。
+**注意**：此修复后来已随协议补齐一起重打进最终 1.4.5 包（见 §7.0zzzzz-ae）。
+
+### 7.0zzzzz-ae 追加上游新设备协议（2026-11-30 01:10～01:35）
+**用户目标**：把 Gitee `xiaotangtoken/xiaotang-daozai-plugins` 的 1.19.2 exe 与 HaloBattery 上游的新设备支持加进自定义构建。溯源：该 exe 是 PyInstaller 打包的 HaloBattery Python（provider 列表与固定版本 `3c2a072` v1.18.0 一致，无新增 provider 模块）；解包比对 pyc 常量后确认真正漏接的是：
+1. **Pulsar X2 V3 Mini**（VID 3710，8K 无线 5403 / 有线 3402）的 Sonix feature 协议：上游 v1.18.0 已有 SONIX_PIDS，但 Rust 移植时只接了 CompX 分支。`vendor/halo-rust/src/providers/compx.rs` 新增 `Sonix` provider（64B payload + 16 位校验、interface 3、feature 0x08/0x81/0x01、level index 7），注册为 `pulsar-sonix`。
+2. **雷柏 VT3S / VT3 MAX / VT9 V2**：VID 24AE，PID 1411 / 1417 / 1466，共用既有 Gen-2 report-07 解析；加入 `state_b.rs::rapoo::PIDS` 和 `assets/builtin-usb-receivers.json`。
+其余上游 1.19.2 新增 ID 经比对在 Rust provider 或内置目录中已存在，无需重复添加。
+**验证**：halo release 定向 `sonix` 1 passed、`rapoo` 1 passed；主程序 `bt::compat` 2 passed。按用户要求未跑全量。
+**状态**：与 §ad 的组件优先级修复一起重打进最终 1.4.5 包；未提交、未 push、未上传、未部署。

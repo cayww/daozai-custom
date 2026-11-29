@@ -9,11 +9,13 @@ $targetDir = Split-Path $target -Parent
 $guid = [Guid]::NewGuid().ToString('N')
 $stagedMain = Join-Path $targetDir ('daozai-update-' + $guid + '.exe')
 $stagedHalo = Join-Path $targetDir ('daozai-halo-update-' + $guid + '.exe')
+$stagedProbe = Join-Path $targetDir ('hid-probe-update-' + $guid + '.exe')
 $stagedBridge = Join-Path $targetDir ('daozai-bridge-update-' + $guid + '.exe')
 $stagedSw = Join-Path $targetDir ('sw-update-' + $guid + '.js')
 $stagedManifest = Join-Path $targetDir ('manifest-update-' + $guid + '.json')
 $backupMain = Join-Path $workRoot 'previous.exe'
 $backupHalo = Join-Path $workRoot 'previous-halo.exe'
+$backupProbe = Join-Path $workRoot 'previous-hid-probe.exe'
 $backupBridge = Join-Path $workRoot 'previous-bridge.exe'
 $backupSw = Join-Path $workRoot 'previous-sw.js'
 $backupManifest = Join-Path $workRoot 'previous-manifest.json'
@@ -44,6 +46,7 @@ try {
         $plans = @(
             [pscustomobject]@{ Name='daozai.exe'; Entry=($prefix + 'daozai.exe'); Target=$target; Staged=$stagedMain; Backup=$backupMain; Required=$true },
             [pscustomobject]@{ Name='daozai-halo.exe'; Entry=($prefix + 'daozai-halo.exe'); Target=(Join-Path $targetDir 'daozai-halo.exe'); Staged=$stagedHalo; Backup=$backupHalo; Required=$false },
+            [pscustomobject]@{ Name='hid-probe.exe'; Entry=($prefix + 'hid-probe.exe'); Target=(Join-Path $targetDir 'hid-probe.exe'); Staged=$stagedProbe; Backup=$backupProbe; Required=$false },
             [pscustomobject]@{ Name='daozai-bridge.exe'; Entry=($prefix + 'daozai-bridge.exe'); Target=(Join-Path $targetDir 'bridge\daozai_bridge.exe'); Staged=$stagedBridge; Backup=$backupBridge; Required=$false },
             [pscustomobject]@{ Name='sw.js'; Entry=($prefix + 'sw.js'); Target=(Join-Path $targetDir 'bridge\extension\sw.js'); Staged=$stagedSw; Backup=$backupSw; Required=$false },
             [pscustomobject]@{ Name='manifest.json'; Entry=($prefix + 'manifest.json'); Target=(Join-Path $targetDir 'bridge\extension\manifest.json'); Staged=$stagedManifest; Backup=$backupManifest; Required=$false }
@@ -56,7 +59,12 @@ try {
             }
             if ($entries.Count -ne 1 -or $entries[0].Length -gt 200MB) { throw ('更新包中缺少唯一有效的：' + $plan.Name) }
             [IO.Compression.ZipFileExtensions]::ExtractToFile($entries[0], $plan.Staged)
-            if (-not (Test-Path -LiteralPath $plan.Target -PathType Leaf)) { throw ('找不到当前文件：' + $plan.Name) }
+            if (-not (Test-Path -LiteralPath $plan.Target -PathType Leaf)) {
+                # 可选组件（如新增的 hid-probe.exe）在旧版本里不存在：直接落位，不做备份/Replace。
+                if ($plan.Required) { throw ('找不到当前文件：' + $plan.Name) }
+                [IO.File]::Move($plan.Staged, $plan.Target)
+                continue
+            }
             [IO.File]::Copy($plan.Target, $plan.Backup, $true)
             $done += $plan
         }
@@ -79,7 +87,7 @@ try {
     if ($registered -and [string]::Equals($registered.InstallLocation.TrimEnd('\'), $targetDir, [StringComparison]::OrdinalIgnoreCase)) {
         Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value $version -ErrorAction SilentlyContinue
         # 只统计岛仔自己的文件，软件管家不会把共享安装文件夹的大小算到岛仔头上。
-        $own = @('daozai.exe','daozai-halo.exe','bridge\daozai_bridge.exe','Uninstall.exe','LICENSE','THIRD_PARTY_NOTICES.txt') | ForEach-Object { Join-Path $targetDir $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
+        $own = @('daozai.exe','daozai-halo.exe','hid-probe.exe','bridge\daozai_bridge.exe','Uninstall.exe','LICENSE','THIRD_PARTY_NOTICES.txt') | ForEach-Object { Join-Path $targetDir $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
         $sizeKb = [int][Math]::Ceiling((($own | ForEach-Object { (Get-Item -LiteralPath $_).Length }) | Measure-Object -Sum).Sum / 1KB)
         if ($sizeKb -gt 0) { Set-ItemProperty -LiteralPath $key -Name EstimatedSize -Value $sizeKb -Type DWord -ErrorAction SilentlyContinue }
         # 将旧版诊断快捷方式统一指向程序的诊断入口。失败不影响更新。
