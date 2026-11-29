@@ -1609,9 +1609,15 @@ impl App {
             }
             c.text(375.0,47.0,"返回邮件",10.0,W::Regular,theme::BLUE,H::Right);            if c.hit(322.0,33.0,56.0,19.0,"mail-trash-back").clicked(){self.mail_toggle_trash();return;}
         }else{
+            // 有验证码大卡时列表整体右移到 list_x=182，右栏只剩 198px：
+            // 全部坐标一律从 list_x 派生并压缩，避免「全部/未读」tab 与账号 chip 重叠成
+            // 「全部全部账号未读0」（36→182 只有列表移动、chip 仍写死 182 的老 bug）。
+            let compact_code = code.is_some();
+            let tab_w = if compact_code { 44.0 } else { 52.0 };
+            let tab_gap = if compact_code { 3.0 } else { 4.0 };
             for (x,width,label,selected,id) in [
-                (list_x,52.0,crate::tr!("全部 {all_count}", "All {all_count}";),!self.mail.manage.unread_only,"mail-all"),
-                (list_x+56.0,52.0,if show_unread {crate::tr!("未读 {unread}", "Unread {unread}";)}else{crate::tr!("未读", "Unread").into()},self.mail.manage.unread_only,"mail-unread"),
+                (list_x,tab_w,crate::tr!("全部 {all_count}", "All {all_count}";),!self.mail.manage.unread_only,"mail-all"),
+                (list_x+tab_w+tab_gap,tab_w,if show_unread {crate::tr!("未读 {unread}", "Unread {unread}";)}else{crate::tr!("未读", "Unread").into()},self.mail.manage.unread_only,"mail-unread"),
             ]{
                 // Pack-v2 demo 的 tab：选中的底是**一个滑动指示器透镜**（MailTab，
                 // 随弹簧滑到当前段，滑动拉伸+按压果冻），不是每段一块静止玻璃。
@@ -1623,45 +1629,50 @@ impl App {
                 c.text(x+width/2.0,47.0,&label,10.0,W::Semibold,if selected{theme::WHITE}else{theme::GRAY},H::Center);
                 if c.hit(x,33.0,width,19.0,id).on_hover_text(crate::tr!("当前加载的最近邮件", "Recent emails loaded on this device")).clicked(){self.mail.manage.unread_only=id=="mail-unread";}
             }
-            // 账号筛选：模式信息放进悬停提示。
+            // 账号筛选：模式信息放进悬停提示。验证码态压缩到 48px，跟随 list_x。
             let filter_label=match &self.mail.manage.account_filter{
                 Some(email)=>Self::mail_account_label(email),
-                None=>"全部账号".to_string(),
+                None=>if compact_code {crate::tr!("账号", "Account").into()} else {crate::tr!("全部账号", "All accounts").into()},
             };
+            let acct_x = list_x + 2.0*(tab_w+tab_gap) + 2.0;
+            let acct_w = if compact_code { 48.0 } else { 100.0 };
             let (hit_acct,b_acct)=if glassy && self.ctl_on_gpu(Ctl::MailAccount) {
                 // 透镜由着色器出（真折射），这里只留命中区、悬停反馈和文字。
-                let r=c.hit(182.0,33.0,100.0,19.0,"mail-account-filter");
+                let r=c.hit(acct_x,33.0,acct_w,19.0,"mail-account-filter");
                 let (hover,_)=c.hover_t(&r);
-                let b=c.scaled(232.0,42.5,self.ctl_scale(Ctl::MailAccount));
+                let b=c.scaled(acct_x+acct_w/2.0,42.5,self.ctl_scale(Ctl::MailAccount));
                 if hover>0.01 {
                     let from=paint::chrome_mark(c);
-                    b.fill(182.0,33.0,100.0,19.0,9.5,Color32::from_white_alpha((12.0+hover*16.0) as u8));
+                    b.fill(acct_x,33.0,acct_w,19.0,9.5,Color32::from_white_alpha((12.0+hover*16.0) as u8));
                     paint::chrome_since(c,from);
                 }
                 (r,b)
             }else{
                 let from=paint::chrome_mark(c);
-                if glassy { paint::glass_chip(c, 182.0,33.0,100.0,19.0,6.0, 0.10); } else { c.fill(182.0,33.0,100.0,19.0,6.0,theme::CARD); }
+                if glassy { paint::glass_chip(c,acct_x,33.0,acct_w,19.0,6.0, 0.10); } else { c.fill(acct_x,33.0,acct_w,19.0,6.0,theme::CARD); }
                 paint::chrome_since(c,from);
-                (c.hit(182.0,33.0,100.0,19.0,"mail-account-filter"),c.scaled_static(232.0,42.5,1.0))
+                (c.hit(acct_x,33.0,acct_w,19.0,"mail-account-filter"),c.scaled_static(acct_x+acct_w/2.0,42.5,1.0))
             };
-            b_acct.text(232.0,47.0,&c.fit(&filter_label,10.0,W::Semibold,96.0),10.0,W::Semibold,if self.mail.manage.account_filter.is_some(){theme::WHITE}else{theme::GRAY},H::Center);
+            b_acct.text(acct_x+acct_w/2.0,47.0,&c.fit(&filter_label,10.0,W::Semibold,acct_w-4.0),10.0,W::Semibold,if self.mail.manage.account_filter.is_some(){theme::WHITE}else{theme::GRAY},H::Center);
             if hit_acct.on_hover_text(format!("选择要看的邮箱账号\n当前模式：{}",if self.settings.mail_sync_operations{"同步邮箱"}else{"仅本机"})).clicked(){
                 self.mail.manage.account_menu=!self.mail.manage.account_menu;
             }
-            c.text(307.0,46.0,if self.settings.mail_sync_operations{"同步"}else{"仅本机"},8.0,W::Regular,theme::DIM,H::Center);            let scope_ready = extension.is_none() || (selected.is_some() && start.is_none());
+            if !compact_code { c.text(307.0,46.0,if self.settings.mail_sync_operations{"同步"}else{"仅本机"},8.0,W::Regular,theme::DIM,H::Center); }            let scope_ready = extension.is_none() || (selected.is_some() && start.is_none());
             let accounts_ready=self.mail.accounts.iter().any(|a|a.enabled
                 && selected.as_ref().is_none_or(|email| a.email.eq_ignore_ascii_case(email))
                 && self.mail_ready(&a.email,Folder::Inbox));
             let data_ready=self.mail_read_all_ready();
             let ready=scope_ready&&accounts_ready&&self.mail.manage.pending.is_empty()&&data_ready;
-            c.text(375.0,47.0,"全部已读",10.0,W::Regular,if ready{theme::BLUE}else{theme::DIM},H::Right);
+            let read_all_text = if compact_code {crate::tr!("已读", "Read")} else {crate::tr!("全部已读", "Mark all read")};
+            c.text(378.0,47.0,&read_all_text,10.0,W::Regular,if ready{theme::BLUE}else{theme::DIM},H::Right);
             let hint = if extension.is_some() && start.is_some() {"有日期筛选时不支持批量标记，请逐封操作"}
                 else if extension.is_some() && selected.is_none() {"请先选择具体邮箱"}
                 else if extension.is_some() && self.settings.mail_sync_operations {"将当前邮箱的未读邮件全部标为已读，并同步到邮箱"}
                 else if self.settings.mail_sync_operations {"将已连接邮箱的未读邮件全部标为已读"}
                 else {"仅将当前范围内岛仔已加载的邮件标为已读，不更改邮箱"};
-            if c.hit(325.0,33.0,53.0,19.0,"mail-read-all").on_hover_text(hint).clicked(){
+            let read_all_x = if compact_code { 330.0 } else { 325.0 };
+            let read_all_w = 378.0 - read_all_x;
+            if c.hit(read_all_x,33.0,read_all_w,19.0,"mail-read-all").on_hover_text(hint).clicked(){
                 crate::extras::log_mail(&format!("read-all ready={ready} scope={scope_ready} data={data_ready} pending={} accounts={}",self.mail.manage.pending.len(),self.mail.accounts.len()));
                 if ready{self.mail_manage_request(selected.as_deref(),Folder::Inbox,Action::ReadAll);}
                 else if scope_ready&&data_ready&&accounts_ready{self.mail.manage.read_all_queued=true;self.mail.manage.message="正在同步邮件，完成后自动标记已读".into();}
