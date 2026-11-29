@@ -569,7 +569,7 @@ fn draw_layout(
     let viewport = c.rect(viewport_x, CONTENT_TOP, viewport_width, viewport_height);
     let mut content = egui::Ui::new(
         c.ui.ctx().clone(),
-        egui::Id::new(("plugin-status-scroll", id, c.live)),
+        egui::Id::unique(("plugin-status-scroll", id, c.live)),
         egui::UiBuilder::new()
             .max_rect(viewport)
             .layer_id(c.painter.layer_id())

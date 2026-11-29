@@ -177,7 +177,7 @@ pub(crate) fn trimmed_median(mut values: Vec<f32>) -> f32 {
 
 /// 从干净 WGC 帧的一个采样框算相对亮度。失败路径静默返回 None。
 fn sample_rect_luma(
-    device: &ID3D11Device, context: &ID3D11DeviceContext, stage: &ID3D11Texture2D,
+    _device: &ID3D11Device, context: &ID3D11DeviceContext, stage: &ID3D11Texture2D,
     src_tex: &ID3D11Texture2D, sx: i32, sy: i32, sw: i32, sh: i32,
     rect: Option<(i32, i32, i32, i32)>,
 ) -> Option<f32> {

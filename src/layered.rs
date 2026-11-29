@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! 兼容渲染的逐像素透明：独立的分层显示窗口（`UpdateLayeredWindow`）。
 //!
 //! 兼容后端（Direct3D 12 交换链、部分 AMD OpenGL 驱动）交给系统的画面没有可用的 alpha，

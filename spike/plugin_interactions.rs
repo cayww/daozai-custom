@@ -339,7 +339,7 @@ impl LocalPlugins {
                 package.canvas_images.get(name)?.texture(ctx, name, pixels, fit)
             });
             if live.timed_out && !record.from_market {
-                let key = egui::Id::new(("plugin-canvas-budget-log", id));
+                let key = egui::Id::unique(("plugin-canvas-budget-log", id));
                 let report = ctx.data_mut(|data| {
                     let reported = data.get_temp::<bool>(key).unwrap_or(false);
                     data.insert_temp(key, true);

@@ -305,7 +305,7 @@ fn status_page_egui_button_submits_form_and_updates_output() -> Result<()> {
     };
     let before = frame(&ctx, vec![], &mut draw);
     assert!(has_text(&before, "便签 0 / 8"));
-    let note_id = egui::Id::new(("plugin-field", ID, current, "note", true)).with("value");
+    let note_id = egui::Id::unique(("plugin-field", ID, current, "note", true)).with("value");
     let pos = ctx.read_response(note_id).unwrap().rect.center();
     click_at(&ctx, pos, &mut draw);
     assert!(ctx.memory(|memory| memory.has_focus(note_id)));
@@ -396,7 +396,7 @@ function action({action}) {
         assert!(!has_text(&page, label), "{label} 不应在画布以外重复显示");
     }
     let rect = |key| {
-        let id = egui::Id::new(("plugin-field", ID, current, key, true)).with("value");
+        let id = egui::Id::unique(("plugin-field", ID, current, key, true)).with("value");
         ctx.read_response(id).unwrap().rect
     };
     let note = rect("note");

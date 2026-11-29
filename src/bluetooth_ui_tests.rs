@@ -29,9 +29,9 @@ fn wireless_custom_resident_persists_from_detail_toggle(){
     assert_eq!(h.app.wireless_devices.len(),4);assert!(h.app.notice.is_none());
     // 自动模式：只挑有电量读数的设备，电量低的在前，最多两台。
     assert_eq!(h.app.wireless_resident().iter().map(|d|d.id.as_str()).collect::<Vec<_>>(),["device-1","device-2"]);
-    let tile=h.ctx.read_response(egui::Id::new(("card",true,("wireless-device","device-0")))).unwrap();
+    let tile=h.ctx.read_response(egui::Id::unique(("card",true,("wireless-device","device-0")))).unwrap();
     h.click(tile.rect.center());h.frame(vec![]);
-    let pin=h.ctx.read_response(egui::Id::new(("card",true,("wireless-pin","device-0")))).expect("详情应提供常驻显示开关");
+    let pin=h.ctx.read_response(egui::Id::unique(("card",true,("wireless-pin","device-0")))).expect("详情应提供常驻显示开关");
     h.click(pin.rect.center());
     assert_eq!(h.app.wireless_focus.as_deref(),Some("device-0"));
     assert!(h.app.settings.bluetooth_resident_custom);
@@ -51,9 +51,9 @@ fn wireless_auto_resident_can_be_turned_off_from_detail() {
     h.app.settings.bluetooth_battery_notifications=false;
     open_page(&mut h);
     assert_eq!(h.app.wireless_resident().iter().map(|d|d.id.as_str()).collect::<Vec<_>>(),["device-1","device-2"]);
-    let tile=h.ctx.read_response(egui::Id::new(("card",true,("wireless-device","device-1")))).unwrap();
+    let tile=h.ctx.read_response(egui::Id::unique(("card",true,("wireless-device","device-1")))).unwrap();
     h.click(tile.rect.center());h.frame(vec![]);
-    let pin=h.ctx.read_response(egui::Id::new(("card",true,("wireless-pin","device-1")))).unwrap();
+    let pin=h.ctx.read_response(egui::Id::unique(("card",true,("wireless-pin","device-1")))).unwrap();
     h.click(pin.rect.center());
     assert_eq!(h.app.wireless_resident().iter().map(|d|d.id.as_str()).collect::<Vec<_>>(),["device-2"]);
     h.app.settings=crate::model::Settings::load();
@@ -73,7 +73,7 @@ fn wireless_pin_can_restore_resident_from_the_island() {
     h.app.settings.bluetooth_notifications=false;
     open_page(&mut h);
     assert!(h.app.wireless_resident().is_empty());
-    let pin=h.ctx.read_response(egui::Id::new(("card",true,("wireless-pin","device-0")))).unwrap();
+    let pin=h.ctx.read_response(egui::Id::unique(("card",true,("wireless-pin","device-0")))).unwrap();
     h.click(pin.rect.center());
     assert_eq!(h.app.wireless_resident()[0].id,"device-0");
     h.click(pin.rect.center());
@@ -94,10 +94,10 @@ fn wireless_rings_show_unknown_compact_and_paging(){
     for i in 4..6 {let mut d=h.bt[1].clone();d.id=format!("device-{i}");d.name=format!("第 {i} 台");h.bt.push(d);}
     open_page(&mut h);
     let t=texts(&h);assert!(t.iter().any(|s|s=="···"),"未上报电量用小点占位");assert!(!t.iter().any(|s|s.contains(" / ")),"6 台以内一页放下");
-    let boxes:Vec<_>=(0..6).map(|i|h.ctx.read_response(egui::Id::new(("card",true,("wireless-device",format!("device-{i}"))))).unwrap().rect).collect();
+    let boxes:Vec<_>=(0..6).map(|i|h.ctx.read_response(egui::Id::unique(("card",true,("wireless-device",format!("device-{i}"))))).unwrap().rect).collect();
     assert!(boxes.windows(2).all(|p|(p[0].top()-p[1].top()).abs()<0.1&&p[0].right()<=p[1].left()+0.1),"紧凑排法仍在同一行且不重叠");
     for id in ["nav-l","nav-r"] {
-        let arrow=h.ctx.read_response(egui::Id::new(("card",true,id))).unwrap().interact_rect;
+        let arrow=h.ctx.read_response(egui::Id::unique(("card",true,id))).unwrap().interact_rect;
         assert!(boxes.iter().all(|tile|!tile.intersect(arrow).is_positive()),"无线设备的点击区域不能盖住翻页箭头");
     }
     let mut d=h.bt[1].clone();d.id="device-6".into();h.bt.push(d);h.frame(vec![]);h.frame(vec![]);
@@ -148,7 +148,7 @@ fn wireless_receiver_shows_presence_and_stays_out_of_resident_controls() {
     assert!(!t.iter().any(|s|s=="···"));
     assert_eq!(h.app.wireless_resident().iter().map(|d|d.id.as_str()).collect::<Vec<_>>(),["device-0"]);
 
-    let tile=h.ctx.read_response(egui::Id::new(("card",true,("wireless-device","usb:test")))).unwrap();
+    let tile=h.ctx.read_response(egui::Id::unique(("card",true,("wireless-device","usb:test")))).unwrap();
     h.click(tile.rect.center());
     h.frame(vec![]);
     assert_eq!(h.app.wireless_focus.as_deref(),Some("usb:test"));
@@ -247,24 +247,24 @@ fn wireless_rings_stay_centered_with_two_to_four_devices(){
     for count in 2..=4 {
         let mut h=H::new();h.bt=fixture();h.bt.truncate(count);h.app.settings.bluetooth_notifications=false;
         open_page(&mut h);
-        let boxes:Vec<_>=(0..count).map(|i|h.ctx.read_response(egui::Id::new(("card",true,("wireless-device",format!("device-{i}"))))).unwrap().rect).collect();
+        let boxes:Vec<_>=(0..count).map(|i|h.ctx.read_response(egui::Id::unique(("card",true,("wireless-device",format!("device-{i}"))))).unwrap().rect).collect();
         let center=(boxes.first().unwrap().left()+boxes.last().unwrap().right())/2.0;
         assert!((center-H::local(PW/2.0,0.0).x).abs()<0.5,"{count} 台设备应整组居中");
     }
     let mut h=H::new();h.bt=fixture();h.bt.truncate(1);h.app.settings.bluetooth_notifications=false;open_page(&mut h);
-    assert!(h.ctx.read_response(egui::Id::new(("card",true,("wireless-pin","device-0")))).is_some(),"只有一台时直接显示详情");
-    assert!(h.ctx.read_response(egui::Id::new(("card",true,"wireless-back"))).is_none(),"单台详情不需要返回");
+    assert!(h.ctx.read_response(egui::Id::unique(("card",true,("wireless-pin","device-0")))).is_some(),"只有一台时直接显示详情");
+    assert!(h.ctx.read_response(egui::Id::unique(("card",true,"wireless-back"))).is_none(),"单台详情不需要返回");
 }
 
 #[test]
 fn wireless_device_opens_and_returns_inside_island(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let mut h=H::new();h.bt=fixture();open_page(&mut h);
-    let tile=h.ctx.read_response(egui::Id::new(("card",true,("wireless-device","device-1")))).unwrap();
+    let tile=h.ctx.read_response(egui::Id::unique(("card",true,("wireless-device","device-1")))).unwrap();
     h.click(tile.rect.center());
     assert_eq!(h.app.wireless_focus.as_deref(),Some("device-1"));
     h.frame(vec![]);
-    let back=h.ctx.read_response(egui::Id::new(("card",true,"wireless-back"))).unwrap();
+    let back=h.ctx.read_response(egui::Id::unique(("card",true,"wireless-back"))).unwrap();
     h.click(back.rect.center());
     assert!(h.app.wireless_focus.is_none());
     assert_eq!(h.app.page(),BLUETOOTH_PAGE);
@@ -479,7 +479,7 @@ fn wireless_compat_settings_follow_install_and_switch() {
     let capture=output.clone();
     let events=std::sync::Arc::new(Mutex::new(Vec::new()));
     let input=events.clone();
-    let switch_id=egui::Id::new(("settings-plugin-switch","daozai.wireless-receivers"));
+    let switch_id=egui::Id::unique(("settings-plugin-switch","daozai.wireless-receivers"));
     let preview=std::env::var_os("DAOZAI_BLUETOOTH_PREVIEW_DIR").map(|dest|{
         let dest=std::path::PathBuf::from(dest);
         std::fs::create_dir_all(&dest).unwrap();

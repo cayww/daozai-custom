@@ -69,7 +69,7 @@ pub(super) fn request_plugin_feedback(ui: &egui::Ui, id: &str, name: &str, versi
         topic: Topic::Plugin,
         copied: false,
     };
-    ui.data_mut(|data| data.insert_temp(egui::Id::new("plugin-feedback"), feedback));
+    ui.data_mut(|data| data.insert_temp(egui::Id::unique("plugin-feedback"), feedback));
     ui.ctx().request_repaint();
 }
 
@@ -77,7 +77,7 @@ pub(super) fn request_plugin_feedback(ui: &egui::Ui, id: &str, name: &str, versi
 /// 没有 GitHub 账号时可以复制反馈信息转交。
 pub(super) fn plugin_feedback(ui: &egui::Ui) {
     use crate::extras::{settings_apply_style, settings_hint, settings_modal_frame, settings_modal_title};
-    let id = egui::Id::new("plugin-feedback");
+    let id = egui::Id::unique("plugin-feedback");
     let Some(mut feedback) = ui.data(|data| data.get_temp::<Feedback>(id)) else {
         return;
     };

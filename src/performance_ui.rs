@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! 系统性能：展开页、常驻徽标、侧边停靠与设置。
 //!
 //! 展开页先是总览：处理器、显卡、内存三张「玻璃液位」卡，磁盘和网络两张霓虹曲线卡；点哪张进哪类硬件的详情。
@@ -375,7 +376,7 @@ fn glass_bar(c: &Card, rect: [f32; 4], parts: &[(f32, Color32)], focus: Option<u
     for (i, (part, color)) in parts.iter().enumerate() {
         // 每段宽度平滑过渡，数据变化时条会「长」过去。
         let target = part.clamp(0., 1.) * w;
-        let width = if c.live { ctx.animate_value_with_time(egui::Id::new(("performance-glass", key, i)), target, 0.5) } else { target };
+        let width = if c.live { ctx.animate_value_with_time(egui::Id::unique(("performance-glass", key, i)), target, 0.5) } else { target };
         let width = width.min(x + w - left).max(0.);
         if width < 0.5 {
             continue;
@@ -477,7 +478,7 @@ struct ProgramIconCache {
 fn program_icon_texture(ctx: &egui::Context, name: &str, image: &egui::ColorImage) -> egui::TextureId {
     let mut first = false;
     let cache = ctx.data_mut(|data| {
-        data.get_temp_mut_or_insert_with(egui::Id::new("performance-icon-cache"), || {
+        data.get_temp_mut_or_insert_with(egui::Id::unique("performance-icon-cache"), || {
             first = true;
             Arc::new(Mutex::new(ProgramIconCache::default()))
         }).clone()
@@ -557,7 +558,7 @@ impl App {
     /// 列表滚过的行数，按名次一行一行地滑过去。各详情页各记各的动画，换页时不会从别的页的位置滑过来。
     fn list_offset(&self, c: &Card, view: View, len: usize) -> f32 {
         let first = self.performance.list_first.min(len.saturating_sub(LIST_ROWS)) as f32;
-        c.ui.ctx().animate_value_with_time(egui::Id::new(("performance-list-offset", view.key())), first, 0.16)
+        c.ui.ctx().animate_value_with_time(egui::Id::unique(("performance-list-offset", view.key())), first, 0.16)
     }
 
     // ---------- 采样历史 ----------
@@ -688,7 +689,7 @@ impl App {
             let bx = x + slot * i as f32 + (slot - bar) / 2.;
             match rich {
                 Some(t) => {
-                    let shown = if c.live { ctx.animate_value_with_time(egui::Id::new(("performance-core", i)), *load, 0.4) } else { *load };
+                    let shown = if c.live { ctx.animate_value_with_time(egui::Id::unique(("performance-core", i)), *load, 0.4) } else { *load };
                     let color = if shown >= 85. { mix(CPU_COLOR, HOT, ((shown - 85.) / 15.).clamp(0., 1.)) } else { CPU_COLOR };
                     tank(c, [bx, y, bar, h], Some(shown), color, t, 11 + i as u32 * 7);
                     let peak = peaks.get(i).copied().unwrap_or(0.).max(shown);
@@ -893,7 +894,7 @@ impl App {
         self.performance.list_first = self.performance.list_first.min(self.performance_list_max());
         // 总览 ↔ 详情切换时整页交叉淡入，并有一点缩放，像推进去 / 退出来。
         // 动画状态不区分可交互与否：展开到一半（只画不交互）和展开完成共用一份，重新展开时不会从旧值再跳一次。
-        let depth = ctx.animate_bool_with_time(egui::Id::new("performance-depth"), view != View::Overview, 0.26);
+        let depth = ctx.animate_bool_with_time(egui::Id::unique("performance-depth"), view != View::Overview, 0.26);
         let r = self.performance.latest.clone();
         if depth < 1. {
             let k = 1. - depth;
@@ -943,7 +944,7 @@ impl App {
             if let Some(p) = self.peak(|s| metric(s, i), 60.) {
                 c.centered_text(x + w - 10., y + 15., &format!("峰值 {p:.0}%"), 8.5, W::Regular, FAINT, H::Right);
             }
-            let shown = value.map(|v| if c.live { ctx.animate_value_with_time(egui::Id::new(("performance-top", i)), v, 0.45) } else { v });
+            let shown = value.map(|v| if c.live { ctx.animate_value_with_time(egui::Id::unique(("performance-top", i)), v, 0.45) } else { v });
             match shown {
                 Some(v) => {
                     let nw = c.text(x + 11., y + 54., &format!("{v:.0}"), 26., W::Bold, INK, H::Left);
@@ -1099,7 +1100,7 @@ impl App {
     fn performance_tabs(&mut self, c: &Card, view: View) -> f32 {
         let ctx = c.ui.ctx().clone();
         let current = View::DETAILS.iter().position(|v| *v == view).unwrap_or(0);
-        let slide = ctx.animate_value_with_time(egui::Id::new("performance-tab-slide"), current as f32, 0.22);
+        let slide = ctx.animate_value_with_time(egui::Id::unique("performance-tab-slide"), current as f32, 0.22);
         let r = self.performance.latest.clone();
         let w = tab_w();
         let sx = LEFT + slide * (w + TAB_GAP);
@@ -1143,7 +1144,7 @@ impl App {
     /// 左列大环：环表示占用，中心是数字和一行小字；数值变化时环平滑过渡。
     fn hero(&self, c: &Card, key: &str, value: Option<f32>, big: &str, unit: &str, color: Color32) {
         let ctx = c.ui.ctx().clone();
-        let shown = value.map(|v| if c.live { ctx.animate_value_with_time(egui::Id::new(("performance-hero", key)), v, 0.45) } else { v });
+        let shown = value.map(|v| if c.live { ctx.animate_value_with_time(egui::Id::unique(("performance-hero", key)), v, 0.45) } else { v });
         gauge(c, HERO_X, HERO_Y, HERO_R, 7., shown, color, true);
         let size = if big.chars().count() > 4 { 17. } else { 22. };
         c.centered_text(HERO_X, HERO_Y - 4., big, size, W::Bold, if value.is_some() { INK } else { FAINT }, H::Center);
@@ -1307,7 +1308,7 @@ impl App {
         let mut focus = None;
         // 「可用」= 缓存 + 空闲（缓存随时能让给程序用），在条上是已用之后的整段；悬停这一段时整段一起亮。
         let available = total.saturating_sub(used);
-        let used_share = if c.live { c.ui.ctx().animate_value_with_time(egui::Id::new("performance-memory-available"), used as f32 / whole, 0.5) } else { used as f32 / whole };
+        let used_share = if c.live { c.ui.ctx().animate_value_with_time(egui::Id::unique("performance-memory-available"), used as f32 / whole, 0.5) } else { used as f32 / whole };
         let mut available_hover = false;
         if let Some(p) = pointer.filter(|_| c.live) {
             if (bar[1]..bar[1] + bar[3]).contains(&p.y) && (bar[0]..bar[0] + bar[2]).contains(&p.x) {
@@ -1331,14 +1332,14 @@ impl App {
         let hovered = row_hover(c, LIST_Y, LIST_ROWS, offset, programs.len());
         let ctx = c.ui.ctx().clone();
         // 刚移进列表时亮块直接出现在当前行，之后在行间移动才滑过去。
-        let was = ctx.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<bool>(egui::Id::new("performance-memory-span-on")), hovered.is_some()));
+        let was = ctx.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<bool>(egui::Id::unique("performance-memory-span-on")), hovered.is_some()));
         let glide = if was { 0.14 } else { 0. };
         let span = hovered.map(|i| {
             let limit = parts[0].1 as f32 / whole;
             let before: u64 = programs[..i].iter().map(|p| p.memory).sum();
             let from = (before as f32 / whole).min(limit);
             let to = (from + programs[i].memory as f32 / whole).min(limit);
-            let ease = |id: &str, v: f32| ctx.animate_value_with_time(egui::Id::new(("performance-memory-span", id)), v, glide);
+            let ease = |id: &str, v: f32| ctx.animate_value_with_time(egui::Id::unique(("performance-memory-span", id)), v, glide);
             (ease("from", from), ease("to", to))
         });
         let note = match (hovered, focus) {

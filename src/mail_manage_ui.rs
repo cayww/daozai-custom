@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! 邮件列表整理状态与服务器操作反馈。
 use crate::{app::{App,Cmd},mail::{Account,Item},mail_manage::{Action,Folder,Request,Snapshot,Completed}};
 use std::collections::{HashMap,HashSet};

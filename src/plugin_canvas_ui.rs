@@ -269,10 +269,10 @@ fn draw_static(
         pixels,
         size: area.size(),
         theme,
-        fonts: egui::Id::new(&fonts).value(),
+        fonts: egui::Id::unique(&fonts).value(),
     };
     let id = c.ui.make_persistent_id(("plugin-canvas", id));
-    let cache_id = egui::Id::new("plugin-canvas-scenes");
+    let cache_id = egui::Id::unique("plugin-canvas-scenes");
     let mut caches = ctx
         .data_mut(|data| std::mem::take(data.get_temp_mut_or_default::<VecDeque<Cache>>(cache_id)));
     let old = caches
@@ -492,7 +492,7 @@ impl<'a> Builder<'a> {
                 transform,
                 &clip,
                 1.0,
-                egui::Id::new("canvas-root-geometry"),
+                egui::Id::unique("canvas-root-geometry"),
             )
             .is_some();
         if !complete {

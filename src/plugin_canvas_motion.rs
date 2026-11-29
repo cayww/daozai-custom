@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! 画布声明动画的宿主状态和逐帧求值。
 
 #[cfg(all(test, feature="__plugin_tests_disabled__"))]
@@ -120,7 +121,7 @@ pub(super) fn draw_live_frame(
         id: c.ui.make_persistent_id(("canvas-live", id)),
     };
     let ctx = c.ui.ctx();
-    let cache_id = egui::Id::new("plugin-live-memory");
+    let cache_id = egui::Id::unique("plugin-live-memory");
     let mut entries = ctx.data_mut(|data| {
         std::mem::take(data.get_temp_mut_or_default::<VecDeque<(NodeKey, LiveState)>>(cache_id))
     });

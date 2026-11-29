@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! 设置、通知队列与岛仔表情。
 use crate::app::{
     App, Cmd, Env, NotificationSound, Phase, HUD_TRACK_W, HUD_TRACK_X, HUD_W, PAGE_NAMES,

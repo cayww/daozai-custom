@@ -739,7 +739,11 @@ impl App {
             }).inner
         });
         if !ui.is_enabled() {return false;}
-        if !ui.ctx().input(|i|i.events.iter().any(|e|matches!(e,egui::Event::Ime(egui::ImeEvent::Enabled|egui::ImeEvent::Preedit{..})))){self.weather.cities.update(&self.weather.city_input,self.t);}
+        let ime_composing=ui.ctx().input(|i|i.events.iter().any(|e|match e {
+            egui::Event::Ime(egui::ImeEvent::Preedit{text,..})=>!text.is_empty(),
+            _=>false,
+        }));
+        if !ime_composing{self.weather.cities.update(&self.weather.city_input,self.t);}
         if self.weather.cities.pending() && self.weather.city_input.trim().chars().count()>=2 {ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));}
         let mut selected=None;
         let saved=self.settings.weather_saved.clone();

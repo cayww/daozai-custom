@@ -52,7 +52,7 @@ struct SourceDialog {
 const SOURCE_DIALOG: &str = "plugin-source-dialog";
 
 fn forget_covers(ui: &egui::Ui) {
-    ui.data_mut(|data| data.remove::<CoverCache>(egui::Id::new(COVERS)));
+    ui.data_mut(|data| data.remove::<CoverCache>(egui::Id::unique(COVERS)));
 }
 
 /// 插件封面，按 16:9 居中裁切。`muted` 用于已停用的插件：去色后淡化到 45%，
@@ -69,7 +69,7 @@ fn plugin_cover(
     let key = if muted { key.with("muted") } else { key };
     let size = egui::vec2(width, width * 9.0 / 16.0);
     let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-    let cache_id = egui::Id::new(COVERS);
+    let cache_id = egui::Id::unique(COVERS);
     let cached = ui.data_mut(|data| {
         let cache = data.get_temp_mut_or_default::<CoverCache>(cache_id);
         let index = cache.iter().position(|(id, _)| *id == key)?;
@@ -329,9 +329,9 @@ fn segmented_counts(
                     let height = if size < 13.0 { 22.0 } else { 26.0 };
                     let desired = egui::vec2(galley.size().x + pad * 2.0 + extra, height);
                     let (rect, _) = ui.allocate_exact_size(desired, egui::Sense::hover());
-                    let response = ui.interact(rect, egui::Id::new((id, index)), egui::Sense::click());
+                    let response = ui.interact(rect, egui::Id::unique((id, index)), egui::Sense::click());
                     response.widget_info(|| {
-                        egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, option)
+                        egui::WidgetInfo::selected(egui::Role::Button, true, on, option)
                     });
                     if on {
                         ui.painter().rect_filled(
@@ -419,7 +419,7 @@ fn plugin_switch_sized(ui: &mut egui::Ui, id: &str, on: bool, label: &str, size:
     let radius = size.y / 2.0;
     let response = ui.interact(
         rect,
-        egui::Id::new(("settings-plugin-switch", id)),
+        egui::Id::unique(("settings-plugin-switch", id)),
         egui::Sense::click(),
     );
     // egui 0.37 移除了 WidgetType::Checkbox，跳过无障碍元数据。
@@ -483,7 +483,7 @@ fn plugin_setting_switch_row(
 /// 已安装列表里的「路径」：显示设置归属，点一下就是前往设置。
 fn path_button(ui: &mut egui::Ui, text: &str, warn: bool, tip: &str) -> bool {
     let base = if warn { warn_color(ui) } else { muted_color(ui) };
-    let id = ui.id().with(("plugin-path", text));
+    let id = ui.scope_id().with(("plugin-path", text));
     let hovered = ui.ctx().animate_bool_with_time(id, ui.ctx().read_response(id).is_some_and(|r| r.hovered()), 0.1);
     let tint = paint::mix(base, plugin_accent(ui), if warn { 0.0 } else { hovered });
     let galley = ui.fonts_mut(|fonts| {
@@ -493,7 +493,7 @@ fn path_button(ui: &mut egui::Ui, text: &str, warn: bool, tip: &str) -> bool {
     let response = ui
         .interact(rect, id, egui::Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Link, true, text));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, text));
     ui.painter().galley(rect.min, galley, tint);
     if response.has_focus() {
         ui.painter().rect_stroke(
@@ -516,7 +516,7 @@ fn market_button(ui: &egui::Ui, text: &str) -> egui::Button<'static> {
 /// 弹窗里的大号选项：粗体标题加一行后果说明，整块可点。
 fn option_card(ui: &mut egui::Ui, title: &str, detail: &str, danger: bool) -> bool {
     let ctx = ui.ctx().clone();
-    let id = ui.id().with(("plugin-option", title));
+    let id = ui.scope_id().with(("plugin-option", title));
     let hovered = ctx.read_response(id).is_some_and(|r| r.hovered());
     let frame = egui::Frame::new()
         .fill(card_color(ui))
@@ -547,7 +547,7 @@ fn option_card(ui: &mut egui::Ui, title: &str, detail: &str, danger: bool) -> bo
     let response = ui
         .interact(frame.response.rect, id, egui::Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, title));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
     response.clicked()
 }
 
@@ -563,7 +563,7 @@ enum PluginPage {
 #[cfg(windows)]
 fn developer_link(ui: &mut egui::Ui) -> bool {
     let text = "开发者工具";
-    let id = egui::Id::new("plugin-developer-link");
+    let id = egui::Id::unique("plugin-developer-link");
     let hovered = ui.ctx().read_response(id).is_some_and(|r| r.hovered());
     let tint = if hovered {
         plugin_accent(ui)
@@ -578,7 +578,7 @@ fn developer_link(ui: &mut egui::Ui) -> bool {
     let response = ui
         .interact(rect, id, egui::Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, text));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text));
     let c = egui::pos2(rect.left() + 6.0, rect.center().y);
     let stroke = egui::Stroke::new(1.4, tint);
     let painter = ui.painter();
@@ -733,7 +733,7 @@ fn material_name(ui: &egui::Ui, name: &str, selected: bool, active: bool) -> egu
 
 #[cfg(windows)]
 fn material_changed(ui: &egui::Ui, result: Result<()>) -> bool {
-    let id = egui::Id::new("settings-material-error");
+    let id = egui::Id::unique("settings-material-error");
     match result {
         Ok(()) => {
             ui.data_mut(|data| data.remove::<String>(id));
@@ -750,7 +750,7 @@ fn material_changed(ui: &egui::Ui, result: Result<()>) -> bool {
 #[cfg(windows)]
 fn material_error(ui: &mut egui::Ui) {
     if let Some(error) =
-        ui.data(|data| data.get_temp::<String>(egui::Id::new("settings-material-error")))
+        ui.data(|data| data.get_temp::<String>(egui::Id::unique("settings-material-error")))
     {
         crate::extras::settings_hint(ui, &error);
     }
@@ -809,7 +809,7 @@ impl LocalPlugins {
         };
         let enabled = record.enabled;
         let version = format!("{} v{}", package.manifest.name, package.manifest.version);
-        let error_id = ui.id().with("wireless-compat-enable-error");
+        let error_id = ui.scope_id().with("wireless-compat-enable-error");
         let mut toggle = false;
         let mut enhancement_toggle = false;
         let mut enhancement_update = false;
@@ -989,7 +989,7 @@ impl LocalPlugins {
 
     #[cfg(windows)]
     fn current_page(&self, ui: &egui::Ui, nothing_installed: bool) -> PluginPage {
-        ui.data(|data| data.get_temp::<PluginPage>(egui::Id::new("settings-plugins-market")))
+        ui.data(|data| data.get_temp::<PluginPage>(egui::Id::unique("settings-plugins-market")))
             .unwrap_or(if nothing_installed && self.invalid.is_empty() {
                 PluginPage::Market
             } else {
@@ -1002,7 +1002,7 @@ impl LocalPlugins {
         #[cfg(windows)]
         {
             let ids = self.visible_ids();
-            let key = egui::Id::new("settings-plugins-market");
+            let key = egui::Id::unique("settings-plugins-market");
             let previous = self.current_page(ui, ids.is_empty());
             let updates = ids.iter().filter(|id| self.market_update(id).is_some()).count();
             let options = ["集市".to_owned(), "已安装".to_owned()];
@@ -1043,7 +1043,7 @@ impl LocalPlugins {
         let mut jump = None;
         let ids = self.visible_ids();
         #[cfg(windows)]
-        let page_id = egui::Id::new("settings-plugins-market");
+        let page_id = egui::Id::unique("settings-plugins-market");
         #[cfg(windows)]
         let page = {
             let was_busy = self.market_busy();
@@ -1177,7 +1177,7 @@ impl LocalPlugins {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 if developer_link(ui) {
-                    ui.data_mut(|data| data.insert_temp(egui::Id::new("plugin-developer-tools"), true));
+                    ui.data_mut(|data| data.insert_temp(egui::Id::unique("plugin-developer-tools"), true));
                 }
                 ui.label(
                     egui::RichText::new("创建、校验与试装插件")
@@ -1236,7 +1236,7 @@ impl LocalPlugins {
         let has_settings = manifest.has_settings() || manifest.has_surface(Surface::IslandPinned);
         #[cfg(windows)]
         let has_source = manifest.source_kind().is_some();
-        let key = egui::Id::new(("installed", &r.origin, id, &manifest.version));
+        let key = egui::Id::unique(("installed", &r.origin, id, &manifest.version));
         let cover = package.cover.clone();
         let runtime_error = self.errors.get(id).cloned();
         let (name, author, version) = (
@@ -1495,7 +1495,7 @@ impl LocalPlugins {
             _ => self.records[id].network().and_then(|network| network.url.clone()).unwrap_or_default(),
         };
         ui.data_mut(|data| {
-            data.insert_temp(egui::Id::new(SOURCE_DIALOG), SourceDialog {
+            data.insert_temp(egui::Id::unique(SOURCE_DIALOG), SourceDialog {
                 plugin: id.to_owned(),
                 url,
                 secret: String::new(),
@@ -1507,7 +1507,7 @@ impl LocalPlugins {
     #[cfg(windows)]
     fn source_dialog(&mut self, ui: &mut egui::Ui) {
         use crate::extras::{settings_modal_frame, settings_modal_title};
-        let key = egui::Id::new(SOURCE_DIALOG);
+        let key = egui::Id::unique(SOURCE_DIALOG);
         let Some(mut dialog) = ui.data(|data| data.get_temp::<SourceDialog>(key)) else { return; };
         let id = &dialog.plugin;
         let Some(kind) = self.source_kind(id) else {
@@ -1634,7 +1634,7 @@ impl LocalPlugins {
             ui.spacing_mut().item_spacing.x = 12.0;
             plugin_cover(
                 ui,
-                egui::Id::new(("invalid", id)),
+                egui::Id::unique(("invalid", id)),
                 64.0,
                 egui::CornerRadius::same(6),
                 "无法读取",
@@ -1701,7 +1701,7 @@ impl LocalPlugins {
         let ctx = ui.ctx().clone();
         let mut choice = None;
         let mut close = false;
-        let modal = egui::Modal::new(egui::Id::new("plugin-uninstall"))
+        let modal = egui::Modal::new(egui::Id::unique("plugin-uninstall"))
             .frame(settings_modal_frame(&ctx))
             .backdrop_color(Color32::from_black_alpha(110))
             .show(&ctx, |ui| {
@@ -1741,7 +1741,7 @@ impl LocalPlugins {
     #[cfg(windows)]
     fn developer_dialog(&mut self, ui: &mut egui::Ui) -> bool {
         use crate::extras::{settings_modal_frame, settings_modal_title};
-        let key = egui::Id::new("plugin-developer-tools");
+        let key = egui::Id::unique("plugin-developer-tools");
         if !ui.data(|data| data.get_temp::<bool>(key)).unwrap_or(false) {
             return false;
         }
@@ -1848,7 +1848,7 @@ impl LocalPlugins {
     fn request_material(&mut self, ui: &egui::Ui, id: Option<&str>) -> bool {
         if let Some(id) = id.filter(|id| !self.material_permission_granted(id)) {
             ui.data_mut(|data| {
-                data.insert_temp(egui::Id::new("settings-material-permission"), id.to_owned())
+                data.insert_temp(egui::Id::unique("settings-material-permission"), id.to_owned())
             });
             return false;
         }
@@ -1860,7 +1860,7 @@ impl LocalPlugins {
         use crate::extras::{
             settings_apply_style, settings_hint, settings_modal_frame, settings_modal_title,
         };
-        let key = egui::Id::new("settings-material-permission");
+        let key = egui::Id::unique("settings-material-permission");
         let Some(id) = ui.data(|data| data.get_temp::<String>(key)) else {
             return false;
         };
@@ -2188,7 +2188,7 @@ impl LocalPlugins {
             return;
         }
         let now = ui.input(|input| input.time);
-        let flash_id = egui::Id::new("plugin-settings-flash");
+        let flash_id = egui::Id::unique("plugin-settings-flash");
         for id in ids {
             ui.push_id(&id, |ui| {
                 let card = ui.scope(|ui| {

@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! 无窗口交互测试：直接向 egui 注入输入事件，验证悬停展开、切页、按钮。
 use crate::app::{App, Env, Options, PH, PW, WIN_H, WIN_W};
 #[path="messenger/ui_tests.rs"]
@@ -2716,7 +2717,7 @@ fn hold_open_pin_keeps_shelf_expanded_and_nav_arrows_match_the_lens(){
     h.app.show_page(crate::app::SHELF_PAGE);
     for _ in 0..90 {h.frame(vec![]);}
     // 置物架页的图钉出现后点击；即使移开鼠标也应保持展开。
-    let pin=h.ctx.read_response(egui::Id::new(("card",true,"hold-open"))).expect("置物架应显示保持展开图钉").interact_rect.center();
+    let pin=h.ctx.read_response(egui::Id::unique(("card",true,"hold-open"))).expect("置物架应显示保持展开图钉").interact_rect.center();
     h.click(pin);
     h.cursor=None;
     for _ in 0..120 {h.frame(vec![]);}
@@ -3809,7 +3810,7 @@ fn todo_ime_first_backspace_keeps_committed_text(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.app.show_page(4);h.hover(H::local(300.0,60.0),1.0);h.click(H::local(70.0,109.0));
     h.frame(vec![egui::Event::Text("保留文字".into())]);
-    h.frame(vec![egui::Event::Key{key:egui::Key::Backspace,physical_key:None,pressed:true,repeat:false,modifiers:Default::default()},egui::Event::Ime(egui::ImeEvent::Enabled)]);
+    h.frame(vec![egui::Event::Key{key:egui::Key::Backspace,physical_key:None,pressed:true,repeat:false,modifiers:Default::default()},egui::Event::Ime(egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None })]);
     assert_eq!(h.app.buf,"保留文字","开始组合输入的同一帧，退格只能交给输入法");
     h.frame(vec![egui::Event::Ime(egui::ImeEvent::Disabled)]);
     h.frame(vec![egui::Event::Key{key:egui::Key::Backspace,physical_key:None,pressed:true,repeat:false,modifiers:Default::default()}]);
@@ -3821,7 +3822,7 @@ fn todo_ime_first_backspace_keeps_committed_text(){
 fn todo_ime_focus_change_preserves_empty_draft(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.app.show_page(4);h.hover(H::local(300.0,60.0),1.0);h.click(H::local(70.0,109.0));h.cmds.clear();
-    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Enabled),egui::Event::WindowFocused(false)]);
+    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None }),egui::Event::WindowFocused(false)]);
     assert!(h.app.adding,"输入法候选窗口造成的失焦不能取消空白待办");
     assert!(h.app.open);
     assert!(!h.cmds.iter().any(|cmd|matches!(cmd,crate::app::Cmd::Focus)),"不能和输入法窗口反复争抢焦点");
@@ -3838,7 +3839,7 @@ fn todo_ime_confirmation_does_not_submit_or_cancel_the_draft(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     for key in [egui::Key::Enter,egui::Key::Escape]{
         let mut h=H::new();h.app.show_page(4);h.hover(H::local(300.0,60.0),1.0);h.click(H::local(70.0,109.0));
-        h.frame(vec![egui::Event::Ime(egui::ImeEvent::Enabled)]);
+        h.frame(vec![egui::Event::Ime(egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None })]);
         h.frame(vec![egui::Event::Key{key,physical_key:None,pressed:true,repeat:false,modifiers:Default::default()},egui::Event::Ime(egui::ImeEvent::Commit("中文".into())),egui::Event::Ime(egui::ImeEvent::Disabled)]);
         assert!(h.app.adding,"输入法确认或取消候选不能同时结束待办编辑");
         assert_eq!(h.app.buf,"中文","输入法确认后应保留正文，按键 {key:?}");assert!(h.app.todos.items.is_empty());
@@ -3853,7 +3854,7 @@ fn todo_ime_confirmation_does_not_submit_or_cancel_the_draft(){
 fn todo_ime_candidate_closing_does_not_discard_the_empty_draft(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.app.show_page(4);h.hover(H::local(300.0,60.0),1.0);h.click(H::local(70.0,109.0));
-    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Enabled)]);
+    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None })]);
     h.frame(vec![egui::Event::Ime(egui::ImeEvent::Disabled),egui::Event::WindowFocused(false)]);
     assert!(h.app.adding,"关闭输入法候选窗口的同一帧不能取消空白草稿");
     h.frame(vec![egui::Event::WindowFocused(true)]);h.app.foreground_changed();h.frame(vec![]);
@@ -3866,9 +3867,9 @@ fn todo_ime_event_variants_preserve_mixed_text_and_resume_plain_input(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let cases=vec![
         ("无显式开始事件",vec![vec![egui::ImeEvent::Preedit { text: "ni".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("你".into()),egui::ImeEvent::Disabled]],"你"),
-        ("一次提交多个字符",vec![vec![egui::ImeEvent::Enabled,egui::ImeEvent::Preedit { text: "にほん".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("日本".into()),egui::ImeEvent::Disabled]],"日本"),
-        ("同帧提交后继续组合",vec![vec![egui::ImeEvent::Enabled,egui::ImeEvent::Preedit { text: "하".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("한".into()),egui::ImeEvent::Disabled,egui::ImeEvent::Enabled,egui::ImeEvent::Preedit { text: "그".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("글".into()),egui::ImeEvent::Disabled]],"한글"),
-        ("取消候选",vec![vec![egui::ImeEvent::Enabled,egui::ImeEvent::Preedit { text: "pin".into(), active_range_chars: None }],vec![egui::ImeEvent::Preedit { text: String::new(), active_range_chars: None },egui::ImeEvent::Disabled]],""),
+        ("一次提交多个字符",vec![vec![egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "にほん".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("日本".into()),egui::ImeEvent::Disabled]],"日本"),
+        ("同帧提交后继续组合",vec![vec![egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "하".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("한".into()),egui::ImeEvent::Disabled,egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "그".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("글".into()),egui::ImeEvent::Disabled]],"한글"),
+        ("取消候选",vec![vec![egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "pin".into(), active_range_chars: None }],vec![egui::ImeEvent::Preedit { text: String::new(), active_range_chars: None },egui::ImeEvent::Disabled]],""),
     ];
     for (name,frames,expected) in cases {
         let mut h=H::new();h.app.show_page(4);h.hover(H::local(300.0,60.0),1.0);h.click(H::local(70.0,109.0));
@@ -4816,7 +4817,7 @@ fn bluetooth_connection_soon_after_initial_scan_is_not_suppressed(){
 #[test]
 fn device_icon_keeps_one_texture_across_animation_scales(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
-    let mut h=H::new();
+    let h=H::new();
     // 常驻条拉宽/展开时 Card.s 会连续变化；SVG 图标必须始终用同一张缓存纹理。
     for scale in [0.72_f32,0.83,0.95,1.0] {
         for _ in 0..3 {
@@ -5185,14 +5186,14 @@ fn top_bar_notice_covers_the_compact_mail_badge_and_detail(){
     h.app.new_mail_alert("项目组 · 新邮件".into());
     for _ in 0..60{h.frame(vec![]);}
     assert!(h.app.compact_notices());
-    let badge=h.ctx.read_response(egui::Id::new(("card",true,"notice-badge"))).expect("应显示通知图标").interact_rect.center();
+    let badge=h.ctx.read_response(egui::Id::unique(("card",true,"notice-badge"))).expect("应显示通知图标").interact_rect.center();
     let hit=h.top_bar_notice.expect("紧凑的邮件通知应提供置顶命中区");
     assert!(hit.contains(badge));
     assert!(!hit.contains(h.hit.center()),"邮件通知命中区应避开歌词");
 
     h.click_notice_badge();
     h.frame(vec![]);
-    let detail=h.ctx.read_response(egui::Id::new(("card",true,"notice-action"))).expect("邮件详情应提供查看按钮");
+    let detail=h.ctx.read_response(egui::Id::unique(("card",true,"notice-action"))).expect("邮件详情应提供查看按钮");
     let hit=h.top_bar_notice.expect("展开邮件详情后应继续提供通知命中区");
     assert!(hit.contains(badge) && hit.contains_rect(detail.interact_rect));
     h.click_text("查看");
@@ -5673,11 +5674,11 @@ fn bottom_page_shortcuts_share_a_row_with_dots_on_every_dock() {
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let pages=[TODO_PAGE,MUSIC_PAGE,FOCUS_PAGE];
     let control=|h:&H,kind:&str,page:usize| {
-        h.ctx.read_response(egui::Id::new(("card",true,(kind,page)))).map(|r|r.interact_rect)
+        h.ctx.read_response(egui::Id::unique(("card",true,(kind,page)))).map(|r|r.interact_rect)
     };
     let check_arrows=|h:&H,visible| {
         for id in ["nav-l","nav-r"] {
-            assert_eq!(h.ctx.read_response(egui::Id::new(("card",true,id))).is_some(),visible,
+            assert_eq!(h.ctx.read_response(egui::Id::unique(("card",true,id))).is_some(),visible,
                 "{:?} 停靠时 {id} 的翻页热区显示错误",h.app.settings.dock);
         }
     };
@@ -5790,7 +5791,7 @@ fn bottom_page_shortcuts_fit_the_performance_panel_with_all_pages_enabled() {
         h.app.settings.visible_pages.fill(true);
         h.app.show_page(PERFORMANCE_PAGE);
         for _ in 0..100 {frame_control_draw(&mut h,None,vec![]);}
-        let response=|kind:&str,page| h.ctx.read_response(egui::Id::new(("card",true,(kind,page))))
+        let response=|kind:&str,page| h.ctx.read_response(egui::Id::unique(("card",true,(kind,page))))
             .expect("展开完整面板应显示快捷图标和页码点");
         let center_y=response("page-shortcut",PERFORMANCE_PAGE).interact_rect.center().y;
         for page in 0..PAGE_NAMES.len() {
@@ -5818,7 +5819,7 @@ fn page_arrows_stay_at_same_position_across_pages_and_docks() {
         for _ in 0..100 {frame_control_draw(&mut h,None,vec![]);}
 
         let arrow_rects=|h:&H| ["nav-l","nav-r"].map(|id| {
-            let rect=h.ctx.read_response(egui::Id::new(("card",true,id)))
+            let rect=h.ctx.read_response(egui::Id::unique(("card",true,id)))
                 .expect("展开后应显示翻页箭头").interact_rect;
             assert!((rect.size()-Vec2::splat(26.0)).length()<0.01);
             rect
@@ -5962,7 +5963,7 @@ fn page_resize_clock_and_calendar_controls_move_without_a_first_frame_jump() {
         let x=date_x(&h);
         assert!((x-previous).abs()<8.0,"日期单帧跳动：{previous} → {x}");
         previous=x;
-        if let Some(button)=h.ctx.read_response(egui::Id::new(("card",true,"calendar-add-local"))) {
+        if let Some(button)=h.ctx.read_response(egui::Id::unique(("card",true,"calendar-add-local"))) {
             assert!((button.rect.center().x-H::local(124.0,18.0).x).abs()<1.0,"标题栏不能随正文横移");
         }
     }
@@ -6009,7 +6010,7 @@ fn hold_open_side_docks_only_expose_complete_hit_targets() {
         h.app.settings.dock=dock;
         h.app.settings.island_size=105;
         h.app.show_page(3);
-        let id=egui::Id::new(("card",true,"hold-open"));
+        let id=egui::Id::unique(("card",true,"hold-open"));
         for _ in 0..100 {
             frame_control_draw(&mut h,None,vec![]);
             if let Some(button)=h.ctx.read_response(id) {
@@ -6057,7 +6058,7 @@ fn frame_control_fluid_left_keeps_gear_and_next_arrow_whole() {
         }
         for (id,size) in [("page-settings",28.0),("nav-r",26.0)] {
             for live in [true,false] {
-                if let Some(r)=h.ctx.read_response(egui::Id::new(("card",live,id))).filter(|r|r.interact_rect.is_positive()) {
+                if let Some(r)=h.ctx.read_response(egui::Id::unique(("card",live,id))).filter(|r|r.interact_rect.is_positive()) {
                     assert!((r.interact_rect.size()-Vec2::splat(size)).length()<0.01,"{id} 不能只有一部分可点击");
                 }
             }
@@ -6073,7 +6074,7 @@ fn frame_control_fluid_left_keeps_gear_and_next_arrow_whole() {
     assert!(h.app.open);
     assert_eq!(check(&h),[true,true],"展开后必须完整显示设置和右翻页");
     for id in ["page-settings","nav-r"] {
-        assert!(h.ctx.read_response(egui::Id::new(("card",true,id))).is_some_and(|r|r.interact_rect.is_positive()));
+        assert!(h.ctx.read_response(egui::Id::unique(("card",true,id))).is_some_and(|r|r.interact_rect.is_positive()));
     }
     for _ in 0..96 {
         frame_control_draw(&mut h,None,vec![egui::Event::PointerGone]);
@@ -6094,7 +6095,7 @@ fn frame_control_cream_startup_notice_keeps_view_action_whole() {
     h.app.settings.render_compat=true;
     h.app.settings.pet=false;
     h.app.todos.items.push(crate::model::TodoItem{text:"窗口边界逐帧验证".into(),due:Some("2026-10-28 09:40".into()),..Default::default()});
-    let action=egui::Id::new(("card",true,"notice-action"));
+    let action=egui::Id::unique(("card",true,"notice-action"));
     for _ in 0..120 {
         frame_control_draw(&mut h,None,vec![]);
         for part in &h.shapes {
@@ -8961,7 +8962,7 @@ fn qq_bound_notices_open_their_original_account_and_clear_independently(){
     assert!(!h.app.open);
     let hit=h.top_bar_notice.expect("收起态的消息横幅应提供置顶命中区");
     for id in ["messenger-view","messenger-dismiss"] {
-        let button=h.ctx.read_response(egui::Id::new(("card",true,id))).expect("横幅按钮应可点击");
+        let button=h.ctx.read_response(egui::Id::unique(("card",true,id))).expect("横幅按钮应可点击");
         assert!(hit.contains_rect(button.interact_rect),"{id} 应位于通知命中区内");
     }
     h.click_text("查看");assert!(h.cmds.contains(&Cmd::ViewMessenger(a)),"横幅应打开它自己的账号，不能取最近新增的另一个账号");
@@ -10425,7 +10426,8 @@ fn browser_video_has_its_own_page_and_collapsed_summary(){
     h.app.show_page(0);
     h.hover(H::local(200.0,40.0),1.0);
     let expanded=rendered_text(&h);
-    assert!(expanded.iter().any(|t|t.contains("网页视频")),"视频页应有网页视频标识");
+    assert!(!expanded.iter().any(|t|t.contains("网页视频")),"冗余的网页视频标签会落进 header-music 点击区，应删除");
+    assert!(h.ctx.read_response(egui::Id::unique(("card",true,"header-music"))).is_none(),"已在媒体页时不应注册返回热区");
     assert!(!expanded.iter().any(|t|t.contains("岛上歌词")),"视频页不该有岛上歌词开关");
     assert!(!expanded.iter().any(|t|t=="词"),"视频页不该有歌词按钮");
 
@@ -11008,4 +11010,22 @@ fn banner_only_download_notice_does_not_count_as_active_download() {
     notice.banner_only = false;
     h.app.status_live = vec![notice];
     assert!(h.app.download_active());
+}
+
+#[test]
+fn maa_status_uses_compact_ring_even_without_task_queue_progress(){
+    let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut h = H::new();
+    h.app.settings.show_performance=true;
+    h.app.settings.performance_bar=crate::performance::BarStyle::Custom;
+    h.app.settings.performance_metrics=511;
+    let maa=crate::island_status::Status {
+        id:"maa".into(),text:"MAA · 信用收支 · 很长很长的任务名称".into(),
+        detail:"1/2 个任务".into(),seconds:15.0,progress:None,color:"blue".into(),
+        click:String::new(),priority:5,ttl:f64::MAX,icon:String::new(),badge:None,
+        banner_only:false,paused:false,
+    };
+    h.app.maa_status=Some(maa.clone());
+    assert!(App::status_ring_mode(&maa),"\u{004d}AA 没有队列比例时也应走紧凑圆环");
+    assert_eq!(h.app.status_total_width(),App::STATUS_RING_W,"超宽常驻条下圆环宽度仍固定 24px");
 }

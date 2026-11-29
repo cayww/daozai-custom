@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! 常驻组件按实际占位排布，并在开关变化时连续补位。
 use crate::anim::{smoothstep, Spring};
 
@@ -80,7 +81,9 @@ impl Layout {
     /// 在胶囊最右侧追加一条状态区：不影响 resident_order 的既有槽位，
     /// 只是把整体左移半个宽度，让常驻组件保持相对位置。
     pub fn add_status(&mut self, width: f32) -> usize {
-        let gap = 12.0;
+        // 状态区前留 6px 即可分隔前面的性能/设备内容；右侧 end_pad 仍保留 16px，
+        // 避免状态环贴着岛体圆角。这里只影响状态区，不改其它槽位的 12px 间距。
+        let gap = 6.0;
         // 状态区是胶囊最右的槽位，右侧留与左侧一致的 16px 边距，避免胶囊贴边、左右不对称。
         let end_pad = 16.0;
         let slot = self.x.len();
@@ -446,5 +449,16 @@ mod tests {
         for _ in 0..120 {motion.step(after.clone(),1.0/60.0,true,true);}
         assert!((motion.current().x[QUOTA].unwrap()-after.x[QUOTA].unwrap()).abs()<0.01);
         motion.step(before.clone(),1.0/60.0,false,true);assert_eq!(motion.current().x,before.x);
+    }
+
+    #[test]
+    fn status_area_uses_compact_gap_but_keeps_right_padding(){
+        let mut layout=Layout::new(true,0,false,false,false,false,false);
+        let old_w=layout.width;
+        let slot=layout.add_status(24.0);
+        // gap 6px，end_pad 仍为 16px：中心相对旧右边界 = 6/2 - 16/2 = -5。
+        let expected=old_w/2.0+6.0/2.0-16.0/2.0;
+        assert!((layout.x[slot].unwrap()-expected).abs()<0.01,"状态区前空隙应缩到 6px");
+        assert!((layout.width-old_w-24.0-6.0-16.0).abs()<0.01,"右侧留白保持 16px");
     }
 }

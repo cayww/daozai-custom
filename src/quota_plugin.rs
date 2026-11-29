@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! 插件在额度面板上的只读展示数据。
 
 const MAX_TIMESTAMP: i64 = 253_402_300_799;

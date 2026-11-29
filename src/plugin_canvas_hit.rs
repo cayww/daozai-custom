@@ -21,7 +21,7 @@ pub(super) type NodeKey = egui::Id;
 pub(super) fn key(parent: NodeKey, index: usize, node: &Node) -> NodeKey {
     node.id.as_ref().map_or_else(
         || parent.with(index),
-        |id| egui::Id::new(("canvas-node", id)),
+        |id| egui::Id::unique(("canvas-node", id)),
     )
 }
 

@@ -50,7 +50,7 @@ impl TextureCache {
         let mut install_cleanup = false;
         let cache = ctx.data_mut(|data| {
             Arc::clone(data.get_temp_mut_or_insert_with(
-                egui::Id::new("plugin-canvas-textures"),
+                egui::Id::unique("plugin-canvas-textures"),
                 || {
                     install_cleanup = true;
                     Arc::<Mutex<Self>>::default()
@@ -159,7 +159,7 @@ impl CanvasImage {
                 rgba.as_raw(),
             )
         };
-        let _ = self.size.set(image.size());
+        let _ = self.size.set(image.resolution());
         Ok(image)
     }
 
@@ -242,7 +242,7 @@ impl CanvasImage {
         }
 
         let image = self.rasterize(name, source, raster_size).ok()?;
-        let bytes = raster_bytes(image.size());
+        let bytes = raster_bytes(image.resolution());
         if bytes > available {
             return None;
         }
@@ -504,7 +504,7 @@ mod tests {
         assert_ne!(ids[0], ids[1]);
         for (&id, size) in ids.iter().zip([[32, 17], [64, 33], [64, 33]]) {
             let (_, delta) = out.textures_delta.set.iter().find(|(texture, _)| *texture == id).unwrap();
-            assert_eq!(delta.image.size(), size);
+            assert_eq!(delta.image.resolution(), size);
             assert!(!out.textures_delta.free.contains(&id));
         }
         let reused = ctx.run(egui::RawInput::default(), |ctx| {

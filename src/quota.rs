@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! Agent 额度。配置只保存登录引用，独立授权由系统安全保存。
 use serde_json::{json, Value};
 use std::{collections::HashMap, fs, io::Read, path::{Path, PathBuf}, sync::mpsc, time::{Duration, Instant}};

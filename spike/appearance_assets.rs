@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! 外观资源包的校验、选择和宿主读取接口。
 use super::{bounded, fail, font_assets, LocalPlugins, Manifest, Result};
 use crate::model::Skin;

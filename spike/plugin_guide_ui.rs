@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 const REPO: &str = "https://github.com/Renly1994/xiaotang-daozai-plugins";
 
 fn guide_id() -> egui::Id {
-    egui::Id::new("plugin-guide")
+    egui::Id::unique("plugin-guide")
 }
 
 /// 「从模板创建」生成的插件文件夹，教程里的那段话会自动填上。
@@ -87,7 +87,7 @@ pub(super) fn guide_banner(ui: &mut egui::Ui) -> bool {
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 60.0), egui::Sense::click());
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "看教程"));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "看教程"));
     let accent = plugin_accent(ui);
     let painter = ui.painter_at(rect.expand(1.0));
     let left = color(&ctx, Color32::from_rgb(42, 36, 56), Color32::from_rgb(243, 239, 253));
@@ -181,11 +181,11 @@ pub(super) fn side_drawer(
         1.0
     };
     let width = (clip.width() * 0.92).min(440.0);
-    let drawer_id = egui::Id::new((salt, "drawer"));
+    let drawer_id = egui::Id::unique((salt, "drawer"));
     let layer = egui::LayerId::new(egui::Order::Foreground, drawer_id);
     let on_top = ctx.memory(|memory| memory.is_above_modal_layer(layer));
     let mut close = on_top && ctx.input(|input| input.key_pressed(egui::Key::Escape));
-    let scrim = egui::Area::new(egui::Id::new((salt, "scrim")))
+    let scrim = egui::Area::new(egui::Id::unique((salt, "scrim")))
         .order(egui::Order::Middle)
         .fixed_pos(clip.min)
         .show(&ctx, |ui| {
@@ -372,7 +372,7 @@ const HAVE_STEPS: [(&str, &str); 5] = [
 
 /// 打开开发者工具；`template` 为真时直接进入「从模板创建」表单。
 fn open_developer_tools(ui: &egui::Ui, template: bool) {
-    let key = egui::Id::new("plugin-developer-tools");
+    let key = egui::Id::unique("plugin-developer-tools");
     ui.data_mut(|data| {
         data.insert_temp(key, true);
         if template {

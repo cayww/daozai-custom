@@ -195,7 +195,7 @@ fn wechat_icon(c:&Card,x:f32,y:f32){
     for dx in [2.,7.]{c.circle(x+dx,y+1.,0.8,ink);}
 }
 fn qq_icon(c:&Card,x:f32,y:f32){
-    let rect=c.rect(x-9.5,y-9.5,19.0,19.0);let icon=egui::Image::new(egui::include_image!("../assets/qq-client.png"));
+    let rect=c.rect_unsnapped(x-9.5,y-9.5,19.0,19.0);let icon=egui::Image::new(egui::include_image!("../assets/qq-client.png"));
     if let Ok(egui::load::TexturePoll::Ready{texture})=icon.load_for_size(c.ui.ctx(),rect.size()){
         c.painter.image(texture.id,rect,egui::Rect::from_min_max(egui::Pos2::ZERO,egui::pos2(1.0,1.0)),egui::Color32::WHITE);
     }

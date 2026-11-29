@@ -44,9 +44,9 @@ pub(super) fn click(ctx: &egui::Context, label: &str, mut draw: impl FnMut(&mut 
             let id = match label {
                 "启用" | "停用" => ["example.payday", "example.material"]
                     .into_iter()
-                    .map(|plugin| egui::Id::new(("settings-plugin-switch", plugin)))
+                    .map(|plugin| egui::Id::unique(("settings-plugin-switch", plugin)))
                     .find(|id| ctx.read_response(*id).is_some())?,
-                "刷新目录" => egui::Id::new("plugin-market-refresh"),
+                "刷新目录" => egui::Id::unique("plugin-market-refresh"),
                 _ => return None,
             };
             ctx.read_response(id).map(|response| response.rect.center())
@@ -123,7 +123,7 @@ fn script_settings_controls_save_values_in_the_owner_page() -> Result<()> {
     assert!(has_text(&first, "设置控件测试"));
     assert!(has_text(&first, "插件"));
     let switch = ctx
-        .read_response(egui::Id::new(("settings-plugin-switch", format!("{ID}:switch"))))
+        .read_response(egui::Id::unique(("settings-plugin-switch", format!("{ID}:switch"))))
         .expect("脚本插件设置开关")
         .rect
         .center();
@@ -261,7 +261,7 @@ fn status_page_management_opens_and_switches_independently() -> Result<()> {
             frame(&ctx, vec![], |ui| draw(ui, host));
         }
         let switch = ctx
-            .read_response(egui::Id::new(("settings-plugin-switch", ID)))
+            .read_response(egui::Id::unique(("settings-plugin-switch", ID)))
             .expect("页面管理中的插件开关")
             .rect
             .center();
@@ -286,7 +286,7 @@ fn status_page_management_opens_and_switches_independently() -> Result<()> {
             });
         }
         let switch = installed_ctx
-            .read_response(egui::Id::new(("settings-plugin-switch", ID)))
+            .read_response(egui::Id::unique(("settings-plugin-switch", ID)))
             .expect("已安装中的插件开关")
             .rect
             .center();
@@ -351,7 +351,7 @@ fn status_page_management_opens_and_switches_independently() -> Result<()> {
     frame(&ctx, vec![], |ui| host.standalone_settings(ui, ID));
     host.drafts.get_mut(ID).unwrap().insert("title".into(), "未保存的设置".into());
     let switch = ctx
-        .read_response(egui::Id::new(("settings-plugin-switch", format!("{ID}:status-page"))))
+        .read_response(egui::Id::unique(("settings-plugin-switch", format!("{ID}:status-page"))))
         .expect("独立设置页开关")
         .rect
         .center();
@@ -404,7 +404,7 @@ fn status_page_management_opens_and_switches_independently() -> Result<()> {
     let size = egui::vec2(310.0, 550.0);
     frame_in(&ctx, size, vec![], |ui| host.standalone_settings(ui, ID));
     let switch = ctx
-        .read_response(egui::Id::new(("settings-plugin-switch", format!("{ID}:status-page"))))
+        .read_response(egui::Id::unique(("settings-plugin-switch", format!("{ID}:status-page"))))
         .expect("长名称的独立设置页开关");
     assert!(switch.rect.right() <= size.x, "插件名不能把开关挤出页面");
     drop(host);
@@ -630,7 +630,7 @@ fn market_buttons_install_and_update_an_existing_sample() -> Result<()> {
     };
     let official = frame(&ctx, vec![], |ui| draw(&mut host, ui));
     assert!(ctx
-        .read_response(egui::Id::new("plugin-market-refresh"))
+        .read_response(egui::Id::unique("plugin-market-refresh"))
         .is_some());
     assert!(!has_text(&official, "发薪倒计时"));
     assert!(!has_text(&official, "导入测试集市目录…"));
@@ -847,7 +847,7 @@ fn official_market_only_requests_uncached_data_or_explicit_refresh() -> Result<(
     click_button(&mut host, "本地测试");
     click_button(&mut host, "官方");
     click_button(&mut host, "发薪倒计时");
-    let detail = egui::Id::new("plugin-market-details");
+    let detail = egui::Id::unique("plugin-market-details");
     assert_eq!(
         ctx.data(|data| data.get_temp::<String>(detail)).as_deref(),
         Some(ID)

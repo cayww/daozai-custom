@@ -278,9 +278,6 @@ impl App {
                 self.settings.save();
             }
         }
-        if video && has {
-            c.text(375.0,25.0,"网页视频",10.0,W::Semibold,theme::GRAY,H::Right);
-        }
     }
 
     /// 收起态网页视频：与普通音乐槽同宽的进度环 + 播放三角。

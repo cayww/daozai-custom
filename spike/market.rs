@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! 插件集市的目录读取、作者工具与包校验。
 
 use super::{

@@ -245,7 +245,7 @@ impl<'a> Interaction<'a> {
     }
 
     fn field(&mut self, c: &Card, field: &StatusField, rect: egui::Rect, anchor: Option<&CanvasField>) -> FieldEntry {
-        let id = egui::Id::new(("plugin-field", self.plugin, self.revision, &field.key, c.live));
+        let id = egui::Id::unique(("plugin-field", self.plugin, self.revision, &field.key, c.live));
         let mut ui = egui::Ui::new(
             c.ui.ctx().clone(),
             id,
@@ -264,7 +264,7 @@ impl<'a> Interaction<'a> {
         let mut input = if field.multiline {
             egui::TextEdit::multiline(value)
         } else {
-            egui::TextEdit::singleline(value).vertical_align(egui::Align::Center)
+            egui::TextEdit::singleline(value).align(egui::Align2::LEFT_CENTER)
         }
             .id(input_id)
             .font(c.font(size::BODY, W::Regular))

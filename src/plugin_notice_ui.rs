@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 use crate::app::{App, BAR_H, Cmd, Env};
 use crate::extras::{Alert, AlertSource};
 use crate::paint::{self, Card, H};
@@ -328,7 +329,7 @@ impl App {
         } else {
             &notice.markdown
         };
-        let scroll_id = egui::Id::new(("plugin-notice-markdown", &notice.source, &notice.id));
+        let scroll_id = egui::Id::unique(("plugin-notice-markdown", &notice.source, &notice.id));
         let mut ui = egui::Ui::new(c.ui.ctx().clone(), scroll_id, egui::UiBuilder::new()
             .max_rect(rect).layer_id(c.painter.layer_id()).style(c.ui.style().clone()));
         ui.set_clip_rect(rect.intersect(c.painter.clip_rect()));

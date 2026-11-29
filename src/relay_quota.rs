@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! Read-only adapters for distinct relay protocols. Do not convert site quota to money.
 //! Protocol references (reviewed 2026-11-08):
 //! https://github.com/QuantumNous/new-api/blob/main/controller/token.go

@@ -14,7 +14,7 @@ pub(crate) fn sensitive_values_blocked(exclude_from_capture: bool, env: &Env) ->
 }
 
 fn reveal_key() -> Id {
-    Id::new("plugin-status-revealed-value")
+    Id::unique("plugin-status-revealed-value")
 }
 
 pub(crate) fn clear_sensitive_reveal(ctx: &egui::Context) {
@@ -29,7 +29,7 @@ pub(super) struct SensitiveValues {
 impl SensitiveValues {
     pub(super) fn new(plugin: &str, blocked: bool) -> Self {
         Self {
-            plugin: Id::new(("plugin-sensitive", plugin)),
+            plugin: Id::unique(("plugin-sensitive", plugin)),
             blocked,
         }
     }

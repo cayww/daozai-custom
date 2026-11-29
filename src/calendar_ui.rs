@@ -143,7 +143,8 @@ fn event_status(event:&mail::Meeting,now:i64,today:NaiveDate)->String {
     else{"已开始".into()}
 }
 pub(crate) fn source_icon(c:&Card,source:Source<'_>,x:f32,y:f32,size:f32) {
-    let rect=c.rect(x,y,size,size);
+    // 图像用连续矩形：动画期坐标连续变化时不要让宽高在 N/N+1 像素间跳。
+    let rect=c.rect_unsnapped(x,y,size,size);
     let ding=matches!(source,Source::Calendar(Some(calendar::Provider::DingTalk)));
     let rect=if ding{
         c.fill(x,y,size,size,size*5.0/24.0,Color32::from_rgb(0,127,255));
@@ -157,9 +158,14 @@ pub(crate) fn source_icon(c:&Card,source:Source<'_>,x:f32,y:f32,size:f32) {
         _=>egui::include_image!("../assets/settings-icons/calendar-days.svg"),
     };
     let egui::ImageSource::Bytes{uri,bytes}=icon else{return};
-    let pixels=(rect.width()*c.ui.ctx().pixels_per_point()).ceil() as u32;
-    let icon=egui::Image::from_bytes(format!("{uri}/{pixels}.svg"),bytes);
-    if let Ok(egui::load::TexturePoll::Ready{texture})=icon.fit_to_exact_size(rect.size()).load_for_size(c.ui.ctx(),rect.size()) {
+    // 同 device_icon：动画尺寸不能进 SVG 缓存键，否则每帧重新光栅化会闪一帧。
+    const RASTER_PX:f32=64.0;
+    let ppp=c.ui.ctx().pixels_per_point().max(0.1);
+    let raster_size=egui::vec2(RASTER_PX/ppp,RASTER_PX/ppp);
+    let icon=egui::Image::from_bytes(uri.clone(),bytes)
+        .fit_to_exact_size(raster_size)
+        .texture_options(egui::TextureOptions::LINEAR);
+    if let Ok(egui::load::TexturePoll::Ready{texture})=icon.load_for_size(c.ui.ctx(),raster_size) {
         let tint=if matches!(source,Source::Calendar(None|Some(calendar::Provider::ICloud|calendar::Provider::Custom|calendar::Provider::Exchange))|Source::Local){source.color()}else{Color32::WHITE};
         c.painter.image(texture.id,rect,egui::Rect::from_min_max(egui::Pos2::ZERO,egui::pos2(1.0,1.0)),tint);
     }

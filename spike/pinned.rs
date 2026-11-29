@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 use super::{fail, valid_id, LocalPlugins, Path, Result, Surface};
 use crate::{
     plugin_canvas::Canvas,
@@ -1046,7 +1047,7 @@ mod tests {
         };
         settings(vec![]);
         let pos = ctx
-            .read_response(egui::Id::new((
+            .read_response(egui::Id::unique((
                 "settings-plugin-switch",
                 "pinned.example:pinned",
             )))

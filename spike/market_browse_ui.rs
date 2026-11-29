@@ -1,11 +1,11 @@
 use super::*;
 
 fn detail_id() -> egui::Id {
-    egui::Id::new("plugin-market-details")
+    egui::Id::unique("plugin-market-details")
 }
 
 fn filter_id() -> egui::Id {
-    egui::Id::new("plugin-market-filter")
+    egui::Id::unique("plugin-market-filter")
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -179,9 +179,9 @@ fn download_count(ui: &mut egui::Ui, value: &str) -> egui::Response {
 fn heart(ui: &mut egui::Ui, id: &str, saved: bool) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::click());
     let label = if saved { "取消收藏" } else { "收藏" };
-    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, saved, label));
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, saved, label));
     let ctx = ui.ctx();
-    let filled = ctx.animate_bool_with_time(egui::Id::new(("plugin-heart", id)), saved, 0.18);
+    let filled = ctx.animate_bool_with_time(egui::Id::unique(("plugin-heart", id)), saved, 0.18);
     let hover = ctx.animate_bool_with_time(response.id, response.hovered(), 0.12);
     let idle = paint::mix(muted_color(ui), plugin_accent(ui), hover * 0.6);
     let red = color(ctx, Color32::from_rgb(240, 98, 120), Color32::from_rgb(214, 69, 93));
@@ -216,12 +216,12 @@ fn heart(ui: &mut egui::Ui, id: &str, saved: bool) -> egui::Response {
 /// 刷新目录按钮：同步时图标自己转，失败时边框变琥珀色呼吸，悬停看原因。
 fn refresh_button(ui: &mut egui::Ui, enabled: bool, spinning: bool, failure: Option<&str>) -> egui::Response {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(30.0, 26.0), egui::Sense::hover());
-    let response = ui.interact(rect, egui::Id::new("plugin-market-refresh"), if enabled {
+    let response = ui.interact(rect, egui::Id::unique("plugin-market-refresh"), if enabled {
         egui::Sense::click()
     } else {
         egui::Sense::hover()
     });
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, "刷新目录"));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, "刷新目录"));
     let ctx = ui.ctx().clone();
     let time = ui.input(|input| input.time) as f32;
     let amber = warn_color(ui);
@@ -326,7 +326,7 @@ impl LocalPlugins {
                 (filter == "favorites" && official) || owners.iter().any(|(key, _)| key == filter)
             })
             .unwrap_or_else(|| "all".to_owned());
-        let sort_id = egui::Id::new(("plugin-market-sort", official));
+        let sort_id = egui::Id::unique(("plugin-market-sort", official));
         let mut order = ui.data(|data| data.get_temp::<MarketSort>(sort_id)).unwrap_or(
             if official { MarketSort::Downloads } else { MarketSort::Latest },
         );
@@ -354,7 +354,7 @@ impl LocalPlugins {
             if refresh_button(ui, !busy && !syncing, syncing, failure.as_deref()).clicked() {
                 forget_covers(ui);
                 ui.data_mut(|data| {
-                    data.remove::<AvatarTextures>(egui::Id::new((AVATAR_TEXTURES, official)));
+                    data.remove::<AvatarTextures>(egui::Id::unique((AVATAR_TEXTURES, official)));
                 });
                 if official {
                     self.refresh_official_catalog();
@@ -513,7 +513,7 @@ impl LocalPlugins {
         entry: &market::Entry,
         radius: egui::CornerRadius,
     ) -> bool {
-        let key = egui::Id::new(("market", &catalog.path, &entry.sha256));
+        let key = egui::Id::unique(("market", &catalog.path, &entry.sha256));
         let width = ui.available_width();
         plugin_cover(ui, key, width, radius, "封面暂不可用", false, || {
             if catalog.is_official() {
@@ -539,8 +539,8 @@ impl LocalPlugins {
         }
         let official = catalog.is_official();
         let texture = entry.avatar_name().and_then(|filename| {
-            let cache_id = egui::Id::new((AVATAR_TEXTURES, official));
-            let key = egui::Id::new((&catalog.path, filename));
+            let cache_id = egui::Id::unique((AVATAR_TEXTURES, official));
+            let key = egui::Id::unique((&catalog.path, filename));
             if let Some(texture) = ui.data_mut(|data| {
                 let cache = data.get_temp_mut_or_default::<AvatarTextures>(cache_id);
                 let index = cache.iter().position(|(id, _)| *id == key)?;
@@ -624,7 +624,7 @@ impl LocalPlugins {
         catalog: &Arc<market::Catalog>,
         entry: &market::Entry,
     ) -> bool {
-        let hover_id = ui.id().with("card-hover");
+        let hover_id = ui.scope_id().with("card-hover");
         let was_hovered = ui.data(|data| data.get_temp::<bool>(hover_id)).unwrap_or(false);
         let t = ui.ctx().animate_bool_with_time(hover_id, was_hovered, 0.15);
         let lift = (2.0 * t).round() as i8;
@@ -662,7 +662,7 @@ impl LocalPlugins {
                 if ui
                     .interact(
                         cover.response.rect,
-                        ui.id().with("详情封面"),
+                        ui.scope_id().with("详情封面"),
                         egui::Sense::click(),
                     )
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -835,7 +835,7 @@ impl LocalPlugins {
         } else if catalog.is_official() {
             self.official_cover_is_material(entry)
         } else {
-            let key = egui::Id::new(("local-market-material", &catalog.path, &entry.sha256));
+            let key = egui::Id::unique(("local-market-material", &catalog.path, &entry.sha256));
             Some(has_cover && ui.data_mut(|data| {
                 *data.get_temp_mut_or_insert_with(key, || {
                     catalog.load(entry).is_ok_and(|package| package.manifest.is_material())

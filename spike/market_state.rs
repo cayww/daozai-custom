@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 use super::{market, market_metrics, *};
 use std::{cmp::Ordering, sync::Arc, thread::JoinHandle};
 

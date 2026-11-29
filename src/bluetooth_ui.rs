@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! 无线设备电量环：展开页、详情、常驻条和侧边岛。
 //! 动效只在展开时出现（充电流光、低电量呼吸、一次性事件）；常驻条保持静止，不抢注意力。
 use crate::{anim,app::{App,Env,BLUETOOTH_PAGE},bt::{BatterySource,Device,DeviceKind},paint::{self,Card,H},theme::{self,W},bar_layout};

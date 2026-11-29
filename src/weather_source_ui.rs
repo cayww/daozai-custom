@@ -350,7 +350,11 @@ impl App {
             input.union(arrow)
         }).inner;
         if ui.is_enabled(){
-            if !ui.ctx().input(|i|i.events.iter().any(|e|matches!(e,egui::Event::Ime(egui::ImeEvent::Enabled|egui::ImeEvent::Preedit{..})))) && self.weather_source.search_due(now){self.weather_source.search();}
+            let ime_composing=ui.ctx().input(|i|i.events.iter().any(|e|match e {
+                egui::Event::Ime(egui::ImeEvent::Preedit{text,..})=>!text.is_empty(),
+                _=>false,
+            }));
+            if !ime_composing && self.weather_source.search_due(now){self.weather_source.search();}
             let term_ready=!self.weather_source.query.trim().is_empty()&&(!self.weather_source.query.is_ascii()||self.weather_source.query.trim().len()>=2);
             if term_ready&&(!self.weather_source.search_sent||self.weather_source.search.is_some()){ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));}
                         open_cmd=Some(egui::SetOpenCommand::Bool(true));

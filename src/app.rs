@@ -1460,6 +1460,7 @@ pub struct App {
     /// 手机连接上报的电量；与本机电量各自独立，互不影响。
     pub(crate) phone_resident: (Option<u8>,bool),
     /// 手机连接电量读取器（本地文件轮询）。
+    #[allow(dead_code)]
     pub(crate) phone_power: crate::phone_battery::Reader,
     pub wechat_status:String,
 }
@@ -2443,6 +2444,7 @@ impl App {
         self.settings.visible_pages.get(page).copied().unwrap_or_else(||page-PAGE_NAMES.len()<self.status_page_count())
     }
     /// 当前是否为插件状态页（页码排在内置页之后）。
+    #[allow(dead_code)]
     pub(crate) fn is_plugin_status_page(&self) -> bool { self.page >= PAGE_NAMES.len() }
     /// 旧版设置页里「新邮件提醒」「开启 AI 额度」与页面管理的模块开关是两层开关。
     /// 合并后只保留模块开关：旧的内部开关关着时，迁移为模块关闭，内部开关恢复为开。
@@ -2461,6 +2463,7 @@ impl App {
     }
 
 
+    #[allow(dead_code)]
     pub(crate) fn set_page_settings_hidden(&mut self,page:usize,hidden:bool) {
         if hidden && self.module_on(page) {self.set_page_visible(page,false);}
         self.settings.hidden_settings_pages[page]=hidden && !self.module_on(page);
@@ -2632,15 +2635,22 @@ impl App {
         self.adding || self.editing.is_some() || self.todo_choosing || self.task_dialog.is_some() || self.calendar.draft.is_some() || self.clip_search_open || self.settings_editing
     }
 
-    #[allow(deprecated)]
     pub fn filter_todo_input(&mut self,input:&mut egui::RawInput) {
         self.todo_ime_frame=false;
         if !self.adding && self.editing.is_none(){self.todo_ime_active=false;return;}
-        self.todo_ime_frame=self.todo_ime_active || input.events.iter().any(|event|matches!(event,egui::Event::Ime(egui::ImeEvent::Enabled|egui::ImeEvent::Preedit { .. }|egui::ImeEvent::Commit(_))));
+        // egui 0.37 已移除 ImeEvent::Enabled/Disabled：非空 Preedit 表示 IME 正在组合，
+        // 空 Preedit 与 Commit 表示组合结束。保留首帧/结束帧的按键过滤语义。
+        let composing=|event:&egui::Event|match event {
+            egui::Event::Ime(egui::ImeEvent::Preedit{text,..})=>!text.is_empty(),
+            _=>false,
+        };
+        self.todo_ime_frame=self.todo_ime_active
+            || input.events.iter().any(composing)
+            || input.events.iter().any(|event|matches!(event,egui::Event::Ime(egui::ImeEvent::Commit(_))));
         for event in &input.events {
             match event {
-                egui::Event::Ime(egui::ImeEvent::Enabled|egui::ImeEvent::Preedit { .. })=>self.todo_ime_active=true,
-                egui::Event::Ime(egui::ImeEvent::Commit(_)|egui::ImeEvent::Disabled)=>self.todo_ime_active=false,
+                egui::Event::Ime(egui::ImeEvent::Preedit{text,..})=>self.todo_ime_active=!text.is_empty(),
+                egui::Event::Ime(egui::ImeEvent::Commit(_))=>self.todo_ime_active=false,
                 _=>{},
             }
         }
@@ -3421,7 +3431,7 @@ impl App {
                 self.page_t0 = self.t - 1.0;
             }
         }
-        self.hold_slot=ctx.animate_bool_with_time(egui::Id::new("hold-open-slot"),self.shows_hold_open(),0.18);
+        self.hold_slot=ctx.animate_bool_with_time(egui::Id::unique("hold-open-slot"),self.shows_hold_open(),0.18);
         // 收起判定靠「离开延迟到了」/「强制停留到点了」，两者都发生在未来某一帧；
         // 而窗口没有输入事件时会睡死，鼠标移开后再没有事件，岛仔就一直停在展开态。
         // 这里替它把下一帧约到状态真会改变的时刻（没人悬停时不白转）。
@@ -3781,7 +3791,7 @@ impl App {
         #[cfg(not(feature="sdk-js"))]
         let (canvas_animating, canvas_scroll, canvas_repaint) = (false,None,None);
         #[cfg(feature="sdk-js")]
-        let (pinned_repaint, pinned_animating, pinned_animation_ended) = {
+        let (pinned_repaint, pinned_animating, _pinned_animation_ended) = {
             let active = self.pinned_frame.animating;
             let ended = std::mem::replace(&mut self.pinned_was_animating, active) && !active;
             (self.pinned_frame.repaint_after, active, ended)
@@ -5147,9 +5157,11 @@ impl App {
     // 顶栏：电池 + 日期 + 时钟。药丸里的电池与时钟会「飞」到顶栏位置（共享元素过渡）。
     // ---------------------------------------------------------------
     /// 带进度的状态改画成窄进度环，文字改为悬停提示；无进度仍是文字胶囊。
-    const STATUS_RING_W: f32 = 24.0;
-    fn status_ring_mode(status: &crate::island_status::Status) -> bool {
-        status.progress.is_some()
+    pub(crate) const STATUS_RING_W: f32 = 24.0;
+    pub(crate) fn status_ring_mode(status: &crate::island_status::Status) -> bool {
+        // MAA 的中文任务名最长可达 160px：超宽常驻条上再叠性能列时容易挤占/越界。
+        // 它没有队列比例时也统一走 24px 圆环，文字与详情仍进 tooltip。
+        status.id == "maa" || status.progress.is_some()
     }
     /// 单条状态的估算宽度：中文按 11px/字，夹在 48~160 之间；进度环固定 28px。
     fn status_item_width(status: &crate::island_status::Status) -> f32 {
@@ -5174,7 +5186,7 @@ impl App {
     }
 
     /// 状态区总宽：最多 3 条，条间 6px。
-    fn status_total_width(&self) -> f32 {
+    pub(crate) fn status_total_width(&self) -> f32 {
         let list = self.statuses_for_render();
         let shown = list.len().min(3);
         if shown == 0 { return 0.0; }
@@ -5288,8 +5300,8 @@ impl App {
         let target_x=(local_cx-group*target_fit/2.0+if show_battery {6.0}else{0.0}).min(right-group*target_fit).max(left);
         // 只有图钉让位的窄页需要平滑过渡；普通页保持即时布局，避免电量开关后
         // 单帧内动画未收敛、看起来像没有释放占位。
-        let fit=if narrow {ctx.animate_value_with_time(egui::Id::new("header-clock-fit"),target_fit,0.18)}else{target_fit};
-        let gx=if narrow {ctx.animate_value_with_time(egui::Id::new("header-clock-x"),target_x,0.18)}else{target_x};
+        let fit=if narrow {ctx.animate_value_with_time(egui::Id::unique("header-clock-fit"),target_fit,0.18)}else{target_fit};
+        let gx=if narrow {ctx.animate_value_with_time(egui::Id::unique("header-clock-x"),target_x,0.18)}else{target_x};
         let hb = (gx + 8.5*fit, 18.6);
         let hd = gx + battery_space*fit;
         let hc = hd + (date_w + 8.0)*fit;
@@ -5364,8 +5376,9 @@ impl App {
             } else {
                 paint::playback_bars(base,x,y,self.t,self.media.playing,theme::WHITE);
             }
-            // 保持原来的短路语义：收起态不注册命中区，免得吞掉胶囊上的其它点击。
-            if self.open && reveal>0.6 {
+            // 收起态不注册命中区；已经停在音乐/视频页时也不需要「返回本页」热区，
+            // 否则展开页右上角的标签/留白会被 show_page(0) 接管，强制展开 4 秒后再收起。
+            if self.open && reveal>0.6 && self.page!=0 {
                 let hit=if video {base.hit(x-VIDEO_HIT_W/2.0,y-14.0,VIDEO_HIT_W,34.0,"header-music")}
                         else {base.hit(x-13.0,y-14.0,26.0,28.0,"header-music")};
                 if hit.on_hover_text(if self.settings.visible_pages[0]{
@@ -5633,7 +5646,7 @@ impl App {
             self.forced_open_until=0.0;
         }
         let (hover,press)=button.hover_t(&response);
-        let active=c.ui.ctx().animate_bool_with_time(egui::Id::new("hold-open-active"),self.hold_open,0.12);
+        let active=c.ui.ctx().animate_bool_with_time(egui::Id::unique("hold-open-active"),self.hold_open,0.12);
         let bg=crate::paint::mix(Color32::from_white_alpha((hover*30.0) as u8),Color32::from_rgb(35,77,65),active);
         let fg=crate::paint::mix(crate::paint::mix(theme::GRAY,theme::WHITE,hover),Color32::from_rgb(181,244,220),active);
         button.circle(367.0,18.0,10.5,bg);

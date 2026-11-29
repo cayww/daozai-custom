@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! Windows 状态采样与经用户授权的通知读取。
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};

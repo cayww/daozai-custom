@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! 通过已连接的官方 CLI 获取额度，复用岛仔的 AI 额度面板。
 use std::path::{Path, PathBuf};
 

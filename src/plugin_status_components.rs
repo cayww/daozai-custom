@@ -48,14 +48,21 @@ pub(super) fn draw_icon(c: &Card, icon: StatusIcon, x: f32, y: f32) {
         StatusIcon::Clock => paint::stopwatch(&c.scaled(x, y, 0.60), x, y, 8.0, 0.5, theme::WHITE),
         StatusIcon::Cloud => crate::weather_ui::icon(c, x, y, 14.0, crate::weather::Kind::Cloud),
         StatusIcon::Chart | StatusIcon::Calendar => {
-            let rect = c.rect(x - 7.0, y - 7.0, 14.0, 14.0);
-            let image = egui::Image::new(match icon {
+            let rect = c.rect_unsnapped(x - 7.0, y - 7.0, 14.0, 14.0);
+            let source: egui::ImageSource<'static> = match icon {
                 StatusIcon::Chart => egui::include_image!("../assets/settings-icons/system/performance.svg"),
                 _ => egui::include_image!("../assets/settings-icons/calendar-days.svg"),
-            });
+            };
+            let egui::ImageSource::Bytes { uri, bytes } = source else { return; };
+            // 状态区在超宽岛收放时会连续缩放；SVG 缓存键不能跟随 rect 尺寸变化。
+            const RASTER_PX: f32 = 64.0;
+            let ppp = c.ui.ctx().pixels_per_point().max(0.1);
+            let raster_size = egui::vec2(RASTER_PX / ppp, RASTER_PX / ppp);
+            let image = egui::Image::from_bytes(uri.clone(), bytes)
+                .fit_to_exact_size(raster_size)
+                .texture_options(egui::TextureOptions::LINEAR);
             if let Ok(egui::load::TexturePoll::Ready { texture }) = image
-                .fit_to_exact_size(rect.size())
-                .load_for_size(c.ui.ctx(), rect.size())
+                .load_for_size(c.ui.ctx(), raster_size)
             {
                 let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
                 c.painter.image(texture.id, rect, uv, Color32::WHITE);

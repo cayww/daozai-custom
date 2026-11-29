@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 use crate::app::App;
 use crate::extras::{settings_card, settings_control_row, settings_hint, settings_label};
 use crate::plugin_notice::{Bridge, Event};

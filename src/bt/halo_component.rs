@@ -146,7 +146,7 @@ impl Component {
                         installation: None,
                     })
                     .ok_or_else(|| "未找到内置电量组件".to_owned())
-                    .or_else(|error| {
+                    .or_else(|_error| {
                         if !refresh {
                             cached(&component.directory, &work).map(|path| Prepared {
                                 path,

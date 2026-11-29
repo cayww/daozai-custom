@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! 本地插件监视、脚本日志和离线试跑。
 
 use super::*;
