@@ -78,6 +78,8 @@ mod archive {
         "otp.log",
         "notice.log",
         "mail.log",
+        "halo.log",
+        "halo.log.prev",
         "auto-restart.log",
     ];
 
@@ -135,6 +137,54 @@ mod archive {
             .strip_prefix('\u{feff}')
             .map(str::to_owned)
             .unwrap_or(text))
+    }
+
+    /// 生成 hid-dump.txt：调用可选工具 hid-probe.exe 列出各 USB HID 接收器的
+    /// product string / VID PID / usage / report 长度，用来判断无线设备协议分流。
+    /// 工具没随包分发时也写一份说明，保证诊断包里总有这个文件。
+    fn hid_dump(data_dir: &Path) -> String {
+        let mut candidates = Vec::new();
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                candidates.push(dir.join("hid-probe.exe"));
+                candidates.push(dir.join("battery-diag").join("hid-probe.exe"));
+            }
+        }
+        candidates.push(data_dir.join("battery-diag").join("hid-probe.exe"));
+        let Some(probe) = candidates.into_iter().find(|path| path.is_file()) else {
+            return "hid-probe.exe not found; HID product strings were not collected.\n".to_owned();
+        };
+        let mut lines = Vec::new();
+        let list = r#"Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -like 'USB\VID_*' } | ForEach-Object { $_.InstanceId }"#;
+        match std::process::Command::new("powershell.exe")
+            .args(["-NoProfile", "-Command", list])
+            .output()
+        {
+            Ok(output) if output.status.success() => {
+                for instance in String::from_utf8_lossy(&output.stdout).lines() {
+                    let instance = instance.trim();
+                    if instance.is_empty() { continue; }
+                    lines.push(format!("=== {instance} ==="));
+                    match std::process::Command::new(&probe)
+                        .arg(instance).arg("--dump").output()
+                    {
+                        Ok(dump) => {
+                            lines.push(String::from_utf8_lossy(&dump.stdout).trim_end().to_owned());
+                            let err = String::from_utf8_lossy(&dump.stderr);
+                            if !err.trim().is_empty() { lines.push(err.trim_end().to_owned()); }
+                        }
+                        Err(error) => lines.push(format!("hid-probe failed: {error}")),
+                    }
+                }
+            }
+            Ok(output) => lines.push(format!(
+                "HID enumeration failed: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            )),
+            Err(error) => lines.push(format!("HID enumeration failed: {error}")),
+        }
+        if lines.is_empty() { lines.push("No USB HID instance found.".to_owned()); }
+        lines.join("\n") + "\n"
     }
 
     fn path_masks(paths: &[(&str, String)]) -> Vec<(Regex, String)> {
@@ -267,6 +317,8 @@ mod archive {
             info.insert("DisplaySettings".into(), json!(display));
             info.insert("FeatureSettings".into(), json!(features));
         }
+        zip.start_file("hid-dump.txt", options)?;
+        zip.write_all(redact(hid_dump(data_dir), &masks).as_bytes())?;
         zip.start_file("environment.json", options)?;
         let environment = redact(serde_json::to_string_pretty(&info)?, &masks);
         zip.write_all(environment.as_bytes())?;
@@ -344,6 +396,7 @@ mod archive {
             fs::write(diag.join("frames.log"), raw_path).unwrap();
             fs::write(diag.join("frames.previous.log"), "previous").unwrap();
             fs::write(diag.join("music-gaps.log"), "missing album").unwrap();
+            fs::write(diag.join("halo.log"), "[halo] battery line").unwrap();
             fs::write(diag.join("credentials.json"), "synthetic-oauth-token").unwrap();
             fs::write(root.join("settings.txt"), "dock=left\nlyrics_enabled=1\nnotifications=some-secret\nemail=private@example.test\nvisible_pages=11111111101\npage_order=10,0,1,2,3,4,5,6,7,8,9\npage_order=11\nvisible_pages=111111111111").unwrap();
 
@@ -375,6 +428,7 @@ mod archive {
                 assert_eq!(text("frames.log"), r"%USERPROFILE%\Player\player.exe");
                 assert_eq!(text("frames.previous.log"), "previous");
                 assert_eq!(text("music-gaps.log"), "missing album");
+                assert_eq!(text("halo.log"), "[halo] battery line");
                 let environment: Value = serde_json::from_str(&text("environment.json")).unwrap();
                 assert_eq!(environment["Path"], r"%USERPROFILE%\Player\player.exe");
                 assert_eq!(environment["MediaQuery"], "无法读取系统媒体会话");
@@ -391,6 +445,7 @@ mod archive {
                     .as_array()
                     .unwrap()
                     .contains(&json!("lyrics.log")));
+                assert!(zip.by_name("hid-dump.txt").is_ok(), "诊断包必须包含 HID 身份清单");
                 assert!(zip.by_name("credentials.json").is_err());
                 assert!(zip.by_name("settings.txt").is_err());
             }

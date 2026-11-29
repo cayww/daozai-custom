@@ -138,23 +138,25 @@ impl Component {
         let result = std::thread::Builder::new()
             .name("daozai-battery-component".into())
             .spawn(move || {
-                // 内置组件随应用分发，平时优先直接用（无需网络/receipt）。
-                // 「检查组件更新」(refresh) 必须真正去 Gitee 查清单并下载，
-                // 否则内置 exe 一直在时第一行就返回 Ok，按钮点了等于没反应。
+                // 用户通过「检查组件更新」装下来的版本要跨重启保留：优先用已校验的
+                // 下载缓存，只有缓存缺失/损坏时才退回安装包自带的那份。
+                // 反过来的话，内置 exe 一直在，下载的新协议永远只活到本次退出。
+                // refresh=true 时强制走网络清单，按钮必须真的检查更新。
                 let prepared = if refresh {
                     Err("需要检查组件更新".to_owned())
                 } else {
-                    bundled_executable(&component.bundled_dir)
+                    cached(&component.directory, &work)
                         .map(|path| Prepared {
                             path,
                             installation: None,
                         })
-                        .ok_or_else(|| "未找到内置电量组件".to_owned())
                         .or_else(|_error| {
-                            cached(&component.directory, &work).map(|path| Prepared {
-                                path,
-                                installation: None,
-                            })
+                            bundled_executable(&component.bundled_dir)
+                                .map(|path| Prepared {
+                                    path,
+                                    installation: None,
+                                })
+                                .ok_or_else(|| "未找到内置电量组件".to_owned())
                         })
                 }
                 .or_else(|error| {
@@ -696,6 +698,47 @@ mod tests {
             !directory.join(RECEIPT).exists(),
             "内置组件不应产生下载 receipt"
         );
+        component.set_enabled(false, || {}).unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn downloaded_component_is_preferred_over_bundled_after_restart() {
+        use std::{sync::mpsc, time::Duration};
+        let root = std::env::temp_dir().join(format!(
+            "daozai-battery-prefer-cached-{}-{}",
+            std::process::id(),
+            NEXT_TEMP.fetch_add(1, Ordering::Relaxed),
+        ));
+        let directory = root.join("data");
+        let bundled = root.join("app");
+        fs::create_dir_all(&bundled).unwrap();
+        let bundled_exe = bundled.join("daozai-halo.exe");
+        fs::write(&bundled_exe, b"older bundled fixture").unwrap();
+        let bytes = b"newer downloaded fixture";
+        let package = Package {
+            url: String::new(),
+            size: bytes.len() as u64,
+            hash: ring::digest::digest(&ring::digest::SHA256, bytes)
+                .as_ref()
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect(),
+        };
+        let downloaded = prepare(&directory, package, &AtomicBool::new(false), &bytes[..])
+            .unwrap()
+            .install(&directory)
+            .unwrap();
+        // 模拟重启后重新加载：缓存文件已存在，内置组件也在。
+        let component = Component {
+            directory: directory.clone(),
+            bundled_dir: bundled,
+            state: Arc::new(Mutex::new(State::default())),
+        };
+        let (finished, ready) = mpsc::channel();
+        component.set_enabled(true, move || { let _ = finished.send(()); }).unwrap();
+        ready.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(component.executable(), Some(downloaded), "重启后应继续用已校验的下载版本");
         component.set_enabled(false, || {}).unwrap();
         fs::remove_dir_all(root).unwrap();
     }

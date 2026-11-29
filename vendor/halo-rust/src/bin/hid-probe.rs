@@ -7,6 +7,18 @@ fn main() {
         eprintln!("usage: hid-probe <USB instance> [--battery]");
         std::process::exit(2);
     };
+    if args.get(2).map(String::as_str) == Some("--dump") {
+        let collections = hid::collections(instance);
+        println!("instance={instance} collections={}", collections.len());
+        for c in collections {
+            println!(
+                "vid={:04x} pid={:04x} iface={:?} usage={:04x}:{:04x} in={} out={} feature={} product={:?}",
+                c.vid, c.pid, c.interface, c.usage_page, c.usage,
+                c.input_len, c.output_len, c.feature_len, c.product
+            );
+        }
+        return;
+    }
     if args.get(2).map(String::as_str) == Some("--wait") {
         for collection in hid::collections(instance) {
             if collection.vid != 0x1532 || collection.feature_len < 90 { continue; }

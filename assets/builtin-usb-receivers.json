@@ -1456,6 +1456,21 @@
     "name": "Rapoo VT9 Pro V2"
   },
   {
+    "vid": "24AE",
+    "pid": "1411",
+    "name": "雷柏 VT3S"
+  },
+  {
+    "vid": "24AE",
+    "pid": "1417",
+    "name": "雷柏 VT3 MAX"
+  },
+  {
+    "vid": "24AE",
+    "pid": "1466",
+    "name": "雷柏 VT9 V2"
+  },
+  {
     "vid": "258A",
     "pid": "2011",
     "name": "Model O"

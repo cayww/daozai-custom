@@ -526,7 +526,25 @@ struct Child {
 
 impl Child {
     fn start(exe: &Path) -> io::Result<Self> {
-        let stderr = OpenOptions::new().write(true).open("NUL")?;
+        // 无线电量日志常驻：每 60s 每设备一行（约 250B），5 台设备约 1.8MB/天。
+        // 超过 512KB 轮转一次保留上一份，避免长期运行无限增长。
+        // DAOZAI_HALO_LOG=0 可以显式关掉（写到 NUL）。
+        let disabled = std::env::var("DAOZAI_HALO_LOG").map(|v| v == "0").unwrap_or(false);
+        let stderr = if disabled {
+            OpenOptions::new().write(true).open("NUL")?
+        } else {
+            let dir = crate::model::config_dir().join("diagnostics");
+            std::fs::create_dir_all(&dir)?;
+            let path = dir.join("halo.log");
+            if let Ok(meta) = std::fs::metadata(&path) {
+                if meta.len() > 512 * 1024 {
+                    let previous = dir.join("halo.log.prev");
+                    let _ = std::fs::remove_file(&previous);
+                    let _ = std::fs::rename(&path, &previous);
+                }
+            }
+            OpenOptions::new().create(true).append(true).open(&path)?
+        };
         Self::start_with_stderr(exe, &stderr).map_err(io::Error::other)
     }
 

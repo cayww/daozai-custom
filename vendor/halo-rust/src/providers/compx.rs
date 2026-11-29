@@ -76,6 +76,84 @@ fn power_reply_aurora(r: &[u8]) -> Option<(u8, bool, bool)> {
     Some((level, if known { charging } else { false }, known))
 }
 
+// ---- pulsar.py 的 Sonix X2 V3 Mini feature 变体（上游 v1.18.0 已带，Rust 之前漏接）----
+const SONIX_VID: u16 = 0x3710;
+const SONIX_INTERFACE: u8 = 3;
+const SONIX_WIRE_LEN: usize = 64;
+const SONIX_REPORT_LEN: usize = 65; // hidapi report id + 64-byte feature payload
+const SONIX_COMMAND: [u8; 3] = [0x08, 0x81, 0x01];
+const SONIX_LEVEL_INDEX: usize = 7;
+const SONIX_TIMEOUT_MS: u64 = 300;
+
+/// 64 字节 feature payload，末尾 two's-complement-free 16 位小端校验和。
+fn sonix_request() -> [u8; SONIX_REPORT_LEN] {
+    let mut wire = [0u8; SONIX_WIRE_LEN];
+    wire[0..3].copy_from_slice(&SONIX_COMMAND);
+    let check: u16 = wire.iter().map(|&byte| u16::from(byte)).sum();
+    wire[SONIX_WIRE_LEN - 2] = (check & 0xFF) as u8;
+    wire[SONIX_WIRE_LEN - 1] = (check >> 8) as u8;
+    let mut report = [0u8; SONIX_REPORT_LEN];
+    report[1..].copy_from_slice(&wire);
+    report
+}
+
+fn parse_sonix_power(response: &[u8]) -> Option<u8> {
+    if response.len() <= SONIX_LEVEL_INDEX {
+        return None;
+    }
+    if response[2..5] != SONIX_COMMAND {
+        return None;
+    }
+    let level = response[SONIX_LEVEL_INDEX];
+    (level <= 100).then_some(level)
+}
+
+/// Pulsar X2 V3 Mini：VID 3710，8K 无线 5403 / 有线 3402，走 interface 3 feature。
+pub struct Sonix;
+
+impl Provider for Sonix {
+    fn name(&self) -> &'static str {
+        "pulsar-sonix"
+    }
+
+    fn poll(&self, instance: &str, collections: &[Collection]) -> Vec<Status> {
+        let Some((vid, pid)) = parse_instance_vid_pid(instance) else {
+            return Vec::new();
+        };
+        let (name, wired) = match (vid, pid) {
+            (SONIX_VID, 0x5403) => ("Pulsar X2 V3 Mini (8K wireless)", false),
+            (SONIX_VID, 0x3402) => ("Pulsar X2 V3 Mini (wired)", true),
+            _ => return Vec::new(),
+        };
+        let Some(collection) = collections.iter()
+            .filter(|c| c.interface == Some(SONIX_INTERFACE))
+            .max_by_key(|c| (c.usage_page >= 0xFF00) as u8)
+        else {
+            return Vec::new();
+        };
+        let Some(mut handle) = collection.open() else {
+            return Vec::new();
+        };
+        let deadline = deadline_ms(SONIX_TIMEOUT_MS);
+        if !handle.set_feature(&sonix_request(), deadline) {
+            return Vec::new();
+        }
+        std::thread::sleep(Duration::from_millis(50));
+        let Some(response) = handle.get_feature(0, deadline) else {
+            return Vec::new();
+        };
+        let Some(level) = parse_sonix_power(&response) else {
+            return Vec::new();
+        };
+        let mut status = Status::new(format!("pulsar:3710{pid:04x}"), name);
+        status.kind = "mouse".into();
+        status.level = Some(level);
+        status.charging = Some(wired);
+        status.source = "pulsar".into();
+        vec![status]
+    }
+}
+
 /// dareu.py `parse_power`：0x09 回复头 + 0x04 命令 + status 0 + 同样的校验和。
 fn parse_power_dareu(r: &[u8]) -> Option<(u8, bool)> {
     if r.len() < PAYLOAD_LEN {
@@ -406,6 +484,7 @@ pub fn all_providers() -> Vec<Box<dyn Provider>> {
                 variant: p.variant,
             }) as Box<dyn Provider>
         })
+        .chain(std::iter::once(Box::new(Sonix) as Box<dyn Provider>))
         .collect()
 }
 
@@ -493,6 +572,31 @@ mod tests {
         assert_eq!(power_reply_aurora(&reply(80, 3)), Some((80, false, false)));
         assert_eq!(power_reply_aurora(&reply(80, 2)), Some((80, true, true)));
         assert_eq!(power_reply_aurora(&reply(80, 4)), None);
+    }
+
+    #[test]
+    fn sonix_x2_v3_mini_report_and_registration() {
+        let request = sonix_request();
+        assert_eq!(request.len(), SONIX_REPORT_LEN);
+        assert_eq!(request[1..4], SONIX_COMMAND);
+        let check = request[1..63].iter().map(|&b| u16::from(b)).sum::<u16>();
+        assert_eq!(request[63], (check & 0xFF) as u8);
+        assert_eq!(request[64], (check >> 8) as u8);
+
+        let mut reply = vec![0u8; SONIX_REPORT_LEN];
+        reply[2..5].copy_from_slice(&SONIX_COMMAND);
+        reply[SONIX_LEVEL_INDEX] = 87;
+        assert_eq!(parse_sonix_power(&reply), Some(87));
+        reply[3] = 0x80;
+        assert_eq!(parse_sonix_power(&reply), None);
+        reply[3] = 0x81;
+        reply[SONIX_LEVEL_INDEX] = 101;
+        assert_eq!(parse_sonix_power(&reply), None);
+
+        let providers = all_providers();
+        assert!(providers.iter().any(|p| p.name() == "pulsar-sonix"));
+        assert!(providers.iter().find(|p| p.name() == "pulsar-sonix")
+            .unwrap().poll(r"USB\VID_3710&PID_5403\7&1A2B3C&0&0", &[]).is_empty());
     }
 
     #[test]

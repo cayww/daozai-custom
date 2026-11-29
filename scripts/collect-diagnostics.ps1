@@ -26,13 +26,35 @@ try {
         'messenger-events.log', 'messenger-events.previous.log', 'wechat-events.log', 'wechat-tray.log',
         'calendar.log', 'calendar.previous.log', 'lyrics.log', 'lyrics.previous.log',
         'music-gaps.log', 'music-gaps.previous.log', 'music-volume.log', 'frames.log', 'frames.previous.log',
-        'liquid-glass.log', 'otp.log', 'notice.log', 'mail.log', 'auto-restart.log')
+        'liquid-glass.log', 'otp.log', 'notice.log', 'mail.log',
+        'halo.log', 'halo.log.prev', 'auto-restart.log')
     foreach ($name in $logs) {
         $source = Join-Path (Join-Path $DataDirectory 'diagnostics') $name
         if (!(Test-Path -LiteralPath $source -PathType Leaf)) { $missing.Add($name); continue }
         try { Save-Text $name ([IO.File]::ReadAllText($source)) }
         catch { $missing.Add($name + '：无法读取') }
     }
+    # HID 身份清单：product string / VID PID / usage page，用来判断无线设备协议分流。
+    # hid-probe.exe 是可选工具（诊断包里附带）；找不到时也写一行说明，保证 zip 里总有 hid-dump.txt。
+    $hidProbe = @(
+        (Join-Path $PSScriptRoot 'hid-probe.exe'),
+        (Join-Path (Split-Path -Path $PSScriptRoot -Parent) 'hid-probe.exe'),
+        (Join-Path $DataDirectory 'battery-diag\hid-probe.exe')
+    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
+    $dump = New-Object 'System.Collections.Generic.List[string]'
+    if ($hidProbe) {
+        try {
+            Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue |
+                Where-Object { $_.InstanceId -like 'USB\VID_*' } |
+                ForEach-Object {
+                    $dump.Add('=== ' + $_.InstanceId + ' ===')
+                    foreach ($line in @(& $hidProbe $_.InstanceId '--dump' 2>&1)) { $dump.Add([string]$line) }
+                }
+        } catch { $dump.Add('HID 枚举失败：' + $_.Exception.Message) }
+    } else {
+        $dump.Add('hid-probe.exe not found; HID product strings were not collected.')
+    }
+    Save-Text 'hid-dump.txt' ($dump -join "`n")
     $info = [ordered]@{ CollectedAt = (Get-Date).ToString('o'); MissingLogs = $missing.ToArray() }
     try {
         $os = Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 10

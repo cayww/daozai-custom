@@ -1958,6 +1958,10 @@ mod rapoo {
             V700DIY_KEYBOARD,
         ),
         (0x14A9, "Rapoo VT9 Pro V2", "mouse", 0x14A9),
+        // 上游 1.19.x：VT3S / VT3 MAX / VT9 V2 共用同一套 Gen-2 report-07 解析。
+        (0x1411, "雷柏 VT3S", "mouse", 0x1411),
+        (0x1417, "雷柏 VT3 MAX", "mouse", 0x1417),
+        (0x1466, "雷柏 VT9 V2", "mouse", 0x1466),
         (VT9_PRO_RECEIVER, "Rapoo VT9 Pro", "mouse", VT9_PRO_RECEIVER),
     ];
     const VENDOR_PAGE: u16 = 0xFF00;

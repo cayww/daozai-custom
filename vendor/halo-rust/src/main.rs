@@ -72,6 +72,8 @@ fn main() {
         std::process::exit(1);
     }
 
+    // 默认常驻记录每次轮询的电量读数；DAOZAI_HALO_LOG=0 可显式关闭。
+    let verbose = std::env::var("DAOZAI_HALO_LOG").map(|v| v != "0").unwrap_or(true);
     let mut input = stdin.lock();
     loop {
         let mut line = Vec::new();
@@ -90,6 +92,18 @@ fn main() {
             continue;
         }
         let devices: Vec<Reading> = engine.poll(&poll.receivers, &providers);
+        if verbose {
+            for d in &devices {
+                // key 只是设备实例去重用的长 hash，排障用不到全量；截前 8 位即可，
+                // 这样单行从约 250B 降到约 180B，常驻日志更省。
+                let short_key = d.key.chars().take(8).collect::<String>();
+                eprintln!(
+                    "[halo] key={} name={} vid={:04x} pid={:04x} level={:?} charging={:?} online={} approx={} fresh={} age={:?} instance={}",
+                    short_key, d.name, d.vid, d.pid, d.level, d.charging, d.online,
+                    d.approximate, d.fresh, d.age_ms, d.usb_instance
+                );
+            }
+        }
         let reply = Reply { version: VERSION, id: poll.id, devices };
         if write_json(&mut stdout, &reply).is_err() { break; }
     }
