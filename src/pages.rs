@@ -1736,20 +1736,24 @@ impl App {
         });
         // 账号下拉：画在列表之后，点击空白处收起。
         if self.mail.manage.account_menu{
+            // 菜单必须锚在账号 chip 上：以前写死 182，有验证码大卡时 chip 已挪到 278，
+            // 菜单却还留在「全部」tab 下面。与按钮共用 mail_filter_layout。
+            let (_,_,_,acct_x,acct_w)=self.mail_filter_layout();
+            let menu_w=acct_w.max(100.0).min(380.0-acct_x-8.0);
             if c.hit(36.0,54.0,344.0,68.0,"mail-account-dismiss").clicked(){self.mail.manage.account_menu=false;}
             let accounts:Vec<String>=self.mail.accounts.iter().map(|a|a.email.clone()).take(6).collect();
             let rows=accounts.len()+1;
-            c.fill(182.0,54.0,100.0,17.0*rows as f32,8.0,Color32::from_gray(24));
+            c.fill(acct_x,54.0,menu_w,17.0*rows as f32,8.0,Color32::from_gray(24));
             let current=self.mail.manage.account_filter.clone();
             let mut pick=None;
             for (i,email) in std::iter::once(None).chain(accounts.iter().map(Some)).enumerate(){
                 let y=54.0+17.0*i as f32;
                 let selected=match (&current,email){(None,None)=>true,(Some(a),Some(b))=>a.eq_ignore_ascii_case(b),_=>false};
                 let label=match email{Some(e)=>e.clone(),None=>"全部账号".to_string()};
-                let item_hit=c.hit(182.0,y,100.0,17.0,("mail-account-pick",i));
-                if item_hit.hovered(){c.fill(184.0,y+1.0,96.0,15.0,5.0,Color32::from_gray(52));}
+                let item_hit=c.hit(acct_x,y,menu_w,17.0,("mail-account-pick",i));
+                if item_hit.hovered(){c.fill(acct_x+2.0,y+1.0,menu_w-4.0,15.0,5.0,Color32::from_gray(52));}
                 if item_hit.clicked(){pick=Some(email.cloned());}
-                c.text(190.0,y+11.5,&c.fit(&label,9.5,W::Regular,92.0),9.5,W::Regular,if selected{theme::BLUE}else{theme::WHITE},H::Left);
+                c.text(acct_x+8.0,y+11.5,&c.fit(&label,9.5,W::Regular,menu_w-8.0),9.5,W::Regular,if selected{theme::BLUE}else{theme::WHITE},H::Left);
             }
             if let Some(choice)=pick{
                 // 记住上次选的账号，重启后沿用（空 = 全部账号）。
