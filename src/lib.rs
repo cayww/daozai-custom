@@ -70,7 +70,6 @@ pub mod island_status;
 pub mod maa;
 pub mod locale;
 pub mod otp;
-pub mod phone_battery;
 pub mod quota;
 mod quota_ui;
 pub mod weather;

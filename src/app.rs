@@ -1492,7 +1492,6 @@ pub struct App {
     pub(crate) phone_resident: (Option<u8>,bool),
     /// 手机连接电量读取器（本地文件轮询）。
     #[allow(dead_code)]
-    pub(crate) phone_power: crate::phone_battery::Reader,
     pub wechat_status:String,
 }
 
@@ -1798,7 +1797,7 @@ impl App {
             wireless_fx: Default::default(), wireless_alerted: Default::default(), wireless_seen_at: Default::default(),
             weather_source,
             updates: crate::updates::State::load(model::config_dir().join("update-check.json")),
-            resident: Default::default(), resident_power:(None,false), phone_resident:(None,false), phone_power: Default::default(),
+            resident: Default::default(), resident_power:(None,false), phone_resident:(None,false), 
         }
     }
 

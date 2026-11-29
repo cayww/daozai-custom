@@ -2919,6 +2919,16 @@ pub(crate) fn parse_due(value: &str, today: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn phone_link_parse_connection_and_device(){
+        assert_eq!(phone_link_parse_linked(&phone_link_decode_escapes(r#"{"speak":"Xiaomi - 已连接到你的电脑"}"#)),Some(true));
+        assert_eq!(phone_link_parse_linked(&phone_link_decode_escapes(r#"{"speak":"Xiaomi - 已从电脑断开连接"}"#)),Some(false));
+        let card=phone_link_decode_escapes(r#"{"text":"Xiaomi 17 Pro Max","tooltip":"电池"}"#);
+        assert_eq!(phone_link_parse_device(&card).as_deref(),Some("Xiaomi 17 Pro Max"));
+        assert_eq!(phone_link_snapshot(),(false,String::new()));
+        assert!(!phone_link_installed());
+    }
     #[test]
     fn island_size_drag_commits_only_on_release() {
         let ctx = egui::Context::default();
@@ -6536,7 +6546,7 @@ impl App {
                         settings_label(ui,"连接状态");
                         settings_card(ui,|ui|{
                             // 连接状态：直接读手机连接卡片，不经电量开关。
-                            let (linked, device, _level) = crate::phone_battery::snapshot();
+                            let (linked, device) = phone_link_snapshot();
                             // 手机电量在「无线设备」页展示，此处只显示连接状态与设备名。
                             let status_text = if linked {
                                 if device.is_empty() { "已连接".to_string() } else { format!("已连接：{device}") }
@@ -6551,7 +6561,7 @@ impl App {
                             ui.label(egui::RichText::new(status_text).size(13.0).strong().color(settings_color(ui.ctx(), light, dark)));
 
                             // 一键打开「手机连接」：已装直接启动，未装跳商店。
-                            let open = if crate::phone_battery::installed() {
+                            let open = if phone_link_installed() {
                                 Some(("打开手机连接", "explorer.exe", "shell:AppsFolder\\Microsoft.YourPhone_8wekyb3d8bbwe!App"))
                             } else {
                                 Some(("安装手机连接", "explorer.exe", "ms-windows-store://pdp/?ProductId=9NMPJ99VJBWV"))
@@ -6850,4 +6860,74 @@ fn meeting_hit(plan: &[(i64, i64, String)], now: i64) -> Option<(i64, String)> {
 /// 染色的设备图标（无线设备页用）。
 pub(crate) fn device_icon_tinted(c: &crate::paint::Card, kind: crate::bt::DeviceKind, x: f32, y: f32, size: f32, _tint: egui::Color32) {
     device_icon(c, kind, x, y, size);
+}
+
+// ---- 手机连接（Phone Link）状态查询 ----
+// 原来在 phone_battery.rs；手机电量已改由「无线设备」页的上游 Rust HaloBattery 提供，
+// 这里只保留设置页「连接状态」卡片需要的「是否安装 / 是否已连接 / 设备名」。
+const PHONE_CARD_RELATIVE: &str = r"Packages\Microsoft.YourPhone_8wekyb3d8bbwe\LocalState\StartMenu\StartMenuCompanion.json";
+
+fn phone_link_installed() -> bool {
+    #[cfg(test)]
+    return false;
+    #[cfg(not(test))]
+    {
+        let Some(base) = std::env::var_os("LOCALAPPDATA") else { return false; };
+        std::path::Path::new(&base).join(r"Packages\Microsoft.YourPhone_8wekyb3d8bbwe").is_dir()
+    }
+}
+
+/// 返回 (是否已连接, 设备名)。测试构建不读真实手机数据，保证布局测试确定性。
+fn phone_link_snapshot() -> (bool, String) {
+    #[cfg(test)]
+    return (false, String::new());
+    #[cfg(not(test))]
+    {
+        let Some(base) = std::env::var_os("LOCALAPPDATA") else { return (false, String::new()); };
+        let path = std::path::PathBuf::from(base).join(PHONE_CARD_RELATIVE);
+        let Ok(text) = std::fs::read_to_string(&path) else { return (false, String::new()); };
+        let plain = phone_link_decode_escapes(&text);
+        let linked = phone_link_parse_linked(&plain).unwrap_or(false);
+        let device = phone_link_parse_device(&plain).unwrap_or_default();
+        (linked, device)
+    }
+}
+
+fn phone_link_decode_escapes(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'\\' && bytes.get(i + 1) == Some(&b'u') && i + 6 <= bytes.len() {
+            if let Some(hex) = text.get(i + 2..i + 6) {
+                if let Ok(code) = u32::from_str_radix(hex, 16) {
+                    if let Some(ch) = char::from_u32(code) {
+                        out.push(ch); i += 6; continue;
+                    }
+                }
+            }
+        }
+        let ch = text[i..].chars().next().unwrap_or('\u{FFFD}');
+        out.push(ch); i += ch.len_utf8();
+    }
+    out
+}
+
+fn phone_link_parse_linked(text: &str) -> Option<bool> {
+    let lower = text.to_ascii_lowercase();
+    let disconnected = ["未连接", "断开连接", "已断开", "连接已断开", "已从电脑断开",
+        "disconnected", "not connected", "no phone connected", "offline"]
+        .iter().any(|key| lower.contains(key));
+    let connected = lower.contains("已连接")
+        || (lower.contains("connected") && !lower.contains("not connected") && !lower.contains("disconnected"));
+    if disconnected { Some(false) } else if connected { Some(true) } else { None }
+}
+
+fn phone_link_parse_device(text: &str) -> Option<String> {
+    let re = regex::Regex::new(r#""text"\s*:\s*"([^"\\]{1,64})""#).ok()?;
+    for caps in re.captures_iter(text) {
+        let value = caps[1].to_owned();
+        if !value.contains('%') && !value.trim().is_empty() { return Some(value); }
+    }
+    None
 }
