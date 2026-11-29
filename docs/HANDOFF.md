@@ -2759,3 +2759,35 @@ exe `94ed6f5fe60d8ca1`，bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`）�
 **Gitee**：Release id `1385049`，4 个附件全部 201。正文 1187 字符，与 RELEASE-1.4.5.md 一致。
 **地址**：GitHub `https://github.com/cayww/daozai-custom/releases/tag/v1.4.5`；Gitee `https://gitee.com/ireinasuki/daozai-custom/releases/tag/v1.4.5`。
 **注意**：电量组件独立仓库 `ireinasuki/daozai-halo-plugins` 未发布 1.4.5 组件；本次新协议随主程序 exe 分发。临时凭证文件已删除。
+
+### 7.0zzzzz-ag 内存优化：区域抓屏 + 封面 tint 预计算（2026-11-30 01:56～02:10）
+**依据**：`C:\Users\cay\Desktop\daozai.mmp`（VMMap，PID 23544）显示 private 142MB / private WS 30MB，无泄漏；Image+Mapped File 基本共享；主要可控项 Heap 58MB + Private Data 46MB。日志显示 WGC 抓 2560×1440 整屏，frame pool 2 帧 + 同尺寸 bg_tex 约 44MB。社区检索：Microsoft WGC 建议按 `ContentSize` 裁子区域并及时释放帧；OBS `winrt-capture.cpp` 用 `CopySubresourceRegion(..., &client_box)` 做 client-area 捕获；MAA 报告 `BufferCount=1 + 取帧前清空` 但那是按需截图，连续玻璃保持 2 缓冲更稳。
+**改动**：
+- `d3d11/wgc_capture.rs::grab_into` 增加 `crop` 参数，帧尺寸仍按建池尺寸校验，GPU 侧 `CopySubresourceRegion` 只拷岛体区域；`clamped_crop()` 把框夹进帧/目标纹理，新增边界单测。
+- `d3d11/runtime.rs` 的 bg_tex 改为画布大小（`params.extra.y/z`），`ensure_bg_texture()` 随画布尺寸重建；`rebuild_wgc()` 不再按整屏尺寸重建 bg_tex；`u.quad.yz` 改传裁剪原点；主题亮度采样框同步改为裁剪纹理局部坐标。2560×1440 下 bg_tex 从约 14.7MB 降到画布大小（约 0.5MB）。
+- `app.rs` 的 `music_artwork` 从 `(Arc<ColorImage>, TextureHandle)` 改为 `(TextureHandle, tint, Arc 指针 key)`；上传纹理时算一次 tint，UV 用 `TextureHandle::resolution()`，App 不再持有 ColorImage 副本。注意 `NowPlaying.artwork` / `ArtworkCache` 仍持有当前封面图，若要彻底去掉 CPU 图需重构封面身份为轻量 key。
+**验证**：`d3d11::wgc_capture` 1 passed、`music_uses_system_artwork` 1 passed、`fluid::` 11 passed、页绘制 2 passed；dev-release bin 构建通过。未跑全量。
+**打包**：升版 1.4.6 并打包；随后按评估把 WGC `BufferCount` 从 2 降到 1（取帧前清空逻辑原已具备），重打最终包。setup sha256 `ca2fbc287ae39cb9ac34f48a3f8ee6f4c56a956dedeed679d07e5eda25036d63`，zip `f3ad645b22cb9c6796fc35a3a8ab3b506fe4ef3fe3eafd1d3ea9bbb3bd8ea6f5`，扩展 zip 未变 `f9f2e05b...`。**采样偏移修复两处**：①区域裁剪后 bg_tex 已是岛体局部图，但 shader 的 `quad.yz` 仍加了裁剪原点 → 改为 0；②拖到第二块 1920×1080 屏后采样略偏左：winit `inner_position()` 在跨屏当帧/DPI 换算可能不准，改用同一线程里的 Win32 `GetClientRect + ClientToScreen`，与 `GetMonitorInfoW` 的 capture origin 同坐标系；跨屏时额外写 `WGC screen/client/cap` 与 `WGC crop` 日志。`updates/latest.json` 同步 1.4.6。仍未提交/未 push/未上传 Release/未部署。
+**第三次采样修复（02:53 用户仍反馈偏左）**：日志给出第二屏 origin `(-1920,273)`、client `(-875,11)`、crop 被夹成 `(1045,0)`，raw y 为 -262。根因是夹边后窗口原点 ≠ 裁剪纹理原点，却仍把 `quad.yz` 当 0。现保留 `raw = screen-cap`、`crop = clamp(raw)`、`residual = raw-crop`，shader `quad.yz = residual`，主题采样框也减 residual；日志补 `raw/residual`。重打最终包 sha 见本节首行。待用户复测。
+
+### 7.0zzzzz-ah 主题采样第一步+第二步（2026-11-30 03:02～03:20，未打包）
+**用户指令**：暂不打包验证，先做社区调研方案的第 1、2 步。
+- 第 1 步：`wgc.rs` 的 `sample_rect_luma()` 改为返回 `ThemeSample { luma, tone, chroma, hue_x, hue_y }`。tone 用 OKLab L*，chroma 用 sRGB `max-min` 且低于 0.015 / 暗部不参与色相，hue 用 chroma² 加权圆均值；`THEME_CHROMA/HUE_X/HUE_Y` 内容区优先写入。`theme_tint()` 暴露给后续染色。
+- 第 2 步：`LiquidTheme::target_tone()` 用 OKLab 阈值 0.61/0.73（对应 WCAG 0.23/0.39 的灰阶分界）；`gpu_glass_stub::background_tone()` 供 `app.rs` 决定 `liquid_k`。WCAG luma 不再用于深/浅判断，只在 >0.82 / <0.06 的极端值兜底文字对比度。
+- 未做第 3 步（fill/rim/highlight 染色）和第 4 步（EMA）；`THEME_TINT` 只是存起来。
+- 验证：`oklab_tone_and_chroma_hue_are_perceptual` 1 passed、`liquid_theme_tone_thresholds` 1 passed、`wgc::theme_sample_tests` 17 passed、底部区域回归 1 passed。未跑全量。
+- `dist/` 在记录时仍是上一版 sha `1b89a3... / a2a7fb...`（不含本次主题采样改动，也不含底部遮挡修复）；随后用户改口要求出 release 包，见本节末尾打包记录。未提交/未 push/未上传 Release/未部署。
+
+**暂缓的后续方案（按优先级，留待下次）**：
+1. **玻璃轻微染色（第 3 步）**：把 `wgc::theme_tint()` 的 chroma/hue 转成 RGB tint，只混入 `fill / rim / edge highlight`，文字保持灰度；强度按 chroma 自适应并封顶，避免变成彩色字。建议加实验开关，`DAOZAI_LIQUID_TINT=0` 可关。
+2. **时间平滑（第 4 步）**：tint 用比 luma(500ms) 更慢的 EMA（建议 1.5~2s），加 derivative guard；彩色窗口一闪不要立刻改玻璃色。
+3. **A/B 验证（第 5 步）**：低彩度深色、高彩度彩色、上亮下暗混合三类壁纸各测一轮，看文字可读性与玻璃是否“跟着背景走但不抢内容”。
+4. **可选精简**：若实测 OKLab tone 阈值不稳，可在 `target_tone()` 里改成 tone 与 WCAG luma 的加权融合，而不是继续微调单一阈值。
+
+**最终 release 包（03:21 用户改口要求打包）**：包含区域抓屏 + BufferCount=1 + 封面 tint 预计算 + 三次采样偏移修复 + 底部胶囊遮挡修复 + 主题采样第 1/2 步。setup sha256 `ca2fbc287ae39cb9ac34f48a3f8ee6f4c56a956dedeed679d07e5eda25036d63`，zip `f3ad645b22cb9c6796fc35a3a8ab3b506fe4ef3fe3eafd1d3ea9bbb3bd8ea6f5`，`updates/latest.json` 已同步。未提交/未 push/未上传 Release/未部署。
+
+### 7.0zzzzz-ai 光标捕获配置项 + 白边宽度 0 修复（2026-11-30 03:43～03:50）
+- 新增 `Settings.liquid_cursor_capture`（默认 false，键名 `liquid_cursor_capture`），液态玻璃设置页增加「捕获鼠标指针」开关。`wgc_capture.rs` 用原子量 + `session.SetIsCursorCaptureEnabled` 在运行期同步，无需重启；app 每帧把设置写进原子量。
+- 修复 `glass.hlsl`：宽度 0 时旧代码 `max(look.z,0.5)` / `max(look.z,0.3)` 仍画出一条细线，抗锯齿后呈虚线白点。两条 rim 路径都加 `edge_on=smoothstep(0.01,0.25,look.z)`，并把 glow 乘上 `edge_a`。
+- 验证：dev-release lib check 通过；`model::tests` 20 passed。未跑全量。
+- 按用户要求用 **dev-release** 打自测包：setup `c5639882955fe82d80071c460cf848c236546bb2706bc9e6dcaf044691097b01`，zip `b0a7588bdc3259cc9765b1b47ef7576047690ce40ba2e3efe63bdd4d89421fce`。这是自测包，`RELEASE-1.4.6.md` 与 `updates/latest.json` 仍保留上一版 release 的 sha，没有同步 dev 包。未提交/未 push/未上传/未部署。
