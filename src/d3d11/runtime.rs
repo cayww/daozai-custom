@@ -43,7 +43,7 @@ pub struct GlassParams {
     pub extra: [f32; 4],
     /// [r, g, b, a] 玻璃染色
     pub tint: [f32; 4],
-    /// [flipY, origin_x, origin_y, -] WGC 全屏帧采样用窗口屏幕原点
+    /// [flipY, bg 纹理原点 x, bg 纹理原点 y, -]；bg_tex 已是岛体裁剪图，后两项恒为 0
     pub quad: [f32; 4],
     /// [pointer_x, pointer_y, refract, flat]
     pub misc: [f32; 4],
@@ -370,8 +370,11 @@ impl D3d11Runtime {
             Err(e) => { eprintln!("[d3d11] WGC unavailable: {:?}", e); None }
         };
         let wgc_monitor_origin = wgc.as_ref().map(|c| c.capture_origin());
-        let (bg_w, bg_h) = wgc.as_ref().map(|c| c.size()).unwrap_or((1920, 1080));
-        eprintln!("[d3d11] creating glass pipeline bg={}x{}", bg_w, bg_h);
+        // bg_tex 只保存岛体大小的裁剪区域，不再保存整屏帧：WGC 帧池仍是整屏，
+        // 但常驻的 sampled texture 只有画布大小（2560x1440 时省约 14.7MB）。
+        let bg_w = size.width.max(1);
+        let bg_h = size.height.max(1);
+        eprintln!("[d3d11] creating glass pipeline bg(crop)={}x{}", bg_w, bg_h);
         let glass = match Self::create_glass_pipeline(&device, bg_w, bg_h) {
             Ok(g) => { eprintln!("[d3d11] glass pipeline OK"); g }
             Err(e) => { eprintln!("[d3d11] glass pipeline FAILED: {:?}", e); return Err(e); }
@@ -572,14 +575,43 @@ impl D3d11Runtime {
         }
     }
 
-    /// 换分辨率/显示模式后重建 WGC 抓屏会话 + 背景纹理。
+    /// 画布尺寸变化时重建岛体大小的裁剪纹理。WGC 帧池仍是整屏，但 shader 采样
+    /// 的目标只需要画布这一块，没必要常驻一张 2560x1440 的背景纹理。
+    fn ensure_bg_texture(&mut self, w: u32, h: u32) -> bool {
+        if w == 0 || h == 0 || (self.glass.bg_w == w && self.glass.bg_h == h) {
+            return true;
+        }
+        let desc = D3D11_TEXTURE2D_DESC {
+            Width: w, Height: h, MipLevels: 1, ArraySize: 1,
+            Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            Usage: D3D11_USAGE_DEFAULT,
+            BindFlags: D3D11_BIND_SHADER_RESOURCE.0 as u32,
+            CPUAccessFlags: 0, MiscFlags: 0,
+        };
+        let built = unsafe {
+            let mut tex = None;
+            if self.device.CreateTexture2D(&desc, None, Some(&mut tex)).is_err() { return false; }
+            let tex = tex.unwrap();
+            let mut srv = None;
+            if self.device.CreateShaderResourceView(&tex, None, Some(&mut srv)).is_err() { return false; }
+            (tex, srv.unwrap())
+        };
+        self.glass.bg_tex = built.0;
+        self.glass.bg_srv = built.1;
+        self.glass.bg_w = w;
+        self.glass.bg_h = h;
+        dlog(&format!("glass bg crop texture {}x{}", w, h));
+        true
+    }
+
+    /// 换分辨率/显示模式后重建 WGC 抓屏会话。
     ///
     /// 微软官方（screen-capture）与主线 `recreate_after_device_lost()` 的标准做法：
     /// item 尺寸变化时对 frame pool 做 Recreate、丢弃旧帧。这里直接 drop 旧会话再
-    /// `WgcCapture::new`：new 内部重新取当前主屏 HMONITOR + item.Size() 建 pool/session，
+    /// `WgcCapture::new`：new 内部重新取窗口所在屏 HMONITOR + item.Size() 建 pool/session，
     /// 覆盖「换分辨率」和「主屏互换/扩展复制」两种情形，且旧帧一并丢弃。
-    /// bg_tex 尺寸必须跟着新帧走——D3D11 CopyResource 要求 src/dst 尺寸一致，
-    /// 否则静默失败、一直拿旧纹理画 = 玻璃永久定格（用户实测的故障）。
+    /// bg_tex 现在只跟画布大小走（见 ensure_bg_texture），不再跟着整屏帧重建。
     fn rebuild_wgc(&mut self, hwnd: HWND) {
         let epoch = crate::wgc::topo_epoch();
         // 关键：new 失败（多屏切换中间态主屏 item 暂不可用）时**不设 None、不更新 epoch**，
@@ -597,41 +629,8 @@ impl D3d11Runtime {
             }
         };
         let (bw, bh) = fresh.size();
-        dlog(&format!("topology epoch={} rebuild WGC {}x{} (was {}x{})",
+        dlog(&format!("topology epoch={} rebuild WGC pool {}x{} (bg crop stays {}x{})",
                       epoch, bw, bh, self.glass.bg_w, self.glass.bg_h));
-        // 尺寸没变也重建会话（主屏 monitor 可能换了、item 失效），但纹理可复用。
-        if bw != self.glass.bg_w || bh != self.glass.bg_h {
-            let desc = D3D11_TEXTURE2D_DESC {
-                Width: bw, Height: bh, MipLevels: 1, ArraySize: 1,
-                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
-                Usage: D3D11_USAGE_DEFAULT,
-                BindFlags: D3D11_BIND_SHADER_RESOURCE.0 as u32,
-                CPUAccessFlags: 0, MiscFlags: 0,
-            };
-            let built = unsafe {
-                let mut tex = None;
-                if self.device.CreateTexture2D(&desc, None, Some(&mut tex)).is_err() { None } else {
-                    let tex = tex.unwrap();
-                    let mut srv = None;
-                    if self.device.CreateShaderResourceView(&tex, None, Some(&mut srv)).is_err() { None }
-                    else { Some((tex, srv.unwrap())) }
-                }
-            };
-            if let Some((tex, srv)) = built {
-                self.glass.bg_tex = tex;
-                self.glass.bg_srv = srv;
-                self.glass.bg_w = bw;
-                self.glass.bg_h = bh;
-            } else {
-                // 新纹理创建失败：保留旧会话/纹理与 epoch，退避后再试（自愈）。
-                let backoff = self.wgc_retry_backoff_ms.min(2000);
-                self.wgc_retry_at = Some(std::time::Instant::now() + std::time::Duration::from_millis(backoff));
-                self.wgc_retry_backoff_ms = (backoff * 2).min(2000);
-                dlog(&format!("rebuild bg texture failed, retry in {}ms", backoff));
-                return;
-            }
-        }
         // 全部成功：换上新会话、标记 epoch 已处理、清退避（下次拓扑变化从 200ms 重新起）。
         self.wgc_monitor_origin = Some(fresh.capture_origin());
         self.wgc = Some(fresh);
@@ -705,13 +704,53 @@ impl D3d11Runtime {
             }
             self.rebuild_wgc(hwnd);
         }
-        // WGC 抓屏（GPU 侧 CopyResource）。稳定期内不抓过渡帧，沿用旧纹理；
+        // 裁剪纹理跟着画布尺寸走（画布尺寸来自 shader 的 extra.y/z，与 shader
+        // sample_px 的翻转基准一致）。WGC 帧池仍为整屏，只往这张小纹理拷岛体区域。
+        let crop_w = params.extra[1].max(1.0) as u32;
+        let crop_h = params.extra[2].max(1.0) as u32;
+        if !self.ensure_bg_texture(crop_w, crop_h) {
+            dlog("glass bg crop texture recreate failed");
+        }
+        // WGC 抓屏（GPU 侧 CopySubresourceRegion）。稳定期内不抓过渡帧，沿用旧纹理；
         // app 层 paint_gpu_glass 同期回退纯色，看不到旧拓扑画面。
-        // grab_into 每帧校验 src/dst 尺寸，不匹配会置 size_mismatch 并返回 false。
+        // grab_into 每帧校验帧尺寸是否仍等于建池尺寸，不匹配会置 size_mismatch。
+        let (cap_x, cap_y) = self.wgc_monitor_origin.unwrap_or((0, 0));
+        let (cap_w, cap_h) = self.wgc.as_ref().map(|c| c.size()).unwrap_or((crop_w, crop_h));
+        // 跨屏时必须用 Win32 ClientToScreen 取客户区原点：它和 GetMonitorInfoW
+        // 的 rcMonitor 在同一线程/DPI 上下文里，跨不同缩放的显示器不会错位。
+        // winit 的 inner_position 在跨屏拖拽当帧可能还是旧屏的换算值。
+        use windows::Win32::Foundation::POINT;
+        use windows::Win32::Graphics::Gdi::ClientToScreen;
+        use windows::Win32::UI::WindowsAndMessaging::GetClientRect;
+        let client_origin = unsafe {
+            let mut rect = RECT::default();
+            let mut pt = POINT { x: 0, y: 0 };
+            (GetClientRect(hwnd, &mut rect).is_ok() && ClientToScreen(hwnd, &mut pt).as_bool())
+                .then_some((pt.x, pt.y))
+        };
+        if monitor_changed {
+            dlog(&format!("WGC screen origin={:?} client={:?} cap={:?}",
+                          current_origin, client_origin, self.wgc_monitor_origin));
+        }
+        let (screen_x, screen_y) = client_origin.unwrap_or((origin.0 as i32, origin.1 as i32));
+        // 裁剪原点用窗口在抓屏中的局部坐标；窗口部分移出屏幕时夹到帧内。
+        // 夹边后窗口原点不再等于纹理原点，残差必须交给 shader / 主题采样，
+        // 否则第二屏上方/左侧会被夹掉的一截又当成有效内容 → 采样偏移。
+        let raw_x = screen_x - cap_x;
+        let raw_y = screen_y - cap_y;
+        let crop_x = raw_x.clamp(0, cap_w.saturating_sub(crop_w) as i32) as u32;
+        let crop_y = raw_y.clamp(0, cap_h.saturating_sub(crop_h) as i32) as u32;
+        let residual_x = (raw_x - crop_x as i32) as f32;
+        let residual_y = (raw_y - crop_y as i32) as f32;
+        if monitor_changed || residual_x != 0.0 || residual_y != 0.0 {
+            dlog(&format!("WGC crop {}x{} at ({},{}) raw=({},{}) residual=({},{}) in pool {}x{}",
+                          crop_w, crop_h, crop_x, crop_y, raw_x, raw_y,
+                          residual_x, residual_y, cap_w, cap_h));
+        }
         let mut size_mismatch = false;
         if !crate::wgc::settling() {
             if let Some(wgc) = self.wgc.as_ref() {
-                if wgc.grab_into(&self.ctx, &self.glass.bg_tex) {
+                if wgc.grab_into(&self.ctx, &self.glass.bg_tex, (crop_x, crop_y, crop_w, crop_h)) {
                     self.wgc_ever_frame = true;
                     self.wgc_last_frame_at = Some(std::time::Instant::now());
                 }
@@ -730,13 +769,13 @@ impl D3d11Runtime {
         // 否则 material 会被钉死在启动时的壁纸平均值（偏蓝、不透）。
         // params.bounds 是窗口内物理像素(y 从底)，换算成屏幕顶原点坐标作为采样框。
         if self.wgc_ever_frame && params.bounds[2] > 4.0 && params.bounds[3] > 4.0 {
-            let win_h = window.inner_size().height as f32;
-            // WGC 纹理只含所抓屏，主题采样框也要用相对该屏的局部坐标。
-            let (cap_x, cap_y) = self.wgc_monitor_origin.unwrap_or((0, 0));
-            let bx = origin.0 - cap_x as f32 + params.bounds[0];
-            let by = origin.1 - cap_y as f32 + (win_h - params.bounds[1] - params.bounds[3]);
-            let bw = params.bounds[2];
-            let bh = params.bounds[3];
+            // bg_tex 现在只含岛体裁剪区；采样框直接用窗口内局部坐标（y 从顶），
+            // 不再减 monitor origin。裁剪原点已经在上面夹进帧内。
+            let bx = (params.bounds[0] - residual_x).clamp(0.0, crop_w as f32);
+            let by = (crop_h as f32 - params.bounds[1] - params.bounds[3] - residual_y)
+                .clamp(0.0, crop_h as f32);
+            let bw = params.bounds[2].min(crop_w as f32 - bx);
+            let bh = params.bounds[3].min(crop_h as f32 - by);
             // 采样框比玻璃略窄、全部夹在全屏帧内。分两段：上缘 35% 和内容区 65%。
             // 展开态下半部分才是文字/数据，上缘一小条亮区不该代表整块背景——
             // 两区亮度差超过阈值时由 effective_luma 让内容区优先。
@@ -759,11 +798,11 @@ impl D3d11Runtime {
         // WGC 帧与 D3D11 纹理同为 top-down（v=0 顶部），不要额外翻转 uv.y；
         // 窗口局部 y 已在 shader 的 sample_px 里按 extra.z 翻正。
         u.quad[0] = 0.0;
-        // WGC 纹理只含所抓显示器；采样坐标必须是相对该屏左上角的局部坐标，
-        // 用虚拟桌面绝对坐标跨到副屏会超出纹理被 saturate 夹边 → 背景错乱。
-        let (cap_x, cap_y) = self.wgc_monitor_origin.unwrap_or((0, 0));
-        u.quad[1] = origin.0 - cap_x as f32;
-        u.quad[2] = origin.1 - cap_y as f32;
+        // bg_tex 是裁剪后的纹理，shader 的 px 是窗口局部坐标。正常情况窗口原点
+        // 就是纹理原点（残差 0）；窗口跨出显示器被夹边时，残差是窗口原点相对
+        // 裁剪纹理原点的偏移，必须补回去，否则采样仍会偏。
+        u.quad[1] = residual_x;
+        u.quad[2] = residual_y;
         u.notch[3] = 1.0; // DComp 逐像素 alpha
 
         // 融球水滴：app 写窗口内逻辑点（顶原点），这里换成画布 device px。

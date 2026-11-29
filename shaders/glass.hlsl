@@ -118,7 +118,8 @@ float3 sample_px(float2 px) {
     }
     // px is window-local physical pixels, but y counts from the BOTTOM (D3D11 fullscreen
     // triangle: uv.y=0 at bottom). Flip it against window height (extra.z) so it counts
-    // from the top, matching the desktop/window origin in quad.yz.
+    // from the top. bg is already cropped to the island window; quad.yz is the
+    // residual offset when that crop was clamped at a monitor edge (normally 0).
     // Without this flip the capture is mirrored vertically (island at top -> sample at bottom).
     uint w, h;
     bg.GetDimensions(w, h);
@@ -222,12 +223,15 @@ float4 ctrl_glass(float2 p, float2 local, float2 hs, float radius, float d,
     float bleed = exp(-t_in / clamp(short_side*0.45,5.0,22.0)) * (1.0 - bevel*0.5);
     float lobe = pow(max(dot(g,Ld),0.0),1.5);
     col += float3(0.62,0.86,0.96) * bleed * (lobe*0.15 + 0.055);
+    // 宽度为 0 时完全关掉白边：旧版 max(look.z,0.5) 让 0 宽度仍画出一条细线，
+    // 抗锯齿后表现为断续白点。edge_on 同时压住亮度和 alpha。
+    float edge_on = smoothstep(0.01, 0.25, look.z);
     float sigma_c = max(look.z, 0.5) * 0.42;
     float lq = (d + sigma_c*0.65) / sigma_c;
     float rim = exp(-lq*lq);
     float dirw = lerp(0.55,1.0,pow(max(dot(g,Ld),0.0),1.3));
     float line_v = rim * dirw;
-    float edge_a = saturate(look.w);
+    float edge_a = saturate(look.w) * edge_on;
     col = lerp(col, float3(1,1,1), saturate(line_v*edge_a));
     float aa = 1.0 - smoothstep(-1.0,1.0,d);
     return float4(col, saturate(max(aa, line_v*edge_a)));
@@ -383,14 +387,16 @@ float4 fs(VSOut i) : SV_TARGET {
     col += tint.rgb * tint.a * 0.05 * bleed;
 
     // Sharp rim highlight, directionally modulated (the "liquid" feel).
+    // 宽度或亮度为 0 时整条白边（含外围 glow）都要消失，不能只靠 max(look.z,...)。
+    float edge_on = smoothstep(0.01, 0.25, look.z);
     float sigma = max(look.z, 0.3) * 0.365;
     float lq = (d + sigma * 0.55) / sigma;
     float rim = exp(-lq * lq);
     float gq = (d + 1.0) / max(3.2 * look.z / 1.5, 0.8);
-    float glow = exp(-gq * gq) * 0.04;
     float dirw = lerp(0.40, 1.0, pow(max(dot(g, Ld), 0.0), 1.5));
     float line_v = rim * dirw;
-    float edge_a = saturate(look.w);
+    float edge_a = saturate(look.w) * edge_on;
+    float glow = exp(-gq * gq) * 0.04 * edge_a;
     float line_w = edge_a * lerp(0.69, 1.02, smoothstep(0.60, 0.92, lum_m));
     col = lerp(col, float3(1,1,1), saturate(line_v * line_w + glow));
 

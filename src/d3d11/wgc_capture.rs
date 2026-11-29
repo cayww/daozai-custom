@@ -2,12 +2,13 @@
 //!
 //! Uses polling (TryGetNextFrame) — no async event handler needed.
 //! One D3D11 device drives both the swapchain and the capture frame pool, so
-//! CopyResource stays on the GPU: no cross-API sharing, no CPU readback.
+//! CopySubresourceRegion stays on the GPU: no cross-API sharing, no CPU readback,
+//! and only the island-sized crop is kept as a sampled texture.
 
 use windows::Win32::{
     Foundation::HWND,
     Graphics::{
-        Direct3D11::{ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D},
+        Direct3D11::{D3D11_BOX, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D},
         Dxgi::IDXGIDevice,
     },
 };
@@ -25,9 +26,25 @@ use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemIntero
 use windows::core::factory;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+/// 液态玻璃抓屏是否包含鼠标指针。默认关，避免光标污染主题采样。
+static CURSOR_CAPTURE: AtomicBool = AtomicBool::new(false);
+pub fn set_cursor_capture(enabled: bool) { CURSOR_CAPTURE.store(enabled, Ordering::Relaxed); }
+fn cursor_capture() -> bool { CURSOR_CAPTURE.load(Ordering::Relaxed) }
+
+/// 把裁剪框夹进实际帧与目标纹理；窗口移出屏幕时与旧整屏纹理一样靠 shader saturate 夹边。
+fn clamped_crop(crop: (u32,u32,u32,u32), cap: (u32,u32), dst: (u32,u32)) -> Option<(u32,u32,u32,u32)> {
+    let (cap_w, cap_h) = cap;
+    let x = crop.0.min(cap_w.saturating_sub(1));
+    let y = crop.1.min(cap_h.saturating_sub(1));
+    let w = crop.2.min(cap_w - x).min(dst.0);
+    let h = crop.3.min(cap_h - y).min(dst.1);
+    (w > 0 && h > 0).then_some((x, y, w, h))
+}
+
 pub struct WgcCapture {
     pool: Direct3D11CaptureFramePool,
-    _session: GraphicsCaptureSession, // keep alive; dropping stops capture
+    session: GraphicsCaptureSession, // keep alive; dropping stops capture
+    cursor_enabled: std::cell::Cell<bool>,
     width: u32,
     height: u32,
     diag_done: std::cell::Cell<bool>,
@@ -74,18 +91,24 @@ impl WgcCapture {
         let width = size.Width.max(1) as u32;
         let height = size.Height.max(1) as u32;
 
+        // BufferCount=1：MAA 社区方案与 OBS 的区别在于我们每帧同步拷贝、不跨帧
+        // 持有 Direct3D11CaptureFrame（grab_into 的循环已经丢弃旧帧），所以 1 帧
+        // 足够且能少占一张全屏纹理。2560x1440 下省约 14MB 驱动/显存提交。
+        // 代价是慢帧/深休眠时旧帧会被系统丢弃；对「取当前背景」的玻璃采样无害。
         let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
             &d3d_device,
             DirectXPixelFormat::B8G8R8A8UIntNormalized,
-            2,
+            1,
             SizeInt32 { Width: width as i32, Height: height as i32 },
         )?;
         let session = pool.CreateCaptureSession(&item)?;
         session.StartCapture()?;
         // Best-effort: hide the capture border (Windows 11 yellow frame).
         let _ = session.SetIsBorderRequired(false);
+        // 光标默认不进画面；设置项可在运行期切换，sync 只在变化时调用系统。
+        let _ = session.SetIsCursorCaptureEnabled(cursor_capture());
 
-        Ok(Self { pool, _session: session, width, height,
+        Ok(Self { pool, session, cursor_enabled: std::cell::Cell::new(cursor_capture()), width, height,
                   diag_done: std::cell::Cell::new(false),
                   size_checked: std::cell::Cell::new(false),
                   size_warned: AtomicBool::new(false),
@@ -97,18 +120,32 @@ impl WgcCapture {
     /// 所抓显示器在虚拟桌面中的原点（物理像素）。
     pub fn capture_origin(&self) -> (i32, i32) { self.capture_origin }
 
+    fn sync_cursor_capture(&self) {
+        let want = cursor_capture();
+        if self.cursor_enabled.get() != want {
+            let _ = self.session.SetIsCursorCaptureEnabled(want);
+            self.cursor_enabled.set(want);
+        }
+    }
+
     /// 取走「帧尺寸与背景纹理不匹配」信号（取后清零，只报一次）。
     pub fn take_size_mismatch(&self) -> bool {
         self.size_mismatch.swap(false, Ordering::Relaxed)
     }
 
-    /// Poll the newest frame and copy it into `dst` (GPU-side, format must be
-    /// B8G8R8A8_UNORM). Returns true if a fresh frame was copied.
+    /// Poll the newest frame and copy only `crop = (x, y, w, h)` in capture-pixel
+    /// coordinates into `dst` (GPU-side, format must be B8G8R8A8_UNORM).
+    /// OBS' WGC backend uses the same `CopySubresourceRegion(client_box)` pattern:
+    /// the frame pool is still full-monitor, but we no longer keep a full-size
+    /// background texture around just to sample the island-sized area.
+    /// Returns true if a fresh frame was copied.
     pub fn grab_into(
         &self,
         ctx: &ID3D11DeviceContext,
         dst: &ID3D11Texture2D,
+        crop: (u32, u32, u32, u32),
     ) -> bool {
+        self.sync_cursor_capture();
         loop {
             let frame = match self.pool.TryGetNextFrame() {
                 Ok(f) => f,
@@ -138,31 +175,55 @@ impl WgcCapture {
                 Ok(t) => t,
                 Err(e) => { if !self.diag_done.get() { self.diag_done.set(true); eprintln!("[wgc] GetInterface failed: {:?}", e); } return false; }
             };
-            // 每帧校验 src 尺寸与 dst（bg_tex）是否一致。D3D11 CopyResource 在
-            // 尺寸不匹配时**静默失败**（不报错也不拷贝），则会一直拿旧纹理画 =
-            // 玻璃错乱/拉伸。社区 streaming 项目（Vibepollo 等）都是每帧校验
-            // 描述符、不匹配就 reinit，绝不带着错位尺寸继续跑。
+            // 每帧校验帧尺寸是否仍等于建池时的 item.Size()。社区 streaming 项目
+            // （含 OBS）都是每帧校验描述符、不匹配就重建会话，绝不带着错位尺寸
+            // 继续跑。目标纹理现在是岛体大小，不再要求与帧同尺寸。
             use windows::Win32::Graphics::Direct3D11::D3D11_TEXTURE2D_DESC;
             let mut sd = unsafe { std::mem::zeroed::<D3D11_TEXTURE2D_DESC>() };
             let mut dd = unsafe { std::mem::zeroed::<D3D11_TEXTURE2D_DESC>() };
             unsafe { src.GetDesc(&mut sd); dst.GetDesc(&mut dd); }
             if !self.size_checked.get() {
                 self.size_checked.set(true);
-                eprintln!("[wgc] first frame src {}x{} dst {}x{}", sd.Width, sd.Height, dd.Width, dd.Height);
+                eprintln!("[wgc] first frame src {}x{} dst(crop) {}x{}", sd.Width, sd.Height, dd.Width, dd.Height);
             }
-            if sd.Width != dd.Width || sd.Height != dd.Height {
+            if sd.Width != self.width || sd.Height != self.height {
                 self.size_mismatch.store(true, Ordering::Relaxed);
                 if !self.size_warned.swap(true, Ordering::Relaxed) {
-                    let m = format!("frame size {}x{} != bg {}x{}, signal rebuild",
-                                    sd.Width, sd.Height, dd.Width, dd.Height);
+                    let m = format!("frame size {}x{} != pool {}x{}, signal rebuild",
+                                    sd.Width, sd.Height, self.width, self.height);
                     eprintln!("[wgc] {}", m);
                     crate::wgc::log(&format!("wgc: {}", m));
                 }
-                return false; // 上层据 size_mismatch() 触发重建
+                return false;
             }
             self.size_warned.store(false, Ordering::Relaxed);
-            unsafe { ctx.CopyResource(dst, &src) };
+            let Some((x, y, w, h)) = clamped_crop(crop, (self.width, self.height), (dd.Width, dd.Height)) else {
+                return false;
+            };
+            let box_ = D3D11_BOX {
+                left: x, top: y, front: 0,
+                right: x + w, bottom: y + h, back: 1,
+            };
+            unsafe { ctx.CopySubresourceRegion(dst, 0, 0, 0, 0, &src, 0, Some(&box_)) };
             return true;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clamped_crop;
+
+    #[test]
+    fn crop_is_clamped_to_frame_and_destination() {
+        assert_eq!(clamped_crop((100, 50, 520, 270), (2560, 1440), (520, 270)),
+                   Some((100, 50, 520, 270)));
+        // 窗口在副屏负坐标 / 移出屏幕：夹到帧内，交给 shader saturate 补边。
+        assert_eq!(clamped_crop((0, u32::MAX, 520, 270), (1920, 1080), (520, 270)),
+                   Some((0, 1079, 520, 1)));
+        // 目标纹理比裁剪区小：按目标尺寸截，避免 CopySubresourceRegion 越界。
+        assert_eq!(clamped_crop((10, 10, 500, 300), (1920, 1080), (200, 100)),
+                   Some((10, 10, 200, 100)));
+        assert_eq!(clamped_crop((1920, 0, 10, 10), (1920, 1080), (10, 10)), Some((1919, 0, 1, 10)));
     }
 }
