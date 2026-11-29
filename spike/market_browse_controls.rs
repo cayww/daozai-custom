@@ -16,18 +16,18 @@ pub(super) fn search_field(
         top: 0,
         bottom: 0,
     };
-    // width 就是整个可见输入框的宽度。TextEdit 的 margin 是「文字相对 widget 矩形
-    // 的内边距」，add_sized 返回的 response.rect 已经是分配到的 width×TOOL_HEIGHT，
-    // 背景直接画在它上面即可。此前 `response.rect + margin` 会把矩形左扩 32px、
-    // 右扩 9px，导致搜索框左边缘贴到侧栏、与下方内容错位。
+    // width 就是整个可见输入框的宽度。TextEdit 需要给左侧放大镜图标留出位置：
+    // egui 0.37 里 `.frame(Frame::new())` 会覆盖 `.margin()`（源码中 margin 只在
+    // 没有显式 frame 时生效），所以把内边距放到传给 TextEdit 的 Frame 上。
+    // 背景仍由下面的 Noop shape 画；response.rect 不再外扩，避免左边缘贴到侧栏。
     let size = egui::vec2(width, TOOL_HEIGHT);
     let muted = muted_color(ui);
+    let text_frame = egui::Frame::new().inner_margin(margin);
     let response = ui.add_sized(
         size,
         egui::TextEdit::singleline(query)
             .id(id)
-            .frame(egui::Frame::new())
-            .margin(margin)
+            .frame(text_frame)
             .min_size(size)
             .font(egui::FontId::proportional(12.0))
             .align(egui::Align2::LEFT_CENTER)
