@@ -4,13 +4,13 @@ use std::{io::{Read, Write}, path::PathBuf, sync::{mpsc::{self, Receiver}, Arc, 
 
 const REPOSITORY: &str = "https://github.com/cayww/daozai-custom";
 const API: &str = "https://api.github.com/repos/cayww/daozai-custom/releases/latest";
-// 以下常量被上游并入的非冲突代码（Gitee 元数据/镜像下载路径）引用，保留定义以维持编译；
-// 本定制版的 REPOSITORY / API 仍固定指向 cayww/daozai-custom。
-const GITEE_REPO: &str = "https://gitee.com/xiaotangtoken/xiaotang-daozai";
-const GITEE_MANIFEST: &str = "https://gitee.com/xiaotangtoken/xiaotang-daozai/raw/main/updates/latest.json";
-const GITEE_RELEASES: &str = "https://gitee.com/xiaotangtoken/xiaotang-daozai/releases";
+// Gitee 镜像：仓库必须公开，raw 清单与 release 附件需免登录可下载。
+// 正式版优先 GitHub；GitHub 检查/下载失败时才走这里，且同一 ZIP 必须通过同一 SHA-256 校验。
+const GITEE_REPO: &str = "https://gitee.com/ireinasuki/daozai-custom";
+const GITEE_MANIFEST: &str = "https://gitee.com/ireinasuki/daozai-custom/raw/master/updates/latest.json";
+const GITEE_RELEASES: &str = "https://gitee.com/ireinasuki/daozai-custom/releases";
 const MAX_METADATA: usize = 256 * 1024;
-const RELEASES: &str = "https://github.com/Renly1994/xiaotang-daozai/releases/latest";
+const RELEASES: &str = "https://github.com/cayww/daozai-custom/releases/latest";
 const STARTUP_WINDOW: Duration = Duration::from_secs(10);
 // 常规检查间隔 1 小时：单次只是一次几 KB 的 HTTPS 请求 + 一个短命线程，
 // 空闲期只有时间戳比较，不会常驻轮询占 CPU。
@@ -615,8 +615,12 @@ fn mirror_redirect(first: &url::Url, from: &url::Url, next: &str, name: Option<&
             && target.path() == first.path()
             && target.query_pairs().any(|(k, v)| k == "signature" && !v.is_empty()),
         Some(name) => {
+            let attach_prefix = match url::Url::parse(GITEE_REPO) {
+                Ok(u) => format!("{}/attach_files/", u.path().trim_end_matches('/')),
+                Err(_) => String::new(),
+            };
             let attachment = |u: &url::Url| https_host(u, "gitee.com")
-                && numbered_path(u.path(), "/xiaotangtoken/xiaotang-daozai/attach_files/", &format!("/download/{name}"));
+                && numbered_path(u.path(), &attach_prefix, &format!("/download/{name}"));
             if from == first { attachment(&target) }
             else { attachment(from) && https_host(&target, "foruda.gitee.com")
                 && numbered_path(target.path(), "/attach_file/", &format!("/{name}")) }
@@ -870,7 +874,8 @@ mod tests {
         assert!(mirror_redirect(&first, &first, &raw.replace("https:", "http:"), None).is_none());
         let first = url::Url::parse(&gitee_zip("v0.6.72")).unwrap();
         let name = package_name("v0.6.72");
-        let link = format!("/xiaotangtoken/xiaotang-daozai/attach_files/12/download/{name}");
+        let attach_prefix = url::Url::parse(GITEE_REPO).unwrap().path().trim_end_matches('/').to_owned();
+        let link = format!("{attach_prefix}/attach_files/12/download/{name}");
         let attachment = mirror_redirect(&first, &first, &link, Some(&name)).unwrap();
         let object = format!("https://foruda.gitee.com/attach_file/456/{name}?token=test");
         assert!(mirror_redirect(&first, &attachment, &object, Some(&name)).is_some());
