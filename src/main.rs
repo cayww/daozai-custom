@@ -965,6 +965,24 @@ impl Shell {
         let settings_start=Instant::now();
         self.app.settings_ui(&ctx, autostart);
         self.app.mail_reader_ui(&ctx);
+        // 设置页在 frame() 之后才把 Cmd::OpenUrl 放进 pending，而 frame() 末尾的
+        // cmds.append(&mut self.pending) 已经过去；等下一帧再消费会受主视口重绘
+        // 节奏影响，点击「关于岛仔」里的仓库链接看起来像没反应。这里把本帧后段
+        // 产生的打开命令立刻执行，其余命令原样留到下一帧。
+        let deferred=std::mem::take(&mut self.app.pending);
+        for cmd in deferred {
+            if let crate::app::Cmd::Open(p)=cmd {
+                if let Err(e)=open_path(&p){self.app.say(e);}
+            } else if let crate::app::Cmd::OpenUrl(url)=cmd {
+                if let Some(url)=daozai::mail::web_url(&url) {
+                    if open_path(std::path::Path::new(&url)).is_err(){
+                        self.app.say("无法打开默认浏览器，请检查 Windows 默认应用设置");
+                    }
+                }
+            } else {
+                self.app.pending.push(cmd);
+            }
+        }
         let settings_cost=settings_start.elapsed();
         #[cfg(windows)] let repaint_after=if self.hidden{Duration::from_secs(1)}else{out.repaint_after};
         #[cfg(not(windows))] let repaint_after=out.repaint_after;

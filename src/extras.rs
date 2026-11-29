@@ -4637,8 +4637,8 @@ pub(crate) fn settings_label(ui: &mut egui::Ui, text: &str) {
     );
     ui.add_space(4.0);
 }
-/// 关于岛仔：本项目介绍（独立定制版本线）+ 作者与仓库地址。不含任何捐赠入口。
-fn about_upstream(ui: &mut egui::Ui, pending: &mut Vec<Cmd>) {
+/// 关于岛仔：本项目介绍（独立定制版本线）+ 作者与仓库地址。
+pub(crate) fn about_upstream(ui: &mut egui::Ui, pending: &mut Vec<Cmd>) {
     ui.label(egui::RichText::new("岛仔 Daozai · 自定义版").size(15.0).strong());
     ui.add_space(4.0);
     ui.label(
@@ -4646,14 +4646,14 @@ fn about_upstream(ui: &mut egui::Ui, pending: &mut Vec<Cmd>) {
             .size(12.0),
     );
     ui.add_space(3.0);
-    if ui.link("github.com/cayww/daozai-custom").clicked() { pending.push(Cmd::OpenUrl("https://github.com/cayww/daozai-custom".into())); }
+    if ui.link("github.com/cayww/daozai-custom").clicked() { pending.push(Cmd::OpenUrl("https://github.com/cayww/daozai-custom".into())); ui.ctx().request_repaint(); }
     ui.add_space(6.0);
     ui.label(
         egui::RichText::new("检查更新与发布包来自本项目仓库的 releases；原上游地址仅供查看。")
             .size(11.0)
             .color(ui.visuals().weak_text_color()),
     );
-    if ui.link("github.com/Renly1994/xiaotang-daozai").clicked() { pending.push(Cmd::OpenUrl("https://github.com/Renly1994/xiaotang-daozai".into())); }
+    if ui.link("github.com/Renly1994/xiaotang-daozai").clicked() { pending.push(Cmd::OpenUrl("https://github.com/Renly1994/xiaotang-daozai".into())); ui.ctx().request_repaint(); }
 }
 pub(crate) fn settings_control_row(
     ui: &mut egui::Ui,
@@ -6269,7 +6269,7 @@ impl App {
                             ui.label(egui::RichText::new(if microsoft{crate::tr!("连接微软邮箱", "Connect a Microsoft Account")}else{crate::tr!("获取授权码或专用密码", "Get an app password or authorization code")}).size(12.5).strong());
                             ui.add(egui::Label::new(egui::RichText::new(self.mail.form.provider.hint()).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(200),Color32::from_gray(55)))).wrap());
                             let (label,url)=self.mail.form.provider.setup_link();
-                            if !url.is_empty() && ui.link(label).clicked(){self.pending.push(Cmd::OpenUrl(url.into()));}
+                            if !url.is_empty() && ui.link(label).clicked(){self.pending.push(Cmd::OpenUrl(url.into()));ui.ctx().request_repaint();}
                             ui.add_space(8.0);
                             if self.mail.form.provider==crate::mail::Provider::Custom {
                                 settings_control_row(ui,"IMAP 主机",80.0,|ui|{ui.text_edit_singleline(&mut self.mail.form.custom.host)});
@@ -6703,7 +6703,7 @@ impl App {
                                     if crate::diagnostics_tool::launch().is_err(){self.say(crate::tr!("无法启动诊断收集，请从开始菜单打开「收集岛仔诊断」", "Could not open diagnostics. Launch Daozai Diagnostics from the Start menu."));}
                                 }
                                 ui.label(egui::RichText::new("设备图标：Solar Icons · 480 Design").size(11.0).color(settings_color(ui.ctx(),Color32::from_gray(150),Color32::from_gray(105))));
-                                if ui.link("CC BY 4.0").clicked(){self.pending.push(Cmd::OpenUrl("https://creativecommons.org/licenses/by/4.0/".into()));}
+                                if ui.link("CC BY 4.0").clicked(){self.pending.push(Cmd::OpenUrl("https://creativecommons.org/licenses/by/4.0/".into()));ui.ctx().request_repaint();}
                             });
                         });
                         settings_label(ui,"关于岛仔");

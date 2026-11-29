@@ -3635,6 +3635,42 @@ fn mail_page_with_verification_code_keeps_filter_controls_from_overlapping(){
 }
 
 #[test]
+fn about_links_emit_open_url_commands(){
+    let _guard=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let ctx=egui::Context::default();
+    let mut pending:Vec<crate::app::Cmd>=Vec::new();
+    fn draw(ctx:&egui::Context,pending:&mut Vec<crate::app::Cmd>,events:Vec<egui::Event>)->egui::FullOutput{
+        ctx.run_ui(egui::RawInput{screen_rect:Some(Rect::from_min_size(Pos2::ZERO,egui::vec2(700.0,700.0))),events,..Default::default()}, |ui|{
+            egui::CentralPanel::default().show(ui,|ui|{
+                crate::extras::about_upstream(ui,pending);
+                ui.add_space(10.0);
+            });
+        })
+    }
+    let out=draw(&ctx,&mut pending,vec![]);
+    // 找到两个链接文字位置
+    let mut pos=Vec::new();
+    for sh in &out.shapes {
+        if let egui::Shape::Text(t)=&sh.shape {
+            let text=t.galley.text();
+            if text=="github.com/cayww/daozai-custom" || text=="github.com/Renly1994/xiaotang-daozai" {
+                pos.push((text.to_string(),t.visual_bounding_rect().center()));
+            }
+        }
+    }
+    assert_eq!(pos.len(),2,"应渲染两个项目链接，实际 {:?}",pos.iter().map(|x|&x.0).collect::<Vec<_>>());
+    for (label,p) in pos {
+        let _=draw(&ctx,&mut pending,vec![egui::Event::PointerMoved(p),egui::Event::PointerButton{pos:p,button:egui::PointerButton::Primary,pressed:true,modifiers:Default::default()}]);
+        draw(&ctx,&mut pending,vec![egui::Event::PointerButton{pos:p,button:egui::PointerButton::Primary,pressed:false,modifiers:Default::default()}]);
+    }
+    let urls:Vec<_>=pending.iter().filter_map(|c|match c{crate::app::Cmd::OpenUrl(u)=>Some(u.clone()),_=>None}).collect();
+    assert!(urls.iter().any(|u|u=="https://github.com/cayww/daozai-custom"),"点击定制仓库链接应产生 OpenUrl，实际 {:?}",urls);
+    assert!(urls.iter().any(|u|u=="https://github.com/Renly1994/xiaotang-daozai"),"点击上游仓库链接应产生 OpenUrl，实际 {:?}",urls);
+    let after=draw(&ctx,&mut pending,vec![]);
+    assert_eq!(after.viewport_output[&egui::ViewportId::ROOT].repaint_delay,std::time::Duration::ZERO,"点击链接后应立即请求重绘，避免等主视口下一次轮询");
+}
+
+#[test]
 fn mail_filter_lens_geometry_matches_text_layout_with_and_without_code(){
     let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let check = |with_code: bool| {
