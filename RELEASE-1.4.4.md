@@ -32,7 +32,7 @@
 
 | 文件                              | SHA-256                                                            |
 | ------------------------------- | ------------------------------------------------------------------ |
-| `Daozai-Setup-v1.4.4-x64.exe`   | `10b5456908c335b17caca4df4cbd32ca604959d74ea38ba517a46f41a236fd06` |
+| `Daozai-Setup-v1.4.4-x64.exe`   | `3ea842be3b09d230f7004ed1e3962f524c666382823ede63697fed15822009fd` |
 | `Daozai-v1.4.4-windows-x64.zip` | `f8d91fad1b92f229df7e165bbc92721b102296b517885d5a9031fc84ac6f87de` |
 | `Daozai-BrowserExtension.zip`   | `f9f2e05b73b2f03e37997b322ec6267eb552e66635d9d2f979a27da79a6952a5` |
 
