@@ -4657,11 +4657,7 @@ fn open_link_now(url: &str) {
         nShow: SW_SHOWNORMAL.0,
         ..Default::default()
     };
-    if let Err(error) = unsafe { ShellExecuteExW(&mut info) } {
-        crate::resources::append_log(&crate::model::config_dir().join("diagnostics"), "link-debug", &format!("direct ShellExecute failed: {error}"));
-    } else {
-        crate::resources::append_log(&crate::model::config_dir().join("diagnostics"), "link-debug", &format!("direct ShellExecute OK: {url}"));
-    }
+    let _ = unsafe { ShellExecuteExW(&mut info) };
 }
 #[cfg(not(windows))]
 fn open_link_now(_url: &str) {}

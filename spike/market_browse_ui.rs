@@ -1399,6 +1399,7 @@ mod tests {
         for width in [165.0_f32, 250.0, 370.0] {
             let mut query = String::new();
             let mut output = ctx.run_ui(Default::default(), |ui| {
+                let cursor_x = ui.cursor().min.x;
                 let response = controls::search_field(
                     ui,
                     egui::Id::new("market-search-test"),
@@ -1410,6 +1411,11 @@ mod tests {
                     response.rect.width() <= width + 0.5,
                     "分配 {width} 时搜索框画了 {} 宽，超出边界",
                     response.rect.width()
+                );
+                assert!(
+                    (response.rect.left() - cursor_x).abs() <= 0.5,
+                    "搜索框左边缘不应被 margin 外扩：cursor {cursor_x} 实际 {}",
+                    response.rect.left()
                 );
             });
             output.textures_delta.clear();

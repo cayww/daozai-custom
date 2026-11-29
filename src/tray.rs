@@ -171,11 +171,12 @@ fn add_icon(hwnd: HWND, hicon: HICON) -> bool {
     };
     fill_tip(&mut nid.szTip, "岛仔");
     unsafe {
-        if !Shell_NotifyIconW(NIM_ADD, &nid).as_bool() {
-            // explorer 里已有同名残留时，用 MODIFY 顶掉
-            return Shell_NotifyIconW(NIM_MODIFY, &nid).as_bool();
-        }
-        true
+        // 开机早期 explorer 托盘可能还没就绪，NIM_ADD 会失败。此时绝不能用
+        // NIM_MODIFY 兜底：图标根本不存在时 MODIFY 会「假成功」，让调用方
+        // 以为已显示、不再重试，结果托盘里始终没有图标。
+        // 正确做法是先 DELETE 掉可能属于上一个进程的残留，再重新 ADD。
+        let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
+        Shell_NotifyIconW(NIM_ADD, &nid).as_bool()
     }
 }
 

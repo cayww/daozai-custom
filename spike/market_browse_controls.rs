@@ -16,13 +16,13 @@ pub(super) fn search_field(
         top: 0,
         bottom: 0,
     };
-    // width 是含边框的总宽：TextEdit 内容区要扣掉左右 margin，
-    // 否则下面 `response.rect + margin` 画背景时会比分配宽度多出 41px，
-    // 窄面板下搜索框右边会溢出到控件区/面板外。
-    let inner_width = (width - (margin.left + margin.right) as f32).max(1.0);
-    let size = egui::vec2(inner_width, TOOL_HEIGHT);
+    // width 就是整个可见输入框的宽度。TextEdit 的 margin 是「文字相对 widget 矩形
+    // 的内边距」，add_sized 返回的 response.rect 已经是分配到的 width×TOOL_HEIGHT，
+    // 背景直接画在它上面即可。此前 `response.rect + margin` 会把矩形左扩 32px、
+    // 右扩 9px，导致搜索框左边缘贴到侧栏、与下方内容错位。
+    let size = egui::vec2(width, TOOL_HEIGHT);
     let muted = muted_color(ui);
-    let mut response = ui.add_sized(
+    let response = ui.add_sized(
         size,
         egui::TextEdit::singleline(query)
             .id(id)
@@ -33,7 +33,6 @@ pub(super) fn search_field(
             .align(egui::Align2::LEFT_CENTER)
             .hint_text(egui::RichText::new(hint).color(muted)),
     );
-    response.rect = response.rect + margin;
 
     let fill = color(
         ui.ctx(),
