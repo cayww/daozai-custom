@@ -3242,6 +3242,14 @@ impl App {
             self.pinned_displays = displays;
             self.visible_plugin_pins.clear();
         }
+        // 上游 v0.6.70：无线设备常驻整组接入；放不下就整组隐藏，不挤压其它常驻项。
+        // 必须在 reorder 之前 append：让 BLUETOOTH 槽位先存在，reorder 才能按
+        // resident_order 把它排到用户拖动的位置（以前在 reorder 之后 append，
+        // 导致设置页拖动了无线设备、岛体上却总被追加到最右）。
+        let wireless=self.wireless_resident();
+        let wireless_w=self.wireless_bar_width();
+        let wireless_fits=!wireless.is_empty() && wireless_w<=self.resident_limit()-layout.width-12.0;
+        if wireless_fits { layout.append_bluetooth(wireless_w); }
         if !self.settings.resident_order.is_empty() {
             let order: Vec<_> = self.settings.resident_order.iter().filter_map(|item| match item {
                 bar::ResidentItem::Builtin(slot) => Some(*slot),
@@ -3258,10 +3266,6 @@ impl App {
         if self.settings.clock_period!=0 { layout.widen_clock(40.0); }
         if self.settings.clock_seconds { layout.widen_clock(24.0); }
         if let Some(extra)=self.weather_pill_extra(&ctx){ layout.widen(bar::WEATHER,extra); }
-        // 上游 v0.6.70：无线设备常驻整组接入；放不下就整组隐藏，不挤压其它常驻项。
-        let wireless=self.wireless_resident();
-        let wireless_w=self.wireless_bar_width();
-        if !wireless.is_empty() && wireless_w<=self.resident_limit()-layout.width-12.0 { layout.append_bluetooth(wireless_w); }
         if !self.settings.show_clock {layout.hide_clock();}
         if self.pet_enabled() {
             if let Some(a)=self.notice.as_ref().filter(|_|!self.compact_notices()&&!self.open){layout.x[bar::PET]=Some(22.0-(self.notice_size(a).0+self.pet_space())/2.0);}

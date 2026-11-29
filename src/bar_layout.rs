@@ -306,6 +306,21 @@ mod tests {
     }
 
     #[test]
+    fn bluetooth_slot_follows_reorder_when_appended_before_it(){
+        // 岛体构建必须先 append_bluetooth 再 reorder，这样拖动无线设备后的位置才生效。
+        // 回归：以前在 reorder 之后 append，无线设备总被挪回最右。
+        let mut layout=Layout::new(true,1,true,true,false,true,true);
+        layout.append_bluetooth(40.0);
+        let order=[BLUETOOTH,CLOCK,WEATHER,QUOTA,PET,BATTERY,MUSIC,FOCUS,PERFORMANCE];
+        layout.reorder(&order);
+        let x_of=|slot: usize|layout.x[slot].unwrap();
+        assert!(x_of(BLUETOOTH)<x_of(CLOCK),"无线设备应排在时钟左侧，实际 bt={} clock={}",x_of(BLUETOOTH),x_of(CLOCK));
+        let mut boxes:Vec<_>=layout.x.iter().enumerate().filter_map(|(i,x)|x.map(|x|(x-layout.widths[i]/2.0,x+layout.widths[i]/2.0))).collect();
+        boxes.sort_by(|a,b|a.0.total_cmp(&b.0));
+        assert!(boxes.windows(2).all(|p|p[1].0-p[0].1>=6.9),"重排后不能重叠");
+    }
+
+    #[test]
     fn bluetooth_slot_keeps_quotas_and_device_chips_separate(){
         for quotas in 0..=8 {
             let mut layout=Layout::new(true,quotas,true,false,false,true,true);
