@@ -672,7 +672,8 @@ impl D3d11Runtime {
     /// 输入/输出换算（设置里的「岛体大小」），不碰全局 zoom。
     pub fn render(&mut self, window: &winit::window::Window, origin: (f32, f32),
                   params: &GlassParams, input: egui::RawInput, root_scale: f32,
-                  mut run_ui: impl FnMut(&egui::Context, &mut egui::Ui)) -> FrameStats {
+                  mut run_ui: impl FnMut(&egui::Context, &mut egui::Ui),
+                  before_paint: impl FnOnce()) -> FrameStats {
         // 重建触发条件（社区「持续自愈状态机」）：
         //   ① 拓扑 epoch 变化；② 上次重建失败后的退避到期；③ 帧尺寸与 bg 纹理不匹配。
         // 三者任一即重建，且失败会继续退避重试，不再一次失败就永久 latch。
@@ -781,6 +782,16 @@ impl D3d11Runtime {
         // egui pass（ctx 先克隆，避免闭包内同时借用 self 与移动 run_ui）
         let ctx = self.egui_ctx.clone();
         let egui_output = ctx.run_ui(input, |ui| run_ui(&ctx, ui));
+        // 自研渲染循环不执行 PlatformOutput::commands；把 hyperlink_to / ctx.open_url
+        // 产生的网址攒起来交给外壳，否则设置页的反馈链接点了没反应。
+        let opens = ctx.output_mut(|output| {
+            crate::app::drain_open_url_commands(&mut output.commands)
+        });
+        for url in opens { crate::app::queue_open_url(url); }
+        // 子 viewport 的 immediate run_ui 嵌在上面这次 pass 里，会先 take_delta()
+        // 取走 Context 级纹理增量（字体图集/新图标）。父窗口必须在本帧 Paint 之前
+        // 把这些增量上传进共享 TexturePool，否则岛体文字/图标会空一帧。
+        before_paint();
         // run_ui 之后统一刷新本帧快照：先岛体/形状/染色（收起动画时逐帧变的 body、
         // 肩部），再控件透镜。两者在 render 之前填都会读到上一帧，表现分别是玻璃边缘
         // 扫过常驻图标、以及宠物与时间之间残留一条透镜白边。

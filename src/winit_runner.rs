@@ -246,10 +246,29 @@ impl DaozaiApp {
             VIEWPORT_INPUTS.with(|m| { m.borrow_mut().insert(sub.id, sin); });
         }
         let window = self.window.as_ref().unwrap();
+        // immediate viewport（设置窗口等）的子 pass 会把 egui 全局纹理增量先取走；
+        // 在主窗口 Paint 之前把子窗口增量上传进共享 TexturePool，避免岛体上的
+        // 文字/图标在首次打开设置窗口时空一帧。renderer/device context 先克隆，
+        // 免得和下面的 &mut runtime 借用冲突。
+        let shared_renderer = self.runtime.as_ref().unwrap().shared_renderer();
+        let device_context = self.runtime.as_ref().unwrap().device_context();
+        let upload_child_textures = move || {
+            VIEWPORT_REQ.with(|q| {
+                // 取走而不复制：后面子窗口绘制时不能重复 apply 同一份 delta，
+                // 否则 free 集合里的纹理会被释放两次。
+                for (_, _, output) in q.borrow_mut().iter_mut() {
+                    if output.textures_delta.is_empty() { continue; }
+                    let delta = std::mem::take(&mut output.textures_delta);
+                    if let Err(e) = shared_renderer.borrow_mut().apply_textures_delta(&device_context, delta) {
+                        eprintln!("[d3d11] 预上传子窗口纹理失败: {e}");
+                    }
+                }
+            });
+        };
         let stats: FrameStats = {
             let rt = self.runtime.as_mut().unwrap();
             let sh = self.shell.as_mut().unwrap();
-            rt.render(window, origin, &params, input, scale, |_ctx, ui| sh.draw(ui))
+            rt.render(window, origin, &params, input, scale, |_ctx, ui| sh.draw(ui), upload_child_textures)
         };
         if stats.device_lost {
             // 设备已重置：这一帧的 viewport output 全部作废，交给事件方法末尾重建。
@@ -423,7 +442,11 @@ impl ApplicationHandler<Wakeup> for DaozaiApp {
                         .events.push(egui::ViewportEvent::Close);
                 }
                 // 同步跑子窗口 UI（viewport_ui_cb 借用 app，只能在此调用，不能跨帧存）。
-                let output = egui_ctx.run_ui(input, |ui| viewport_ui_cb(ui));
+                let mut output = egui_ctx.run_ui(input, |ui| viewport_ui_cb(ui));
+                // 设置窗口里的 hyperlink_to（如「反馈设备适配」）走 PlatformOutput.commands，
+                // 不交给外壳就会无声丢弃；摘出 URL 统一排队打开。
+                let opens = crate::app::drain_open_url_commands(&mut output.platform_output.commands);
+                for url in opens { crate::app::queue_open_url(url); }
                 VIEWPORT_REQ.with(|q| q.borrow_mut().push((id, window, output)));
             });
         }

@@ -256,6 +256,20 @@ impl Renderer {
     /// + The current shader, shader resource slot 0 and sampler slot 0 in the
     ///   pixel shader stage;
     /// + The render target(s) and blend state in the output merger stage;
+    /// 只上传纹理增量，不画任何几何。
+    ///
+    /// immediate viewport 的子窗口 `run_ui` 嵌在父窗口 pass 里，结束时会把 egui
+    /// Context 级的纹理增量（字体图集/新图标）**先取走**。若等子窗口绘制时才上传，
+    /// 父窗口这一帧已经在用尚未上传的纹理，文字/图标会闪一帧。父窗口 Paint 前
+    /// 先调用这里把子窗口增量同步进共享 TexturePool 即可消除该帧空洞。
+    pub fn apply_textures_delta(
+        &mut self,
+        device_context: &ID3D11DeviceContext,
+        textures_delta: TexturesDelta,
+    ) -> Result<()> {
+        self.texture_pool.update(device_context, textures_delta)
+    }
+
     pub fn render(
         &mut self,
         device_context: &ID3D11DeviceContext,
