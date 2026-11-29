@@ -2751,4 +2751,11 @@ exe `94ed6f5fe60d8ca1`，bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`）�
 2. **雷柏 VT3S / VT3 MAX / VT9 V2**：VID 24AE，PID 1411 / 1417 / 1466，共用既有 Gen-2 report-07 解析；加入 `state_b.rs::rapoo::PIDS` 和 `assets/builtin-usb-receivers.json`。
 其余上游 1.19.2 新增 ID 经比对在 Rust provider 或内置目录中已存在，无需重复添加。
 **验证**：halo release 定向 `sonix` 1 passed、`rapoo` 1 passed；主程序 `bt::compat` 2 passed。按用户要求未跑全量。
-**状态**：与 §ad 的组件优先级修复一起重打进最终 1.4.5 包；未提交、未 push、未上传、未部署。
+**状态**：与 §ad 的组件优先级修复一起重打进最终 1.4.5 包；已提交并发布，见 §7.0zzzzz-af。
+
+### 7.0zzzzz-af GitHub + Gitee 发布 v1.4.5（2026-11-30 01:36～01:45）
+**提交**：按功能分 4 提交（`2a534a5` UI、`c16c24f` render、`f8bb992` battery、`de62051` release）；合并远端 Gitee main（`00e5539`，带回 `updates/latest.json`）后更新清单到 1.4.5（`29aaf2b`）。两端 `main` 与 `v1.4.5` tag 均为 `29aaf2b`。
+**GitHub**：Release id `462535502`，4 个附件全部 201，digest 与本地一致：setup `41e7e873...`、zip `187a3280...`、BrowserExtension `f9f2e05b...`、SHA256SUMS。上传 zip 时首次 TLS 握手失败，重试成功。
+**Gitee**：Release id `1385049`，4 个附件全部 201。正文 1187 字符，与 RELEASE-1.4.5.md 一致。
+**地址**：GitHub `https://github.com/cayww/daozai-custom/releases/tag/v1.4.5`；Gitee `https://gitee.com/ireinasuki/daozai-custom/releases/tag/v1.4.5`。
+**注意**：电量组件独立仓库 `ireinasuki/daozai-halo-plugins` 未发布 1.4.5 组件；本次新协议随主程序 exe 分发。临时凭证文件已删除。
