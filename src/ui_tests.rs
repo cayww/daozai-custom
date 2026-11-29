@@ -2044,11 +2044,11 @@ fn music_uses_system_artwork_and_clears_it_when_the_next_song_has_none(){
     let image=std::sync::Arc::new(egui::ColorImage::filled([32,32], egui::Color32::BLUE));
     h.media=crate::smtc::NowPlaying{title:"First".into(),artist:"Artist".into(),artwork:Some(image.clone()),..Default::default()};
     h.hover(Pos2::new(WIN_W/2.0,12.0),1.0);
-    let (cached,texture)=h.app.music_artwork.as_ref().expect("播放页应使用系统封面");
-    assert!(std::sync::Arc::ptr_eq(cached,&image));
+    let (texture,_tint,key)=h.app.music_artwork.as_ref().expect("播放页应使用系统封面");
+    assert_eq!(*key,std::sync::Arc::as_ptr(&image) as usize);
     let texture_id=texture.id();
     h.frame(vec![]);
-    assert_eq!(h.app.music_artwork.as_ref().unwrap().1.id(),texture_id,"进度更新不应重复上传纹理");
+    assert_eq!(h.app.music_artwork.as_ref().unwrap().0.id(),texture_id,"进度更新不应重复上传纹理");
     h.media=crate::smtc::NowPlaying{title:"Second".into(),artist:"Artist".into(),..Default::default()};
     h.frame(vec![]);
     assert!(h.app.music_artwork.is_none(),"缺少封面的下一首歌应恢复占位图");
@@ -2461,7 +2461,7 @@ fn island_lyrics_title_fallback_shows_cover_and_elides_long_names(){
     assert_eq!(text.galley.rows.len(),1,"长歌名只显示一行");
     assert!(text.galley.elided,"长歌名应在末尾省略");
     assert!(h.region.contains_rect(text.visual_bounding_rect()),"长歌名不能超出岛体");
-    let cover=h.app.music_artwork.as_ref().unwrap().1.id();
+    let cover=h.app.music_artwork.as_ref().unwrap().0.id();
     assert!(h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Rect(r)if r.brush.as_ref().is_some_and(|b|b.fill_texture_id==cover)&&h.region.contains_rect(r.rect))),"无歌词时仍应绘制封面");
 }
 
@@ -4185,7 +4185,7 @@ fn mascot_and_album_share_the_single_line_lyric_island(){
     h.app.set_lyrics("Track","Artist",120.0,crate::lyrics::parse_lrc("[00:05]晚风吹过了山岗\n[00:15]下一句"));
     for _ in 0..120 {h.frame(vec![]);}
     assert!((h.app.current_width()-348.0).abs()<0.1,"专辑、岛仔与原有歌词宽度一起保留");
-    let texture=h.app.music_artwork.as_ref().unwrap().1.id();
+    let texture=h.app.music_artwork.as_ref().unwrap().0.id();
     assert!(h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Rect(r) if r.brush.as_ref().is_some_and(|b|b.fill_texture_id==texture))),"专辑封面不能被岛仔替代");
     let text=h.shapes.iter().find_map(|s|match &s.shape {egui::Shape::Text(t) if t.galley.text()=="晚风吹过了山岗"=>Some(t),_=>None}).unwrap();
     assert_eq!(text.galley.rows.len(),1,"保留单行歌词");
@@ -4741,7 +4741,7 @@ fn starting_timer_keeps_lyrics_album_and_mascot_with_a_compact_countdown(){
             assert!(h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()=="晚风吹过了山岗" && t.galley.rows.len()==1)));
             assert!(!h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()=="09:41")));
         }
-        let texture=h.app.music_artwork.as_ref().unwrap().1.id();
+        let texture=h.app.music_artwork.as_ref().unwrap().0.id();
         assert!(h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Rect(r) if r.brush.as_ref().is_some_and(|b|b.fill_texture_id==texture))));
         let secs=h.app.pomo.remaining.ceil() as u32;let countdown=format!("{:02}:{:02}",secs/60,secs%60);
         assert!(h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()==countdown)),"歌词模式中也应显示计时");
@@ -8809,6 +8809,11 @@ fn bottom_dock_region_flips_to_lower_half_of_canvas(){
     assert!(h.hit.center().y>WIN_H/2.0,"底部停靠命中区应在下半部：{:?}",h.hit);
     assert!(h.region.center().y>WIN_H/2.0,"底部停靠裁剪区应翻转到下半部（漏 orient 会停在顶部）：{:?}",h.region);
     assert!(h.region.contains_rect(h.hit.shrink(1.0)),"裁剪区应覆盖命中区：region={:?} hit={:?}",h.region,h.hit);
+    // 胶囊底部停靠：贴边留白只能向下扩到画布底，不能把整个上半部都纳入窗口区域，
+    // 否则岛体上方一大片透明区域会挡住下层窗口的点击。
+    h.app.settings.island_shape=crate::model::IslandShape::Pill;
+    for _ in 0..3 {island_drag_frame(&mut h,bounds,ppp,pointer,None);}
+    assert!(h.region.top()>WIN_H/2.0,"底部胶囊的窗口区域不能延伸到画布上半部：{:?}",h.region);
 }
 
 fn side_dock_opens_from_the_edge_and_collapses_back(){

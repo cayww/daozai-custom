@@ -317,6 +317,16 @@ impl LiquidTheme {
             Self::Auto => if luma > 0.39 { 1.0 } else if luma < 0.23 { 0.0 } else { current },
         }
     }
+
+    /// 自动模式用 OKLab 感知亮度 L* 判断深/浅：0.61/0.73 对应 WCAG 0.23/0.39
+    /// 的 sRGB 灰阶分界，但更贴近「看起来是深还是浅」。WCAG luma 另用于文字对比度。
+    pub fn target_tone(self, tone: f32, current: f32) -> f32 {
+        match self {
+            Self::Dark => 0.0,
+            Self::Light => 1.0,
+            Self::Auto => if tone > 0.73 { 1.0 } else if tone < 0.61 { 0.0 } else { current },
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -370,6 +380,8 @@ pub struct Settings {
     pub liquid_band_px: f32,
     /// 液态玻璃：白边宽度（CSS px，默认 1.5）。
     pub liquid_edge_w_px: f32,
+    /// WGC 抓屏是否包含鼠标指针。默认关，避免光标污染液态玻璃主题采样。
+    pub liquid_cursor_capture: bool,
     /// 液态玻璃：白边亮度（0~1，默认 0.90）。
     pub liquid_edge_op: f32,
     /// 液态玻璃：高光跟随鼠标的强度（0~1，默认 1.0）。
@@ -591,7 +603,7 @@ impl OpenAnim {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { display_id: String::new(), language: Language::default(), skin: Skin::Classic, island_shape: IslandShape::Notch, glass_blur: true, liquid_theme: LiquidTheme::Auto, liquid_morph: 1.0, liquid_prefer_dgpu: true, liquid_refract_px: 48.0, liquid_chroma_px: 8.0, liquid_blur_px: 1.5, liquid_band_px: 87.0, liquid_edge_w_px: 1.5, liquid_edge_op: 0.90, liquid_light_follow: 1.0, liquid_spring: 1.0, liquid_zeta: 0.5, liquid_idle_fps: 15, liquid_deep_sleep: true, liquid_shadow: true, island_size: 100, island_offset: 0, oled_shift: false, dock: Dock::Top, settings_theme: Default::default(), pet: true, minimal: false, browser_minimal: false, avoid_browsers: true, avoid_apps: Vec::new(), visible_pages: [true,true,true,true,true,true,true,true,true,false,false], hidden_settings_pages: [false; 11], page_order: [0,1,2,3,4,5,6,7,8,9,10], plugin_page_order: Vec::new(), show_page_shortcuts: true, hide_page_arrows: false, show_clock: true, show_battery: true, show_weather: true, performance_bar: Default::default(), performance_metrics: 7, show_performance: true, performance_temperature: false, performance_metric_order: Vec::new(), performance_view: Default::default(), resident_date: ResidentDate::Off, clock_12h: false, clock_period: 0, clock_seconds: false, resident_order: Vec::new(), system_hud: true, input_language_hud: true, bluetooth_notifications: true, show_bluetooth: true, bluetooth_pinned: Vec::new(), bluetooth_resident_style: 0, bluetooth_resident_custom: false, bluetooth_battery_notifications: true, system_notify: true, read_notifications:false, wechat_notifications:false, wecom_notifications:false, feishu_notifications:false, dingtalk_notifications:false, wechat_tray_open:false, wechat_wake_method:Default::default(), wechat_wake_shortcut:String::new(), qq_only:false, notification_preview:false, notifications: true, sound: false, lyrics_enabled:true, island_lyrics:false, lyric_delay_ms:-350, hide_fullscreen: true, exclude_from_capture: false, avoid_top_bar: true, top_bar_on_top: false, focus_minutes: 25, rest_minutes: 5, water_minutes: 45, serving_ml: 250, water_start: 9, water_end: 22, sit_remind: true, sit_minutes: 60, lunch_rest: true, lunch_start: 720, lunch_end: 810, mail_enabled: true, mail_sync_operations:false, mail_code_only_notifications: false, mail_code: true, mail_code_popup: false, mail_code_hide_seconds:60, mail_interval: 120, mail_ics: 15, ignored_mail_events: Vec::new(), calendar_prompt: true, calendar_auto_sync: true, clipboard_history: true, weather_city: String::new(), weather_position: None, weather_saved: Vec::new(), render_compat: false, render_compat_reason: String::new(), open_anim: OpenAnim::default(), hover_delay_ms: 200, phone_battery: false, notice_seconds: 10, otp_seconds: 90, notice_keep: true, auto_copy_otp: false, update_check: true, battery_alert: 20, quota_alert: 20, notice_keywords: String::new(), quiet_minutes: 0, quiet_meeting: true, mail_filter: String::new() }
+        Self { display_id: String::new(), language: Language::default(), skin: Skin::Classic, island_shape: IslandShape::Notch, glass_blur: true, liquid_theme: LiquidTheme::Auto, liquid_morph: 1.0, liquid_prefer_dgpu: true, liquid_refract_px: 48.0, liquid_chroma_px: 8.0, liquid_blur_px: 1.5, liquid_band_px: 87.0, liquid_edge_w_px: 1.5, liquid_cursor_capture: false, liquid_edge_op: 0.90, liquid_light_follow: 1.0, liquid_spring: 1.0, liquid_zeta: 0.5, liquid_idle_fps: 15, liquid_deep_sleep: true, liquid_shadow: true, island_size: 100, island_offset: 0, oled_shift: false, dock: Dock::Top, settings_theme: Default::default(), pet: true, minimal: false, browser_minimal: false, avoid_browsers: true, avoid_apps: Vec::new(), visible_pages: [true,true,true,true,true,true,true,true,true,false,false], hidden_settings_pages: [false; 11], page_order: [0,1,2,3,4,5,6,7,8,9,10], plugin_page_order: Vec::new(), show_page_shortcuts: true, hide_page_arrows: false, show_clock: true, show_battery: true, show_weather: true, performance_bar: Default::default(), performance_metrics: 7, show_performance: true, performance_temperature: false, performance_metric_order: Vec::new(), performance_view: Default::default(), resident_date: ResidentDate::Off, clock_12h: false, clock_period: 0, clock_seconds: false, resident_order: Vec::new(), system_hud: true, input_language_hud: true, bluetooth_notifications: true, show_bluetooth: true, bluetooth_pinned: Vec::new(), bluetooth_resident_style: 0, bluetooth_resident_custom: false, bluetooth_battery_notifications: true, system_notify: true, read_notifications:false, wechat_notifications:false, wecom_notifications:false, feishu_notifications:false, dingtalk_notifications:false, wechat_tray_open:false, wechat_wake_method:Default::default(), wechat_wake_shortcut:String::new(), qq_only:false, notification_preview:false, notifications: true, sound: false, lyrics_enabled:true, island_lyrics:false, lyric_delay_ms:-350, hide_fullscreen: true, exclude_from_capture: false, avoid_top_bar: true, top_bar_on_top: false, focus_minutes: 25, rest_minutes: 5, water_minutes: 45, serving_ml: 250, water_start: 9, water_end: 22, sit_remind: true, sit_minutes: 60, lunch_rest: true, lunch_start: 720, lunch_end: 810, mail_enabled: true, mail_sync_operations:false, mail_code_only_notifications: false, mail_code: true, mail_code_popup: false, mail_code_hide_seconds:60, mail_interval: 120, mail_ics: 15, ignored_mail_events: Vec::new(), calendar_prompt: true, calendar_auto_sync: true, clipboard_history: true, weather_city: String::new(), weather_position: None, weather_saved: Vec::new(), render_compat: false, render_compat_reason: String::new(), open_anim: OpenAnim::default(), hover_delay_ms: 200, phone_battery: false, notice_seconds: 10, otp_seconds: 90, notice_keep: true, auto_copy_otp: false, update_check: true, battery_alert: 20, quota_alert: 20, notice_keywords: String::new(), quiet_minutes: 0, quiet_meeting: true, mail_filter: String::new() }
 }
 }
 
@@ -688,6 +700,7 @@ impl Settings {
                 "liquid_blur_px" => s.liquid_blur_px = v.parse::<f32>().unwrap_or(1.5).clamp(0.0, 4.0),
                 "liquid_band_px" => s.liquid_band_px = v.parse::<f32>().unwrap_or(87.0).clamp(10.0, 140.0),
                 "liquid_edge_w_px" => s.liquid_edge_w_px = v.parse::<f32>().unwrap_or(1.5).clamp(0.0, 4.0),
+                "liquid_cursor_capture" => s.liquid_cursor_capture = v != "0",
                 "liquid_edge_op" => s.liquid_edge_op = v.parse::<f32>().unwrap_or(0.90).clamp(0.0, 1.0),
                 "liquid_light_follow" => s.liquid_light_follow = v.parse::<f32>().unwrap_or(1.0).clamp(0.0, 1.0),
                 "island_size" => s.island_size = island_size_value(v.parse::<u32>().unwrap_or(100)),
@@ -845,6 +858,7 @@ impl Settings {
                 ("liquid_blur_px".into(),format!("{:.1}",self.liquid_blur_px)),
                 ("liquid_band_px".into(),format!("{:.1}",self.liquid_band_px)),
                 ("liquid_edge_w_px".into(),format!("{:.1}",self.liquid_edge_w_px)),
+                ("liquid_cursor_capture".into(),(self.liquid_cursor_capture as u8).to_string()),
                 ("liquid_edge_op".into(),format!("{:.2}",self.liquid_edge_op)),
                 ("liquid_light_follow".into(),format!("{:.2}",self.liquid_light_follow)),
                 ("island_size".into(),island_size_value(self.island_size).to_string()),
@@ -1584,6 +1598,17 @@ impl MaaPrefs {
 
 #[cfg(test)]
 mod tests {
+    use super::LiquidTheme;
+
+    #[test]
+    fn liquid_theme_tone_thresholds_match_wcag_hysteresis(){
+        assert_eq!(LiquidTheme::Auto.target_tone(0.74,0.0),1.0);
+        assert_eq!(LiquidTheme::Auto.target_tone(0.60,1.0),0.0);
+        assert_eq!(LiquidTheme::Auto.target_tone(0.67,0.3),0.3,"滞回带内保持当前材质");
+        assert_eq!(LiquidTheme::Dark.target_tone(0.99,1.0),0.0);
+        assert_eq!(LiquidTheme::Light.target_tone(0.01,0.0),1.0);
+    }
+
     #[test]
     fn bottom_dock_is_horizontal_not_side() {
         // 底部停靠是横向的（向上展开）；只有左右才是竖向胶囊。

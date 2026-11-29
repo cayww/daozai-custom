@@ -28,6 +28,16 @@ static THEME_RECT: Mutex<Option<(i32, i32, i32, i32)>> = Mutex::new(None);
 static THEME_CONTENT_RECT: Mutex<Option<(i32, i32, i32, i32)>> = Mutex::new(None);
 static THEME_LUMA: AtomicU32 = AtomicU32::new(0x3f20_0000); // 0.625 相对亮度（≈sRGB 0.82），默认浅色
 static THEME_LUMA_CONTENT: AtomicU32 = AtomicU32::new(0x3f20_0000);
+/// OKLab 感知亮度（tone）：深/浅材质按它判断，WCAG luma 继续负责对比度校验。
+static THEME_TONE: AtomicU32 = AtomicU32::new(0x3f20_0000);
+static THEME_TONE_CONTENT: AtomicU32 = AtomicU32::new(0x3f20_0000);
+/// 背景彩度与色相向量（chroma² 加权的圆均值，长度 0..1）。文字不跟着染色，
+/// 只留作后续 fill/rim/highlight 的轻微 tint（社区 vibrancy 做法）。
+static THEME_CHROMA: AtomicU32 = AtomicU32::new(0);
+static THEME_HUE_X: AtomicU32 = AtomicU32::new(0x3f80_0000); // 1.0
+static THEME_HUE_Y: AtomicU32 = AtomicU32::new(0);
+/// 低于这个 sRGB 彩度的像素视为灰/压缩噪点，不参与色相统计。
+const CHROMA_NOISE_FLOOR: f32 = 0.015;
 /// 从浅到深的大幅突变待确认：连续两次采样都低才真正采纳，挡掉开机过渡暗帧。
 static THEME_DARK_PENDING: AtomicBool = AtomicBool::new(false);
 static THEME_DARK_PENDING_CONTENT: AtomicBool = AtomicBool::new(false);
@@ -71,12 +81,35 @@ pub(crate) fn effective_luma(top: f32, content: f32) -> f32 {
 
 /// 取最近一次采样到的背景亮度（f32 bits）。无采样时返回默认值，不影响调用方。
 pub fn theme_luma() -> f32 { effective_luma(theme_luma_top(), theme_luma_content()) }
+
+/// OKLab tone：深/浅材质用这个判断，口径和 WCAG luma 分开。
+pub fn theme_tone_top() -> f32 { load_f32(&THEME_TONE) }
+pub fn theme_tone_content() -> f32 { load_f32(&THEME_TONE_CONTENT) }
+pub(crate) fn effective_tone(top: f32, content: f32) -> f32 {
+    // OKLab 的对比度尺度比 WCAG 小，0.12 约等于 luma 路径的 0.16。
+    const DIVERGENCE: f32 = 0.12;
+    if (top - content).abs() >= DIVERGENCE { content } else { (top + content) * 0.5 }
+}
+pub fn theme_tone() -> f32 { effective_tone(theme_tone_top(), theme_tone_content()) }
+/// (chroma, hue_x, hue_y)，色相向量长度表示统计置信度，供后续轻微 tint 使用。
+pub fn theme_tint() -> (f32, f32, f32) {
+    (load_f32(&THEME_CHROMA), load_f32(&THEME_HUE_X), load_f32(&THEME_HUE_Y))
+}
 /// 用壁纸文件亮度播种主题锚值（启动时调用，开机第一帧就不依赖抓屏）。
 /// 入参是 `wallpaper::luma()` 的 sRGB 均值，转成 WCAG 相对亮度后再播种，口径与实时采样一致。
 pub fn seed_theme_luma(v: f32) {
-    let v = srgb_linear_f32(v.clamp(0.0, 1.0)).clamp(0.0, 1.0).to_bits();
-    THEME_LUMA.store(v, Ordering::Relaxed);
-    THEME_LUMA_CONTENT.store(v, Ordering::Relaxed);
+    let v = srgb_linear_f32(v.clamp(0.0, 1.0)).clamp(0.0, 1.0);
+    THEME_LUMA.store(v.to_bits(), Ordering::Relaxed);
+    THEME_LUMA_CONTENT.store(v.to_bits(), Ordering::Relaxed);
+    // v 已经是 WCAG 相对亮度；逆 sRGB 变换回灰阶再取 OKLab tone，口径与实时采样一致。
+    let srgb = if v <= 0.0031308 { 12.92 * v } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
+    let gray = ((srgb.clamp(0.0, 1.0) * 255.0).round() as u8).clamp(0, 255);
+    let tone = oklab_tone(gray, gray, gray);
+    store_f32(&THEME_TONE, tone);
+    store_f32(&THEME_TONE_CONTENT, tone);
+    store_f32(&THEME_CHROMA, 0.0);
+    store_f32(&THEME_HUE_X, 1.0);
+    store_f32(&THEME_HUE_Y, 0.0);
 }
 
 /// D3D11 液态玻璃栈用：从抓屏纹理采样玻璃背后亮度，按时间节流（500ms）。
@@ -151,6 +184,44 @@ pub(crate) fn relative_luma(r: u8, g: u8, b: u8) -> f32 {
     (0.2126 * srgb_linear(r) + 0.7152 * srgb_linear(g) + 0.0722 * srgb_linear(b)).clamp(0.0, 1.0)
 }
 
+#[derive(Clone, Copy, Default)]
+struct ThemeSample {
+    luma: f32,
+    tone: f32,
+    chroma: f32,
+    hue_x: f32,
+    hue_y: f32,
+}
+
+/// OKLab 的 L*：比 WCAG 相对亮度更贴近「这块背景看起来有多亮」。
+/// 只用于深/浅材质判断；文字对比度仍用 WCAG luma。
+fn oklab_tone(r: u8, g: u8, b: u8) -> f32 {
+    let r = srgb_linear(r) as f64;
+    let g = srgb_linear(g) as f64;
+    let b = srgb_linear(b) as f64;
+    let l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b).cbrt();
+    let m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b).cbrt();
+    let s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b).cbrt();
+    (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s).clamp(0.0, 1.0) as f32
+}
+
+/// sRGB 色相角（弧度）+ 彩度。低彩度/暗部噪点返回 0 权重，避免玻璃被噪点带偏。
+fn chroma_hue(r: u8, g: u8, b: u8) -> (f32, f32, f32) {
+    let (r, g, b) = (r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0);
+    let mx = r.max(g).max(b);
+    let mn = r.min(g).min(b);
+    let c = mx - mn;
+    if c < CHROMA_NOISE_FLOOR || mx < 0.08 { return (c, 0.0, 0.0); }
+    let h = if mx == r { (g - b) / c }
+            else if mx == g { 2.0 + (b - r) / c }
+            else { 4.0 + (r - g) / c };
+    let angle = h * std::f32::consts::FRAC_PI_3;
+    (c, angle.cos(), angle.sin())
+}
+
+fn store_f32(atomic: &AtomicU32, value: f32) { atomic.store(value.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed); }
+fn load_f32(atomic: &AtomicU32) -> f32 { f32::from_bits(atomic.load(Ordering::Relaxed)) }
+
 /// 10%~90% 截尾后取中位数。算术平均会被一小块高亮窗口拉高，
 /// 中位数对这种离群点不敏感，更适合判断「文字背后到底是什么底色」。
 /// 用 `select_nth_unstable_by` 只定位分位点（O(n)），不做整数组排序（O(n log n)）。
@@ -180,7 +251,7 @@ fn sample_rect_luma(
     _device: &ID3D11Device, context: &ID3D11DeviceContext, stage: &ID3D11Texture2D,
     src_tex: &ID3D11Texture2D, sx: i32, sy: i32, sw: i32, sh: i32,
     rect: Option<(i32, i32, i32, i32)>,
-) -> Option<f32> {
+) -> Option<ThemeSample> {
     let (left, top, right, bottom, rw, rh) = theme_sample_box(rect, sx, sy, sw, sh)?;
     let box_src = D3D11_BOX {
         left: left as u32, top: top as u32, front: 0, right: right as u32, bottom: bottom as u32, back: 1,
@@ -191,6 +262,11 @@ fn sample_rect_luma(
         let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
         if context.Map(stage, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).is_err() { return None; }
         let mut values = Vec::with_capacity((rw / 4) as usize * (rh / 4) as usize + 1);
+        let mut tones = Vec::with_capacity(values.capacity());
+        let mut chromas = Vec::with_capacity(values.capacity());
+        let mut hue_x = 0.0f32;
+        let mut hue_y = 0.0f32;
+        let mut hue_weight = 0.0f32;
         if !mapped.pData.is_null() {
             let ptr = mapped.pData as *const u8;
             let pitch = mapped.RowPitch as usize;
@@ -200,13 +276,30 @@ fn sample_rect_luma(
                     let row = std::slice::from_raw_parts(ptr.add(y * pitch), rw as usize * 4);
                     for x in (0..rw as usize).step_by(4) {
                         let i = x * 4;
-                        values.push(relative_luma(row[i + 2], row[i + 1], row[i])); // BGRA
+                        let (r, g, b) = (row[i + 2], row[i + 1], row[i]); // BGRA
+                        values.push(relative_luma(r, g, b));
+                        tones.push(oklab_tone(r, g, b));
+                        let (c, hx, hy) = chroma_hue(r, g, b);
+                        chromas.push(c);
+                        let w = c * c;
+                        hue_x += hx * w;
+                        hue_y += hy * w;
+                        hue_weight += w;
                     }
                 }
             }
         }
         let _ = context.Unmap(stage, 0);
-        if values.is_empty() { None } else { Some(trimmed_median(values)) }
+        if values.is_empty() { return None; }
+        let (hue_x, hue_y) = if hue_weight > 0.0 {
+            (hue_x / hue_weight, hue_y / hue_weight)
+        } else { (0.0, 0.0) };
+        Some(ThemeSample {
+            luma: trimmed_median(values),
+            tone: trimmed_median(tones),
+            chroma: trimmed_median(chromas),
+            hue_x, hue_y,
+        })
     }
 }
 
@@ -238,17 +331,24 @@ fn sample_theme_luma(
     // 上缘用壁纸锚点挡掉开机过渡暗帧；内容区常有真实的深色窗口，不能用壁纸锚点判假。
     // 壁纸亮度是 sRGB 均值，先转到相对亮度再和采样值比较，口径必须一致。
     let anchor = crate::wallpaper::luma().map(srgb_linear_f32);
-    for (rect, prev_atomic, pending_atomic, region_anchor) in [
-        (top_rect, &THEME_LUMA, &THEME_DARK_PENDING, anchor),
-        (content_rect, &THEME_LUMA_CONTENT, &THEME_DARK_PENDING_CONTENT, None),
+    for (rect, prev_atomic, tone_atomic, pending_atomic, region_anchor) in [
+        (top_rect, &THEME_LUMA, &THEME_TONE, &THEME_DARK_PENDING, anchor),
+        (content_rect, &THEME_LUMA_CONTENT, &THEME_TONE_CONTENT, &THEME_DARK_PENDING_CONTENT, None),
     ] {
-        let Some(luma) = sample_rect_luma(device, context, &stage, src_tex, sx, sy, sw, sh, rect) else { continue; };
+        let Some(sample) = sample_rect_luma(device, context, &stage, src_tex, sx, sy, sw, sh, rect) else { continue; };
         // 开机/切屏早期桌面还在合成，大幅变暗要连续两次确认；平滑变化/变亮立即采纳。
         let prev = f32::from_bits(prev_atomic.load(Ordering::Relaxed));
         let pending = pending_atomic.load(Ordering::Relaxed);
-        let (commit, new_pending) = theme_luma_commit(prev, luma, pending, region_anchor);
-        if let Some(v) = commit { prev_atomic.store(v.to_bits(), Ordering::Relaxed); }
+        let (commit, new_pending) = theme_luma_commit(prev, sample.luma, pending, region_anchor);
+        if let Some(v) = commit {
+            prev_atomic.store(v.to_bits(), Ordering::Relaxed);
+            store_f32(tone_atomic, sample.tone);
+        }
         pending_atomic.store(new_pending, Ordering::Relaxed);
+        // 内容区后写，和 effective_luma「内容优先」的口径一致；没有内容区时留下上缘色。
+        store_f32(&THEME_CHROMA, sample.chroma);
+        store_f32(&THEME_HUE_X, sample.hue_x);
+        store_f32(&THEME_HUE_Y, sample.hue_y);
     }
 }
 
@@ -394,7 +494,7 @@ pub fn settling() -> bool {
 #[cfg(test)]
 mod theme_sample_tests {
     use super::{theme_sample_box, theme_sample_due, theme_luma_commit, THEME_STAGE_W, THEME_STAGE_H, THEME_SAMPLE_INTERVAL_MS};
-    use super::{effective_luma, relative_luma, trimmed_median};
+    use super::{chroma_hue, effective_luma, effective_tone, oklab_tone, relative_luma, trimmed_median};
 
     #[test]
     fn relative_luma_is_perceptual_and_rec709_weighted(){
@@ -403,6 +503,19 @@ mod theme_sample_tests {
         let (red,green,blue)=(relative_luma(255,0,0),relative_luma(0,255,0),relative_luma(0,0,255));
         assert!(green>red*3.0 && green>blue*4.0,"绿色权重 0.7152 必须占主导：{red}/{green}/{blue}");
         assert!((relative_luma(128,128,128)-0.216).abs()<0.01,"sRGB 128 线性化后约 0.216");
+    }
+
+    #[test]
+    fn oklab_tone_and_chroma_hue_are_perceptual(){
+        assert!(oklab_tone(0,0,0)<0.001);
+        assert!(oklab_tone(255,255,255)>0.999);
+        assert!(oklab_tone(170,170,170)>0.60,"OKLab L* 高于 WCAG luma：{:?}",oklab_tone(170,170,170));
+        let (c,hx,hy)=chroma_hue(200,40,40);
+        assert!(c>0.5,"红色应有高彩度：{c}");
+        assert!(hx*hx+hy*hy>0.98,"单位色相向量：{hx}/{hy}");
+        assert_eq!(chroma_hue(40,40,40).1,0.0,"低彩度灰不参与色相统计");
+        assert_eq!(effective_tone(0.9,0.2),0.2,"上亮下暗仍让内容区优先");
+        assert!((effective_tone(0.7,0.65)-0.675).abs()<1e-6);
     }
 
     #[test]

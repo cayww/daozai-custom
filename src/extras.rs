@@ -4521,6 +4521,11 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                                 setting_row(ui,"岛体投影","胶囊外围的多层落影",&mut app.settings.liquid_shadow);
                                 if before!=app.settings.liquid_shadow {app.settings.save();}
                                 settings_hint(ui,"默认开；浅色壁纸上比较明显，关掉外围更干净");
+                                ui.separator();
+                                let before=app.settings.liquid_cursor_capture;
+                                setting_row(ui,"捕获鼠标指针","让 WGC 把桌面光标画进玻璃背景",&mut app.settings.liquid_cursor_capture);
+                                if before!=app.settings.liquid_cursor_capture {app.settings.save();}
+                                settings_hint(ui,"默认关；开启后光标可能污染液态玻璃的主题取色与白边亮度");
                 });
             });
     app.liquid_cfg_open = open;

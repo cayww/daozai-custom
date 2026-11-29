@@ -1293,7 +1293,9 @@ pub struct App {
     island_lyric_scroll_start: f64,
     media_anchor: (String, f64, f64, bool),
     pub(crate) media: NowPlaying,
-    pub(crate) music_artwork: Option<(std::sync::Arc<egui::ColorImage>,egui::TextureHandle)>,
+    /// 封面纹理 + 加载时预计算好的流体取色。CPU 侧 ColorImage 不在这里保留：
+    /// egui TextureHandle 自己带 resolution，取色只在换封面时算一次。
+    pub(crate) music_artwork: Option<(egui::TextureHandle,[f32;3],usize)>,
 
     forced_open_until:f64,
     /// 控件弹簧：入场（跟着 `reveal` 张开，带过冲）与按压（果冻回弹）。
@@ -3159,10 +3161,13 @@ impl App {
         } else {
             self.glass_tick = 0;
         }
-        // 液态玻璃深/浅主题：自动模式按 WCAG 相对亮度决定（0.23/0.39 滞回避免阈值附近闪），
-        // 手动模式直接固定深或浅；两者都走同一条指数平滑，shader 与文字颜色同步过渡。
-        let luma=crate::gpu_glass::background_luma();
-        let target=self.settings.liquid_theme.target(luma,self.liquid_k);
+        // 液态玻璃深/浅主题：自动模式按 OKLab 感知亮度判断（0.61/0.73 滞回避免闪），
+        // 手动模式直接固定深或浅；WCAG luma 只做极端值兜底：过亮必须深墨字、过暗必须白字，
+        // 保证文字对比度。两者都走同一条指数平滑，shader 与文字颜色同步过渡。
+        let tone=crate::gpu_glass::background_tone();
+        let wcag=crate::gpu_glass::background_luma();
+        let mut target=self.settings.liquid_theme.target_tone(tone,self.liquid_k);
+        if wcag>0.82 {target=1.0;} else if wcag<0.06 {target=0.0;}
         self.liquid_k+=(target-self.liquid_k)*(dt as f32*6.0).clamp(0.0,1.0);
         // 形变强度：用展开进度的变化率驱动，按帧衰减。
         // 展开/折叠只有约 100ms，progress 一帧就到 1，所以不能用 progress 本身
@@ -3175,6 +3180,8 @@ impl App {
         crate::gpu_glass::set_morph_scale(self.settings.liquid_morph);
         crate::gpu_glass::set_liquid_optics(self.settings.liquid_refract_px,self.settings.liquid_chroma_px);
         crate::gpu_glass::set_liquid_look(self.settings.liquid_blur_px,self.settings.liquid_band_px,self.settings.liquid_edge_w_px,self.settings.liquid_edge_op);
+        #[cfg(windows)]
+        crate::d3d11::wgc_capture::set_cursor_capture(self.settings.liquid_cursor_capture);
         // 高光跟随鼠标：迁移到 D3D11 时漏接的线——之前 shader 的 lightcfg.x 恒为 0，
         // 滑杆怎么拖都只出固定左上光。每帧同步，拖滑杆立即生效。
         crate::gpu_glass::set_light_follow(self.settings.liquid_light_follow);
@@ -3690,10 +3697,10 @@ impl App {
         }
         if self.settings.skin==model::Skin::Fluid {
             self.fluid_origin=body.min;
-            let art=self.music_artwork.as_ref().map(|(_,texture)|texture.id());
+            let art=self.music_artwork.as_ref().map(|(texture,_,_)|texture.id());
             if art!=self.fluid_art || self.media.title!=self.fluid_title {
                 let tint=if self.media.title.is_empty(){crate::fluid::Fluid::neutral()}
-                    else if let Some((image,_))=&self.music_artwork{crate::fluid::Fluid::tint_from_image(image)}
+                    else if let Some((_,tint,_))=&self.music_artwork{*tint}
                     else{crate::fluid::Fluid::tint_from_title(&self.media.title)};
                 self.fluid.set_tint(tint);
                 self.fluid_art=art;
@@ -3881,8 +3888,13 @@ impl App {
         if let Some(r)=messenger_rect{region=region.union(r.expand(5.0));}
         if let Some(rect)=notice_shape {region=region.union(rect.expand2(Vec2::new(12.0,8.0)));}
         if let Some(rect)=notice_details {region=region.union(rect.expand(12.0));}
-        // 胶囊上方留空的那一小条也要在窗口区域内，阴影才不会被截断。
-        if pill && !side {region.min.y=region.min.y.min(win.top());}
+        // 胶囊贴边时，朝停靠方向留出的那一小条也要在窗口区域内，阴影才不会被截断。
+        // 旧代码无条件向 win.top() 扩展，Bottom + Pill 时会把区域一路拉到画布顶端，
+        // 上方大片透明区域被岛仔窗口占住，下层窗口点不到。
+        if pill && !side {
+            if dock==model::Dock::Bottom {region.max.y=region.max.y.max(win.bottom());}
+            else {region.min.y=region.min.y.min(win.top());}
+        }
         // 浅色皮肤：把这一帧岛体内容统一换成皮肤配色。
         if let Some(palette)=palette {
             let end=crate::skin_paint::shape_count(&ctx,layer);
@@ -5438,8 +5450,8 @@ impl App {
             let center_y=BAR_H/2.0;
             // 有手机电量时把封面右移，给最左侧的常驻电量环让出位置。
             let art_left=left+if resident_battery {36.0}else{12.0};
-            if let Some((image,texture))=&self.music_artwork {
-                let [width,height]=image.resolution();
+            if let Some((texture,_,_))=&self.music_artwork {
+                let [width,height]=texture.resolution();
                 let uv_size=if width>height {egui::vec2(height as f32/width as f32,1.0)}else{egui::vec2(1.0,width as f32/height as f32)};
                 let uv=Rect::from_center_size(Pos2::new(0.5,0.5),uv_size);
                 c.painter.add(egui::epaint::RectShape::filled(c.rect(art_left,center_y-10.0,20.0,20.0),5.0*c.s,Color32::WHITE).with_texture(texture.id(),uv));
@@ -6382,8 +6394,12 @@ impl App {
         if self.media.source != np.source || other_song { self.ly=LyricsState::default(); }
         self.media = np;
         if let Some(image)=&self.media.artwork {
-            if !self.music_artwork.as_ref().is_some_and(|(old,_)|std::sync::Arc::ptr_eq(old,image)) {
-                self.music_artwork=Some((image.clone(),ctx.load_texture("music-artwork",image.clone(),egui::TextureOptions::LINEAR)));
+            let key=std::sync::Arc::as_ptr(image) as usize;
+            if !self.music_artwork.as_ref().is_some_and(|(_,_,old)|*old==key) {
+                // 取色只在这里算一次；加载后不再持有 ColorImage 副本，纹理自带分辨率。
+                let tint=crate::fluid::Fluid::tint_from_image(image.as_ref());
+                let texture=ctx.load_texture("music-artwork",image.as_ref().clone(),egui::TextureOptions::LINEAR);
+                self.music_artwork=Some((texture,tint,key));
             }
         } else {self.music_artwork=None;}
     }

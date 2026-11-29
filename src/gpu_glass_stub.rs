@@ -90,6 +90,15 @@ pub fn background_luma() -> f32 {
     // wgc::theme_luma() 启动时被壁纸锚值 seed，之后由 D3D11 采样实时更新。
     crate::wgc::theme_luma()
 }
+
+/// 感知亮度（OKLab L*）：深/浅材质按它判断，比 WCAG luma 更贴近「看起来多亮」。
+/// 文字对比度仍用 background_luma()/WCAG 校验，两者口径不要混。
+pub fn background_tone() -> f32 {
+    if let Some(v) = std::env::var("DAOZAI_LIQUID_FORCE_TONE").ok().and_then(|s| s.parse::<f32>().ok()) {
+        return v.clamp(0.0, 1.0);
+    }
+    crate::wgc::theme_tone()
+}
 pub fn seed_theme_luma(v: f32) {
     // 播种到 wgc 的实时亮度（app::new 里也直接调 wgc::seed_theme_luma，幂等）。
     crate::wgc::seed_theme_luma(v);
