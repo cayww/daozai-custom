@@ -4814,6 +4814,62 @@ fn bluetooth_connection_soon_after_initial_scan_is_not_suppressed(){
 }
 
 #[test]
+fn device_icon_keeps_one_texture_across_animation_scales(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    // 常驻条拉宽/展开时 Card.s 会连续变化；SVG 图标必须始终用同一张缓存纹理。
+    for scale in [0.72_f32,0.83,0.95,1.0] {
+        for _ in 0..3 {
+            let mut out=h.ctx.run_ui(egui::RawInput::default(),|ui|{
+                let mut c=crate::paint::Card::new(ui,Pos2::ZERO,ui.max_rect());
+                c.s=scale;
+                crate::extras::device_icon(&c,crate::bt::DeviceKind::Phone,20.0,15.0,10.0);
+            });
+            out.textures_delta.clear();
+        }
+    }
+    let count={
+        let manager=h.ctx.tex_manager();
+        let textures=manager.read();
+        textures.allocated().filter(|(_,meta)|meta.name.contains("smartphone-bold.svg")).count()
+    };
+    assert_eq!(count,1,"动画缩放不能为同一手机图标反复光栅化新纹理");
+}
+
+#[test]
+fn phone_icon_stays_painted_while_performance_bar_widens(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.app.settings.bluetooth_notifications=false;
+    h.app.settings.visible_pages[crate::app::BLUETOOTH_PAGE]=true;
+    h.app.settings.show_bluetooth=true;
+    h.app.settings.bluetooth_resident_custom=true;
+    h.app.settings.bluetooth_pinned=vec!["phone".into()];
+    h.app.settings.show_performance=false;
+    h.bt=vec![crate::bt::Device{id:"phone".into(),name:"手机".into(),battery:Some(83),kind:crate::bt::DeviceKind::Phone,..Default::default()}];
+    // 收起态先跑够帧数，让手机 SVG 的纹理进 egui 缓存。
+    for _ in 0..12 {h.frame(vec![]);}
+    let phone_tex={
+        let manager=h.ctx.tex_manager();
+        let textures=manager.read();
+        let found=*textures.allocated().find(|(_,meta)|meta.name.contains("smartphone-bold.svg"))
+            .map(|(id,_)|id).expect("收起态应已加载手机图标纹理");
+        found
+    };
+    let painted=|h:&H|h.shapes.iter().any(|s|matches!(&s.shape,
+        egui::Shape::Mesh(mesh) if mesh.texture_id==phone_tex));
+    assert!(painted(&h),"收起态应画出手机图标");
+    // 开启「显示在岛上」：常驻条从短胶囊拉成超宽岛，手机图标不能中途消失一帧。
+    h.app.settings.show_performance=true;
+    h.app.settings.performance_bar=crate::performance::BarStyle::Custom;
+    h.app.settings.performance_metrics=511;
+    for frame in 0..90 {
+        h.frame(vec![]);
+        assert!(painted(&h),"常驻条拉宽第 {frame} 帧手机图标消失（肉眼会闪一下）");
+    }
+}
+
+#[test]
 fn bluetooth_audio_connection_takes_precedence_over_volume_notice(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     for volume_already_visible in [false,true] {

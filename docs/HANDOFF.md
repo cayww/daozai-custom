@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-11-28 09:27
+> **最后更新**：2026-11-29 12:20
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`D:\code\daozai-custom\docs\HANDOFF.md`；凌晨版原件在
 > `Daozai-液态玻璃预览\_archive\交接文档-2026-11-16.md`。
@@ -11,6 +11,7 @@
 
 | 项目 | 当前值 |
 |---|---|
+| **超宽岛手机图标最后一闪（2026-11-29 12:20）** | `src/extras.rs` 的 `device_icon` 固定 SVG URI 与 64px 光栅尺寸，动画期不再因 rect 尺寸变化重新光栅化；全量 lib **1629 passed / 1 failed（QQ 托盘 NIM_ADD 基线 flaky）/ 141 ignored**。新 `daozai.exe` sha `34f508e2b9b8d07b` 已部署到 `C:\Program Files (x86)\DaozaiCustom`，旧版备份 `daozai.exe.bak-before-icon-cache-fix`，岛仔已重启。见 §7.0zzzzz-o。 |
 | **无线设备电量不显示修复（2026-11-28 19:35）** | main `dc9b4a9`：Rust HaloBattery 把首次/变化后的读数误判 `fresh=false`，宿主直接丢弃；已修正 `fresh/age_ms` 并让每次读数都写入观测缓存。DeathAdder V3 Pro 实测 100%、fresh=true。组件 170+3 测试通过；新 `daozai-halo.exe` 已替换到 `C:\Program Files (x86)\DaozaiCustom`，旧版备份 `.bak-before-fresh-fix`。**岛仔已停止，需手动重启**。 |
 | **pet 表情切换解码缓存（2026-11-28 18:55）** | main `3e4fafa`：画布 pet 轮换、日常/悬停/反馈表情与音乐表情同样会在切换时重新解码序列图，首帧闪一下；按表情缓存解码结果，纹理仍只上传当前一张。全量 lib **1627 passed / 0 failed / 141 ignored**。未出测试版、未部署、未推 origin。 |
 | **HaloBattery Rust 全量迁移 + 雷蛇节点级过滤修复（2026-11-28 09:27）** | 剩余 56 个协议已全部静态移植并注册（`state_a/state_b/product_string/longtail` + Razer 8 专用帧），`hid.rs` 新增 product string 与低 usage page 放行，`instance_guard.rs` 接进 worker；主程序 MAA 只认 `TaskChainError`、USB 接收器内置目录重建到 445 条。halo 单测 **168 passed**、主程序 release 全量 **1624 passed / 0 failed / 141 ignored**、双 bin + halo release 构建通过。新测试包 `installer\daozai-setup-custom-isolated.exe`（12,680,333 B，包 sha `46a69b20321eeb17`，exe `94ed6f5fe60d8ca1`，bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`），版本 1.4.1；**未部署 / 未推 origin / 未真机验证**。DJI bulk / 输入唤醒 / 去重等剩余项补齐见 §7.0zzzzz-l。 |
@@ -904,6 +905,7 @@ Windows 自带 `C:\Windows\Fonts\msyi.ttf`（Microsoft Yi Baiti），实测 cmap
 
 | 版本 / 提交 | 内容 |
 |---|---|
+| 本轮 main 提交（2026-11-29） | **修超宽岛手机电量图标最后一闪**：`device_icon` 固定 SVG URI + 64px 光栅尺寸，动画期不再重新光栅化；1629 passed / 1 baseline flaky；exe `34f508e2b9b8d07b` 已部署并重启 |
 | `a240b36` | **合入上游 v0.6.71（剔除 DX12）**：53 提交 / 232 文件；38 冲突定制优先；DX12/WGSL 测试、依赖与 GPU 材质白名单全部剔除；纳入邮箱视图插件、页面管理/排序、HaloBattery 无线电量、微信托盘唤起、CalDAV Digest、Antigravity 登录修复、通知唤醒/内存修复；1619 passed；包 `109bd7090236df61`；未部署 |
 | `ce4a34f` | **彝语歌词支持**：加 Microsoft Yi Baiti（msyi.ttf）字体回退，彝文音节 U+A000–A4CF 不再显示成方框；LTR 无需连写；1373 passed；`liquid-test-61-yi-lyrics`（exe `7b1e8d804011cce0`），已部署桌面 |
 | `67cd837` 后微调 | **配置按钮夹进皮肤卡 + 标题「岛体交互」**：按钮移到「岛体外观」卡皮肤与形状之间、仅 `Skin::Liquid` 显示（`is_glass()` 不含 Liquid）；下方标题「液态玻璃与交互」→「岛体交互」（通用交互）；1372 passed；`liquid-test-60-skin-button`（exe `e2afdb7cb93dda40`），已部署桌面 |
@@ -2059,6 +2061,13 @@ ontcmp-031.bmp`、**`cmp-side-by-side.png` / `cmp-side-by-side-3x.png`（严格�
 **打包**：`installer/daozai-setup-custom-isolated.exe`，dev-release 构建（`-CargoProfile dev-release`），包 sha256 前16 `c131dae07f7815c2`、exe `348ea3ad`、bridge `ab3c994c`。用户实机确认接缝消失。
 
 
+### 7.0zzzq【已回退】文字毛刺排查续：DComp 插值实验（2026-11-27 03:46–04:07）
+
+- 用户实测采样器修复包「文字毛刺无大改善」⇒ 排除与 1px 接缝同源。代码层核对：字体图集与 round_text_to_pixels 均为 egui 0.37 上游标准、本地无覆盖；GPU RT 读回字形锐利（§7.0zzg.20）。残余毛刺定位在 DWM/DComp 呈现链。
+- 曾试：主窗口 DComp visual 设 NEAREST_NEIGHBOR 插值（提交 fbd39bf），A/B 开关 DAOZAI_DCOMP_INTERP=linear。用户实机反馈无效果，**已全部回退**（提交 3b0216b / 67d3b5f）。当前树无残留实验代码。
+- 结论：渲染链上的排查收益已尽（§7.0zzzd），不再继续此方向。
+
+
 
 ### 7.0zzzr 补齐上游跨屏拖动与底部停靠（2026-11-27 04:25，提交 `76ae63f`）
 
@@ -2215,7 +2224,6 @@ Bottom 时把按"顶部坐标系"算出的 region/hit/file_drop_zone 沿窗口�
 **注意**：历史 HANDOFF/PATCHES 里的 git subtree 命令和旧归档名也按用户要求改成了新目录名；要核对那时候的真实提交，请以 git 历史为准。Rust 包名与产物名不变（`daozai` / `daozai-bridge`），只是目录与路径改名。skill 的 `locate_project.py` 仍按旧规则要求 `daozai-patches/apply.py`（补丁链已退役），这是改名之前就存在的问题，本次未扩大范围修复。
 
 **验证**：`cargo check --manifest-path dz-custom/Cargo.toml --locked --lib --bins --tests` 通过；全量 lib **1553 passed / 0 failed / 138 ignored**（dev-release，1m49s）。未打包、未部署。
-
 
 
 ### 7.0zzzzz 清理非必须日志与残留诊断代码（2026-11-27 13:45）
@@ -2515,3 +2523,15 @@ bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`）。上一版 `065babf6e011
 **新包**：`installer\daozai-setup-custom-isolated.exe`（12,680,333 B；包 sha `46a69b20321eeb17`，
 exe `94ed6f5fe60d8ca1`，bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`）。上一版 `b5d5768704d3763a`
 已被覆盖。**提交**：`523373a`（main；未推 origin）。未部署 / 未推 origin。
+
+### 7.0zzzzz-o 超宽岛拉宽后手机电量图标仍闪一下（2026-11-29 12:20，main 未推）
+
+**现象**：系统性能设置页开启「显示在岛上」后，常驻条从短胶囊拉成超宽岛；动画结束后手机/设备电量图标仍会闪一下。此前已修过玻璃 uniform 差一帧（§7.0zzzzz-e）、设备图标连续矩形（d86f719）、透明度平滑与 DComp Commit（已回退）等，用户确认「好多了」但还剩最后一闪。
+
+**根因**：`src/extras.rs::device_icon` 把 `ceil(rect.width()*ppp)` 拼进 SVG URI，同时用 `fit_to_exact_size(rect.size())` 把逐帧变化的 rect 作为 egui 纹理缓存 `SizeHint`。动画期 `Card.s` 变化 → URI/SizeHint 每帧不同 → SVG 重新光栅化 → `TexturePoll::Pending` 帧不画，结束瞬间尺寸跨整数边界时正好闪一帧。早期同思路修复（61c4043）实测无效，是因为当时玻璃 uniform 仍差一帧；那一路已修，本轮才是剩余最后一闪。
+
+**修复**：URI 固定为原始 SVG URI；`fit_to_exact_size(64/ppp)` 固定光栅 64px，`TextureOptions::LINEAR`；拿到纹理后用 `painter.image()` 画到实际 `rect_unsnapped`，由 GPU 缩放。缓存键恒定，动画期零重载。
+
+**测试**：新增 2 项回归——`device_icon_keeps_one_texture_across_animation_scales`（不同动画缩放下手机图标只生成 1 张纹理）、`phone_icon_stays_painted_while_performance_bar_widens`（开启性能常驻条后 90 帧手机图标持续绘制）。全量 release lib `--test-threads=1` **1629 passed / 1 failed / 141 ignored**；唯一失败为 `messenger::qq::tests::qq_single_tray_account_ignores_its_auxiliary_main_windows` 的 `Shell_NotifyIconW(NIM_ADD)` 基线 flaky（停掉岛仔后单跑仍失败，与本次改动无关）。双 bin release 构建通过。
+
+**部署**：停进程 → 备份旧 exe → 替换主程序/bridge → 重启。新 `daozai.exe` sha256 前16 `34f508e2b9b8d07b`（旧 `651f244bf8cf8ad2`，备份 `daozai.exe.bak-before-icon-cache-fix`），bridge `ea22fc61a1e9f566`。实机设置页切换「显示在岛上」已抓帧比对 60×2，常驻条收放过程无图标消失；手机设备当前未连接，手机图标的逐帧断言由回归测试覆盖。**未推 origin / 未打包新安装包**。

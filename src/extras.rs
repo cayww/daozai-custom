@@ -192,13 +192,19 @@ pub(crate) fn device_icon(c: &Card, kind: crate::bt::DeviceKind, x: f32, y: f32,
     let egui::ImageSource::Bytes { uri, bytes } = icon else {
         return;
     };
-    // SVG 加载恢复上游原始写法（回退 61c4043/f13c304：两版修复均未消除闪烁）。
-    let pixels = (rect.width() * c.ui.ctx().pixels_per_point()).ceil() as u32;
-    let icon = egui::Image::from_bytes(format!("{uri}/{pixels}.svg"), bytes);
-    if let Ok(egui::load::TexturePoll::Ready { texture }) = icon
-        .fit_to_exact_size(rect.size())
-        .load_for_size(c.ui.ctx(), rect.size())
-    {
+    // SVG 纹理缓存键是 (uri, texture_options, SizeHint)。动画期 c.s 连续变化，
+    // 旧写法既把 rect.width()*ppp 拼进 URI，又把 rect.size() 交给 fit_to_exact_size，
+    // 于是每帧都是新键 → 重新光栅化 → Pending 帧不画，表现为图标闪一下。
+    // 固定 URI + 固定光栅尺寸，只上传一张纹理；GPU 按实际 rect 缩放。
+    // 早期同思路修复未生效是因为玻璃 uniform 还差一帧（见 HANDOFF §7.0zzzzz-e），
+    // 那一路已修，这里才是剩下的最后一闪。
+    const RASTER_PX: f32 = 64.0;
+    let ppp = c.ui.ctx().pixels_per_point().max(0.1);
+    let raster_size = egui::vec2(RASTER_PX / ppp, RASTER_PX / ppp);
+    let icon = egui::Image::from_bytes(uri.clone(), bytes)
+        .fit_to_exact_size(raster_size)
+        .texture_options(egui::TextureOptions::LINEAR);
+    if let Ok(egui::load::TexturePoll::Ready { texture }) = icon.load_for_size(c.ui.ctx(), raster_size) {
         c.painter.image(
             texture.id,
             rect,
