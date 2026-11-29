@@ -7,7 +7,9 @@ const API: &str = "https://api.github.com/repos/cayww/daozai-custom/releases/lat
 // Gitee 镜像：仓库必须公开，raw 清单与 release 附件需免登录可下载。
 // 正式版优先 GitHub；GitHub 检查/下载失败时才走这里，且同一 ZIP 必须通过同一 SHA-256 校验。
 const GITEE_REPO: &str = "https://gitee.com/ireinasuki/daozai-custom";
-const GITEE_MANIFEST: &str = "https://gitee.com/ireinasuki/daozai-custom/raw/master/updates/latest.json";
+// 用 main 而非 master：Gitee 仓库初始分支是 main，raw 服务只对实际存在的分支
+// 生成到 raw.giteeusercontent.com 的重定向；写 master 会得到 404，回退路径失效。
+const GITEE_MANIFEST: &str = "https://gitee.com/ireinasuki/daozai-custom/raw/main/updates/latest.json";
 const GITEE_RELEASES: &str = "https://gitee.com/ireinasuki/daozai-custom/releases";
 const MAX_METADATA: usize = 256 * 1024;
 const RELEASES: &str = "https://github.com/cayww/daozai-custom/releases/latest";
