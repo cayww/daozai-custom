@@ -74,7 +74,7 @@ mod tests {
 
     #[test]
     #[allow(non_snake_case)]
-    fn 浏览器检测至少找到Edge且路径真实存在() {
+    fn browser_detection_finds_edge_with_real_path() {
         let browsers = installed_browsers();
         let edge = browsers.iter().find(|(name, _)| *name == "Edge");
         assert!(edge.is_some(), "Windows 自带 Edge，应该能找到");
@@ -95,7 +95,7 @@ mod tests {
     }
 
     #[test]
-    fn 扩展目录仅在安装布局下出现() {
+    fn extension_dir_only_appears_in_install_layout() {
         let _ = extension_folder();
     }
 }

@@ -10,9 +10,13 @@ $guid = [Guid]::NewGuid().ToString('N')
 $stagedMain = Join-Path $targetDir ('daozai-update-' + $guid + '.exe')
 $stagedHalo = Join-Path $targetDir ('daozai-halo-update-' + $guid + '.exe')
 $stagedBridge = Join-Path $targetDir ('daozai-bridge-update-' + $guid + '.exe')
+$stagedSw = Join-Path $targetDir ('sw-update-' + $guid + '.js')
+$stagedManifest = Join-Path $targetDir ('manifest-update-' + $guid + '.json')
 $backupMain = Join-Path $workRoot 'previous.exe'
 $backupHalo = Join-Path $workRoot 'previous-halo.exe'
 $backupBridge = Join-Path $workRoot 'previous-bridge.exe'
+$backupSw = Join-Path $workRoot 'previous-sw.js'
+$backupManifest = Join-Path $workRoot 'previous-manifest.json'
 $plans = @()
 $done = @()
 $exited = $false
@@ -40,7 +44,9 @@ try {
         $plans = @(
             [pscustomobject]@{ Name='daozai.exe'; Entry=($prefix + 'daozai.exe'); Target=$target; Staged=$stagedMain; Backup=$backupMain; Required=$true },
             [pscustomobject]@{ Name='daozai-halo.exe'; Entry=($prefix + 'daozai-halo.exe'); Target=(Join-Path $targetDir 'daozai-halo.exe'); Staged=$stagedHalo; Backup=$backupHalo; Required=$false },
-            [pscustomobject]@{ Name='daozai-bridge.exe'; Entry=($prefix + 'daozai-bridge.exe'); Target=(Join-Path $targetDir 'bridge\daozai_bridge.exe'); Staged=$stagedBridge; Backup=$backupBridge; Required=$false }
+            [pscustomobject]@{ Name='daozai-bridge.exe'; Entry=($prefix + 'daozai-bridge.exe'); Target=(Join-Path $targetDir 'bridge\daozai_bridge.exe'); Staged=$stagedBridge; Backup=$backupBridge; Required=$false },
+            [pscustomobject]@{ Name='sw.js'; Entry=($prefix + 'sw.js'); Target=(Join-Path $targetDir 'bridge\extension\sw.js'); Staged=$stagedSw; Backup=$backupSw; Required=$false },
+            [pscustomobject]@{ Name='manifest.json'; Entry=($prefix + 'manifest.json'); Target=(Join-Path $targetDir 'bridge\extension\manifest.json'); Staged=$stagedManifest; Backup=$backupManifest; Required=$false }
         )
         foreach ($plan in $plans) {
             $entries = @($zip.Entries | Where-Object {$_.FullName.Replace('\','/') -ceq $plan.Entry})

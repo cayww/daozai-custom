@@ -300,7 +300,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn 解析任务链开始与完成() {
+    fn parse_task_chain_start_and_complete() {
         let line = r#"[2026-11-12 20:24:27.156][INF][Px1][Tx2] Assistant::append_callback | TaskChainStart {"taskchain":"Recruit","taskid":6,"uuid":"x"}"#;
         assert_eq!(parse_callback(line), Some(Event::ChainStart("Recruit".into(), "自动公招".into())));
         let done = r#"[..] Assistant::append_callback | TaskChainCompleted {"taskchain":"Mall","taskid":7}"#;
@@ -308,7 +308,7 @@ mod tests {
     }
 
     #[test]
-    fn 解析全部完成与错误() {
+    fn parse_all_done_and_error() {
         let all = r#"[..] Assistant::append_callback | AllTasksCompleted {"finished_tasks":[4,5,6],"taskchain":"Award","taskid":8}"#;
         assert_eq!(parse_callback(all), Some(Event::AllDone(String::new())));
         let err = r#"[..] Assistant::append_callback | TaskChainError {"taskchain":"Fight","taskid":3}"#;
@@ -319,7 +319,7 @@ mod tests {
     }
 
     #[test]
-    fn 只在公招高星时提醒() {
+    fn notify_only_on_recruit_six_star() {
         let high = r#"[..] Assistant::append_callback | SubTaskExtraInfo {"class":"asst::AutoRecruitTask","details":{"level":5,"result":[]},"subtask":"AutoRecruitTask"}"#;
         assert_eq!(parse_callback(high), Some(Event::RecruitStar(5)));
         let low = r#"[..] Assistant::append_callback | SubTaskExtraInfo {"class":"asst::AutoRecruitTask","details":{"level":3,"result":[]}}"#;
@@ -330,13 +330,13 @@ mod tests {
     }
 
     #[test]
-    fn 非回调行忽略() {
+    fn ignore_non_callback_lines() {
         assert_eq!(parse_callback("[..][TRC] asst::Assistant::~Assistant | enter"), None);
         assert_eq!(parse_callback(""), None);
     }
 
     #[test]
-    fn 进度跟随任务队列() {
+    fn progress_follows_task_queue() {
         let mut t = ProgressTracker::default();
         t.feed(r#"[..][INF][TaskQueueViewModel]     <2> Index 0, Type "StartUp", Name 开始唤醒, IsEnable true"#);
         t.feed(r#"[..][INF][TaskQueueViewModel]     <2> Index 1, Type "Fight", Name 理智作战, IsEnable true"#);
@@ -360,7 +360,7 @@ mod tests {
     }
 
     #[test]
-    fn 新一轮任务队列会重置计数() {
+    fn new_task_queue_resets_counters() {
         let mut t = ProgressTracker::default();
         t.feed(r#"[..][TaskQueueViewModel] <2> Index 0, Type "StartUp", Name 开始唤醒, IsEnable true"#);
         t.feed("[..][TaskQueueViewModel] <2> 完成任务: 开始唤醒");
@@ -373,7 +373,7 @@ mod tests {
     }
 
     #[test]
-    fn 新增内容增量读取且不重复() {
+    fn incremental_read_without_duplicates() {
         let dir = std::env::temp_dir().join(format!("maa-watch-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let log = dir.join("asst.log");

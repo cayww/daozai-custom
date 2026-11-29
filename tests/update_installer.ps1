@@ -23,7 +23,11 @@ $target = Join-Path $targetDir 'daozai.exe'
 $haloTarget = Join-Path $targetDir 'daozai-halo.exe'
 $bridgeDir = Join-Path $targetDir 'bridge'
 $bridgeTarget = Join-Path $bridgeDir 'daozai_bridge.exe'
+$extensionDir = Join-Path $bridgeDir 'extension'
+$swTarget = Join-Path $extensionDir 'sw.js'
+$manifestTarget = Join-Path $extensionDir 'manifest.json'
 New-Item -ItemType Directory -Path $bridgeDir -Force | Out-Null
+New-Item -ItemType Directory -Path $extensionDir -Force | Out-Null
 $data = Join-Path $targetDir 'settings.json'
 Set-Content -LiteralPath $data -Value 'keep-user-data'
     Add-Type -AssemblyName System.IO.Compression
@@ -34,9 +38,13 @@ Set-Content -LiteralPath $data -Value 'keep-user-data'
         Set-Content -LiteralPath $target -Value 'previous-program'
         Set-Content -LiteralPath $haloTarget -Value 'previous-halo'
         Set-Content -LiteralPath $bridgeTarget -Value 'previous-bridge'
+        Set-Content -LiteralPath $swTarget -Value 'previous-sw'
+        Set-Content -LiteralPath $manifestTarget -Value 'previous-manifest'
         $before = (Get-FileHash -LiteralPath $target).Hash
         $haloBefore = (Get-FileHash -LiteralPath $haloTarget).Hash
         $bridgeBefore = (Get-FileHash -LiteralPath $bridgeTarget).Hash
+        $swBefore = (Get-FileHash -LiteralPath $swTarget).Hash
+        $manifestBefore = (Get-FileHash -LiteralPath $manifestTarget).Hash
         $work = Join-Path $env:LOCALAPPDATA ('Daozai\Updates\' + $case)
         New-Item -ItemType Directory -Path $work -Force | Out-Null
         $archive = Join-Path $work 'update.zip'
@@ -46,6 +54,8 @@ Set-Content -LiteralPath $data -Value 'keep-user-data'
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $fixture, $entry) | Out-Null
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $fixture, "Daozai-v$version-windows-x64/daozai-halo.exe") | Out-Null
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $fixture, "Daozai-v$version-windows-x64/daozai-bridge.exe") | Out-Null
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $fixture, "Daozai-v$version-windows-x64/sw.js") | Out-Null
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $fixture, "Daozai-v$version-windows-x64/manifest.json") | Out-Null
         $zip.Dispose()
         Set-Content -LiteralPath (Join-Path $work 'version.txt') -Value $version
         $hash = if ($case -eq 'bad-hash') {'a' * 64} else {(Get-FileHash -LiteralPath $archive).Hash}
@@ -67,6 +77,8 @@ Set-Content -LiteralPath $data -Value 'keep-user-data'
             if ((Get-FileHash -LiteralPath $target).Hash -ne (Get-FileHash -LiteralPath $fixture).Hash) { throw '未替换为新版程序' }
             if ((Get-FileHash -LiteralPath $haloTarget).Hash -ne (Get-FileHash -LiteralPath $fixture).Hash) { throw '未替换为新版电量组件' }
             if ((Get-FileHash -LiteralPath $bridgeTarget).Hash -ne (Get-FileHash -LiteralPath $fixture).Hash) { throw '未替换为新版桥接组件' }
+            if ((Get-FileHash -LiteralPath $swTarget).Hash -ne (Get-FileHash -LiteralPath $fixture).Hash) { throw '未替换为新版浏览器扩展脚本' }
+            if ((Get-FileHash -LiteralPath $manifestTarget).Hash -ne (Get-FileHash -LiteralPath $fixture).Hash) { throw '未替换为新版浏览器扩展清单' }
             for ($attempt=0; $attempt -lt 50 -and -not (Test-Path -LiteralPath (Join-Path $targetDir 'started.txt')); $attempt++) { Start-Sleep -Milliseconds 100 }
             if (-not (Test-Path -LiteralPath (Join-Path $targetDir 'started.txt'))) { throw '更新后没有重启' }
         } else {
@@ -74,6 +86,8 @@ Set-Content -LiteralPath $data -Value 'keep-user-data'
             if ((Get-FileHash -LiteralPath $target).Hash -ne $before) { throw '无效更新修改了原程序' }
             if ((Get-FileHash -LiteralPath $haloTarget).Hash -ne $haloBefore) { throw '无效更新修改了电量组件' }
             if ((Get-FileHash -LiteralPath $bridgeTarget).Hash -ne $bridgeBefore) { throw '无效更新修改了桥接组件' }
+            if ((Get-FileHash -LiteralPath $swTarget).Hash -ne $swBefore) { throw '无效更新修改了浏览器扩展脚本' }
+            if ((Get-FileHash -LiteralPath $manifestTarget).Hash -ne $manifestBefore) { throw '无效更新修改了浏览器扩展清单' }
         }
         if ((Get-Content -LiteralPath $data -Raw).Trim() -ne 'keep-user-data') { throw '用户数据被修改' }
         Write-Output "通过：$case"

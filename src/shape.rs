@@ -433,7 +433,7 @@ mod corner_tests {
     use super::*;
 
     #[test]
-    fn 阴影层四角圆弧与主体同心等距() {
+    fn shadow_corners_are_concentric_and_evenly_spaced() {
         let rect = Rect::from_min_size(Pos2::ZERO, Vec2::new(320.0, 46.0));
         let radius = 16.0;
         let body_rt = Pos2::new(rect.right() - radius, rect.top() + radius);
@@ -468,7 +468,7 @@ mod corner_tests {
     }
 
     #[test]
-    fn 圆弧两端与直边相切() {
+    fn arc_ends_are_tangent_to_straight_edges() {
         let rect = Rect::from_min_size(Pos2::ZERO, Vec2::new(320.0, 140.0));
         let r = 33.0;
         let rows = sections(rect, 0.0, 16.0, r);
@@ -510,7 +510,7 @@ mod fluid_path_bench {
     }
 
     #[test]
-    fn 纹理路径比梯形网格省得多() {
+    fn textured_path_uses_far_fewer_triangles_than_mesh() {
         let rect = Rect::from_min_size(Pos2::ZERO, Vec2::new(419.0, 215.0));
         let rows = pill_rows(rect, 26.0);
         let fluid = Fluid::default();

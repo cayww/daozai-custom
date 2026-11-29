@@ -222,7 +222,8 @@ mod status_layout_tests {
     use crate::island_status::Status;
     fn status(id:&str,text:&str,priority:i32,progress:Option<f64>)->Status {
         Status{id:id.into(),text:text.into(),detail:String::new(),seconds:0.0,progress,
-            color:"blue".into(),click:String::new(),priority,ttl:0.0,icon:String::new()}
+            color:"blue".into(),click:String::new(),priority,ttl:0.0,icon:String::new(),
+            badge:None,banner_only:false,paused:false}
     }
     #[test]
     fn maa_inserts_after_equal_and_before_lower_priority(){
@@ -2849,7 +2850,7 @@ impl App {
     /// 下载流程是否活跃：状态总线里有下载聚合条目（id == "dl"）。
     /// 下载中 / 完成 / 取消的提示期间都算活跃，此时岛不避让、保持常驻显示。
     pub(crate) fn download_active(&self)->bool {
-        self.status_live.iter().any(|s| s.id == "dl" || s.id.starts_with("dl-"))
+        self.status_live.iter().any(|s| (s.id == "dl" || s.id.starts_with("dl-")) && !s.banner_only)
     }
     /// 常驻电量环：(本机, 手机)，None 表示该来源关闭或没有数据。
     /// 两个来源互不影响，都开就并排画两个环（本机在左）。
@@ -3200,12 +3201,15 @@ impl App {
         if !statuses.is_empty() || !removed.is_empty() {
             // 启动或清空后的首轮不闪，避免一次排队好几条横幅；之后新增的状态才闪一次。
             let first_fill=self.status_live.is_empty();
-            for status in &statuses {
+            let mut live=Vec::with_capacity(statuses.len());
+            for status in statuses {
                 if !first_fill && !self.status_live.iter().any(|old|old.key()==status.key()) {
                     self.push_status(status.clone());
                 }
+                // 终态通知只弹横幅，不占常驻状态区（岛内不再出现完成/取消胶囊）。
+                if !status.banner_only { live.push(status); }
             }
-            self.status_live=statuses;
+            self.status_live=live;
         }
         for key in removed { self.drop_status(&key); }
 
@@ -5143,7 +5147,7 @@ impl App {
     // 顶栏：电池 + 日期 + 时钟。药丸里的电池与时钟会「飞」到顶栏位置（共享元素过渡）。
     // ---------------------------------------------------------------
     /// 带进度的状态改画成窄进度环，文字改为悬停提示；无进度仍是文字胶囊。
-    const STATUS_RING_W: f32 = 28.0;
+    const STATUS_RING_W: f32 = 24.0;
     fn status_ring_mode(status: &crate::island_status::Status) -> bool {
         status.progress.is_some()
     }
@@ -5414,6 +5418,8 @@ impl App {
                     for status in statuses.iter().take(3) {
                         let w=Self::status_item_width(status);
                         let tone=crate::extras::status_color(&status.color);
+                        // 暂停只改变进度环颜色；中心下载图标/数字保持原来的蓝色调。
+                        let ring_tone=if status.paused {crate::extras::status_color("amber")}else{tone};
                         let progress=status.progress.filter(|v|v.is_finite())
                             .map(|v|v.clamp(0.0,1.0) as f32);
                         let icon_tex=if status.icon.is_empty() {None} else {
@@ -5423,18 +5429,22 @@ impl App {
                         };
                         if Self::status_ring_mode(status) {
                             let cx=x+w/2.0;
-                            let (cy,r,stroke)=(15.0,9.0,2.5);
-                            c.ring(cx,cy,r,stroke,Color32::from_gray(36));
+                            let (cy,r,stroke)=(15.0,7.0,2.0);
+                            c.ring(cx,cy,r,stroke,ring_tone);
                             if let Some(p)=progress.filter(|p|*p>0.0) {
                                 let start=-std::f32::consts::FRAC_PI_2;
-                                c.arc(cx,cy,r,start,start+std::f32::consts::TAU*p,stroke,tone);
+                                c.arc(cx,cy,r,start,start+std::f32::consts::TAU*p,stroke,ring_tone);
                             }
-                            if let Some(tex)=icon_tex {
+                            if let Some(n)=status.badge.filter(|n|*n>1) {
+                                c.centered_text(cx,cy,&n.to_string(),9.5,W::Semibold,tone,H::Center);
+                            } else if status.id=="dl" || status.badge==Some(1) {
+                                crate::paint::download(&c,cx,cy,tone,0.52);
+                            } else if let Some(tex)=icon_tex {
                                 let uv=Rect::from_min_max(Pos2::ZERO,Pos2::new(1.0,1.0));
                                 c.painter.add(egui::epaint::RectShape::filled(
-                                    c.rect(cx-6.0,cy-6.0,12.0,12.0),3.0*c.s,Color32::WHITE).with_texture(tex.id(),uv));
+                                    c.rect(cx-5.0,cy-5.0,10.0,10.0),2.5*c.s,Color32::WHITE).with_texture(tex.id(),uv));
                             } else {
-                                c.circle(cx,cy,3.0,tone);
+                                c.circle(cx,cy,2.5,tone);
                             }
                             let tip=if status.detail.is_empty() {status.text.clone()}
                                 else {format!("{}\n{}",status.text,status.detail)};
@@ -6402,7 +6412,7 @@ mod hover_delay_tests {
     fn approx(a: f64, b: f64) { assert!((a - b).abs() < 1e-9, "{a} != {b}"); }
 
     #[test]
-    fn 延时换算默认值与极简加倍() {
+    fn delay_fallback_default_and_minimal_double() {
         approx(hover_delay_secs(200, false), 0.20);
         approx(hover_delay_secs(200, true), 0.40);
         approx(hover_delay_secs(0, false), 0.0);
@@ -6414,7 +6424,7 @@ mod hover_delay_tests {
     }
 
     #[test]
-    fn 短延时既过滤鼠标划过又更早展开() {
+    fn short_delay_filters_mouse_pass_and_expands_earlier() {
         let (bw, full) = (143.0f32, 419.0f32);
         let tuning = crate::model::OpenAnim::Elastic.tuning().unwrap();
         // 80 ms ≈ 5 帧 @60fps：等待期间保持静止，到点才换展开弹簧。
@@ -6440,7 +6450,7 @@ mod hover_delay_tests {
     }
 
     #[test]
-    fn 零延时比默认更早到位() {
+    fn zero_delay_arrives_earlier_than_default() {
         let (bw, full) = (143.0f32, 419.0f32);
         let near = bw + (full - bw) * 0.9;
         let tuning = crate::model::OpenAnim::Elastic.tuning().unwrap();

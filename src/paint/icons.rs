@@ -29,6 +29,24 @@ pub fn chevron(c: &Card, x: f32, y: f32, dir: f32, hover: f32, scale: f32, glass
     c.path(&[(cx - dir * s * 0.75, y - s), (cx + dir * s * 0.45, y), (cx - dir * s * 0.75, y + s)], 1.6, Color32::WHITE);
 }
 
+/// 下载图标：竖箭头 + 底部托盘线，画在进度环中心。
+///
+/// 环内净空只有 r=7、环宽 2.0 的那一圈（内径 12），所以 k 取 0.5 上下：
+/// 整图高约 5.6、宽约 4，四周都留出环与图标的间隙，不会顶到环上。
+/// 线宽单独兜底到 1.1——纯按 k 缩放的话 0.9px 的细线在环里会发灰。
+pub fn download(c: &Card, cx: f32, cy: f32, color: Color32, k: f32) {
+    let sw = (1.5 * k).max(1.1);
+    let top = cy - 5.0 * k;
+    let bottom = cy + 2.2 * k;
+    c.seg((cx, top), (cx, bottom), sw, color);
+    c.path(
+        &[(cx - 2.8 * k, bottom - 2.4 * k), (cx, bottom), (cx + 2.8 * k, bottom - 2.4 * k)],
+        sw,
+        color,
+    );
+    c.seg((cx - 4.0 * k, cy + 5.4 * k), (cx + 4.0 * k, cy + 5.4 * k), sw * 0.95, color);
+}
+
 /// 电池环：充电绿色 + 闪电；低电量红色；否则灰色并显示百分比弧。
 pub fn battery(c: &Card, cx: f32, cy: f32, pct: Option<u8>, charging: bool, k: f32) {
     let r = 8.2 * k;

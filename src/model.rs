@@ -1551,7 +1551,7 @@ mod tests {
     use crate::anim::Spring;
 
     #[test]
-    fn 配置键往返且未知值回落到默认() {
+    fn config_key_roundtrip_and_unknown_falls_back() {
         for style in OpenAnim::ALL {
             assert_eq!(OpenAnim::parse(style.key()), style);
             assert!(!style.label().is_empty());
@@ -1641,7 +1641,7 @@ mod tests {
     }
 
     #[test]
-    fn 参数合法且瞬时不需要弹簧() {
+    fn valid_params_and_instant_needs_no_spring() {
         assert!(OpenAnim::Instant.tuning().is_none());
         for style in OpenAnim::ALL {
             let Some(t) = style.tuning() else { continue; };
@@ -1652,7 +1652,7 @@ mod tests {
     }
 
     #[test]
-    fn 各动效轨迹确实不同且都能收敛() {
+    fn motion_curves_differ_and_converge() {
         let mut results = Vec::new();
         for style in OpenAnim::ALL {
             let Some(t) = style.tuning() else { continue; };

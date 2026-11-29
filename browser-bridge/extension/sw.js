@@ -37,6 +37,8 @@ function baseName(p) {
 // 只有见过 in_progress 的下载，其 complete / interrupted 才会上报，
 // 以此过滤浏览器启动时重放的历史下载。
 const seen = {};
+// 下载暂停态：id -> bool。暂停/恢复立即上报，不跟 400ms 进度节流。
+const paused = {};
 
 // onChanged 每收到一段数据就触发一次，太密；每个下载至少间隔 400 ms 发一次，
 // complete/cancel 无条件立即发。
@@ -52,22 +54,37 @@ function throttled(id, msg) {
   }
 }
 
+// 进度消息：岛上按 id 聚合成一条进度环；paused 决定环画成琥珀色（暂停）。
+function progressMsg(item, isPaused) {
+  return {
+    t: "dl", id: item.id, name: baseName(item.filename),
+    path: item.filename, state: "progress",
+    received: item.bytesReceived, total: item.totalBytes || 0,
+    paused: !!isPaused,
+  };
+}
+
 function push(item) {
   if (!item) return;
   const prev = seen[item.id];
   if (item.state === "in_progress") {
     seen[item.id] = "in_progress";
-    throttled(item.id, {
-      t: "dl", id: item.id, name: baseName(item.filename),
-      path: item.filename, state: "progress",
-      received: item.bytesReceived, total: item.totalBytes || 0,
-    });
+    const isPaused = !!item.paused;
+    const progress = progressMsg(item, isPaused);
+    if (paused[item.id] !== isPaused) {
+      paused[item.id] = isPaused;
+      delete lastSent[item.id];
+      send(progress);
+    } else {
+      throttled(item.id, progress);
+    }
     ensurePolling();
   } else if (item.state === "complete") {
     // 只上报「本会话从进行中 → 完成」的下载；历史完成项（prev 为空）只记状态不重放。
     if (prev === "in_progress") {
       seen[item.id] = "complete";
       delete lastSent[item.id];
+      delete paused[item.id];
       send({
         t: "dl", id: item.id, name: baseName(item.filename),
         path: item.filename, state: "complete",
@@ -76,10 +93,21 @@ function push(item) {
       seen[item.id] = "complete";
     }
   } else if (item.state === "interrupted") {
+    // 暂停在 Chrome 里不一定还是 in_progress：可能变成 interrupted + canResume（paused 仍为 true）。
+    // 以前一律按「取消」上报，结果是环整条消失、也永远看不到琥珀色。这种可恢复的中断就是暂停。
+    if (prev === "in_progress" && (item.paused || item.canResume)) {
+      seen[item.id] = "in_progress";
+      paused[item.id] = true;
+      delete lastSent[item.id];
+      send(progressMsg(item, true));
+      ensurePolling();
+      return;
+    }
     // 取消 / 中断：同样只认本会话见过进行中的下载。
     if (prev === "in_progress") {
       seen[item.id] = "interrupted";
       delete lastSent[item.id];
+      delete paused[item.id];
       send({ t: "dl", id: item.id, name: baseName(item.filename), state: "cancel" });
     } else if (prev === undefined) {
       seen[item.id] = "interrupted";
@@ -88,6 +116,7 @@ function push(item) {
     // cancelled / 其他终态：仅更新记录，不再打扰。
     seen[item.id] = item.state;
     delete lastSent[item.id];
+    delete paused[item.id];
   }
 }
 
@@ -113,6 +142,12 @@ chrome.alarms.create("daozai-dl-heartbeat", { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name !== "daozai-dl-heartbeat") return;
   chrome.downloads.search({ state: "in_progress" }, (items) => {
+    if (chrome.runtime.lastError) return;
+    if (items && items.length) for (const item of items) push(item);
+  });
+  // 暂停中的下载不会再有进度事件（有的 Chrome 版本还会把它记成 interrupted），
+  // 单独捞一次，保证琥珀色的环在长时间暂停里也不会因为 TTL 过期而消失。
+  chrome.downloads.search({ paused: true }, (items) => {
     if (chrome.runtime.lastError) return;
     if (items && items.length) for (const item of items) push(item);
   });

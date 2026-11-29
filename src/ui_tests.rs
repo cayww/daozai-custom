@@ -10937,3 +10937,19 @@ fn wide_bar_shrink_keeps_window_region_around_the_animating_glass() {
             "第 {i} 帧窗口区域必须包住玻璃：region={:?} body={:?} w={:.1}",h.region,body,h.app.w.pos);
     }
 }
+
+#[test]
+fn banner_only_download_notice_does_not_count_as_active_download() {
+    let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut h = H::new();
+    let mut notice = crate::island_status::Status {
+        id: "dl-done-1".into(), text: "下载完成 · a.zip".into(), detail: String::new(),
+        seconds: 5.0, progress: None, color: "green".into(), click: String::new(),
+        priority: 0, ttl: 0.0, icon: String::new(), badge: None, banner_only: true, paused: false,
+    };
+    h.app.status_live = vec![notice.clone()];
+    assert!(!h.app.download_active(), "终态横幅不应让浏览器常驻下载模式一直开着");
+    notice.banner_only = false;
+    h.app.status_live = vec![notice];
+    assert!(h.app.download_active());
+}

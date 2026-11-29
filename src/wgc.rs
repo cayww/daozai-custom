@@ -422,7 +422,7 @@ mod theme_sample_tests {
     }
 
     #[test]
-    fn 开机过渡暗帧不立即采纳(){
+    fn startup_transition_dark_frame_is_not_adopted_immediately(){
         // 没有壁纸锚点时走连续两次确认
         assert_eq!(theme_luma_commit(0.85,0.2,false,None),(None,true));
         assert_eq!(theme_luma_commit(0.85,0.2,true,None),(Some(0.2),false));
@@ -431,7 +431,7 @@ mod theme_sample_tests {
         assert_eq!(theme_luma_commit(0.85,0.83,true,None),(Some(0.83),false));
     }
     #[test]
-    fn 壁纸锚点挡掉过渡暗帧(){
+    fn wallpaper_anchor_blocks_transition_dark_frame(){
         // 壁纸是浅色 0.9，抓屏采到 0.2（开机过渡帧）→ 直接拒绝，不进待确认
         assert_eq!(theme_luma_commit(0.85,0.2,false,Some(0.9)),(None,false));
         // 差 0.04（正常采样区间差异）→ 采纳

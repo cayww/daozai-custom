@@ -13,6 +13,9 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 /// 剪贴板分栏一屏显示的条数。
 pub(crate) const CLIP_ROWS: usize = 4;
 pub(crate) const MUSIC_VOLUME_RECT: Rect = Rect::from_min_max(Pos2::new(345.0,6.0),Pos2::new(389.0,104.0));
+/// 网页视频收起态专用配色：冷色进度环与更小的播放图标，和音乐页区分开。
+const VIDEO_RING: Color32 = Color32::from_rgb(58, 96, 124);
+const VIDEO_ACCENT: Color32 = theme::CYAN;
 
 fn mmss(secs: f64) -> String {
     let s = secs.max(0.0) as u64;
@@ -196,7 +199,7 @@ impl App {
         // 视频页不画「词」和音乐应用音量：网页媒体没有歌词，也没有对应的应用内音量通道。
         let lyrics=if video {
             let (button,card)=btn(74.0,26.0,"m-open-tab",Ctl::Lyric);
-            card.text(74.0,y+4.0,"打开",11.0,W::Semibold,ic,H::Center);
+            card.text(74.0,y+4.0,"打开",9.5,W::Semibold,ic,H::Center);
             if c.live && has && button.on_hover_text("跳到播放中的浏览器窗口").clicked(){
                 if crate::system::focus_browser_tab(&np.title){self.say("已切到播放中的浏览器窗口");}
                 else{self.say("没能切到浏览器窗口，请再点一次或手动切换");}
@@ -284,17 +287,17 @@ impl App {
     /// 标题 / 来源 / 时间留给展开后的视频页，不再为它们加宽 MUSIC 槽。
     pub(crate) fn draw_video_pill(&self,c:&Card,cx:f32,cy:f32){
         let np: &crate::smtc::NowPlaying=&self.media;
-        let r=5.5;
+        let r=5.8;
         let stroke=1.6;
-        c.ring(cx,cy,r,stroke,theme::GRAY);
+        c.ring(cx,cy,r,stroke,VIDEO_RING);
         if np.duration>0.0 {
             let frac=(np.position/np.duration).clamp(0.0,1.0) as f32;
             if frac>0.0 {
                 let start=-std::f32::consts::FRAC_PI_2;
-                c.arc(cx,cy,r,start,start+std::f32::consts::TAU*frac,stroke,theme::WHITE);
+                c.arc(cx,cy,r,start,start+std::f32::consts::TAU*frac,stroke,VIDEO_ACCENT);
             }
         }
-        paint::play_pause(c,cx,cy,7.0,if np.playing{1.0}else{0.0},theme::WHITE);
+        paint::play_pause(c,cx,cy,4.8,if np.playing{1.0}else{0.0},VIDEO_ACCENT);
     }
 
     fn change_music_volume(&mut self,command:Transport,cmds:&mut Vec<Cmd>){

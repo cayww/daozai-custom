@@ -981,6 +981,9 @@ impl App {
                 priority: 5,
                 ttl: now + 15.0,
                 icon,
+                badge: None,
+                banner_only: false,
+                paused: false,
             });
             return;
         }
@@ -1002,6 +1005,9 @@ impl App {
                     priority: 5,
                     ttl: now + 8.0,
                     icon,
+                    badge: None,
+                    banner_only: false,
+                    paused: false,
                 });
                 return;
             }
@@ -1741,7 +1747,7 @@ mod notice_duration_tests {
     use super::notice_duration;
 
     #[test]
-    fn 验证码停留有下限且不短于普通通知() {
+    fn otp_duration_has_floor_and_is_not_shorter_than_normal_notice() {
         assert_eq!(
             notice_duration(10, 90, true),
             90.0,
@@ -2051,7 +2057,7 @@ pub(crate) enum StatusAct {
     Page(usize),
 }
 
-/// 状态总线的点击动作白名单：`copy:` / `url:` / `file:` 交给外壳，
+/// 状态总线的点击动作白名单：`copy:` / `url:` / `file:` / `reveal:` 交给外壳，
 /// `action:` 只认下表里的几个词——脚本能指挥岛仔，但指挥不了整台电脑。
 fn status_action(spec: &str) -> Option<(&'static str, StatusAct)> {
     use StatusAct::*;
@@ -2063,6 +2069,14 @@ fn status_action(spec: &str) -> Option<(&'static str, StatusAct)> {
     if let Some(url) = spec.strip_prefix("url:") {
         if url.starts_with("https://") || url.starts_with("http://") {
             return Some(("打开", Shell(Cmd::OpenUrl(url.to_string()))));
+        }
+    }
+    // 在资源管理器里定位：不执行文件本身，只弹文件夹并选中它，所以任何存在的
+    // 文件/目录都能放行——下载下来的是 .exe 也一样安全。下载完成横幅走这条。
+    if let Some(target) = spec.strip_prefix("reveal:") {
+        let path = std::path::PathBuf::from(target);
+        if path.exists() {
+            return Some(("打开", Shell(Cmd::Reveal(path))));
         }
     }
     if let Some(file) = spec.strip_prefix("file:") {
@@ -2196,27 +2210,33 @@ impl App {
             // 通用状态总线：独立绘制，不影响手机通知 / 验证码卡片的原有布局。
             if let Some(st) = &a.status {
                 let tone = status_color(&st.color);
+                let progress = st.progress.filter(|v| v.is_finite()).map(|v| v.clamp(0.0, 1.0) as f32);
+                let has_detail = !a.body.trim().is_empty();
+                // 状态横幅固定高 44：有副标题/进度条时标题在上、副标题在下；
+                // 下载完成、取消这类只有一行字的终态横幅把标题落在正中，否则看着像顶到上沿。
+                let title_y = if has_detail || progress.is_some() { 14.0 } else { 22.0 };
                 nc.fill(6.0, 10.0, 3.0, 24.0, 1.5, tone);
                 nc.centered_text(
                     16.0,
-                    14.0,
+                    title_y,
                     &nc.fit(&a.title, 11.0, W::Semibold, 198.0),
                     11.0,
                     W::Semibold,
                     theme::WHITE,
                     H::Left,
                 );
-                nc.centered_text(
-                    16.0,
-                    30.0,
-                    &nc.fit(&a.body, 10.5, W::Regular, 198.0),
-                    10.5,
-                    W::Regular,
-                    theme::GRAY,
-                    H::Left,
-                );
-                if let Some(p) = st.progress.filter(|v| v.is_finite()) {
-                    let p = p.clamp(0.0, 1.0) as f32;
+                if has_detail {
+                    nc.centered_text(
+                        16.0,
+                        30.0,
+                        &nc.fit(&a.body, 10.5, W::Regular, 198.0),
+                        10.5,
+                        W::Regular,
+                        theme::GRAY,
+                        H::Left,
+                    );
+                }
+                if let Some(p) = progress {
                     nc.fill(16.0, 37.0, 198.0, 2.0, 1.0, Color32::from_gray(60));
                     nc.fill(16.0, 37.0, 198.0 * p, 2.0, 1.0, tone);
                 }
@@ -4742,7 +4762,7 @@ fn bridge_card_body(app: &mut App, ctx: &egui::Context, ui: &mut egui::Ui) {
                 Color32::from_gray(60),
             )),
     );
-    settings_hint(ui, "步骤：点上方按钮→ 扩展页右上角打开「开发者模式」→ 把 extension 文件夹拖进扩展页（或点「加载已解压的扩展程序」选它）→ 之后浏览器下载会实时上岛（蓝胶囊 = 下载中，绿胶囊 = 完成可点击打开）");
+    settings_hint(ui, "步骤：点上方按钮→ 扩展页右上角打开「开发者模式」→ 把上面这个 extension 文件夹拖进扩展页（或点「加载已解压的扩展程序」选它）。扩展页只认文件夹、不认 zip：要装到别的电脑，就解压安装目录 bridge 下的 Daozai-BrowserExtension.zip，把里面的文件夹拖进去。之后浏览器下载会实时上岛（蓝色环 = 下载中，琥珀色环 = 已暂停，绿色 = 完成可点击打开）");
 }
 
 #[cfg(not(windows))]
@@ -6469,10 +6489,11 @@ impl App {
 
 #[cfg(test)]
 mod status_action_safety_tests {
-    use super::status_action;
+    use super::{status_action, StatusAct};
+    use crate::app::Cmd;
 
     #[test]
-    fn 文件动作只放行存在的非可执行文件() {
+    fn file_action_allows_only_existing_non_executable() {
         let root = std::env::temp_dir().join(format!("daozai-open-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let text = root.join("note.txt");
@@ -6490,6 +6511,12 @@ mod status_action_safety_tests {
         );
         assert!(status_action("url:https://example.com").is_some());
         assert!(status_action("url:file:///C:/Windows/System32/cmd.exe").is_none());
+        // 下载完成横幅用 reveal:：任何存在的文件都能定位，但不执行文件本体。
+        let (label, action) = status_action(&format!("reveal:{}", exe.display()))
+            .expect("reveal 应对存在的文件生成打开按钮");
+        assert_eq!(label, "打开");
+        assert!(matches!(action, StatusAct::Shell(Cmd::Reveal(_))));
+        assert!(status_action(&format!("reveal:{}", root.join("missing.exe").display())).is_none());
         let _ = std::fs::remove_dir_all(&root);
     }
 }
@@ -6506,7 +6533,7 @@ mod meeting_plan_tests {
     }
 
     #[test]
-    fn 只有刚开始且未结束的会议触发且最多两小时() {
+    fn meeting_trigger_requires_recent_start_and_open_end() {
         let now = 10_000;
         let p = plan(&[
             (now - 200, now + 600, "太早"), // 超过 90 秒窗口
@@ -6529,7 +6556,7 @@ mod meeting_plan_tests {
     }
 
     #[test]
-    fn 全天与无结束时间的日程不进候选表() {
+    fn all_day_and_open_ended_events_are_excluded() {
         use crate::mail::Meeting;
         fn mk(all_day: bool, end: Option<i64>, uid: &str) -> Meeting {
             Meeting {

@@ -449,27 +449,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn 解析转义与明文卡片() {
+    fn parse_escaped_and_plain_cards() {
         let escaped = r#"{"tooltip":"\u7535\u6C60\u7535\u91CF\u5269\u4F59 45%","altText":"\u5F53\u524D\u7535\u6C60\u7535\u91CF\u4E3A 45%"}"#;
         assert_eq!(parse_level(escaped), Some(45));
         assert_eq!(parse_level(r#"{"text":"49%","tooltip":"电池电量剩余 49%"}"#), Some(49));
     }
 
     #[test]
-    fn 无关百分比不被误判() {
+    fn ignore_unrelated_percentages() {
         assert_eq!(parse_level(r#"{"width":"100%","clipMargin":"2px"}"#), None);
         assert_eq!(parse_level(r#"{"tooltip":"电池电量剩余 101%"}"#), None);
     }
 
     #[test]
-    fn 电量上升视为充电() {
+    fn rising_level_means_charging() {
         assert!(next_charging(Some(45), 49, false));
         assert!(!next_charging(Some(80), 79, true));
         assert!(next_charging(Some(80), 80, true));
     }
 
     #[test]
-    fn 充电上限按样本推断() {
+    fn infer_charge_cap_from_samples() {
         assert_eq!(infer(&[]), None);
         assert_eq!(infer(&[80]), Some((80, 1)));
         // ±1 视为同一档（手机上报会跳数）
@@ -480,7 +480,7 @@ mod tests {
     }
 
     #[test]
-    fn 确认时间随次数递减且不越过总时长() {
+    fn confirmation_time_decreases_and_stays_bounded() {
         assert_eq!(confirm_seconds(false, 1), 600);
         assert_eq!(confirm_seconds(false, 2), 240);
         assert_eq!(confirm_seconds(false, 3), 120);
@@ -499,7 +499,7 @@ mod tests {
     }
 
     #[test]
-    fn 手动上限优先于样本() {
+    fn manual_cap_overrides_samples() {
         let manual = Profile { limit: 85, samples: vec![80, 80], ..Default::default() };
         assert!(manual.is_manual());
         assert_eq!(manual.limit(), Some(85));
@@ -513,13 +513,13 @@ mod tests {
     }
 
     #[test]
-    fn 能取出设备名() {
+    fn extract_device_name() {
         let text = r#"{"speak":"Xiaomi 17 Pro Max - connected","body":[{"text":"Xiaomi 17 Pro Max"},{"text":"49%"}]}"#;
         assert_eq!(parse_device(text).as_deref(), Some("Xiaomi 17 Pro Max"));
     }
 
     #[test]
-    fn 精确充电状态覆盖值解析() {
+    fn explicit_charging_state_overrides_value() {
         assert_eq!(parse_override("1"), Some(true));
         assert_eq!(parse_override(" charging\n"), Some(true));
         assert_eq!(parse_override("充电"), Some(true));
@@ -530,7 +530,7 @@ mod tests {
     }
 
     #[test]
-    fn 连接状态优先判断() {
+    fn connection_state_takes_priority() {
         // 转义文案先解码，再交给 parse_linked（poll 里就是这么做的）。
         let linked = decode_escapes(r#"{"speak":"Xiaomi - \u5DF2\u8FDE\u63A5\u5230\u4F60\u7684\u7535\u8111"}"#);
         let unlinked = decode_escapes(r#"{"speak":"Xiaomi - \u672A\u8FDE\u63A5"}"#);
@@ -543,7 +543,7 @@ mod tests {
     }
 
     #[test]
-    fn 快照在无卡片时返回未连接() {
+    fn snapshot_returns_disconnected_without_card() {
         // 测试构建下 card_path 返回 None，快照应安全地给出「未连接」而非 panic。
         let (linked, device, level) = snapshot();
         assert!(!linked);
@@ -552,7 +552,7 @@ mod tests {
     }
 
     #[test]
-    fn 解码中文转义文案() {
+    fn decode_escaped_chinese_text() {
         // 真实断开卡片的 speak：\u5DF2\u4ECE\u7535\u8111\u65AD\u5F00\u8FDE\u63A5
         let raw = r#"{"speak":"Xiaomi 17 Pro Max - \u5DF2\u4ECE\u7535\u8111\u65AD\u5F00\u8FDE\u63A5"}"#;
         let plain = decode_escapes(raw);
@@ -566,7 +566,7 @@ mod tests {
     }
 
     #[test]
-    fn 已连接卡片仍显示电量() {
+    fn connected_card_still_shows_level() {
         let plain = decode_escapes(r#"{"speak":"Xiaomi - \u5DF2\u8FDE\u63A5\u5230\u4F60\u7684\u7535\u8111","tooltip":"\u7535\u6C60\u7535\u91CF\u5269\u4F59 80%"}"#);
         assert_eq!(parse_linked(&plain), Some(true));
         assert_eq!(parse_level(&plain), Some(80));
@@ -574,7 +574,7 @@ mod tests {
     }
 
     #[test]
-    fn 无连接文案时的新鲜度兜底() {
+    fn freshness_fallback_without_connection_text() {
         // 手机息屏等场景：卡片没写连接状态但仍有电量，靠文件新鲜度兜底。
         assert!(card_usable(r#"{"tooltip":"电池电量剩余 49%"}"#, Some(49), true));
         assert!(!card_usable(r#"{"tooltip":"电池电量剩余 49%"}"#, Some(49), false));
@@ -583,7 +583,7 @@ mod tests {
     }
 
     #[test]
-    fn 运行中手机断开会清空已缓存电量() {
+    fn disconnect_while_running_clears_cached_level() {
         // 用户遇到的场景：先连着手机（缓存 80%），再断开，卡片改为断开文案且不再写电量数值。
         let mut reader = Reader::default();
         let linked = decode_escapes(r#"{"speak":"Xiaomi - \u5DF2\u8FDE\u63A5\u5230\u4F60\u7684\u7535\u8111","text":"Xiaomi 17 Pro Max","tooltip":"\u7535\u6C60\u7535\u91CF\u5269\u4F59 80%"}"#);
@@ -600,7 +600,7 @@ mod tests {
     }
 
     #[test]
-    fn 连接正常但卡片暂无电量数值时不会误收起() {
+    fn connected_without_level_does_not_collapse() {
         let mut reader = Reader::default();
         let linked = decode_escapes(r#"{"speak":"Xiaomi - \u5DF2\u8FDE\u63A5\u5230\u4F60\u7684\u7535\u8111","tooltip":"\u7535\u6C60\u7535\u91CF\u5269\u4F59 80%"}"#);
         assert_eq!(reader.evaluate(&linked, true).0, Some(80));

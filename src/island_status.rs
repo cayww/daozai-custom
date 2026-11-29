@@ -38,6 +38,12 @@ pub struct Status {
     #[serde(default)] pub ttl: f64,
     /// 图标来源（exe / 图片路径）；非空时胶囊左侧画该图标而不是色点。
     #[serde(default)] pub icon: String,
+    /// 进度环中心的计数角标；>1 时画数字，==1 时画业务图标。
+    #[serde(default)] pub badge: Option<u32>,
+    /// 只弹一次横幅，不进入常驻状态区（用于下载完成/取消的终态通知）。
+    #[serde(default)] pub banner_only: bool,
+    /// 下载聚合状态是否处于暂停；只影响进度环颜色，不改中心图标。
+    #[serde(default)] pub paused: bool,
 }
 
 impl Status {
@@ -108,8 +114,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn 状态格式可解析且字段可缺省() {
-        let full: Status = serde_json::from_str(r#"{"id":"obs","text":"直播中","detail":"6000kbps","seconds":0,"progress":0.5,"color":"green","click":"url:https://x"}"#).unwrap();
+    fn status_format_parses_with_default_fields() {
+        let full: Status = serde_json::from_str(r#"{"id":"obs","text":"直播中","detail":"6000kbps","seconds":0,"progress":0.5,"color":"green","click":"url:https://x","badge":3,"banner_only":true,"paused":true}"#).unwrap();
+        assert_eq!(full.badge, Some(3));
+        assert!(full.banner_only);
+        assert!(full.paused);
         assert_eq!(full.id, "obs");
         assert_eq!(full.progress, Some(0.5));
         assert_eq!(full.color, "green");
@@ -118,11 +127,14 @@ mod tests {
         let short: Status = serde_json::from_str(r#"{"text":"构建完成"}"#).unwrap();
         assert!(short.id.is_empty() && short.detail.is_empty() && short.seconds == 0.0);
         assert_eq!(short.progress, None);
+        assert_eq!(short.badge, None);
+        assert!(!short.banner_only);
+        assert!(!short.paused);
         assert_eq!(short.key(), "构建完成");
     }
 
     #[test]
-    fn 覆写式状态存活即重推删掉即撤回() {
+    fn overwrite_semantics_refresh_live_and_drop_removed() {
         let mut seen = HashSet::new();
         let raw = r#"[{"id":"obs","text":"直播中","progress":0.5,"color":"green"}]"#;
         let (list, gone) = parse(raw, &mut seen).unwrap();
@@ -144,7 +156,7 @@ mod tests {
     }
 
     #[test]
-    fn 半写文件不会撤下状态() {
+    fn partial_json_does_not_drop_status() {
         let mut seen = HashSet::new();
         seen.insert("obs".to_string());
         assert!(parse("{bad json", &mut seen).is_none());
@@ -152,7 +164,7 @@ mod tests {
     }
 
     #[test]
-    fn 无id时用标题当key() {
+    fn missing_id_uses_title_as_key() {
         let mut seen = HashSet::new();
         parse(r#"[{"text":"下载中"}]"#, &mut seen).unwrap();
         assert!(seen.contains("下载中"));
@@ -161,7 +173,7 @@ mod tests {
     }
 
     #[test]
-    fn 高优先级排在前面且同优先级保持文件顺序() {
+    fn higher_priority_first_and_stable_order() {
         let mut seen = HashSet::new();
         let (list, _) = parse(r#"[{"id":"a","text":"A"},{"id":"b","text":"B","priority":5},{"id":"c","text":"C","priority":5}]"#, &mut seen).unwrap();
         let ids: Vec<&str> = list.iter().map(|s|s.id.as_str()).collect();
