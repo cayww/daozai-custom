@@ -571,6 +571,9 @@ impl LocalPlugins {
                 catalog
                     .entries
                     .iter()
+                    // 液态玻璃已内置于定制版 D3D11 栈，不作为可安装/可更新插件展示。
+                    // 这条过滤曾在融合上游时被覆盖丢失，恢复以免用户看到自己的插件被更新。
+                    .filter(|entry| entry.id != crate::local_plugins_root::local::LIQUID_GLASS_PLUGIN_ID)
                     .filter_map(|entry| {
                         let category =
                             browse::category(&entry.id, self.entry_owner(entry).as_deref());
@@ -1387,6 +1390,31 @@ impl LocalPlugins {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn market_search_field_fits_allocated_width() {
+        // 搜索框背景矩形（含左右 margin）不应超过调用方分配的宽度，
+        // 否则插件页窄布局下右边会溢出到控件区/面板外。
+        let ctx = egui::Context::default();
+        for width in [165.0_f32, 250.0, 370.0] {
+            let mut query = String::new();
+            let mut output = ctx.run_ui(Default::default(), |ui| {
+                let response = controls::search_field(
+                    ui,
+                    egui::Id::new("market-search-test"),
+                    &mut query,
+                    width,
+                    "搜索",
+                );
+                assert!(
+                    response.rect.width() <= width + 0.5,
+                    "分配 {width} 时搜索框画了 {} 宽，超出边界",
+                    response.rect.width()
+                );
+            });
+            output.textures_delta.clear();
+        }
+    }
 
     #[test]
     fn market_download_totals_use_compact_suffixes() {

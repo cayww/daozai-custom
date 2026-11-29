@@ -10,13 +10,17 @@ pub(super) fn search_field(
     hint: &str,
 ) -> egui::Response {
     let background = ui.painter().add(egui::Shape::Noop);
-    let size = egui::vec2(width, TOOL_HEIGHT);
     let margin = egui::Margin {
         left: 32,
         right: 9,
         top: 0,
         bottom: 0,
     };
+    // width 是含边框的总宽：TextEdit 内容区要扣掉左右 margin，
+    // 否则下面 `response.rect + margin` 画背景时会比分配宽度多出 41px，
+    // 窄面板下搜索框右边会溢出到控件区/面板外。
+    let inner_width = (width - (margin.left + margin.right) as f32).max(1.0);
+    let size = egui::vec2(inner_width, TOOL_HEIGHT);
     let muted = muted_color(ui);
     let mut response = ui.add_sized(
         size,
