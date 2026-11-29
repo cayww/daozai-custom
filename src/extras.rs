@@ -4413,6 +4413,21 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                                     });
                                 }
                                 ui.separator();
+                                let before=app.settings.liquid_deep_sleep;
+                                setting_row(ui,"收起态深度休眠","收起且完全静止 2 分钟后降到 1Hz，任何输入即时唤醒",&mut app.settings.liquid_deep_sleep);
+                                if before!=app.settings.liquid_deep_sleep {app.settings.save();}
+                                settings_hint(ui,"默认开；省电可保持开启");
+                                ui.separator();
+                                let before=app.settings.liquid_shadow;
+                                setting_row(ui,"岛体投影","胶囊外围的多层落影",&mut app.settings.liquid_shadow);
+                                if before!=app.settings.liquid_shadow {app.settings.save();}
+                                settings_hint(ui,"默认开；浅色壁纸上比较明显，关掉外围更干净");
+                                ui.separator();
+                                let before=app.settings.liquid_cursor_capture;
+                                setting_row(ui,"捕获鼠标指针","让 WGC 把桌面光标画进玻璃背景",&mut app.settings.liquid_cursor_capture);
+                                if before!=app.settings.liquid_cursor_capture {app.settings.save();}
+                                settings_hint(ui,"默认关；开启后光标可能污染液态玻璃的主题取色与白边亮度");
+                                ui.separator();
                                 settings_control_row(ui,"形变强度",56.0,|ui|{
                                     ui.horizontal(|ui|{
                                         ui.spacing_mut().slider_width=180.0;
@@ -4511,21 +4526,6 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                                     }).response
                                 });
                                 settings_hint(ui,"无悬停、无动画时的重绘帧率（默认 15）：调低更省电，但壁纸/窗口变化时玻璃背景跟得越慢；30 = 静止不降档");
-                                ui.separator();
-                                let before=app.settings.liquid_deep_sleep;
-                                setting_row(ui,"收起态深度休眠","收起且完全静止 2 分钟后降到 1Hz，任何输入即时唤醒",&mut app.settings.liquid_deep_sleep);
-                                if before!=app.settings.liquid_deep_sleep {app.settings.save();}
-                                settings_hint(ui,"默认开；省电可保持开启");
-                                ui.separator();
-                                let before=app.settings.liquid_shadow;
-                                setting_row(ui,"岛体投影","胶囊外围的多层落影",&mut app.settings.liquid_shadow);
-                                if before!=app.settings.liquid_shadow {app.settings.save();}
-                                settings_hint(ui,"默认开；浅色壁纸上比较明显，关掉外围更干净");
-                                ui.separator();
-                                let before=app.settings.liquid_cursor_capture;
-                                setting_row(ui,"捕获鼠标指针","让 WGC 把桌面光标画进玻璃背景",&mut app.settings.liquid_cursor_capture);
-                                if before!=app.settings.liquid_cursor_capture {app.settings.save();}
-                                settings_hint(ui,"默认关；开启后光标可能污染液态玻璃的主题取色与白边亮度");
                 });
             });
     app.liquid_cfg_open = open;
