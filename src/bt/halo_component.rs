@@ -12,7 +12,7 @@ use std::{
 };
 use url::Url;
 
-const REPOSITORY_PATH: &str = "/xiaotangtoken/xiaotang-daozai-plugins";
+const REPOSITORY_PATH: &str = "/ireinasuki/daozai-halo-plugins";
 const MANIFEST_LIMIT: u64 = 1024;
 const MAX_SIZE: u64 = 96 * 1024 * 1024;
 const RECEIPT: &str = "component.json";
@@ -138,31 +138,32 @@ impl Component {
         let result = std::thread::Builder::new()
             .name("daozai-battery-component".into())
             .spawn(move || {
-                // 内置组件随应用分发，优先直接使用：无需网络、无需 receipt。
-                // 仅当内置缺失（开发运行/旧版免安装包）时才走缓存与下载兜底。
-                let prepared = bundled_executable(&component.bundled_dir)
-                    .map(|path| Prepared {
-                        path,
-                        installation: None,
-                    })
-                    .ok_or_else(|| "未找到内置电量组件".to_owned())
-                    .or_else(|_error| {
-                        if !refresh {
+                // 内置组件随应用分发，平时优先直接用（无需网络/receipt）。
+                // 「检查组件更新」(refresh) 必须真正去 Gitee 查清单并下载，
+                // 否则内置 exe 一直在时第一行就返回 Ok，按钮点了等于没反应。
+                let prepared = if refresh {
+                    Err("需要检查组件更新".to_owned())
+                } else {
+                    bundled_executable(&component.bundled_dir)
+                        .map(|path| Prepared {
+                            path,
+                            installation: None,
+                        })
+                        .ok_or_else(|| "未找到内置电量组件".to_owned())
+                        .or_else(|_error| {
                             cached(&component.directory, &work).map(|path| Prepared {
                                 path,
                                 installation: None,
                             })
-                        } else {
-                            Err("需要检查组件更新".into())
-                        }
-                    })
-                    .or_else(|error| {
-                        if allow_download && !work.load(Ordering::Relaxed) {
-                            download(&component.directory, &work)
-                        } else {
-                            Err(error)
-                        }
-                    });
+                        })
+                }
+                .or_else(|error| {
+                    if allow_download && !work.load(Ordering::Relaxed) {
+                        download(&component.directory, &work)
+                    } else {
+                        Err(error)
+                    }
+                });
                 {
                     let mut state = component
                         .state
@@ -521,7 +522,7 @@ mod tests {
         assert_eq!(package.hash, "a".repeat(64));
         assert_eq!(
             package.url,
-            "https://gitee.com/xiaotangtoken/xiaotang-daozai-plugins/releases/download/wireless-battery-v1.19.1/daozai-halo.exe"
+            format!("https://gitee.com{REPOSITORY_PATH}/releases/download/wireless-battery-v1.19.1/daozai-halo.exe")
         );
         for (field, invalid) in [
             ("version", json!("v1.19.1")),
