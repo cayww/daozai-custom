@@ -46,6 +46,14 @@ float rr_sdf(float2 p, float2 b, float r) {
     return min(max(q.x, q.y), 0.0) + length(max(q, float2(0,0))) - r;
 }
 
+// SDF 白边的解析抗锯齿。
+float rim_aa(float d, float width_px, float center_ratio) {
+    float fw = clamp(fwidth(d), 0.75, 2.5);
+    float center = -max(width_px, 0.0) * center_ratio;
+    float halfw = max(width_px * 0.45, 0.35);
+    return 1.0 - smoothstep(halfw, halfw + fw * 1.15, abs(d - center));
+}
+
 // 梯度感知 smooth-union (Apple QuartzCore sdf_union / IQ 多项式 smin)。
 // a=vec3(d, gx, gy), b 同理。k 越大颈部越粗。返回一个新的 (d, g)。
 float3 sdf_union3(float3 a, float3 b, float k) {
@@ -223,12 +231,8 @@ float4 ctrl_glass(float2 p, float2 local, float2 hs, float radius, float d,
     float bleed = exp(-t_in / clamp(short_side*0.45,5.0,22.0)) * (1.0 - bevel*0.5);
     float lobe = pow(max(dot(g,Ld),0.0),1.5);
     col += float3(0.62,0.86,0.96) * bleed * (lobe*0.15 + 0.055);
-    // 宽度为 0 时完全关掉白边：旧版 max(look.z,0.5) 让 0 宽度仍画出一条细线，
-    // 抗锯齿后表现为断续白点。edge_on 同时压住亮度和 alpha。
     float edge_on = smoothstep(0.01, 0.25, look.z);
-    float sigma_c = max(look.z, 0.5) * 0.42;
-    float lq = (d + sigma_c*0.65) / sigma_c;
-    float rim = exp(-lq*lq);
+    float rim = rim_aa(d, look.z, 0.65);
     float dirw = lerp(0.55,1.0,pow(max(dot(g,Ld),0.0),1.3));
     float line_v = rim * dirw;
     float edge_a = saturate(look.w) * edge_on;
@@ -385,13 +389,8 @@ float4 fs(VSOut i) : SV_TARGET {
     float lobe_b = pow(max(dot(g, -Ld), 0.0), 1.2);
     col += lcol * bleed * (lobe_a * 0.16 + lobe_b * 0.085 + 0.050);
     col += tint.rgb * tint.a * 0.05 * bleed;
-
-    // Sharp rim highlight, directionally modulated (the "liquid" feel).
-    // 宽度或亮度为 0 时整条白边（含外围 glow）都要消失，不能只靠 max(look.z,...)。
     float edge_on = smoothstep(0.01, 0.25, look.z);
-    float sigma = max(look.z, 0.3) * 0.365;
-    float lq = (d + sigma * 0.55) / sigma;
-    float rim = exp(-lq * lq);
+    float rim = rim_aa(d, look.z, 0.55);
     float gq = (d + 1.0) / max(3.2 * look.z / 1.5, 0.8);
     float dirw = lerp(0.40, 1.0, pow(max(dot(g, Ld), 0.0), 1.5));
     float line_v = rim * dirw;
