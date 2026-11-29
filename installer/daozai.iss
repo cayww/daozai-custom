@@ -94,7 +94,11 @@ Type: dirifempty; Name: "{app}\bridge"
 Type: dirifempty; Name: "{app}\bridge\extension"
 
 [Run]
-Filename: "{app}\daozai.exe"; Description: "启动岛仔"; Flags: nowait postinstall skipifsilent
+; runasoriginaluser：以登录用户的普通权限启动，而不是继承安装器的管理员令牌。
+; 安装器以管理员权限运行（PrivilegesRequired=admin），若省略此 flag 或显式用
+; runascurrentuser，岛仔会以 High 完整性级别启动；与 explorer 托盘宿主会话/令牌
+; 不一致时，「安装完立即启动」的托盘图标可能不显示，而手动双击启动正常。
+Filename: "{app}\daozai.exe"; Description: "启动岛仔"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [Code]
 // 宿主清单要在装完后用真实路径生成（com.daozai.island.json 里 JSON 字符串的路径必须双反斜杠）。
