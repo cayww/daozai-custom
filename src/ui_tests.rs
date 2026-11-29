@@ -3635,6 +3635,42 @@ fn mail_page_with_verification_code_keeps_filter_controls_from_overlapping(){
 }
 
 #[test]
+fn mail_filter_lens_geometry_matches_text_layout_with_and_without_code(){
+    let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let check = |with_code: bool| {
+        let mut h = H::new();
+        h.app.mail.accounts = vec![crate::mail::Account{
+            custom: None, email: "a@qq.com".into(), provider: crate::mail::Provider::Qq,
+            use_windows_proxy:false, enabled: true,
+        }];
+        if with_code {
+            h.app.mail_event(crate::mail::Event::Mail { item: crate::mail::Item {
+                received_unix: None, account: "a@qq.com".into(), from: "GitHub".into(),
+                subject: "verify".into(), time: "09:41".into(), code: Some("482913".into()),
+                html: String::new().into(), summary: "code".into(), links: vec![], meeting: None, uid: 42,
+            }, new: true });
+        }
+        h.app.show_page(5);
+        h.hover(H::local(300.0,60.0),0.4);
+        let (list_x,tab_w,tab_gap,acct_x,acct_w)=h.app.mail_filter_layout();
+        assert_eq!(list_x, if with_code{182.0}else{36.0});
+        // 账号 chip 的 GPU 透镜必须与 CPU 文字/命中区同一矩形。
+        let lens=h.app.ctl_geom(crate::app::Ctl::MailAccount).unwrap().0;
+        assert!((lens.left()-acct_x).abs()<0.01 && (lens.width()-acct_w).abs()<0.01,
+            "{with_code}: 账号 chip 透镜 {lens:?} 与布局 ({acct_x},{acct_w}) 不一致");
+        // 全部 tab 的滑动透镜中心应落在该段文字中心。
+        let tab_lens=h.app.ctl_geom(crate::app::Ctl::MailTab).unwrap().0;
+        assert!((tab_lens.center().x-(list_x+tab_w/2.0)).abs()<0.01,
+            "{with_code}: MailTab 透镜中心 {} 不在段中心 {}",tab_lens.center().x,list_x+tab_w/2.0);
+        assert!((tab_lens.width()-tab_w).abs()<0.01,"{with_code}: MailTab 透镜宽度应等于段宽");
+        // 三组控件水平不重叠。
+        assert!(list_x+2.0*(tab_w+tab_gap) <= acct_x,"{with_code}: tab 与账号 chip 重叠");
+    };
+    check(false);
+    check(true);
+}
+
+#[test]
 fn mail_code_banner_copies_and_restores_the_avoidance_strip() {
     let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut h = mail_code_banner_harness();

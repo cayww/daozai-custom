@@ -4586,20 +4586,22 @@ impl App {
             Ctl::MailTab=>{
                 if self.page!=5 || self.subpage.is_some() || self.mail.open_uid.is_some()
                     || self.mail.manage.trash_open || self.mail.accounts.is_empty() {return None;}
-                let lb=self.mail_list_bounds();
+                let (list_x,tab_w,tab_gap,_,_)=self.mail_filter_layout();
                 let s=self.mail_tab.pos.clamp(-0.25,1.25);
                 let st=(self.mail_tab.vel.abs()*0.06).min(0.5);
                 let sc=1.0+0.3*self.ctl_press[Ctl::MailTab.idx()].pos.clamp(0.0,1.3);
-                let w=48.0*(1.0+st)*sc;
+                let w=tab_w*(1.0+st)*sc;
                 let h=(19.0*(1.0-st*0.35)*sc).min(19.0);
-                (Rect::from_center_size(Pos2::new(lb.left()+26.0+56.0*s,42.5),Vec2::new(w,h)),(h*0.5).min(9.5))
+                // 透镜中心 = 当前段中心，逐像素对齐 pages.rs 的文字（滑动位置随 s）。
+                (Rect::from_center_size(Pos2::new(list_x+tab_w/2.0+(tab_w+tab_gap)*s,42.5),Vec2::new(w,h)),(h*0.5).min(9.5))
             }
             // 「全部账号」筛选 chip：收件箱与回收站同一坐标（pages.rs 两个分支共用）。
             // 邮件详情页整页换正文，工具栏不在，几何随之消失。
             Ctl::MailAccount=>{
                 if self.page!=5 || self.subpage.is_some() || self.mail.open_uid.is_some()
                     || self.mail.accounts.is_empty() {return None;}
-                (Rect::from_min_size(Pos2::new(182.0,33.0),Vec2::new(100.0,19.0)),9.5)
+                let (_,_,_,acct_x,acct_w)=self.mail_filter_layout();
+                (Rect::from_min_size(Pos2::new(acct_x,33.0),Vec2::new(acct_w,19.0)),9.5)
             }
             // 邮件页空态「去添加」：只在无账号的引导态出现（pages.rs page_mail 同一条件）。
             Ctl::MailSetup=>{
@@ -4781,6 +4783,22 @@ impl App {
     /// 这个控件本帧是不是已经由 GPU 画了玻璃（画图标的一边据此跳过矢量玻璃片）。
     /// 翻页过渡里快速淡出的旧页除外：透镜没有透明度通道跟不了 old_a，
     /// 旧页控件一律回矢量玻璃（`glass_chrome` 保证白边不黑），随卡片一起淡出。
+    /// 邮件页过滤控件布局：GPU 透镜几何（ctl_geom）与 CPU 文字（pages.rs）共用，
+    /// 避免有验证码大卡时列表右移后两者错位。
+    /// 返回 (list_x, tab_w, tab_gap, acct_x, acct_w)。
+    pub(crate) fn mail_filter_layout(&self)->(f32,f32,f32,f32,f32){
+        let compact_code=self.visible_mail_code().is_some();
+        if !compact_code {
+            // 常规态保留原布局：tab 36..144，账号 chip 固定 182..282（留 38px 呼吸间距）。
+            return (36.0,52.0,4.0,182.0,100.0);
+        }
+        // 验证码态：列表右移到 182，右栏只剩 198px，全部压缩并紧跟 tab。
+        let (list_x,tab_w,tab_gap)=(182.0,44.0,3.0);
+        let acct_x=list_x+2.0*(tab_w+tab_gap)+2.0;
+        let acct_w=48.0;
+        (list_x,tab_w,tab_gap,acct_x,acct_w)
+    }
+
     pub(crate) fn ctl_on_gpu(&self,ctl:Ctl)->bool{!self.old_page_render && self.ctl_gpu[ctl.idx()]}
 
     /// 岛内控件玻璃：页内局部矩形 + 圆角 + 放大/折射倍数，**按绘制顺序**给

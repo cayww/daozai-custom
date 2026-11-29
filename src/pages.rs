@@ -1467,7 +1467,7 @@ impl App {
     // ---------------------------------------------------------------
     // 邮件：有验证码大卡时分栏，否则显示紧凑单行列表。
     // ---------------------------------------------------------------
-    fn visible_mail_code(&self)->Option<&mail::Item> {
+    pub(crate) fn visible_mail_code(&self)->Option<&mail::Item> {
         self.mail.code_item().filter(|item|!self.mail.manage.trash_open && self.settings.mail_code && !self.mail_code_hidden(item) && self.mail_account_match(item))
     }
     pub(crate) fn mail_list_bounds(&self)->Rect {
@@ -1609,12 +1609,9 @@ impl App {
             }
             c.text(375.0,47.0,"返回邮件",10.0,W::Regular,theme::BLUE,H::Right);            if c.hit(322.0,33.0,56.0,19.0,"mail-trash-back").clicked(){self.mail_toggle_trash();return;}
         }else{
-            // 有验证码大卡时列表整体右移到 list_x=182，右栏只剩 198px：
-            // 全部坐标一律从 list_x 派生并压缩，避免「全部/未读」tab 与账号 chip 重叠成
-            // 「全部全部账号未读0」（36→182 只有列表移动、chip 仍写死 182 的老 bug）。
+            // 布局参数与 GPU 透镜几何共用 App::mail_filter_layout，避免文字与玻璃错位。
             let compact_code = code.is_some();
-            let tab_w = if compact_code { 44.0 } else { 52.0 };
-            let tab_gap = if compact_code { 3.0 } else { 4.0 };
+            let (_, tab_w, tab_gap, acct_x, acct_w) = self.mail_filter_layout();
             for (x,width,label,selected,id) in [
                 (list_x,tab_w,crate::tr!("全部 {all_count}", "All {all_count}";),!self.mail.manage.unread_only,"mail-all"),
                 (list_x+tab_w+tab_gap,tab_w,if show_unread {crate::tr!("未读 {unread}", "Unread {unread}";)}else{crate::tr!("未读", "Unread").into()},self.mail.manage.unread_only,"mail-unread"),
@@ -1634,8 +1631,6 @@ impl App {
                 Some(email)=>Self::mail_account_label(email),
                 None=>if compact_code {crate::tr!("账号", "Account").into()} else {crate::tr!("全部账号", "All accounts").into()},
             };
-            let acct_x = list_x + 2.0*(tab_w+tab_gap) + 2.0;
-            let acct_w = if compact_code { 48.0 } else { 100.0 };
             let (hit_acct,b_acct)=if glassy && self.ctl_on_gpu(Ctl::MailAccount) {
                 // 透镜由着色器出（真折射），这里只留命中区、悬停反馈和文字。
                 let r=c.hit(acct_x,33.0,acct_w,19.0,"mail-account-filter");
