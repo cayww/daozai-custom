@@ -139,7 +139,7 @@ impl State {
                 let fresh=now.saturating_duration_since(r.observed)<=FRESH_FOR;
                 (fresh,fresh&&r.source==BatterySource::Gatt,r.observed)
             }).cloned();
-            Device{id:e.key.clone(),name:e.name.clone(),kind:e.kind,battery:reading.as_ref().map(|r|r.percent),reading,charging_only:None,connected:e.connected}
+            Device{id:e.key.clone(),name:e.name.clone(),kind:e.kind,receiver_icon_kind:None,battery:reading.as_ref().map(|r|r.percent),reading,charging_only:None,connected:e.connected}
         }).collect();
         devices.sort_by(|a,b|b.connected.cmp(&a.connected).then_with(||a.id.cmp(&b.id)));devices
     }
