@@ -2235,5 +2235,6 @@
     "pid": "2401",
     "name": "FlyDigi Vader 5 Pro"
   },
-  { "vid": "35BB", "pid": "A009", "name": "漫步者 HECATE G2 Wireless 7.1 2.4G 接收器" }
+  { "vid": "35BB", "pid": "A009", "name": "漫步者 HECATE G2 Wireless 7.1 2.4G 接收器" },
+  { "vid": "391D", "pid": "1A01", "name": "VGN 蜻蜓 3 SE 2.4G 接收器" }
 ]

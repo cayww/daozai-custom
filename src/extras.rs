@@ -4291,12 +4291,16 @@ pub(crate) fn settings_segmented<T: PartialEq + Copy>(
                 ui.spacing_mut().item_spacing.x = 2.0;
                 for (option, label) in options {
                     let selected = *value == *option;
-                    let text = egui::RichText::new(*label).size(12.0).color(if selected {
+                    let text_color = if selected {
                         settings_color(ctx, Color32::WHITE, Color32::from_rgb(30, 34, 41))
                     } else {
                         settings_color(ctx, Color32::from_gray(200), Color32::from_gray(70))
-                    });
-                    let button = egui::Button::new(text)
+                    };
+                    // 用可见字形中心对齐控件：中英文混排时字形高度不同（上游 314dba2）。
+                    let text = ui.painter().layout_no_wrap(
+                        (*label).to_owned(), egui::FontId::proportional(12.0), text_color,
+                    );
+                    let button = egui::Button::new("")
                         .fill(if selected {
                             settings_color(ctx, Color32::from_rgb(72, 72, 76), Color32::WHITE)
                         } else {
@@ -4304,18 +4308,28 @@ pub(crate) fn settings_segmented<T: PartialEq + Copy>(
                         })
                         .stroke(egui::Stroke::NONE)
                         .corner_radius(6.0);
-                    let width = item_w.max(
-                        ctx.fonts_mut(|f| {
-                            f.layout_no_wrap(
-                                label.to_string(),
-                                egui::FontId::proportional(12.0),
-                                Color32::WHITE,
-                            )
-                            .size()
-                            .x
-                        }) + 20.0,
+                    let width = item_w.max(text.size().x + 20.0);
+                    let response = if selected {
+                        egui::Frame::new()
+                            .corner_radius(6.0)
+                            .shadow(egui::Shadow {
+                                offset: [0, 1], blur: 4, spread: 0,
+                                color: Color32::from_black_alpha(if ui.visuals().dark_mode { 90 } else { 38 }),
+                            })
+                            .show(ui, |ui| ui.add_sized([width, 26.0], button)).inner
+                    } else {
+                        ui.add_sized([width, 26.0], button)
+                    };
+                    response.widget_info(|| {
+                        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, *label)
+                    });
+                    let center = response.rect.center();
+                    let origin = egui::pos2(
+                        center.x - text.size().x / 2.0,
+                        center.y - text.mesh_bounds.center().y,
                     );
-                    if ui.add_sized([width, 26.0], button).clicked() && !selected {
+                    ui.painter().galley(origin, text, text_color);
+                    if response.clicked() && !selected {
                         *value = *option;
                         changed = true;
                     }
@@ -4644,12 +4658,13 @@ pub(crate) fn settings_control_row(
             egui::Sense::hover(),
         );
         let content = controls(ui);
-        ui.painter().text(
-            egui::pos2(label_rect.left(), content.rect.center().y),
-            egui::Align2::LEFT_CENTER,
-            title,
-            egui::TextStyle::Body.resolve(ui.style()),
-            ui.visuals().text_color(),
+        let color = ui.visuals().text_color();
+        let text = ui.painter().layout_no_wrap(
+            title.to_owned(), egui::TextStyle::Body.resolve(ui.style()), color,
+        );
+        ui.painter().galley(
+            egui::pos2(label_rect.left(), content.rect.center().y - text.mesh_bounds.center().y),
+            text, color,
         );
         content
     })
@@ -5266,6 +5281,8 @@ fn settings_plugin_icon(
             line(at(11.5, 7.5), center);
             line(center, at(14.5, 13.0));
         }
+        // 与岛上快捷导航共用同一矢量（上游 8983b81）。
+        "daozai.days" => crate::paint::days_calendar_icon(painter, rect, Color32::WHITE),
         _ => {
             box_outline(at(6.0, 6.0), at(17.0, 17.0));
             line(at(11.5, 9.0), at(11.5, 14.0));
