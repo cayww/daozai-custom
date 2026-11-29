@@ -865,6 +865,40 @@ fn clipboard_search_toggles_on_the_active_tab_and_filters_lines() {
     assert!(h.app.clip_query.is_empty(),"收起搜索要清空关键词");
 }
 
+/// 自研 winit 循环不执行 egui OpenUrl 命令；验证渲染层能把反馈链接摘出来交给外壳。
+#[test]
+fn open_url_commands_are_drained_for_native_shell(){
+    let mut commands=vec![
+        egui::OutputCommand::CopyText("keep".into()),
+        egui::OutputCommand::OpenUrl(egui::OpenUrl::new_tab("https://example.test/device-support")),
+    ];
+    let urls=crate::app::drain_open_url_commands(&mut commands);
+    assert_eq!(urls,vec!["https://example.test/device-support".to_string()]);
+    assert_eq!(commands.len(),1,"非 OpenUrl 命令要原样保留");
+    assert!(matches!(&commands[0],egui::OutputCommand::CopyText(text) if text=="keep"));
+}
+
+/// 剪贴板搜索框只是面板浮层，不能把岛体 want 钉成常开。鼠标移出后岛体应收起，
+/// 同时搜索框/关键词/液态水滴一并清理，下次展开不该残留。
+#[test]
+fn clipboard_search_does_not_keep_island_open_after_mouse_leaves(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.app.show_page(3); h.app.shelf_tab=1;
+    h.hover(H::local(209.0,60.0),1.2);
+    assert!(h.app.open,"悬停应展开");
+    h.click(H::local(397.0,115.0));
+    assert!(h.app.clip_search_open,"点放大镜应浮出搜索框");
+    h.app.clip_query="会议".into();
+    // 移出鼠标：没有强制展开/模态编辑，应该走常规 leave 收起。
+    h.cursor=Some(Pos2::new(760.0,700.0));
+    // show_page 会给 4 秒强制展开；等它过去再看常规 leave 是否生效。
+    for _ in 0..400 {h.frame(vec![]);}
+    assert!(!h.app.open,"剪贴板搜索不该阻止鼠标移出后收起");
+    assert!(!h.app.clip_search_open,"收起时搜索框要一起隐藏");
+    assert!(h.app.clip_query.is_empty(),"收起时要清空搜索词");
+}
+
 #[test]
 fn clicking_the_active_clipboard_tab_no_longer_opens_search() {
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
@@ -1323,6 +1357,8 @@ struct H {
     dropped_files:Vec<egui::DroppedFileHandle>,
     /// 本帧向宿主预约的下一帧间隔（没有预约就是 `Duration::MAX`）。
     repaint: std::time::Duration,
+    /// 岛体 `FrameOut` 自己请求的下一帧间隔，用来验证液态玻璃帧率档位。
+    frame_repaint: std::time::Duration,
 }
 
 impl H {
@@ -1331,7 +1367,7 @@ impl H {
         std::env::set_var("DAOZAI_DATA_DIR", &dir);
         let ctx = egui::Context::default();
         let app = App::new(&ctx, Options { fetch_lyrics: false, pet_idle: 1e9, ..Default::default() });
-        Self { ctx, app, t: 0.0, cursor: None,cmds:vec![],region:Rect::NOTHING,hit:Rect::NOTHING,top_bar_notice:None,animating:false,shapes:Vec::new(), bt:Vec::new(), receivers:Vec::new(),media:Default::default(),power:(None,false),network:None,system_idle:None,screen_locked:false,fullscreen:false,browser_at_top:None,file_drop_zone:None,hovered_files:vec![],dropped_files:vec![],repaint:std::time::Duration::MAX }
+        Self { ctx, app, t: 0.0, cursor: None,cmds:vec![],region:Rect::NOTHING,hit:Rect::NOTHING,top_bar_notice:None,animating:false,shapes:Vec::new(), bt:Vec::new(), receivers:Vec::new(),media:Default::default(),power:(None,false),network:None,system_idle:None,screen_locked:false,fullscreen:false,browser_at_top:None,file_drop_zone:None,hovered_files:vec![],dropped_files:vec![],repaint:std::time::Duration::MAX,frame_repaint:std::time::Duration::MAX }
     }
     fn frame(&mut self, events: Vec<egui::Event>) {
         self.t += 1.0 / 60.0;
@@ -1371,9 +1407,10 @@ impl H {
         let animating=&mut self.animating;
         let app = &mut self.app;
         let file_drop_zone=&mut self.file_drop_zone;
+        let frame_repaint=&mut self.frame_repaint;
         let mut output = self.ctx.run_ui(raw, |ui|{
                 let win = Rect::from_min_size(ui.max_rect().min,Vec2::new(WIN_W,WIN_H));
-                let frame=app.frame(ui, win, &env);*region=frame.region;*hit=frame.hit;*top_bar_notice=frame.top_bar_notice;*animating=frame.animating;*file_drop_zone=frame.file_drop_zone;cmds.extend(frame.cmds);
+                let frame=app.frame(ui, win, &env);*region=frame.region;*hit=frame.hit;*top_bar_notice=frame.top_bar_notice;*animating=frame.animating;*file_drop_zone=frame.file_drop_zone;*frame_repaint=frame.repaint_after;cmds.extend(frame.cmds);
             });
         self.shapes = std::mem::take(&mut output.shapes);
         self.repaint=output.viewport_output.values().map(|v|v.repaint_delay).min().unwrap_or(std::time::Duration::MAX);
@@ -11004,6 +11041,43 @@ fn open_island_schedules_its_own_wakeup(){
         if h.repaint>Duration::from_millis(1) { woke=h.repaint; break; }
     }
     assert!(woke>=Duration::from_secs_f64(0.5)&&woke<=Duration::from_secs_f64(4.2),"停留期应约到停留结束，实际 {woke:?}");
+}
+
+/// 上游 v0.6.72 合并回归：液态玻璃的 glass_tick 档位曾被同名变量重复绑定遮蔽，
+/// 展开动画约 1 秒结束后落到 1fps（背景玻璃冻住）。鼠标在岛上时必须保持 60fps。
+#[test]
+fn liquid_glass_expanded_with_cursor_keeps_60fps_after_transition(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    use std::time::Duration;
+    let mut h=H::new();
+    h.app.settings.skin=crate::model::Skin::Liquid;
+    h.app.settings_open=true;
+    h.app.settings_tab=crate::extras::SETTINGS_TAB_APPEARANCE;
+    h.app.liquid_cfg_open=true;
+    for _ in 0..90 {h.frame(vec![]);}
+    assert!(h.app.open,"配置弹窗开着时岛仔必须保持展开");
+    // 光标回到岛内：glass_tick=1，即使动画早已收敛也要按 60fps 刷新玻璃背景。
+    h.cursor=Some(Pos2::new(WIN_W/2.0,12.0));
+    for _ in 0..5 {h.frame(vec![]);}
+    assert!(h.frame_repaint<=Duration::from_millis(20),"展开静止后液态玻璃仍应按 60fps 重绘，实际 {:#?}",h.frame_repaint);
+}
+
+/// 同一次遮蔽还吃掉了「静止档 liquid_idle_fps」：配置弹窗强制展开、鼠标远离时
+/// 应保持设置档位（默认 15fps），而不是 1fps。
+#[test]
+fn liquid_glass_expanded_idle_uses_idle_fps_setting(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    use std::time::Duration;
+    let mut h=H::new();
+    h.app.settings.skin=crate::model::Skin::Liquid;
+    h.app.settings_open=true;
+    h.app.settings_tab=crate::extras::SETTINGS_TAB_APPEARANCE;
+    h.app.liquid_cfg_open=true;
+    for _ in 0..90 {h.frame(vec![]);}
+    assert!(h.app.open,"配置弹窗开着时岛仔必须保持展开");
+    let expected=Duration::from_secs_f64(1.0/h.app.settings.liquid_idle_fps.max(1) as f64);
+    let diff=if h.frame_repaint>expected {h.frame_repaint-expected}else{expected-h.frame_repaint};
+    assert!(diff<Duration::from_millis(2),"展开静止应走静止帧率 {expected:#?}，实际 {:#?}",h.frame_repaint);
 }
 
 /// 上游 v0.6.70 回归：2.4G 接收器由 Env.receivers 提供，必须并入无线设备页列表。

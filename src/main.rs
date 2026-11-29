@@ -965,6 +965,15 @@ impl Shell {
         let settings_start=Instant::now();
         self.app.settings_ui(&ctx, autostart);
         self.app.mail_reader_ui(&ctx);
+        // 自研渲染循环不执行 egui 的 OpenUrl 命令；渲染层已把网址排到队列，
+        // 这里和 Cmd::OpenUrl 用同一条校验/打开路径，保证「反馈设备适配」等链接生效。
+        for url in daozai::app::take_open_urls() {
+            if let Some(url) = daozai::mail::web_url(&url) {
+                if open_path(std::path::Path::new(&url)).is_err() {
+                    self.app.say("无法打开默认浏览器，请检查 Windows 默认应用设置");
+                }
+            }
+        }
         // 设置页在 frame() 之后才把 Cmd::OpenUrl 放进 pending，而 frame() 末尾的
         // cmds.append(&mut self.pending) 已经过去；等下一帧再消费会受主视口重绘
         // 节奏影响，点击「关于岛仔」里的仓库链接看起来像没反应。这里把本帧后段

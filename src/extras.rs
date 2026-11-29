@@ -6428,7 +6428,8 @@ impl App {
                         if open_add {self.calendar.form.open=true;self.calendar.form.guide_open=true;}
                         if self.calendar.form.open {
                             let mut close=false;
-                            let connected_before=self.calendar.config.clone();
+                            // 合并上游后，连接成功关窗改由 app.rs 的 close_after_save
+                            // 在异步 Test 成功回调里处理；旧的 connected_before 快照已无用。
                             let modal=egui::Modal::new(add_id.with("modal")).frame(settings_modal_frame(ui.ctx())).backdrop_color(Color32::from_black_alpha(110)).show(ui.ctx(),|ui|{
                             ui.set_width(460.0);
                             ui.spacing_mut().item_spacing.y=6.0;

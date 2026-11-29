@@ -17,6 +17,38 @@ use crate::shape;
 use crate::smtc::{NowPlaying, Transport};
 use crate::theme::{self, size, W};
 use eframe::egui::{self, Color32, Pos2, Rect, Vec2};
+use std::cell::RefCell;
+
+// 自研 winit 渲染循环不会替 egui 执行 PlatformOutput::commands 里的 OpenUrl
+// （egui_winit 只处理光标/剪贴板）。hyperlink_to / ctx.open_url 产生的地址先放这里，
+// 外壳每帧取走并交给系统默认浏览器，保证设置页里的反馈链接可用。
+thread_local! {
+    static OPEN_URL_QUEUE: RefCell<Vec<String>> = RefCell::new(Vec::new());
+}
+
+/// 从一次 egui pass 的 PlatformOutput.commands 中摘出 OpenUrl，避免 native 后端
+/// 把它当普通命令丢掉。摘出后再由外壳统一打开浏览器。
+pub fn drain_open_url_commands(commands: &mut Vec<egui::OutputCommand>) -> Vec<String> {
+    let mut urls = Vec::new();
+    commands.retain(|command| match command {
+        egui::OutputCommand::OpenUrl(open) => {
+            urls.push(open.url.clone());
+            false
+        }
+        _ => true,
+    });
+    urls
+}
+
+/// 渲染层收到 egui OpenUrl 命令时调用（主视口与 immediate 子视口都走这里）。
+pub fn queue_open_url(url: String) {
+    OPEN_URL_QUEUE.with(|queue| queue.borrow_mut().push(url));
+}
+
+/// 外壳每帧取走待打开的网页地址。
+pub fn take_open_urls() -> Vec<String> {
+    OPEN_URL_QUEUE.with(|queue| std::mem::take(&mut *queue.borrow_mut()))
+}
 
 /// 提示停留时长：要够把最长的一句（重启失败说明）读完。
 pub(crate) const TOAST_SECS: f32 = 6.0;
@@ -2694,8 +2726,10 @@ impl App {
     }
 
     pub fn is_editing(&self) -> bool {
-        // 剪贴板搜索也属于「正在输入」：窗口被激活时要保持展开，否则光标一闪就收起来了。
-        self.adding || self.editing.is_some() || self.todo_choosing || self.task_dialog.is_some() || self.calendar.draft.is_some() || self.clip_search_open || self.settings_editing
+        // 注意：剪贴板搜索框**不算**「正在输入」的保持展开条件。它只是面板上的
+        // 一个浮层，用户移出鼠标就该跟岛体一起收起；否则搜索框一直把 want 钉成 true，
+        // 岛体永远不收。真正需要防误收的是待办/日历/任务这类模态编辑。
+        self.adding || self.editing.is_some() || self.todo_choosing || self.task_dialog.is_some() || self.calendar.draft.is_some() || self.settings_editing
     }
 
     pub fn filter_todo_input(&mut self,input:&mut egui::RawInput) {
@@ -2790,6 +2824,12 @@ impl App {
         self.todo_choosing = false;
         self.task_dialog=None;
         self.calendar.draft=None;
+        // 剪贴板搜索浮层随关闭一起收起：清空关键词和焦点，液态水滴回缩。
+        self.clip_query.clear();
+        self.clip_search_open=false;
+        self.clip_search_focus=false;
+        self.clip_typing=false;
+        if self.liquid_search_state==2 {self.liquid_search_state=3;}
         self.buf.clear();
         self.todo_input_focused=false;
         self.todo_ime_active=false;
@@ -3973,45 +4013,39 @@ impl App {
             3 => 1.0/(self.settings.liquid_idle_fps.max(1) as f64),
             _ => if transitioning{1.0/60.0}else if ambient||lyric_scrolling{1.0/30.0}else if pet_visible{if self.pet.state==PetState::Sleeping{0.1}else{0.05}}else{1.0},
         }).min(canvas_repaint.unwrap_or(std::time::Duration::MAX)).min(pinned_repaint.unwrap_or(std::time::Duration::MAX));
-        let animating=transitioning || ambient || canvas_animating || pinned_animating || pet_visible && self.pet.state!=PetState::Sleeping;
-        // 交互形变保持 60 帧，媒体 30 帧；小表情 20 帧，睡眠 10 帧，静态界面每秒核对提醒。
-        let repaint_after=std::time::Duration::from_secs_f64(if transitioning{1.0/60.0}else if ambient{1.0/30.0}else if pet_visible{if self.pet.state==PetState::Sleeping{0.1}else{0.05}}else{1.0})
-            .min(canvas_repaint.unwrap_or(std::time::Duration::MAX))
-            .min(pinned_repaint.unwrap_or(std::time::Duration::MAX));
+        // 注意：上游 v0.6.72 的通用档位曾被合并到此处，和上面的 glass_tick 档位
+        // 同名遮蔽——液态玻璃展开动画一结束就掉到 1fps。只保留上面那次计算。
         #[cfg(feature="sdk-js")]
         let repaint_after=if pet_visible {
             repaint_after.min(self.pet.body_frame_delay().unwrap_or(std::time::Duration::MAX))
         } else { repaint_after };
-        cmds.append(&mut self.pending);
-        let next_hit=if side {self.side_hit_rect(win,self.progress(),self.page_height.pos).translate(offset)} else {orient(self.hit_rect(cx,top,self.progress()))};
         #[cfg(feature="sdk-js")]
         if page_before!=self.page || !self.open || self.page<PAGE_NAMES.len()
             || self.status_values_blocked(env) {
             crate::plugin_status_ui::clear_sensitive_reveal(&ctx);
         }
         cmds.append(&mut self.pending);
+        // 上游 v0.6.72 的命中区需要按窗口偏移 translate(offset)；合并时本地旧版
+        // 同名绑定落在后面把它遮蔽了，侧边停靠时 hit/page_scroll_area 会错位。
+        let next_hit=if side {self.side_hit_rect(win,self.progress(),self.page_height.pos).translate(offset)} else {orient(self.hit_rect(cx,top,self.progress()))};
         // 翻到较矮页面时，把旧页命中区沿缩短一侧保留一条续滚带（与新页重叠 8px 防抖），
         // 这样鼠标停在旧页区域仍能继续滚轮翻页，也不会因命中区缩小而误收起。
-        let next_hit=if side {self.side_hit_rect(win,self.progress(),self.page_height.pos)} else {orient(self.hit_rect(cx,top,self.progress()))};
+        // 续滚带按最终页高算（上游 v0.6.72），点击区仍跟随当前动画帧。
         if page_before!=self.page && self.open {
             let previous=self.page_scroll_area.map_or(hit,|area|hit.union(area));
+            let band_hit=if side {self.side_hit_rect(win,self.progress(),self.expanded_height()).translate(offset)}else{next_hit};
             self.page_scroll_area=env.cursor.filter(|&c|previous.contains(c)).and_then(|c|{
                 let mut band=previous;
-                if previous.bottom()>next_hit.bottom() && c.y>=next_hit.bottom()-PAGE_EDGE_OVERLAP {
-                    band.min.y=next_hit.bottom()-PAGE_EDGE_OVERLAP;
-                } else if previous.top()<next_hit.top() && c.y<=next_hit.top()+PAGE_EDGE_OVERLAP {
-                    band.max.y=next_hit.top()+PAGE_EDGE_OVERLAP;
+                if previous.bottom()>band_hit.bottom() && c.y>=band_hit.bottom()-PAGE_EDGE_OVERLAP {
+                    band.min.y=band_hit.bottom()-PAGE_EDGE_OVERLAP;
+                } else if previous.top()<band_hit.top() && c.y<=band_hit.top()+PAGE_EDGE_OVERLAP {
+                    band.max.y=band_hit.top()+PAGE_EDGE_OVERLAP;
                 } else { return None; }
                 Some(band)
             });
         }
-        let resizing=!self.w.settled(PW) || !self.h.settled(self.expanded_height());
-        let page_transition=false;
-        let geometry_transitioning = resizing
-            || !self.notice_width.settled(1.0) || !self.resident.settled()
-            || !self.drag_lift.settled(1.0) || !self.drag_stretch.settled(1.0)
-            || self.position_drag.is_some() || self.drag_glide.is_some() || self.drag_hot
-            || self.hover_since.is_some() && !self.open || self.leave_since.is_some() || page_transition;
+        // 上游 v0.6.72 的 geometry_transitioning/page_transition 只服务于它没有合并进来的
+        // FrameOut 字段；本地合并后这里是死代码，删掉避免误以为仍在参与动画判定。
         let editing = self.is_editing();
         #[cfg(feature="sdk-js")]
         let editing = editing || self.plugin_keyboard.is_some() && self.open;
@@ -4031,7 +4065,9 @@ impl App {
             page_scroll_area:self.page_scroll_area.or(canvas_scroll).map(rel),
             notice_hit:notice_shape.into_iter().chain(notice_details).chain(messenger_rect).chain(self.shelf_menu_rect).reduce(|a,b|a.union(b)).map(rel),
             top_bar_notice:top_bar_notice.into_iter().chain(notice_details.map(|r|r.intersect(ui.max_rect()))).filter(|r|r.is_positive()).reduce(|a,b|a.union(b)).map(rel),
-            file_drop_zone:self.settings.visible_pages[3].then(||rel(if side {self.island_rect(win,PW,self.page_height.pos).translate(offset)} else {orient(Rect::from_min_size(Pos2::new(cx-PW/2.0,top),Vec2::new(PW,96.0)))})),            expanded: self.open,
+            // 合并时上方新增的 file_drop_zone 变量被内联旧表达式遮蔽，插件拖入区被丢弃。
+            file_drop_zone,
+            expanded: self.open,
             editing,
             animating,
             repaint_after,
