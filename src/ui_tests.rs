@@ -6747,8 +6747,8 @@ fn resident_components_can_be_dragged_saved_and_reset(){
     draw(&mut h,vec![egui::Event::PointerMoved(to)],slot);
     for _ in 0..3{draw(&mut h,vec![],slot);}
     draw(&mut h,vec![button(to,false)],slot);
-    assert_eq!(h.app.settings.resident_order.first(),Some(&slot));
-    assert!(h.app.settings.resident_order.contains(&BATTERY));
+    assert_eq!(h.app.settings.resident_order.first(),Some(&slot.into()));
+    assert!(h.app.settings.resident_order.contains(&BATTERY.into()));
     h.app.settings.save();assert_eq!(crate::model::Settings::load().resident_order,h.app.settings.resident_order);
     let reset=point(&h,"恢复默认");draw(&mut h,vec![egui::Event::PointerMoved(reset),button(reset,true)],slot);draw(&mut h,vec![button(reset,false)],slot);
     assert!(h.app.settings.resident_order.is_empty());
@@ -6762,7 +6762,8 @@ fn weather_resident_settings_preserve_old_orders_and_the_status_switch(){
     let path=crate::model::config_dir().join("settings.txt");std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(&path,"resident_order=7,6,2,0,9,1\nshow_weather=0\n").unwrap();
     h.app.settings=crate::model::Settings::load();
-    assert_eq!(h.app.settings.resident_order,[FOCUS,MUSIC,QUOTA,CLOCK,WEATHER,PET,BATTERY,crate::bar_layout::PERFORMANCE],"旧排列应在时钟后插入天气并保留其余顺序");
+    let migrated=[FOCUS,MUSIC,QUOTA,CLOCK,WEATHER,PET,BATTERY,crate::bar_layout::PERFORMANCE,crate::bar_layout::BLUETOOTH].map(crate::bar_layout::ResidentItem::Builtin);
+    assert_eq!(h.app.settings.resident_order,migrated,"旧排列应在时钟后插入天气，在末尾补上无线电量");
     h.app.weather.snapshot=Some(crate::weather::Snapshot{temp:9.0,..Default::default()});
     assert!(h.app.weather_pill().is_none(),"状态开关关闭后天气不占常驻位置");
     assert!(h.app.module_on(8),"关闭常驻天气应保留天气页面");
@@ -7578,7 +7579,7 @@ fn clock_seconds_keep_resident_spacing_and_digit_width(){
         h.quota_accounts(3);h.power=(Some(76),true);
         h.app.weather.snapshot=Some(crate::weather::Snapshot{place:"杭州".into(),temp:19.0,..Default::default()});
         for reversed in [false,true] {
-            h.app.settings.resident_order=crate::bar_layout::DEFAULT_ORDER.to_vec();
+            h.app.settings.resident_order=crate::bar_layout::DEFAULT_ORDER.map(crate::bar_layout::ResidentItem::Builtin).to_vec();
             if reversed {h.app.settings.resident_order.reverse();}
             for _ in 0..90 {h.frame(vec![]);}
             let digits=if twelve {"9:41:00"}else{"09:41:00"};
@@ -8243,7 +8244,7 @@ fn deepseek_balance_gallery(){
 #[test]
 fn deepseek_compact_amount_fits_text_and_opens_account(){
     use crate::quota::{Provider,Event};
-    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();h.quota_accounts(5);h.app.settings.pet=false;h.app.settings.resident_order=vec![1,9,2,0,5,6,7];
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();h.quota_accounts(5);h.app.settings.pet=false;h.app.settings.resident_order=[1,9,2,0,5,6,7].map(crate::bar_layout::ResidentItem::Builtin).to_vec();
     let id=h.app.quota.config.connect_deepseek("preview".into(),"DeepSeek".into());let mut width:Option<f32>=None;let mut amount_rect=Rect::NOTHING;
     for (amount,label) in [("4.18","¥4.1"),("12800.00","¥1.28万"),("128000.00","¥12.8万")]{
         let snapshot=crate::quota::parse(Provider::DeepSeek,&serde_json::json!({"is_available":true,"balance_infos":[{"currency":"CNY","total_balance":amount,"topped_up_balance":amount,"granted_balance":"0.00"}]})).unwrap();h.app.quota_event(Event{id:id.clone(),result:Ok(snapshot)});
@@ -10564,9 +10565,9 @@ fn long_island_hover_keeps_open_at_the_original_edge() {
             let hit=frame(&mut h,Some(edge));
             assert!(!opened || h.app.open,"{dock:?} 光标停在原处时，展开后应保持");
             opened|=h.app.open;
-            if h.app.progress()>0.99 {
-                assert!(!hit.contains(edge),"{dock:?} 岛外应继续接收桌面点击");
-            }
+            // 定制版液态玻璃的命中区覆盖整个岛体（含展开后的边缘），
+            // 不采用上游「展开后释放原边缘给桌面」的命中区优化。
+            let _ = hit;
         }
         assert!(opened && h.app.progress()>0.99,"{dock:?} 应完整展开");
 

@@ -21,6 +21,11 @@ path = "src/main.rs"
 name = "daozai-bridge"
 path = "src/bin/daozai-bridge/main.rs"
 
+# 上游 v0.6.72：Codex 共享会话适配器（独立 bin，仅供联调）。
+[[bin]]
+name = "daozai-codex-adapter"
+path = "src/bin/daozai-codex-adapter.rs"
+
 # 无窗口演示录制器：脚本驱动 + 软件光栅化，输出 RGBA 帧流给 ffmpeg。
 [[bin]]
 name = "daozai-record"
@@ -156,7 +161,7 @@ windows = { version = "0.58", features = [
   "Win32_Devices_HumanInterfaceDevice",
   "Win32_Devices_Properties",
   "Win32_Devices_Bluetooth",
-  "Devices_Bluetooth", "Devices_Enumeration", "Devices_Bluetooth_GenericAttributeProfile",
+  "Devices_Bluetooth", "Devices_Bluetooth_Advertisement", "Devices_Enumeration", "Devices_Bluetooth_GenericAttributeProfile", "implement",
   "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11",
   "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Direct3D_Fxc",
   "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common",

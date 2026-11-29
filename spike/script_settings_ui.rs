@@ -5,6 +5,28 @@ use crate::{
 };
 use chrono::{Datelike, Local, Months, NaiveDate, Timelike};
 
+/// 上游 v0.6.72：「常驻日子」字段的快速选择行（local_ui 的 daozai.days 用）。
+pub(super) fn day_pin_row(ui: &mut egui::Ui, field: &Field, value: &mut String, days: &[Values]) {
+    settings_control_row(ui, "常驻日子", SETTINGS_LABEL_W, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.menu_button("选择日子", |ui| {
+                if ui.selectable_label(value.as_str() == field.default, "自动选择最近的日子").clicked() {
+                    *value = field.default.clone();
+                }
+                for name in days.iter().filter_map(|day| day.get("name")).filter(|name| !name.trim().is_empty()) {
+                    if ui.selectable_label(value.as_str() == name, name).clicked() {
+                        *value = name.clone();
+                        }
+                }
+            });
+            ui.scope(|ui| {
+                ui.set_max_width(225.0);
+                text_editor(ui, "", field, value);
+            });
+        }).response
+    });
+}
+
 pub(super) fn field_row(ui: &mut egui::Ui, plugin: &str, field: &Field, value: &mut String) -> bool {
     ui.push_id(&field.key, |ui| {
         if field.kind == "list" {

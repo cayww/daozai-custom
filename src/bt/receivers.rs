@@ -416,7 +416,7 @@ fn run_scans(
                 .as_ref()
                 .map(|ids| receiver_snapshot(active.as_deref(), ids));
             if let Some(devices) = &latest {
-                battery.sync(devices, active.as_deref(), now);
+                battery.sync(devices, active.as_deref(), now, enhanced_executable.is_some());
                 let changed_ids = if scanned {
                     // 两次扫描之间重插时，实例 ID 可能相同，Windows 的到达时间会变化。
                     if enhanced_executable.is_some() {
@@ -595,7 +595,7 @@ mod tests {
     }
 
     #[test]
-    fn receiver_snapshot_native_catalog_covers_all_rows_without_plugin() {
+    fn receiver_snapshot_native_catalog_covers_all_without_plugin() {
         let rows = builtin_data();
         let instances: Vec<_> = rows
             .iter()
@@ -627,7 +627,7 @@ mod tests {
             let (_events, changes) = mpsc::sync_channel(1);
             let stop = Arc::new(AtomicBool::new(false));
             let worker_stop = stop.clone();
-            let service = crate::bt::Service { rx, stop };
+            let service = crate::bt::Service { rx, stop, airpods_active: None };
             let worker_store = store.clone();
             let scans = &scans;
             scope.spawn(move || {

@@ -1447,7 +1447,8 @@
   {
     "vid": "1D57",
     "pid": "FA65",
-    "name": "Inphic In9 Pro"
+    "name": "Inphic In9 Pro",
+    "battery_protocol": "inphic-in10"
   },
   {
     "vid": "24AE",

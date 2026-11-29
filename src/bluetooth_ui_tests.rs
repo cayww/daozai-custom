@@ -240,6 +240,53 @@ fn wireless_receiver_zero_percent_is_not_an_unknown_reading() {
 }
 
 #[test]
+fn wireless_powered_receiver_can_pin_and_recovers_after_reconnect() {
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.app.settings.bluetooth_battery_notifications=false;
+    let mut powered=powered_receiver_fixture();
+    powered.id="usb:test#mouse".into();
+    powered.receiver_icon_kind=Some(DeviceKind::Mouse);
+    set_level(&mut powered,0);
+    let unknown=receiver_fixture();
+    h.receivers=vec![powered.clone(),unknown.clone()];
+    open_page(&mut h);
+    let resident_ids=|h:&H| h.app.wireless_resident().into_iter().map(|d|d.id).collect::<Vec<_>>();
+    assert_eq!(resident_ids(&h),[powered.id.clone()],"自动常驻纳入有效的 0% 读数");
+    let tile=h.ctx.read_response(egui::Id::new(("card",true,("wireless-device",powered.id.as_str())))).unwrap();
+    h.click(tile.rect.center());
+    h.frame(vec![]);
+    let pin=h.ctx.read_response(egui::Id::new(("card",true,("wireless-pin",powered.id.as_str())))).expect("有电量的接收器详情应有常驻开关");
+    h.click(pin.rect.center());
+    assert!(resident_ids(&h).is_empty());
+    h.click(pin.rect.center());
+    assert_eq!(resident_ids(&h),[powered.id.clone()]);
+    assert_eq!(crate::model::Settings::load().bluetooth_pinned,[powered.id.clone()]);
+
+    h.t+=1.0/60.0;
+    let out=h.ctx.run(egui::RawInput{time:Some(h.t),screen_rect:Some(Rect::from_min_size(Pos2::ZERO,egui::vec2(640.0,390.0))),..Default::default()},|ctx|{
+        egui::CentralPanel::default().show(ctx,|ui|h.app.wireless_resident_settings(ui));
+    });
+    h.shapes=out.shapes;
+    let labels=texts(&h);
+    assert!(labels.iter().any(|s|s.contains(&powered.name)&&s.contains("0%")));
+    assert!(!labels.iter().any(|s|s.contains(&unknown.name)));
+
+    let mut stale=powered.clone();
+    stale.reading.as_mut().unwrap().observed-=crate::bt::FRESH_FOR+std::time::Duration::from_secs(1);
+    h.receivers=vec![stale,unknown.clone()];
+    h.frame(vec![]);
+    assert!(resident_ids(&h).is_empty(),"旧读数不应继续上岛");
+    h.receivers=vec![unknown.clone()];
+    h.frame(vec![]);
+    assert!(resident_ids(&h).is_empty());
+    assert_eq!(h.app.settings.bluetooth_pinned,[powered.id.clone()],"断读或拔掉设备不能清掉手动勾选");
+    h.receivers=vec![powered.clone(),unknown];
+    h.frame(vec![]);
+    assert_eq!(resident_ids(&h),[powered.id]);
+}
+
+#[test]
 fn wireless_page_tracks_receiver_extensions_without_losing_bluetooth_or_builtin_receivers() {
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let mut h=H::new();
@@ -634,8 +681,7 @@ fn wireless_compat_settings_follow_install_and_switch() {
     h.app.plugins.test_market_install_wireless_compat().unwrap();
     let store=h.app.wireless_compat_store();
     assert!(store.package().is_none(),"安装后的插件默认停用");
-    check(&mut h,wireless,Some("无线设备兼容包 v1.0.0"));
-    let enhancement_pos=frame(&mut h,wireless).1.expect("兼容包应显示电量增强开关");
+    check(&mut h,wireless,Some("无线设备兼容包 v1.0.1"));    let enhancement_pos=frame(&mut h,wireless).1.expect("兼容包应显示电量增强开关");
     click(&mut h,enhancement_pos);
     assert!(!h.app.wireless_enhancement.status().enabled,"兼容包停用时不能开启增强");
     check_receiver(&h,"罗技 Nano 接收器","046D:C542",false);
@@ -643,15 +689,14 @@ fn wireless_compat_settings_follow_install_and_switch() {
     check(&mut h,0,None);
     toggle_receivers(&mut h);
     check_receiver(&h,"罗技 Nano 接收器","046D:C542",true);
-    assert!(texts(&h).iter().any(|s|s.contains("1 个 2.4G USB 接收器")));
+    assert!(texts(&h).iter().any(|s|s.contains("2 个 2.4G USB 接收器")));
     toggle_receivers(&mut h);
     check_receiver(&h,"罗技 Nano 接收器","046D:C542",false);
     toggle_receivers(&mut h);
     switch(&mut h);
-    assert_eq!(store.package().unwrap().version(),"1.0.0");
+    assert_eq!(store.package().unwrap().version(),"1.0.1");
     h.app.wireless_enhancement.set_enabled(true,false,||{}).unwrap();
-    check(&mut h,wireless,Some("无线设备兼容包 v1.0.0"));
-    for _ in 0..16 {frame(&mut h,wireless);}
+    check(&mut h,wireless,Some("无线设备兼容包 v1.0.1"));    for _ in 0..16 {frame(&mut h,wireless);}
     let (compat_pos,enhancement_pos)=frame(&mut h,wireless);
     let enhancement_pos=enhancement_pos.expect("开关应仍可见");
     for pos in [compat_pos.expect("开关应仍可见"),enhancement_pos] {
@@ -663,21 +708,30 @@ fn wireless_compat_settings_follow_install_and_switch() {
     assert!(!h.app.wireless_enhancement.status().enabled,"电量增强应可在插件卡内关闭");
     switch(&mut h);
     assert!(store.package().is_none(),"停用后收回兼容数据");
-    check(&mut h,wireless,Some("无线设备兼容包 v1.0.0"));
-    check_receiver(&h,"罗技 Nano 接收器","046D:C542",true);
-    check_receiver(&h,"VXE 蜻蜓 R1 无线接收器","373B:10C9",false);
-
-    h.app.plugins.test_market_update_wireless_compat().unwrap();
-    assert!(store.package().is_none(),"更新后保留停用状态");
     check(&mut h,wireless,Some("无线设备兼容包 v1.0.1"));
     check_receiver(&h,"罗技 Nano 接收器","046D:C542",true);
     check_receiver(&h,"VXE 蜻蜓 R1 无线接收器","373B:10C9",true);
-    assert!(texts(&h).iter().any(|s|s.contains("2 个 2.4G USB 接收器")));
+    check_receiver(&h,"前行者 X23 Pro 无线接收器","04F3:026F",false);
+    toggle_receivers(&mut h);
+
+    h.app.plugins.test_market_update_wireless_compat().unwrap();
+    assert!(store.package().is_none(),"更新后保留停用状态");
+    check(&mut h,wireless,Some("无线设备兼容包 v1.0.2"));
+    check_receiver(&h,"罗技 Nano 接收器","046D:C542",false);
+    toggle_receivers(&mut h);
+    check_receiver(&h,"罗技 Nano 接收器","046D:C542",true);
+    check_receiver(&h,"VXE 蜻蜓 R1 无线接收器","373B:10C9",true);
+    check_receiver(&h,"前行者 X23 Pro 无线接收器","04F3:026F",true);
+    let labels=texts(&h);
+    assert!(labels.iter().any(|s|s=="可按 USB ID 核对兼容的 2.4G USB 接收器。"));
+    assert!(labels.iter().any(|s|s=="共 3 项"));
+    assert!(!labels.iter().any(|s|s=="保存设置"));
     save_preview(&h,"wireless-compat-expanded.png");
     h.app.plugins.test_uninstall_wireless_compat().unwrap();
     check(&mut h,wireless,None);
     check_receiver(&h,"罗技 Nano 接收器","046D:C542",false);
     check_receiver(&h,"VXE 蜻蜓 R1 无线接收器","373B:10C9",false);
+    check_receiver(&h,"前行者 X23 Pro 无线接收器","04F3:026F",false);
 }
 
 #[test]
