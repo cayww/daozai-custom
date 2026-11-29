@@ -4638,7 +4638,40 @@ pub(crate) fn settings_label(ui: &mut egui::Ui, text: &str) {
     ui.add_space(4.0);
 }
 /// 关于岛仔：本项目介绍（独立定制版本线）+ 作者与仓库地址。
-pub(crate) fn about_upstream(ui: &mut egui::Ui, pending: &mut Vec<Cmd>) {
+/// 设置页里的外链直接交给默认浏览器。设置窗口是独立 viewport，它的点击发生在
+/// 主视口 frame() 之后；走 pending 队列要等下一帧，主视口静止时用户会觉得点了没反应。
+/// 这里当场 ShellExecute，队列里不再放重复命令。
+#[cfg(windows)]
+fn open_link_now(url: &str) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::UI::Shell::{ShellExecuteExW, SHELLEXECUTEINFOW, SEE_MASK_FLAG_NO_UI};
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let mut wide: Vec<u16> = std::path::Path::new(url).as_os_str().encode_wide().collect();
+    wide.push(0);
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_FLAG_NO_UI,
+        lpVerb: windows::core::w!("open"),
+        lpFile: PCWSTR(wide.as_ptr()),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    if let Err(error) = unsafe { ShellExecuteExW(&mut info) } {
+        crate::resources::append_log(&crate::model::config_dir().join("diagnostics"), "link-debug", &format!("direct ShellExecute failed: {error}"));
+    } else {
+        crate::resources::append_log(&crate::model::config_dir().join("diagnostics"), "link-debug", &format!("direct ShellExecute OK: {url}"));
+    }
+}
+#[cfg(not(windows))]
+fn open_link_now(_url: &str) {}
+
+pub(crate) fn about_upstream(ui: &mut egui::Ui, _pending: &mut Vec<Cmd>) {
+    about_upstream_with(ui, |url| open_link_now(url));
+}
+
+/// 外链点击逻辑与「怎么打开」解耦，便于单测注入而不真开浏览器。
+pub(crate) fn about_upstream_with(ui: &mut egui::Ui, mut open: impl FnMut(&str)) {
     ui.label(egui::RichText::new("岛仔 Daozai · 自定义版").size(15.0).strong());
     ui.add_space(4.0);
     ui.label(
@@ -4646,14 +4679,18 @@ pub(crate) fn about_upstream(ui: &mut egui::Ui, pending: &mut Vec<Cmd>) {
             .size(12.0),
     );
     ui.add_space(3.0);
-    if ui.link("github.com/cayww/daozai-custom").clicked() { pending.push(Cmd::OpenUrl("https://github.com/cayww/daozai-custom".into())); ui.ctx().request_repaint(); }
+    if ui.link("github.com/cayww/daozai-custom").clicked() {
+        open("https://github.com/cayww/daozai-custom"); ui.ctx().request_repaint();
+    }
     ui.add_space(6.0);
     ui.label(
         egui::RichText::new("检查更新与发布包来自本项目仓库的 releases；原上游地址仅供查看。")
             .size(11.0)
             .color(ui.visuals().weak_text_color()),
     );
-    if ui.link("github.com/Renly1994/xiaotang-daozai").clicked() { pending.push(Cmd::OpenUrl("https://github.com/Renly1994/xiaotang-daozai".into())); ui.ctx().request_repaint(); }
+    if ui.link("github.com/Renly1994/xiaotang-daozai").clicked() {
+        open("https://github.com/Renly1994/xiaotang-daozai"); ui.ctx().request_repaint();
+    }
 }
 pub(crate) fn settings_control_row(
     ui: &mut egui::Ui,

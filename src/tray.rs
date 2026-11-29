@@ -49,6 +49,9 @@ const CMD_ABOUT: u32 = 4;
 const CMD_MINIMAL: u32 = 5;
 const CMD_SETTINGS:u32=6;
 const TIMER_MENU: usize = 12;
+/// 启动早期 explorer 托盘可能还没就绪，NIM_ADD/NIM_MODIFY 都会失败；延时重试。
+const TIMER_ADD_RETRY: usize = 13;
+const ADD_RETRY_MAX: u32 = 8;
 
 const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 const RUN_VALUE: PCWSTR = w!("DaozaiCustom");
@@ -327,6 +330,18 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         let added = add_icon(hwnd, ctx.hicon);
         ctx.added.store(added, Ordering::Relaxed);
         ctx.adds.fetch_add(1, Ordering::Relaxed);
+        if !added { let _ = SetTimer(hwnd, TIMER_ADD_RETRY, 1500, None); }
+        return LRESULT(0);
+    }
+    if msg == WM_TIMER && wp.0 == TIMER_ADD_RETRY {
+        let added = add_icon(hwnd, ctx.hicon);
+        ctx.added.store(added, Ordering::Relaxed);
+        let adds = ctx.adds.fetch_add(1, Ordering::Relaxed) + 1;
+        if added || adds >= ADD_RETRY_MAX {
+            let _ = KillTimer(hwnd, TIMER_ADD_RETRY);
+        } else {
+            let _ = SetTimer(hwnd, TIMER_ADD_RETRY, 1500, None);
+        }
         return LRESULT(0);
     }
     match msg {
@@ -425,6 +440,10 @@ impl Tray {
                 let added = add_icon(hwnd, hicon);
                 (*ctx_ptr).added.store(added, Ordering::Relaxed);
                 (*ctx_ptr).adds.store(1, Ordering::Relaxed);
+                if !added {
+                    // explorer 托盘未就绪时先不动，交给定时器重试；不要因此让主程序认为托盘不可用。
+                    let _ = SetTimer(hwnd, TIMER_ADD_RETRY, 1500, None);
+                }
                 let _ = ready_tx.send(Ok((hwnd.0 as isize, added)));
 
                 let mut msg = MSG::default();

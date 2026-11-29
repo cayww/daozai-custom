@@ -3635,19 +3635,20 @@ fn mail_page_with_verification_code_keeps_filter_controls_from_overlapping(){
 }
 
 #[test]
-fn about_links_emit_open_url_commands(){
+fn about_links_open_directly_on_click(){
     let _guard=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let ctx=egui::Context::default();
-    let mut pending:Vec<crate::app::Cmd>=Vec::new();
-    fn draw(ctx:&egui::Context,pending:&mut Vec<crate::app::Cmd>,events:Vec<egui::Event>)->egui::FullOutput{
+    let opened=std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    fn draw(ctx:&egui::Context,opened:&std::rc::Rc<std::cell::RefCell<Vec<String>>>,events:Vec<egui::Event>)->egui::FullOutput{
+        let sink=opened.clone();
         ctx.run_ui(egui::RawInput{screen_rect:Some(Rect::from_min_size(Pos2::ZERO,egui::vec2(700.0,700.0))),events,..Default::default()}, |ui|{
             egui::CentralPanel::default().show(ui,|ui|{
-                crate::extras::about_upstream(ui,pending);
+                crate::extras::about_upstream_with(ui,|url|sink.borrow_mut().push(url.to_string()));
                 ui.add_space(10.0);
             });
         })
     }
-    let out=draw(&ctx,&mut pending,vec![]);
+    let out=draw(&ctx,&opened,vec![]);
     // 找到两个链接文字位置
     let mut pos=Vec::new();
     for sh in &out.shapes {
@@ -3659,14 +3660,14 @@ fn about_links_emit_open_url_commands(){
         }
     }
     assert_eq!(pos.len(),2,"应渲染两个项目链接，实际 {:?}",pos.iter().map(|x|&x.0).collect::<Vec<_>>());
-    for (label,p) in pos {
-        let _=draw(&ctx,&mut pending,vec![egui::Event::PointerMoved(p),egui::Event::PointerButton{pos:p,button:egui::PointerButton::Primary,pressed:true,modifiers:Default::default()}]);
-        draw(&ctx,&mut pending,vec![egui::Event::PointerButton{pos:p,button:egui::PointerButton::Primary,pressed:false,modifiers:Default::default()}]);
+    for (_label,p) in pos {
+        let _=draw(&ctx,&opened,vec![egui::Event::PointerMoved(p),egui::Event::PointerButton{pos:p,button:egui::PointerButton::Primary,pressed:true,modifiers:Default::default()}]);
+        draw(&ctx,&opened,vec![egui::Event::PointerButton{pos:p,button:egui::PointerButton::Primary,pressed:false,modifiers:Default::default()}]);
     }
-    let urls:Vec<_>=pending.iter().filter_map(|c|match c{crate::app::Cmd::OpenUrl(u)=>Some(u.clone()),_=>None}).collect();
-    assert!(urls.iter().any(|u|u=="https://github.com/cayww/daozai-custom"),"点击定制仓库链接应产生 OpenUrl，实际 {:?}",urls);
-    assert!(urls.iter().any(|u|u=="https://github.com/Renly1994/xiaotang-daozai"),"点击上游仓库链接应产生 OpenUrl，实际 {:?}",urls);
-    let after=draw(&ctx,&mut pending,vec![]);
+    let urls=opened.borrow().clone();
+    assert!(urls.iter().any(|u|u=="https://github.com/cayww/daozai-custom"),"点击定制仓库链接应立即打开，实际 {:?}",urls);
+    assert!(urls.iter().any(|u|u=="https://github.com/Renly1994/xiaotang-daozai"),"点击上游仓库链接应立即打开，实际 {:?}",urls);
+    let after=draw(&ctx,&opened,vec![]);
     assert_eq!(after.viewport_output[&egui::ViewportId::ROOT].repaint_delay,std::time::Duration::ZERO,"点击链接后应立即请求重绘，避免等主视口下一次轮询");
 }
 

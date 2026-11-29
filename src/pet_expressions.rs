@@ -56,6 +56,9 @@ pub(crate) struct Expressions {
     /// 播完不释放——D3D11 在“释放旧纹理 + 新建纹理”交替时可能差一帧，
     /// 表现为“切到某些表情闪一下”；常驻复用只多占一张 144×1440 纹理。
     sheet:Option<(Expression,Option<Palette>,TextureHandle)>,
+    /// 纹理刚创建的那一帧 GPU 侧还没上传完，立刻画会得到空白帧（首次启动闪一下）。
+    /// 这一帧先回退到矢量脸，下一帧纹理就绪再画表情。
+    texture_pending_frame:bool,
     /// 每种表情的 PNG 只解码一次。音乐表情之外的切换（日常/悬停/反馈/画布 pet 轮换）
     /// 同样会换 expression 并重新解码 144×1440 的序列图；首次加载那一帧会闪一下。
     /// 这里按表情缓存解码结果，纹理仍只在播放时上传一张，避免显存常驻全部表情。
@@ -66,7 +69,7 @@ pub(crate) struct Expressions {
 
 impl Default for Expressions {
     fn default()->Self {
-        Self{clip:None,wait:8.0,cooldown:0.0,hovered:false,next:[0;4],sheet:None,decoded:Vec::new(),
+        Self{clip:None,wait:8.0,cooldown:0.0,hovered:false,next:[0;4],sheet:None,texture_pending_frame:false,decoded:Vec::new(),
             #[cfg(feature="sdk-js")]
             plugin_sheets:None,
         }
@@ -162,7 +165,14 @@ impl Expressions {
             else {
                 let texture=c.ui.ctx().load_texture("daozai-expressions",image,egui::TextureOptions::LINEAR);
                 crate::skin_paint::mark_colored(texture.id());self.sheet=Some((expression,palette,texture));
+                // 首次创建纹理：本帧 GPU 侧还没拿到像素，交给 draw_face 画矢量脸兜底。
+                self.texture_pending_frame=true;
             }
+        }
+        if self.texture_pending_frame {
+            // 纹理已提交，本帧不画；下一帧再画表情，避免首次启动的空白帧。
+            self.texture_pending_frame=false;
+            return false;
         }
         let frame=if crate::bar_layout::animations_enabled(){expression.frame(time)}else{7};
         // 对照上游恢复原始 UV（回退 303a997 的半纹素内缩）：用户报「哼音符表情
@@ -251,10 +261,13 @@ mod tests {
         let ctx=egui::Context::default();let mut expressions=Expressions::default();expressions.play(Expression::Wink);
         let frame=|expressions:&mut Expressions,palette|ctx.run_ui(Default::default(), |ui|{
             egui::CentralPanel::default().show(ui,|ui|{
-                let card=Card::new(ui,egui::Pos2::ZERO,ui.max_rect());assert!(expressions.draw(&card,24.0,palette));
+                let card=Card::new(ui,egui::Pos2::ZERO,ui.max_rect());let _=expressions.draw(&card,24.0,palette);
             });
         });
-        let mut output=frame(&mut expressions,None);let id=expressions.sheet.as_ref().unwrap().2.id();
+        // 首次建纹理的那一帧交给矢量脸兜底，纹理已提交；下一帧起才画表情。
+        let mut output=frame(&mut expressions,None);
+        let id=expressions.sheet.as_ref().unwrap().2.id();
+        assert!(output.textures_delta.set.iter().any(|(texture,_)|*texture==id),"首帧应提交纹理但不画表情");
         let delta=&output.textures_delta.set.iter().find(|(texture,_)|**texture==id).unwrap().1[0];
         let egui::ImageData::Color(image)=&delta.image;
         assert_eq!(image.resolution(),[144,1440],"只上传正在播放的表情，不上传整张图集");
@@ -292,7 +305,7 @@ mod tests {
         let ctx=egui::Context::default();let mut expressions=Expressions::default();
         let frame=|expressions:&mut Expressions|ctx.run_ui(Default::default(), |ui|{
             egui::CentralPanel::default().show(ui,|ui|{
-                let card=Card::new(ui,egui::Pos2::ZERO,ui.max_rect());assert!(expressions.draw(&card,24.0,None));
+                let card=Card::new(ui,egui::Pos2::ZERO,ui.max_rect());let _=expressions.draw(&card,24.0,None);
             });
         });
         // 画布 pet 轮换 / 日常表情切换：每种表情只解码一次，来回切换不再重解码或重建纹理。
