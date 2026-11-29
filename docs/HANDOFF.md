@@ -905,7 +905,7 @@ Windows 自带 `C:\Windows\Fonts\msyi.ttf`（Microsoft Yi Baiti），实测 cmap
 
 | 版本 / 提交 | 内容 |
 |---|---|
-| 本轮 main 提交（2026-11-29） | **修超宽岛手机电量图标最后一闪**：`device_icon` 固定 SVG URI + 64px 光栅尺寸，动画期不再重新光栅化；1629 passed / 1 baseline flaky；exe `34f508e2b9b8d07b` 已部署并重启 |
+| `072cf1b`（2026-11-29） | **修超宽岛手机电量图标最后一闪**：`device_icon` 固定 SVG URI + 64px 光栅尺寸，动画期不再重新光栅化；1629 passed / 1 baseline flaky；exe `34f508e2b9b8d07b` 已部署并重启 |
 | `a240b36` | **合入上游 v0.6.71（剔除 DX12）**：53 提交 / 232 文件；38 冲突定制优先；DX12/WGSL 测试、依赖与 GPU 材质白名单全部剔除；纳入邮箱视图插件、页面管理/排序、HaloBattery 无线电量、微信托盘唤起、CalDAV Digest、Antigravity 登录修复、通知唤醒/内存修复；1619 passed；包 `109bd7090236df61`；未部署 |
 | `ce4a34f` | **彝语歌词支持**：加 Microsoft Yi Baiti（msyi.ttf）字体回退，彝文音节 U+A000–A4CF 不再显示成方框；LTR 无需连写；1373 passed；`liquid-test-61-yi-lyrics`（exe `7b1e8d804011cce0`），已部署桌面 |
 | `67cd837` 后微调 | **配置按钮夹进皮肤卡 + 标题「岛体交互」**：按钮移到「岛体外观」卡皮肤与形状之间、仅 `Skin::Liquid` 显示（`is_glass()` 不含 Liquid）；下方标题「液态玻璃与交互」→「岛体交互」（通用交互）；1372 passed；`liquid-test-60-skin-button`（exe `e2afdb7cb93dda40`），已部署桌面 |
@@ -2524,7 +2524,7 @@ bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`）。上一版 `065babf6e011
 exe `94ed6f5fe60d8ca1`，bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`）。上一版 `b5d5768704d3763a`
 已被覆盖。**提交**：`523373a`（main；未推 origin）。未部署 / 未推 origin。
 
-### 7.0zzzzz-o 超宽岛拉宽后手机电量图标仍闪一下（2026-11-29 12:20，main 未推）
+### 7.0zzzzz-o 超宽岛拉宽后手机电量图标仍闪一下（2026-11-29 12:20，提交 `072cf1b`，未推）
 
 **现象**：系统性能设置页开启「显示在岛上」后，常驻条从短胶囊拉成超宽岛；动画结束后手机/设备电量图标仍会闪一下。此前已修过玻璃 uniform 差一帧（§7.0zzzzz-e）、设备图标连续矩形（d86f719）、透明度平滑与 DComp Commit（已回退）等，用户确认「好多了」但还剩最后一闪。
 
