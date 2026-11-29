@@ -88,7 +88,7 @@ pub(super) fn guide_banner(ui: &mut egui::Ui) -> bool {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 60.0), egui::Sense::click());
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let guide_label = crate::tr!("看教程", "Guide");
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, guide_label));    let accent = plugin_accent(ui);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, guide_label));    let accent = plugin_accent(ui);
     let painter = ui.painter_at(rect.expand(1.0));
     let left = color(&ctx, Color32::from_rgb(42, 36, 56), Color32::from_rgb(243, 239, 253));
     let right = color(&ctx, Color32::from_rgb(36, 36, 42), Color32::from_rgb(250, 250, 252));

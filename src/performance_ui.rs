@@ -1654,7 +1654,7 @@ impl App {
 }
 
 fn metric_chip_id(metric: Metric) -> egui::Id {
-    egui::Id::new(("performance-metric", metric.bit()))
+    egui::Id::unique(("performance-metric", metric.bit()))
 }
 
 fn paint_metric_chip(painter: &egui::Painter, dark: bool, rect: egui::Rect, metric: Metric, on: bool, hovered: bool) {

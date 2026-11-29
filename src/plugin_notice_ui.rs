@@ -378,7 +378,7 @@ impl App {
         let offer = notice.interaction.as_ref().unwrap();
         c.fill(15.0, 46.0, 389.0, 110.0, 9.0, theme::CARD);
         let body = c.rect(27.0, 53.0, 365.0, 95.0);
-        let id = egui::Id::new(("plugin-notice-interaction", &notice.source, &notice.id));
+        let id = egui::Id::unique(("plugin-notice-interaction", &notice.source, &notice.id));
         let mut ui = egui::Ui::new(c.ui.ctx().clone(), id, egui::UiBuilder::new()
             .max_rect(body).layer_id(c.painter.layer_id()).style(c.ui.style().clone()));
         ui.set_clip_rect(body.intersect(c.painter.clip_rect()));

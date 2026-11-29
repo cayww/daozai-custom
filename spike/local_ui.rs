@@ -564,7 +564,7 @@ enum PluginPage {
 
 #[cfg(windows)]
 fn last_market_view(ui: &egui::Ui) -> MarketView {
-    ui.data(|data| data.get_temp::<MarketView>(egui::Id::new("settings-plugins-market-view")))
+    ui.data(|data| data.get_temp::<MarketView>(egui::Id::unique("settings-plugins-market-view")))
         .filter(|view| view.is_read_only())
         .unwrap_or(MarketView::Online)
 }
@@ -573,7 +573,7 @@ fn last_market_view(ui: &egui::Ui) -> MarketView {
 #[cfg(windows)]
 fn developer_link(ui: &mut egui::Ui) -> bool {
     let text = crate::tr!("开发者工具", "Developer tools");
-    let id = egui::Id::new("plugin-developer-link");    let hovered = ui.ctx().read_response(id).is_some_and(|r| r.hovered());
+    let id = egui::Id::unique("plugin-developer-link");    let hovered = ui.ctx().read_response(id).is_some_and(|r| r.hovered());
     let tint = if hovered {
         plugin_accent(ui)
     } else {
@@ -1031,7 +1031,7 @@ impl LocalPlugins {
         let viewport = scroll.inner_rect;
         let available = scroll.content_size.y - viewport.height();
         let threshold = (viewport.height() * 0.65).max(200.0).min((available - 24.0).max(48.0));
-        if available < 48.0 || scroll.state.offset().y < threshold {
+        if available < 48.0 || scroll.state.clamped_offset().y < threshold {
             return;
         }
         let size = egui::vec2(98.0, 30.0);
@@ -1121,7 +1121,7 @@ impl LocalPlugins {
         }
         #[cfg(windows)]
         if let PluginPage::Market(view) = page {
-            ui.data_mut(|data| data.insert_temp(egui::Id::new("settings-plugins-market-view"), view));
+            ui.data_mut(|data| data.insert_temp(egui::Id::unique("settings-plugins-market-view"), view));
             match self.market(ui, view) {
                 market_browse_ui::MarketNav::Stay => {}
                 market_browse_ui::MarketNav::Mine => {

@@ -26,7 +26,7 @@ pub(super) fn search_field(
             .margin(margin)
             .min_size(size)
             .font(egui::FontId::proportional(12.0))
-            .vertical_align(egui::Align::Center)
+            .align(egui::Align2::LEFT_CENTER)
             .hint_text(egui::RichText::new(hint).color(muted)),
     );
     response.rect = response.rect + margin;

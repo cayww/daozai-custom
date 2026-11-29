@@ -95,7 +95,7 @@ impl Panel {
         c.fill(36.0, 36.0, 348.0, 246.0, 9.0, theme::CARD);
         let mut ui = Ui::new(
             c.ui.ctx().clone(),
-            Id::new("codex-live-panel"),
+            Id::unique("codex-live-panel"),
             UiBuilder::new()
                 .max_rect(area)
                 .layer_id(c.painter.layer_id())
@@ -271,7 +271,7 @@ impl Panel {
             if self.other.contains(&question.id) {
                 let edit = ui.add(
                     egui::TextEdit::multiline(answer)
-                        .id(Id::new(("codex-live-answer", request, &question.id)))
+                        .id(Id::unique(("codex-live-answer", request, &question.id)))
                         .hint_text("输入答案")
                         .desired_rows(2)
                         .desired_width(f32::INFINITY)

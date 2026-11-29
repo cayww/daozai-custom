@@ -37,7 +37,7 @@ impl LocalPlugins {
                         if ui
                             .interact(
                                 cover.response.rect,
-                                ui.id().with("详情封面"),
+                                ui.scope_id().with("详情封面"),
                                 egui::Sense::click(),
                             )
                             .on_hover_cursor(egui::CursorIcon::PointingHand)

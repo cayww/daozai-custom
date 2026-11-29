@@ -531,7 +531,7 @@ impl LocalPlugins {
         ctx.request_repaint_after(std::time::Duration::from_secs(30).saturating_sub(request.created.elapsed()));
         let plugin = &self.records[id].package.as_ref().unwrap().manifest.name;
         let url = &request.url;
-        let modal = egui::Modal::new(egui::Id::new("plugin-confirm-browser-link")).show(ctx, |ui| {
+        let modal = egui::Modal::new(egui::Id::unique("plugin-confirm-browser-link")).show(ctx, |ui| {
             ui.set_width(245.0);
             ui.heading(crate::tr!("在浏览器中打开？", "Open in browser?"));
             ui.label(crate::tr!("来自插件：{}", "From plugin: {}"; plugin));

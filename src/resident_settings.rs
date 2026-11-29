@@ -66,7 +66,7 @@ impl crate::app::App {
             if self.settings.clock_seconds { layout.widen_clock(24.0); }
         }
         if let Some(extra)=self.weather_pill_extra(ui.ctx()){layout.widen(WEATHER,extra);}
-        let strip_id=ui.id();
+        let strip_id=ui.scope_id();
         let available=ui.available_width();
         let strip_width=available.max(layout.width*0.75+28.0);
         let scroll=strip_width>available+0.5;

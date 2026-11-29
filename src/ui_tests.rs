@@ -3846,42 +3846,42 @@ fn empty_todo_draft_can_be_cancelled_by_clicking_elsewhere(){
 }
 
 #[test]
-#[allow(deprecated)]
 fn todo_ime_first_backspace_keeps_committed_text(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.app.show_page(4);h.hover(H::local(300.0,60.0),1.0);h.click(H::local(70.0,109.0));
     h.frame(vec![egui::Event::Text("保留文字".into())]);
-    h.frame(vec![egui::Event::Key{key:egui::Key::Backspace,physical_key:None,pressed:true,repeat:false,modifiers:Default::default()},egui::Event::Ime(egui::ImeEvent::Enabled)]);
-    assert_eq!(h.app.buf,"保留文字","开始组合输入的同一帧，退格只能交给输入法");
-    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Disabled)]);
+    h.frame(vec![egui::Event::Key{key:egui::Key::Backspace,physical_key:None,pressed:true,repeat:false,modifiers:Default::default()},egui::Event::Ime(egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None })]);
+    // egui 0.37：非空 Preedit 是候选预览，TextEdit 会临时把它插进缓冲；
+    // 关键是已提交的「保留文字」不能被同帧的退格删掉。
+    assert!(h.app.buf.contains("保留文字") && h.app.buf.contains('x'),"开始组合的同一帧退格只交给输入法，不该删已提交文字：{}",h.app.buf);
+    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Commit("".into()))]);
+    assert_eq!(h.app.buf,"保留文字","提交空候选后应回到已提交文字");
     h.frame(vec![egui::Event::Key{key:egui::Key::Backspace,physical_key:None,pressed:true,repeat:false,modifiers:Default::default()}]);
     assert_eq!(h.app.buf,"保留文","结束组合输入后普通退格仍应正常删除");
 }
 
 #[test]
-#[allow(deprecated)]
 fn todo_ime_focus_change_preserves_empty_draft(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.app.show_page(4);h.hover(H::local(300.0,60.0),1.0);h.click(H::local(70.0,109.0));h.cmds.clear();
-    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Enabled),egui::Event::WindowFocused(false)]);
+    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None }),egui::Event::WindowFocused(false)]);
     assert!(h.app.adding,"输入法候选窗口造成的失焦不能取消空白待办");
     assert!(h.app.open);
     assert!(!h.cmds.iter().any(|cmd|matches!(cmd,crate::app::Cmd::Focus)),"不能和输入法窗口反复争抢焦点");
     h.app.foreground_changed();h.frame(vec![]);
     assert!(h.app.adding,"输入法组合输入期间的前台切换应保留草稿");
     h.frame(vec![egui::Event::WindowFocused(true),egui::Event::Ime(egui::ImeEvent::Preedit { text: "zhong".into(), active_range_chars: None })]);
-    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Commit("中文".into())),egui::Event::Ime(egui::ImeEvent::Disabled)]);
+    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Commit("中文".into())),egui::Event::Ime(egui::ImeEvent::Commit("".into()))]);
     assert_eq!(h.app.buf,"中文");assert!(h.app.todos.items.is_empty());
 }
 
 #[test]
-#[allow(deprecated)]
 fn todo_ime_confirmation_does_not_submit_or_cancel_the_draft(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     for key in [egui::Key::Enter,egui::Key::Escape]{
         let mut h=H::new();h.app.show_page(4);h.hover(H::local(300.0,60.0),1.0);h.click(H::local(70.0,109.0));
-        h.frame(vec![egui::Event::Ime(egui::ImeEvent::Enabled)]);
-        h.frame(vec![egui::Event::Key{key,physical_key:None,pressed:true,repeat:false,modifiers:Default::default()},egui::Event::Ime(egui::ImeEvent::Commit("中文".into())),egui::Event::Ime(egui::ImeEvent::Disabled)]);
+        h.frame(vec![egui::Event::Ime(egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None })]);
+        h.frame(vec![egui::Event::Key{key,physical_key:None,pressed:true,repeat:false,modifiers:Default::default()},egui::Event::Ime(egui::ImeEvent::Commit("中文".into())),egui::Event::Ime(egui::ImeEvent::Commit("".into()))]);
         assert!(h.app.adding,"输入法确认或取消候选不能同时结束待办编辑");
         assert_eq!(h.app.buf,"中文","输入法确认后应保留正文，按键 {key:?}");assert!(h.app.todos.items.is_empty());
         h.frame(vec![egui::Event::Key{key,physical_key:None,pressed:false,repeat:false,modifiers:Default::default()}]);
@@ -3891,26 +3891,24 @@ fn todo_ime_confirmation_does_not_submit_or_cancel_the_draft(){
 }
 
 #[test]
-#[allow(deprecated)]
 fn todo_ime_candidate_closing_does_not_discard_the_empty_draft(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.app.show_page(4);h.hover(H::local(300.0,60.0),1.0);h.click(H::local(70.0,109.0));
-    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Enabled)]);
-    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Disabled),egui::Event::WindowFocused(false)]);
+    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None })]);
+    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Commit("".into())),egui::Event::WindowFocused(false)]);
     assert!(h.app.adding,"关闭输入法候选窗口的同一帧不能取消空白草稿");
     h.frame(vec![egui::Event::WindowFocused(true)]);h.app.foreground_changed();h.frame(vec![]);
     assert!(!h.app.adding,"之后真正切换应用时仍应取消空白草稿");
 }
 
 #[test]
-#[allow(deprecated)]
 fn todo_ime_event_variants_preserve_mixed_text_and_resume_plain_input(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let cases=vec![
-        ("无显式开始事件",vec![vec![egui::ImeEvent::Preedit { text: "ni".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("你".into()),egui::ImeEvent::Disabled]],"你"),
-        ("一次提交多个字符",vec![vec![egui::ImeEvent::Enabled,egui::ImeEvent::Preedit { text: "にほん".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("日本".into()),egui::ImeEvent::Disabled]],"日本"),
-        ("同帧提交后继续组合",vec![vec![egui::ImeEvent::Enabled,egui::ImeEvent::Preedit { text: "하".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("한".into()),egui::ImeEvent::Disabled,egui::ImeEvent::Enabled,egui::ImeEvent::Preedit { text: "그".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("글".into()),egui::ImeEvent::Disabled]],"한글"),
-        ("取消候选",vec![vec![egui::ImeEvent::Enabled,egui::ImeEvent::Preedit { text: "pin".into(), active_range_chars: None }],vec![egui::ImeEvent::Preedit { text: String::new(), active_range_chars: None },egui::ImeEvent::Disabled]],""),
+        ("无显式开始事件",vec![vec![egui::ImeEvent::Preedit { text: "ni".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("你".into()),egui::ImeEvent::Commit("".into())]],"你"),
+        ("一次提交多个字符",vec![vec![egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "にほん".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("日本".into()),egui::ImeEvent::Commit("".into())]],"日本"),
+        ("同帧提交后继续组合",vec![vec![egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "하".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("한".into()),egui::ImeEvent::Commit("".into()),egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "그".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("글".into()),egui::ImeEvent::Commit("".into())]],"한글"),
+        ("取消候选",vec![vec![egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "pin".into(), active_range_chars: None }],vec![egui::ImeEvent::Preedit { text: String::new(), active_range_chars: None },egui::ImeEvent::Commit("".into())]],""),
     ];
     for (name,frames,expected) in cases {
         let mut h=H::new();h.app.show_page(4);h.hover(H::local(300.0,60.0),1.0);h.click(H::local(70.0,109.0));

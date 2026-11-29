@@ -2694,18 +2694,18 @@ impl App {
         self.adding || self.editing.is_some() || self.todo_choosing || self.task_dialog.is_some() || self.calendar.draft.is_some() || self.clip_search_open || self.settings_editing
     }
 
-    #[allow(deprecated)]
     pub fn filter_todo_input(&mut self,input:&mut egui::RawInput) {
         self.todo_ime_frame=false;
         if !self.adding && self.editing.is_none(){self.todo_ime_active=false;return;}
-        // egui 0.37 把 Enabled/Disabled 标为 deprecated 但仍会派发；组合首帧和结束帧
-        // 仍要吞掉按键与失焦，否则退格会删掉已提交文字、候选窗口失焦会取消草稿。
+        // egui 0.37 的新 IME 模型：不再派发 Enabled/Disabled（TextEdit 直接忽略），
+        // 非空 Preedit = 组合中，空 Preedit = 取消候选，Commit = 提交结束。
+        // 组合首帧与结束帧仍要吞掉按键/失焦：否则退格会删掉已提交文字、候选窗口失焦会取消草稿。
         self.todo_ime_frame=self.todo_ime_active || input.events.iter().any(|event|matches!(event,
-            egui::Event::Ime(egui::ImeEvent::Enabled|egui::ImeEvent::Preedit { .. }|egui::ImeEvent::Commit(_))));
+            egui::Event::Ime(egui::ImeEvent::Preedit { .. }|egui::ImeEvent::Commit(_))));
         for event in &input.events {
             match event {
-                egui::Event::Ime(egui::ImeEvent::Enabled|egui::ImeEvent::Preedit { .. })=>self.todo_ime_active=true,
-                egui::Event::Ime(egui::ImeEvent::Commit(_)|egui::ImeEvent::Disabled)=>self.todo_ime_active=false,
+                egui::Event::Ime(egui::ImeEvent::Preedit { text, .. })=>self.todo_ime_active=!text.is_empty(),
+                egui::Event::Ime(egui::ImeEvent::Commit(_))=>self.todo_ime_active=false,
                 _=>{},
             }
         }
