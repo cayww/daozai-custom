@@ -2791,3 +2791,9 @@ exe `94ed6f5fe60d8ca1`，bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`）�
 - 修复 `glass.hlsl`：宽度 0 时旧代码 `max(look.z,0.5)` / `max(look.z,0.3)` 仍画出一条细线，抗锯齿后呈虚线白点。两条 rim 路径都加 `edge_on=smoothstep(0.01,0.25,look.z)`，并把 glow 乘上 `edge_a`。
 - 验证：dev-release lib check 通过；`model::tests` 20 passed。未跑全量。
 - 按用户要求用 **dev-release** 打自测包：setup `c5639882955fe82d80071c460cf848c236546bb2706bc9e6dcaf044691097b01`，zip `b0a7588bdc3259cc9765b1b47ef7576047690ce40ba2e3efe63bdd4d89421fce`。这是自测包，`RELEASE-1.4.6.md` 与 `updates/latest.json` 仍保留上一版 release 的 sha，没有同步 dev 包。未提交/未 push/未上传/未部署。
+
+### 7.0zzzzz-aj 提交分组 + fwidth 白边 AA + 最终 release（2026-11-30 03:50～04:05）
+- 按功能提交：`fcfd8c0 perf(glass)`、`ebd42c7 feat(theme)`、`4bfcf4d chore(release)`、`8919c49 ui(settings)` 把液态玻璃开关集中到「优先独显」之后、数值项之前。
+- 白边锯齿：社区通行做法是 `fwidth(d)` 解析 AA（覆盖带≥1px），不是继续缩高斯。`glass.hlsl` 新增 `rim_aa(d,width_px,center_ratio)`：`fw=clamp(fwidth(d),0.75,2.5)`、`rim=1-smoothstep(halfw,halfw+fw*1.15,abs(d-center))`；岛体和控件两条 rim 路径都改用它。**注意运行时用的是预编译 `glass_ps.bin`，必须用 fxc 重编译**（`/T ps_5_0 /E fs`）。新 bin sha `9f710cf23be7d4c8da98aaa0208895d404ccec4ba0a47aed9450b5f545ad0c87`。提交 `6430d01 fix(glass)`。
+- 最终 release 包：setup `da65b0d939f26372030bacae59d10896b3f8ca900f4937101648187516d0517c`，zip `52d06be339aaea4ed023400422dd35994e53f8152ba36350a1628cae11f17156`，`updates/latest.json` / `RELEASE-1.4.6.md` 已同步。未提交最后这批文档 sha 更新、未 push/未上传 Release/未部署。
+
