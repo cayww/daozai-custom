@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-11-29 12:20
+> **最后更新**：2026-11-29 12:57
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`D:\code\daozai-custom\docs\HANDOFF.md`；凌晨版原件在
 > `Daozai-液态玻璃预览\_archive\交接文档-2026-11-16.md`。
@@ -11,6 +11,7 @@
 
 | 项目 | 当前值 |
 |---|---|
+| **宠物表情切换纹理复用（2026-11-29 12:57）** | `src/pet_expressions.rs`：表情纹理常驻复用一张，播完不再释放/重建，换表情只原地上载内容；新增 2 项回归。全量 lib **1629 passed / 1 failed（QQ 托盘基线 flaky）/ 141 ignored**。新 `daozai.exe` sha `c56382c2da021033` 已部署并重启，旧版备份 `daozai.exe.bak-before-expression-texture-reuse`。见 §7.0zzzzz-p。 |
 | **超宽岛手机图标最后一闪（2026-11-29 12:20）** | `src/extras.rs` 的 `device_icon` 固定 SVG URI 与 64px 光栅尺寸，动画期不再因 rect 尺寸变化重新光栅化；全量 lib **1629 passed / 1 failed（QQ 托盘 NIM_ADD 基线 flaky）/ 141 ignored**。新 `daozai.exe` sha `34f508e2b9b8d07b` 已部署到 `C:\Program Files (x86)\DaozaiCustom`，旧版备份 `daozai.exe.bak-before-icon-cache-fix`，岛仔已重启。见 §7.0zzzzz-o。 |
 | **无线设备电量不显示修复（2026-11-28 19:35）** | main `dc9b4a9`：Rust HaloBattery 把首次/变化后的读数误判 `fresh=false`，宿主直接丢弃；已修正 `fresh/age_ms` 并让每次读数都写入观测缓存。DeathAdder V3 Pro 实测 100%、fresh=true。组件 170+3 测试通过；新 `daozai-halo.exe` 已替换到 `C:\Program Files (x86)\DaozaiCustom`，旧版备份 `.bak-before-fresh-fix`。**岛仔已停止，需手动重启**。 |
 | **pet 表情切换解码缓存（2026-11-28 18:55）** | main `3e4fafa`：画布 pet 轮换、日常/悬停/反馈表情与音乐表情同样会在切换时重新解码序列图，首帧闪一下；按表情缓存解码结果，纹理仍只上传当前一张。全量 lib **1627 passed / 0 failed / 141 ignored**。未出测试版、未部署、未推 origin。 |
@@ -905,6 +906,7 @@ Windows 自带 `C:\Windows\Fonts\msyi.ttf`（Microsoft Yi Baiti），实测 cmap
 
 | 版本 / 提交 | 内容 |
 |---|---|
+| 本轮 main 提交（2026-11-29） | **宠物表情纹理常驻复用**：表情切换不再释放/新建纹理，只原地上载；1629 passed / 1 baseline flaky；exe `c56382c2da021033` 已部署并重启 |
 | `072cf1b`（2026-11-29） | **修超宽岛手机电量图标最后一闪**：`device_icon` 固定 SVG URI + 64px 光栅尺寸，动画期不再重新光栅化；1629 passed / 1 baseline flaky；exe `34f508e2b9b8d07b` 已部署并重启 |
 | `a240b36` | **合入上游 v0.6.71（剔除 DX12）**：53 提交 / 232 文件；38 冲突定制优先；DX12/WGSL 测试、依赖与 GPU 材质白名单全部剔除；纳入邮箱视图插件、页面管理/排序、HaloBattery 无线电量、微信托盘唤起、CalDAV Digest、Antigravity 登录修复、通知唤醒/内存修复；1619 passed；包 `109bd7090236df61`；未部署 |
 | `ce4a34f` | **彝语歌词支持**：加 Microsoft Yi Baiti（msyi.ttf）字体回退，彝文音节 U+A000–A4CF 不再显示成方框；LTR 无需连写；1373 passed；`liquid-test-61-yi-lyrics`（exe `7b1e8d804011cce0`），已部署桌面 |
@@ -2535,3 +2537,15 @@ exe `94ed6f5fe60d8ca1`，bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`）�
 **测试**：新增 2 项回归——`device_icon_keeps_one_texture_across_animation_scales`（不同动画缩放下手机图标只生成 1 张纹理）、`phone_icon_stays_painted_while_performance_bar_widens`（开启性能常驻条后 90 帧手机图标持续绘制）。全量 release lib `--test-threads=1` **1629 passed / 1 failed / 141 ignored**；唯一失败为 `messenger::qq::tests::qq_single_tray_account_ignores_its_auxiliary_main_windows` 的 `Shell_NotifyIconW(NIM_ADD)` 基线 flaky（停掉岛仔后单跑仍失败，与本次改动无关）。双 bin release 构建通过。
 
 **部署**：停进程 → 备份旧 exe → 替换主程序/bridge → 重启。新 `daozai.exe` sha256 前16 `34f508e2b9b8d07b`（旧 `651f244bf8cf8ad2`，备份 `daozai.exe.bak-before-icon-cache-fix`），bridge `ea22fc61a1e9f566`。实机设置页切换「显示在岛上」已抓帧比对 60×2，常驻条收放过程无图标消失；手机设备当前未连接，手机图标的逐帧断言由回归测试覆盖。**未推 origin / 未打包新安装包**。
+
+### 7.0zzzzz-p 宠物表情切换不再重新分配纹理（2026-11-29 12:57，main 未推）
+
+**现象**：手机/设备图标修复后，用户确认不再闪；但宠物表情切换仍有「某些表情闪一下」，先后提到大小眼/左右看、腮红微笑、wink 等，具体表情不确定。
+
+**共性风险**：`Expressions::step` 在表情播完时把 `sheet=None` 释放纹理，`clear()` 同样释放；下一次切换重新 `load_texture` 分配新纹理。D3D11 纹理池在“释放旧纹理 + 新建纹理”交替时若差一帧，就表现为切换瞬间闪一下。此前 `c122f0f`/`3e4fafa` 分别修了音乐表情推进和 PNG 解码缓存，但没有消除纹理分配/释放本身。
+
+**修复**：表情纹理改成整个进程常驻复用一张 144×1440（约 0.8MB）；`clear()` 与表情结束只清 clip、不释放 `sheet`；换表情/换皮肤时 `texture.set()` 原地上载。`decoded` 仍按表情缓存，不重复解码；插件表情图集变更仍清纹理与缓存。
+
+**测试**：`expression_texture_is_reused_and_light_skins_keep_dark_eyes` 追加断言播完保留纹理 id、重新播放不新建；`switching_expressions_reuses_decoded_sheets` 断言切换全程同一纹理 id。pet 相关 7 passed；全量 release lib **1629 passed / 1 failed / 141 ignored**，唯一失败仍是 QQ 托盘 `Shell_NotifyIconW(NIM_ADD)` 基线 flaky。双 bin release 构建通过。
+
+**部署**：旧 exe 备份 `daozai.exe.bak-before-expression-texture-reuse`，新 `daozai.exe` sha256 前16 `c56382c2da021033`，bridge `30d8cd2c6f772155`，已重启。实机高帧抓取悬停切换大小眼/Wink 过程：纹理切换没有缺帧；用户仍需实机确认主观闪烁是否消失。**未推 origin / 未打包新安装包**。

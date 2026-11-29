@@ -1,5 +1,6 @@
 //! 岛仔表情：按场景播放，隐藏时暂停，日常动作之间留出安静时间。
-//! 每个表情单独一张 144×1440 的序列图（16 帧 × 3 倍密度），只解码、上传正在播放的那一张，播完即释放。
+//! 每个表情单独一张 144×1440 的序列图（16 帧 × 3 倍密度）；解码结果按表情缓存，
+//! 同一张 144×1440 纹理常驻复用、只换内容，避免表情切换时分配/释放纹理差一帧。
 use crate::pet::PetState;
 use crate::paint::Card;
 use crate::skin_paint::Palette;
@@ -51,7 +52,9 @@ pub(crate) struct Expressions {
     cooldown:f32,
     hovered:bool,
     next:[usize;4],
-    /// 正在播放的表情序列图；换表情或换皮肤时原地替换内容，播完释放。
+    /// 当前表情纹理：整个进程只保留一张，换表情/换皮肤时原地 set 内容。
+    /// 播完不释放——D3D11 在“释放旧纹理 + 新建纹理”交替时可能差一帧，
+    /// 表现为“切到某些表情闪一下”；常驻复用只多占一张 144×1440 纹理。
     sheet:Option<(Expression,Option<Palette>,TextureHandle)>,
     /// 每种表情的 PNG 只解码一次。音乐表情之外的切换（日常/悬停/反馈/画布 pet 轮换）
     /// 同样会换 expression 并重新解码 144×1440 的序列图；首次加载那一帧会闪一下。
@@ -92,7 +95,7 @@ impl Expressions {
     pub fn current(&self)->Option<Expression> {self.clip.map(|clip|clip.0)}
     pub fn play(&mut self,expression:Expression) {self.clip=Some((expression,0.0));}
     pub fn play_at(&mut self,expression:Expression,time:f32) {self.clip=Some((expression,time));}
-    pub fn clear(&mut self) {self.clip=None;self.wait=8.0;self.cooldown=0.0;self.hovered=false;self.sheet=None;}
+    pub fn clear(&mut self) {self.clip=None;self.wait=8.0;self.cooldown=0.0;self.hovered=false;}
     fn choose(&mut self,bucket:usize,pool:&[Expression])->Expression {
         let expression=pool[self.next[bucket]%pool.len()];self.next[bucket]=self.next[bucket].wrapping_add(1);expression
     }
@@ -122,7 +125,7 @@ impl Expressions {
         self.cooldown=(self.cooldown-dt).max(0.0);
         if let Some((expression,time))=&mut self.clip {
             *time+=dt;
-            if *time>=expression.duration() {self.clip=None;self.sheet=None;self.wait=22.0+(self.next[0]%4) as f32*3.0;}
+            if *time>=expression.duration() {self.clip=None;self.wait=22.0+(self.next[0]%4) as f32*3.0;}
         }
         let hovered=state==PetState::Curious;
         if hovered && !self.hovered && self.cooldown<=0.0 && self.clip.is_none() {
@@ -142,7 +145,8 @@ impl Expressions {
             // 解码结果按表情缓存：画布 pet 的轮换、日常/悬停/反馈表情都和音乐一样
             // 会被外部时钟反复 play_at/clear。此前每种表情切换都要重新解码
             // 144×1440 PNG，首帧闪一下；缓存后只有首次遇到该表情才解码。
-            // 纹理仍然只保留当前一张（播完释放），不把 12 张序列图都塞进显存。
+            // 纹理始终只保留一张并原地上载，不把 12 张序列图都塞进显存，
+            // 也不在每次切换时分配/释放纹理。
             let mut image=if let Some((_,cached))=self.decoded.iter().find(|(cached_expression,_)|*cached_expression==expression) {
                 cached.clone()
             } else {
@@ -243,7 +247,7 @@ mod tests {
         }
     }
     #[test]
-    fn only_the_playing_sheet_is_uploaded_and_light_skins_keep_dark_eyes(){
+    fn expression_texture_is_reused_and_light_skins_keep_dark_eyes(){
         let ctx=egui::Context::default();let mut expressions=Expressions::default();expressions.play(Expression::Wink);
         let frame=|expressions:&mut Expressions,palette|ctx.run_ui(Default::default(), |ui|{
             egui::CentralPanel::default().show(ui,|ui|{
@@ -271,8 +275,15 @@ mod tests {
         assert!(output.textures_delta.set.iter().any(|(texture,_)|*texture==id));
         output.textures_delta.clear();
         for _ in 0..100 {expressions.step(PetState::Awake,0.1,true);if expressions.current().is_none(){break;}}
-        assert!(expressions.current().is_none() && expressions.sheet.is_none(),"播完释放纹理，不常驻显存");
-        let mut output=ctx.run_ui(Default::default(), |_| {});assert!(output.textures_delta.free.contains(&id));
+        assert!(expressions.current().is_none(),"表情应按时结束");
+        assert_eq!(expressions.sheet.as_ref().unwrap().2.id(),id,"播完保留纹理，下次切换不重新分配");
+        let mut output=ctx.run_ui(Default::default(), |_| {});
+        assert!(!output.textures_delta.free.contains(&id),"表情结束不能释放复用纹理");
+        output.textures_delta.clear();
+        expressions.play(Expression::Wink);
+        let mut output=frame(&mut expressions,None);
+        assert_eq!(expressions.sheet.as_ref().unwrap().2.id(),id,"重新播放旧表情不新建纹理");
+        assert!(output.textures_delta.set.iter().any(|(texture,_)|*texture==id));
         output.textures_delta.clear();
     }
 
@@ -284,14 +295,16 @@ mod tests {
                 let card=Card::new(ui,egui::Pos2::ZERO,ui.max_rect());assert!(expressions.draw(&card,24.0,None));
             });
         });
-        // 画布 pet 轮换 / 日常表情切换：每种表情只解码一次，来回切换不再重解码。
+        // 画布 pet 轮换 / 日常表情切换：每种表情只解码一次，来回切换不再重解码或重建纹理。
         for expression in [Expression::Wink,Expression::Smug,Expression::Wink,Expression::Smug] {
             expressions.play(expression);frame(&mut expressions);
         }
         assert_eq!(expressions.decoded.len(),2,"已播放过的表情应留在解码缓存里");
+        let id=expressions.sheet.as_ref().unwrap().2.id();
         expressions.clear();
-        assert_eq!(expressions.decoded.len(),2,"clip 结束只释放纹理，不丢解码缓存");
+        assert_eq!(expressions.decoded.len(),2,"clip 结束不丢解码缓存");
         expressions.play(Expression::Wink);frame(&mut expressions);
+        assert_eq!(expressions.sheet.as_ref().unwrap().2.id(),id,"切换表情始终复用同一张纹理");
         assert_eq!(expressions.decoded.len(),2,"重新播放旧表情不应再解码");
     }
 
