@@ -7,11 +7,11 @@
 
 #[cfg(feature="sdk-js")]
 #[path="local_plugins_root.rs"]
-pub(crate) mod local_plugins_root;
+pub mod local_plugins_root;
 #[cfg(feature="sdk-js")]
 pub use local_plugins_root::local as local_plugins;
 #[cfg(feature="sdk-js")]
-pub use local_plugins_root::local as sdk_spike;
+pub use local_plugins_root as sdk_spike;
 pub mod display_layout;
 pub mod diagnostics_tool;
 pub mod rtl_text;
@@ -24,6 +24,8 @@ mod plugin_notice;
 mod plugin_notice_settings;
 #[cfg(windows)]
 mod plugin_notice_ui;
+#[cfg(all(windows, feature = "sdk-js"))]
+mod codex_live_ui;
 #[cfg(feature = "sdk-js")]
 mod quota_plugin;
 #[cfg(feature = "sdk-js")]
@@ -66,8 +68,8 @@ mod task_picker;
 pub mod model;
 pub mod island_status;
 pub mod maa;
+pub mod locale;
 pub mod otp;
-pub mod phone_battery;
 pub mod quota;
 mod quota_ui;
 pub mod weather;

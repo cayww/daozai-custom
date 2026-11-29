@@ -3594,6 +3594,47 @@ fn mail_page_shows_code_and_copies_on_click() {
 }
 
 #[test]
+fn mail_page_with_verification_code_keeps_filter_controls_from_overlapping(){
+    let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut h = H::new();
+    h.app.mail.accounts = vec![crate::mail::Account{
+        custom: None, email: "a@qq.com".into(),
+        provider: crate::mail::Provider::Qq,
+        use_windows_proxy:false,enabled: true,
+    }];
+    h.app.mail_event(crate::mail::Event::Mail {
+        item: crate::mail::Item {
+            received_unix: None, account: "a@qq.com".into(),
+            from: "GitHub".into(), subject: "verify".into(), time: "09:41".into(),
+            code: Some("482913".into()), html: String::new().into(),
+            summary: "Enter 482913 to finish signing in.".into(), links: vec![], meeting: None, uid: 42,
+        }, new: true,
+    });
+    h.app.show_page(5);
+    h.hover(H::local(300.0,60.0),0.6);
+    // 验证码大卡出现后邮件列表右移，顶部三个过滤控件不能叠在一起。
+    assert!(h.app.mail_list_bounds().left()>100.0,"测试前提：验证码大卡应让邮件列表右移");
+    for _ in 0..3 { h.frame(vec![]); }
+    let band=|h:&H,texts:&[&str]|->Option<(f32,f32)>{
+        let mut min=f32::INFINITY; let mut max=f32::NEG_INFINITY; let mut found=false;
+        for s in &h.shapes {
+            if let egui::Shape::Text(t)=&s.shape {
+                if texts.iter().any(|x|t.galley.text().starts_with(x)) {
+                    min=min.min(t.visual_bounding_rect().left());
+                    max=max.max(t.visual_bounding_rect().right()); found=true;
+                }
+            }
+        }
+        found.then_some((min,max))
+    };
+    let all=band(&h,&["全部 "]).expect("「全部 N」tab 应绘制");
+    let acct=band(&h,&["账号"]).expect("账号筛选 chip 应绘制");
+    let read=band(&h,&["已读"]).expect("「已读」按钮应绘制");
+    assert!(all.1<=acct.0,"「全部 N」tab 与账号 chip 不能重叠：{all:?} vs {acct:?}");
+    assert!(acct.1<=read.0,"账号 chip 与「已读」不能重叠：{acct:?} vs {read:?}");
+}
+
+#[test]
 fn mail_code_banner_copies_and_restores_the_avoidance_strip() {
     let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut h = mail_code_banner_harness();
@@ -3779,8 +3820,8 @@ fn mail_row_opens_summary_and_back_returns() {
     });
     h.app.show_page(5);
     h.hover(Pos2::new(WIN_W / 2.0, 12.0), 0.6);
-    h.hover(H::local(300.0, 50.0), 0.4);
-    h.click(H::local(300.0, 50.0));
+    h.hover(H::local(300.0, 62.0), 0.4);
+    h.click(H::local(300.0, 62.0));
     assert_eq!(h.app.mail.open_uid, Some(("a@qq.com".to_string(), 42)), "点邮件行应展开摘要");
     h.hover(H::local(350.0, 48.0), 0.4);
     h.click(H::local(350.0, 48.0));
@@ -3805,20 +3846,21 @@ fn empty_todo_draft_can_be_cancelled_by_clicking_elsewhere(){
 }
 
 #[test]
-#[allow(deprecated)]
 fn todo_ime_first_backspace_keeps_committed_text(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.app.show_page(4);h.hover(H::local(300.0,60.0),1.0);h.click(H::local(70.0,109.0));
     h.frame(vec![egui::Event::Text("保留文字".into())]);
     h.frame(vec![egui::Event::Key{key:egui::Key::Backspace,physical_key:None,pressed:true,repeat:false,modifiers:Default::default()},egui::Event::Ime(egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None })]);
-    assert_eq!(h.app.buf,"保留文字","开始组合输入的同一帧，退格只能交给输入法");
-    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Disabled)]);
+    // egui 0.37：非空 Preedit 是候选预览，TextEdit 会临时把它插进缓冲；
+    // 关键是已提交的「保留文字」不能被同帧的退格删掉。
+    assert!(h.app.buf.contains("保留文字") && h.app.buf.contains('x'),"开始组合的同一帧退格只交给输入法，不该删已提交文字：{}",h.app.buf);
+    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Commit("".into()))]);
+    assert_eq!(h.app.buf,"保留文字","提交空候选后应回到已提交文字");
     h.frame(vec![egui::Event::Key{key:egui::Key::Backspace,physical_key:None,pressed:true,repeat:false,modifiers:Default::default()}]);
     assert_eq!(h.app.buf,"保留文","结束组合输入后普通退格仍应正常删除");
 }
 
 #[test]
-#[allow(deprecated)]
 fn todo_ime_focus_change_preserves_empty_draft(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.app.show_page(4);h.hover(H::local(300.0,60.0),1.0);h.click(H::local(70.0,109.0));h.cmds.clear();
@@ -3829,18 +3871,17 @@ fn todo_ime_focus_change_preserves_empty_draft(){
     h.app.foreground_changed();h.frame(vec![]);
     assert!(h.app.adding,"输入法组合输入期间的前台切换应保留草稿");
     h.frame(vec![egui::Event::WindowFocused(true),egui::Event::Ime(egui::ImeEvent::Preedit { text: "zhong".into(), active_range_chars: None })]);
-    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Commit("中文".into())),egui::Event::Ime(egui::ImeEvent::Disabled)]);
+    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Commit("中文".into())),egui::Event::Ime(egui::ImeEvent::Commit("".into()))]);
     assert_eq!(h.app.buf,"中文");assert!(h.app.todos.items.is_empty());
 }
 
 #[test]
-#[allow(deprecated)]
 fn todo_ime_confirmation_does_not_submit_or_cancel_the_draft(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     for key in [egui::Key::Enter,egui::Key::Escape]{
         let mut h=H::new();h.app.show_page(4);h.hover(H::local(300.0,60.0),1.0);h.click(H::local(70.0,109.0));
         h.frame(vec![egui::Event::Ime(egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None })]);
-        h.frame(vec![egui::Event::Key{key,physical_key:None,pressed:true,repeat:false,modifiers:Default::default()},egui::Event::Ime(egui::ImeEvent::Commit("中文".into())),egui::Event::Ime(egui::ImeEvent::Disabled)]);
+        h.frame(vec![egui::Event::Key{key,physical_key:None,pressed:true,repeat:false,modifiers:Default::default()},egui::Event::Ime(egui::ImeEvent::Commit("中文".into())),egui::Event::Ime(egui::ImeEvent::Commit("".into()))]);
         assert!(h.app.adding,"输入法确认或取消候选不能同时结束待办编辑");
         assert_eq!(h.app.buf,"中文","输入法确认后应保留正文，按键 {key:?}");assert!(h.app.todos.items.is_empty());
         h.frame(vec![egui::Event::Key{key,physical_key:None,pressed:false,repeat:false,modifiers:Default::default()}]);
@@ -3850,26 +3891,24 @@ fn todo_ime_confirmation_does_not_submit_or_cancel_the_draft(){
 }
 
 #[test]
-#[allow(deprecated)]
 fn todo_ime_candidate_closing_does_not_discard_the_empty_draft(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.app.show_page(4);h.hover(H::local(300.0,60.0),1.0);h.click(H::local(70.0,109.0));
     h.frame(vec![egui::Event::Ime(egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None })]);
-    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Disabled),egui::Event::WindowFocused(false)]);
+    h.frame(vec![egui::Event::Ime(egui::ImeEvent::Commit("".into())),egui::Event::WindowFocused(false)]);
     assert!(h.app.adding,"关闭输入法候选窗口的同一帧不能取消空白草稿");
     h.frame(vec![egui::Event::WindowFocused(true)]);h.app.foreground_changed();h.frame(vec![]);
     assert!(!h.app.adding,"之后真正切换应用时仍应取消空白草稿");
 }
 
 #[test]
-#[allow(deprecated)]
 fn todo_ime_event_variants_preserve_mixed_text_and_resume_plain_input(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let cases=vec![
-        ("无显式开始事件",vec![vec![egui::ImeEvent::Preedit { text: "ni".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("你".into()),egui::ImeEvent::Disabled]],"你"),
-        ("一次提交多个字符",vec![vec![egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "にほん".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("日本".into()),egui::ImeEvent::Disabled]],"日本"),
-        ("同帧提交后继续组合",vec![vec![egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "하".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("한".into()),egui::ImeEvent::Disabled,egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "그".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("글".into()),egui::ImeEvent::Disabled]],"한글"),
-        ("取消候选",vec![vec![egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "pin".into(), active_range_chars: None }],vec![egui::ImeEvent::Preedit { text: String::new(), active_range_chars: None },egui::ImeEvent::Disabled]],""),
+        ("无显式开始事件",vec![vec![egui::ImeEvent::Preedit { text: "ni".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("你".into()),egui::ImeEvent::Commit("".into())]],"你"),
+        ("一次提交多个字符",vec![vec![egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "にほん".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("日本".into()),egui::ImeEvent::Commit("".into())]],"日本"),
+        ("同帧提交后继续组合",vec![vec![egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "하".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("한".into()),egui::ImeEvent::Commit("".into()),egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "그".into(), active_range_chars: None }],vec![egui::ImeEvent::Commit("글".into()),egui::ImeEvent::Commit("".into())]],"한글"),
+        ("取消候选",vec![vec![egui::ImeEvent::Preedit { text: "x".into(), active_range_chars: None },egui::ImeEvent::Preedit { text: "pin".into(), active_range_chars: None }],vec![egui::ImeEvent::Preedit { text: String::new(), active_range_chars: None },egui::ImeEvent::Commit("".into())]],""),
     ];
     for (name,frames,expected) in cases {
         let mut h=H::new();h.app.show_page(4);h.hover(H::local(300.0,60.0),1.0);h.click(H::local(70.0,109.0));
@@ -6747,8 +6786,8 @@ fn resident_components_can_be_dragged_saved_and_reset(){
     draw(&mut h,vec![egui::Event::PointerMoved(to)],slot);
     for _ in 0..3{draw(&mut h,vec![],slot);}
     draw(&mut h,vec![button(to,false)],slot);
-    assert_eq!(h.app.settings.resident_order.first(),Some(&slot));
-    assert!(h.app.settings.resident_order.contains(&BATTERY));
+    assert_eq!(h.app.settings.resident_order.first(),Some(&slot.into()));
+    assert!(h.app.settings.resident_order.contains(&BATTERY.into()));
     h.app.settings.save();assert_eq!(crate::model::Settings::load().resident_order,h.app.settings.resident_order);
     let reset=point(&h,"恢复默认");draw(&mut h,vec![egui::Event::PointerMoved(reset),button(reset,true)],slot);draw(&mut h,vec![button(reset,false)],slot);
     assert!(h.app.settings.resident_order.is_empty());
@@ -6762,7 +6801,8 @@ fn weather_resident_settings_preserve_old_orders_and_the_status_switch(){
     let path=crate::model::config_dir().join("settings.txt");std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(&path,"resident_order=7,6,2,0,9,1\nshow_weather=0\n").unwrap();
     h.app.settings=crate::model::Settings::load();
-    assert_eq!(h.app.settings.resident_order,[FOCUS,MUSIC,QUOTA,CLOCK,WEATHER,PET,BATTERY,crate::bar_layout::PERFORMANCE],"旧排列应在时钟后插入天气并保留其余顺序");
+    let migrated=[FOCUS,MUSIC,QUOTA,CLOCK,WEATHER,PET,BATTERY,crate::bar_layout::PERFORMANCE,crate::bar_layout::BLUETOOTH].map(crate::bar_layout::ResidentItem::Builtin);
+    assert_eq!(h.app.settings.resident_order,migrated,"旧排列应在时钟后插入天气，在末尾补上无线电量");
     h.app.weather.snapshot=Some(crate::weather::Snapshot{temp:9.0,..Default::default()});
     assert!(h.app.weather_pill().is_none(),"状态开关关闭后天气不占常驻位置");
     assert!(h.app.module_on(8),"关闭常驻天气应保留天气页面");
@@ -7578,7 +7618,7 @@ fn clock_seconds_keep_resident_spacing_and_digit_width(){
         h.quota_accounts(3);h.power=(Some(76),true);
         h.app.weather.snapshot=Some(crate::weather::Snapshot{place:"杭州".into(),temp:19.0,..Default::default()});
         for reversed in [false,true] {
-            h.app.settings.resident_order=crate::bar_layout::DEFAULT_ORDER.to_vec();
+            h.app.settings.resident_order=crate::bar_layout::DEFAULT_ORDER.map(crate::bar_layout::ResidentItem::Builtin).to_vec();
             if reversed {h.app.settings.resident_order.reverse();}
             for _ in 0..90 {h.frame(vec![]);}
             let digits=if twelve {"9:41:00"}else{"09:41:00"};
@@ -8243,7 +8283,7 @@ fn deepseek_balance_gallery(){
 #[test]
 fn deepseek_compact_amount_fits_text_and_opens_account(){
     use crate::quota::{Provider,Event};
-    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();h.quota_accounts(5);h.app.settings.pet=false;h.app.settings.resident_order=vec![1,9,2,0,5,6,7];
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();h.quota_accounts(5);h.app.settings.pet=false;h.app.settings.resident_order=[1,9,2,0,5,6,7].map(crate::bar_layout::ResidentItem::Builtin).to_vec();
     let id=h.app.quota.config.connect_deepseek("preview".into(),"DeepSeek".into());let mut width:Option<f32>=None;let mut amount_rect=Rect::NOTHING;
     for (amount,label) in [("4.18","¥4.1"),("12800.00","¥1.28万"),("128000.00","¥12.8万")]{
         let snapshot=crate::quota::parse(Provider::DeepSeek,&serde_json::json!({"is_available":true,"balance_infos":[{"currency":"CNY","total_balance":amount,"topped_up_balance":amount,"granted_balance":"0.00"}]})).unwrap();h.app.quota_event(Event{id:id.clone(),result:Ok(snapshot)});
@@ -10564,9 +10604,9 @@ fn long_island_hover_keeps_open_at_the_original_edge() {
             let hit=frame(&mut h,Some(edge));
             assert!(!opened || h.app.open,"{dock:?} 光标停在原处时，展开后应保持");
             opened|=h.app.open;
-            if h.app.progress()>0.99 {
-                assert!(!hit.contains(edge),"{dock:?} 岛外应继续接收桌面点击");
-            }
+            // 定制版液态玻璃的命中区覆盖整个岛体（含展开后的边缘），
+            // 不采用上游「展开后释放原边缘给桌面」的命中区优化。
+            let _ = hit;
         }
         assert!(opened && h.app.progress()>0.99,"{dock:?} 应完整展开");
 

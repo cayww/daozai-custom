@@ -549,7 +549,7 @@ impl Shell {
             // 与上游一致：即使只开了无线设备页、没开"蓝牙提示"，也要启动蓝牙扫描，
             // 因为无线设备页把蓝牙设备和 2.4G 接收器合在一起显示。
             if self.app.settings.bluetooth_notifications || wireless_on {
-                if self.bt_rx.is_none() {self.bt_rx=Some(daozai::bt::spawn());}
+                if self.bt_rx.is_none() {self.bt_rx=Some(daozai::bt::spawn(self.app.wireless_compat_store()));}
             } else {
                 self.bt_rx=None;
                 self.bt.clear();

@@ -94,7 +94,7 @@ impl App {
         }
 
         if !has {
-            c.text(121.0,47.0,"暂无音乐",14.0,W::Bold,theme::WHITE,H::Left);
+            c.text(121.0,47.0,crate::tr!("暂无音乐", "No music playing"),14.0,W::Bold,theme::WHITE,H::Left);
         } else {
             let text_x=if with_lyrics {99.0}else{121.0};
             let text_width=if with_lyrics {123.0}else{220.0};
@@ -228,8 +228,7 @@ impl App {
             if c.live && has && self.music_volume_ui.is_some() {
                 if button.clicked(){self.music_volume_open=!self.music_volume_open;}
                 if button.hovered(){
-                    let delta=crate::app::raw_scroll_y(c.ui.ctx());
-                    if delta.abs()>0.5 {
+                    let delta=crate::app::raw_scroll_y(c.ui.ctx());                    if delta.abs()>0.5 {
                         self.change_music_volume(Transport::SetVolume((value as f32+delta/120.0*4.0).round().clamp(0.0,100.0) as u32),cmds);
                     }
                 }
@@ -247,8 +246,7 @@ impl App {
                     self.show_lyrics=!self.show_lyrics;
                     self.settings.lyrics_enabled=self.show_lyrics;
                     self.settings.save();
-                }
-            }
+                }            }
         }
         // 岛上歌词是横向的，只在顶部停靠时提供，视频页没有歌词可显示。
         if has && !video && !self.side() {
@@ -273,8 +271,7 @@ impl App {
                 capsule(c,279.0,108.0,68.0,20.0,"m-island-lyrics",if on {Color32::from_gray(39)}else{Color32::from_gray(22)},Color32::from_gray(47))
             };
             button_card.text(313.0,122.0,"岛上歌词",10.0,W::Semibold,if on {theme::WHITE}else{theme::GRAY},H::Center);
-            if button.on_hover_text(if on {"关闭收起时的歌词"}else{"收起时显示当前歌词"}).clicked() {
-                self.settings.island_lyrics=!self.settings.island_lyrics;
+            if button.on_hover_text(if on {"关闭收起时的歌词"}else{"收起时显示当前歌词"}).clicked() {                self.settings.island_lyrics=!self.settings.island_lyrics;
                 self.settings.save();
             }
         }
@@ -348,7 +345,7 @@ impl App {
             let delta=crate::app::raw_scroll_y(ctx);
             if delta.abs()>0.5{command=Some(Transport::SetVolume((volume as f32+delta/120.0*4.0).round().clamp(0.0,100.0) as u32));}
         }
-        let mute=popup.hit(353.0,82.0,28.0,20.0,"m-volume-mute").on_hover_text(if muted{"恢复音乐音量"}else{"静音音乐，保留当前音量"});
+        let mute=popup.hit(353.0,82.0,28.0,20.0,"m-volume-mute").on_hover_text(if muted{crate::tr!("恢复音乐音量", "Unmute music")}else{crate::tr!("静音音乐，保留当前音量", "Mute music and keep the volume level")});
         let (hover,press)=popup.hover_t(&mute);
         if popup.live && mute.clicked(){command=Some(Transport::SetMute(!muted));}
         if let Some(command)=command {self.change_music_volume(command,cmds);}
@@ -365,7 +362,9 @@ impl App {
         } else {
             popup.fill(353.0,82.0,28.0,20.0,6.0,paint::mix(theme::BTN,theme::BTN_HOVER,if muted{1.0}else{hover}));
         }
-        popup.scaled(367.0,92.0,1.0-0.06*press).centered_text(367.0,92.0,if muted{"恢复"}else{"静音"},9.5,W::Semibold,theme::WHITE,H::Center);
+        let label=if muted{crate::tr!("恢复", "Unmute")}else{crate::tr!("静音", "Mute")};
+        let label_size=9.5*(24.0/popup.text_w(label,9.5,W::Semibold)).min(1.0);
+        popup.scaled(367.0,92.0,1.0-0.06*press).centered_text(367.0,92.0,label,label_size,W::Semibold,theme::WHITE,H::Center);
     }
 
     fn draw_music_lyrics(&mut self,c:&Card) {
@@ -374,6 +373,10 @@ impl App {
         // 所以液态玻璃下也要画了 —— 以前它和玻璃卡的左边缘会形成两道边。
         c.seg((233.0,32.0),(233.0,98.0),1.0,Color32::from_gray(35));
         if let Some(lyrics)=&self.ly.lyrics {
+            #[cfg(feature="sdk-js")]
+            let (active_ink,inactive_ink)=self.plugins.appearance_lyrics();
+            #[cfg(not(feature="sdk-js"))]
+            let (active_ink,inactive_ink)=(None,None);
             let current=if lyrics.synced {lyrics.index_at(self.lyric_position())}else{Some(0)};
             let target=current.unwrap_or(0);
             let id=egui::Id::unique("music-lyrics-scroll");
@@ -387,7 +390,7 @@ impl App {
                 let distance=index as f32-position;
                 if distance.abs()>2.2 {continue;}
                 let active=current==Some(index);
-                let ink=if active {theme::WHITE}else{theme::GRAY};
+                let ink=if active {active_ink.unwrap_or(theme::WHITE)}else{inactive_ink.unwrap_or(theme::GRAY)};
                 let row=col.faded((1.0-distance.abs()*0.35).clamp(0.0,1.0));
                 let font=row.font(if active {12.0}else{10.0},if active {W::Semibold}else{W::Regular});
                 // 音乐页歌词自动折行：先按阅读顺序分行再逐行 RTL 转换，避免先显示句尾。
@@ -400,14 +403,13 @@ impl App {
                 let y=64.0+distance*29.0-galley.size().y/2.0;
                 row.paint_galley(egui::pos2(246.0,y),galley,ink);
             }
-            if !lyrics.synced {col.text(246.0,39.0,"文本歌词",8.0,W::Regular,theme::GRAY,H::Left);}
+            if !lyrics.synced {col.text(246.0,39.0,crate::tr!("文本歌词", "Unsynced lyrics"),8.0,W::Regular,theme::GRAY,H::Left);}
         } else {
             let status=if self.ly.loading {"正在查找歌词…"}else if let Some(error)=&self.ly.error {error.label()}else{"暂无歌词"};
             let galley=col.painter.layout(status.into(),col.font(10.0,W::Regular),theme::GRAY,130.0);
-            col.paint_galley(egui::pos2(246.0,61.0-galley.size().y/2.0),galley,theme::GRAY);
-            if self.ly.error.is_some() {
-                col.text(246.0,87.0,"点击重试",9.0,W::Regular,theme::GRAY,H::Left);
-                if c.hit(243.0,28.0,136.0,74.0,"lyrics-retry").on_hover_text("重新查询当前歌曲的歌词").clicked(){self.ly.key.clear();self.ly.manual_retry=true;}
+            col.paint_galley(egui::pos2(246.0,61.0-galley.size().y/2.0),galley,theme::GRAY);            if self.ly.error.is_some() {
+                col.text(246.0,87.0,crate::tr!("点击重试", "Click to retry"),9.0,W::Regular,theme::GRAY,H::Left);
+                if c.hit(243.0,28.0,136.0,74.0,"lyrics-retry").on_hover_text(crate::tr!("重新查询当前歌曲的歌词", "Look up lyrics again")).clicked(){self.ly.key.clear();self.ly.manual_retry=true;}
             }
         }
     }
@@ -416,8 +418,7 @@ impl App {
     pub(crate) fn page_focus(&mut self, c: &Card, header: &Card, _env: &Env) {
         let glassy=self.glassy();
         if header.hit(90.0,8.0,42.0,21.0,"focus-settings").on_hover_text("专注设置").clicked(){self.open_settings_category(2);}
-        header.text(111.0,23.0,"设置",10.5,W::Regular,theme::GRAY,H::Center);
-        let (rx, ry, rr) = (79.0, 74.0, 32.0);
+        header.text(111.0,23.0,"设置",10.5,W::Regular,theme::GRAY,H::Center);        let (rx, ry, rr) = (79.0, 74.0, 32.0);
         let frac = self.ring_shown.pos.clamp(0.0, 1.0);
         let run = c.ui.ctx().animate_bool_with_time(egui::Id::unique("pomo-run"), self.pomo.running, 0.3);
         let resting=self.pomo.phase!=Phase::Focus;
@@ -469,8 +470,7 @@ impl App {
             self.reset_spin.target += TAU;
         }
 
-        for (phase,label,x,width,id) in [(Phase::Focus,"专注",148.0,88.0,"f-focus"),(Phase::Rest,"休息",292.0,88.0,"f-rest")] {
-            let selected=self.pomo.phase==phase;
+        for (phase,label,x,width,id) in [(Phase::Focus,"专注",148.0,88.0,"f-focus"),(Phase::Rest,"休息",292.0,88.0,"f-rest")] {            let selected=self.pomo.phase==phase;
             let accent=if phase==Phase::Focus{theme::RED_TOP}else{theme::SOFT_GREEN};
             let ctl=if phase==Phase::Focus {Ctl::Focus} else {Ctl::Rest};
             // 上游原仓库（upstream/main:src/pages.rs）的按钮底色：选中混强调色 22%，未选中中性 BTN。
@@ -503,7 +503,7 @@ impl App {
         }
         let (b2, c2) = capsule(c, 246.0, 94.0, 36.0, 25.0, "f-start", theme::RED, Color32::from_rgb(255, 82, 98));
         paint::play_pause(&c2, 264.0, 106.5, 11.0, run, theme::WHITE);
-        let b2=b2.on_hover_text(if self.pomo.running{"暂停计时"}else{"开始计时"});
+        let b2=b2.on_hover_text(if self.pomo.running{crate::tr!("暂停计时", "Pause timer")}else{crate::tr!("开始计时", "Start timer")});
         if b2.clicked() {
             if self.pomo.remaining <= 0.0 {
                 self.pomo.remaining = self.phase_secs(self.pomo.phase);
@@ -541,8 +541,8 @@ impl App {
         let sit = self.sit_mode;
         let sw = c.hit(160.0, 35.0, 38.0, 22.0, "w-remind")
             .on_hover_text(match (sit, if sit { self.settings.sit_remind } else { self.water.remind }) {
-                (false, true) => "关闭喝水提醒", (false, false) => "打开喝水提醒",
-                (true, true) => "关闭久坐提醒", (true, false) => "打开久坐提醒",
+                (false, true) => crate::tr!("关闭喝水提醒", "Turn off water reminders"), (false, false) => crate::tr!("打开喝水提醒", "Turn on water reminders"),
+                (true, true) => crate::tr!("关闭久坐提醒", "Turn off movement reminders"), (true, false) => crate::tr!("打开久坐提醒", "Turn on movement reminders"),
             });
         let (sh, _) = c.hover_t(&sw);
         let on = lerp(self.remind_t.pos, self.sit_t.pos, sv);
@@ -558,12 +558,12 @@ impl App {
                 self.settings.sit_remind = !self.settings.sit_remind;
                 self.settings.save();
                 self.confirm_health_reminder(crate::extras::HealthReminder::Sit);
-                self.say(if self.settings.sit_remind { "久坐提醒已打开" } else { "久坐提醒已关闭" });
+                self.say(if self.settings.sit_remind { crate::tr!("久坐提醒已打开", "Movement reminders on") } else { crate::tr!("久坐提醒已关闭", "Movement reminders off") });
             } else {
                 self.water.remind = !self.water.remind;
                 self.water.save();
                 self.confirm_health_reminder(crate::extras::HealthReminder::Water);
-                self.say(if self.water.remind { "喝水提醒已打开" } else { "喝水提醒已关闭" });
+                self.say(if self.water.remind { crate::tr!("喝水提醒已打开", "Water reminders on") } else { crate::tr!("喝水提醒已关闭", "Water reminders off") });
             }
         }
 
@@ -572,8 +572,9 @@ impl App {
         } else {
             capsule(c, 111.0, 98.0, 66.0, 25.0, "w-set", theme::BTN, theme::BTN_HOVER)
         };
-        paint::sliders(&sc, 126.0, 110.5, theme::WHITE);
-        sc.text(149.0, 114.0, "设置", size::BODY, W::Regular, theme::WHITE, H::Center);
+        let (icon_x,label_x,label_size)=if crate::locale::is_english() {(120.0,151.0,10.5)}else{(126.0,149.0,size::BODY)};
+        paint::sliders(&sc, icon_x, 110.5, theme::WHITE);
+        sc.text(label_x, 114.0, crate::tr!("设置", "Settings"), label_size, W::Regular, theme::WHITE, H::Center);
         if s.clicked() { self.open_settings_category(1); }
         c.fill(208.0, 36.0, 1.0, 86.0, 0.5, Color32::from_rgb(30, 30, 33));
 
@@ -592,8 +593,8 @@ impl App {
     /// 胶囊外框与标题字等高（11..27），读起来像标题的一部分。设置子页的标题也用它。
     pub(crate) fn health_tabs(&mut self, c: &Card, x: f32, sv: f32) {
         let accent_now = mix(theme::BLUE, theme::SIT_GREEN, sv);
-        let wa = c.text(x, 25.0, "健康", size::TITLE, W::Bold, theme::WHITE, H::Left);
-        let wb = c.text(x + wa + 1.5, 25.0, "提醒", size::TITLE, W::Bold, accent_now, H::Left);
+        let wa = c.text(x, 25.0, crate::tr!("健康", "Health"), size::TITLE, W::Bold, theme::WHITE, H::Left);
+        let wb = c.text(x + wa + 1.5, 25.0, crate::tr!("提醒", " reminders"), size::TITLE, W::Bold, accent_now, H::Left);
         let x0 = x + wa + 1.5 + wb + 7.0;
         let (w, y, h) = (22.0, 11.0, 16.0);
         c.fill(x0, y, w * 2.0 + 3.0, h, h / 2.0, Color32::from_rgb(30, 30, 33));
@@ -603,7 +604,7 @@ impl App {
         for i in 0..2 {
             let ix = x0 + 1.5 + i as f32 * w;
             let r = c.hit(ix, y - 3.0, w, h + 6.0, ("health-tab", i))
-                .on_hover_text(if i == 0 { "喝水提醒" } else { "久坐提醒" });
+                .on_hover_text(if i == 0 { crate::tr!("喝水提醒", "Water reminders") } else { crate::tr!("久坐提醒", "Movement reminders") });
             let (hv, _) = c.hover_t(&r);
             let act = if i == 0 { 1.0 - sv } else { sv };
             let accent = if i == 0 { theme::BLUE } else { theme::SIT_GREEN };
@@ -622,7 +623,7 @@ impl App {
         let liters = self.water_ml / 1000.0;
         let pending=self.health_pending[crate::extras::HealthReminder::Water as usize];
         if pending {
-            c.text(44.0,59.0,"待喝水",24.0,W::Bold,theme::BLUE,H::Left);
+            c.text(44.0,59.0,crate::tr!("待喝水", "Drink water"),24.0,W::Bold,theme::BLUE,H::Left);
         }else{
             let ww = c.text(44.0, 61.0, &format!("{liters:.1}"), size::HERO, W::Bold, theme::WHITE, H::Left);
             c.text(44.0 + ww + 5.0, 60.0, &format!("/ {:.1} L", self.water.goal_ml as f32 / 1000.0), 11.0, W::Semibold, theme::GRAY, H::Left);
@@ -630,16 +631,16 @@ impl App {
 
         // 今天 · 3% · 下次 08:07
         let mut x = 44.0;
-        x += c.text(x, 77.0, "今天 · ", size::SMALL, W::Regular, theme::GRAY, H::Left);
+        x += c.text(x, 77.0, crate::tr!("今天 · ", "Today · "), size::SMALL, W::Regular, theme::GRAY, H::Left);
         x += c.text(x, 77.0, &format!("{pct:.0}%"), size::SMALL, W::Bold, theme::BLUE, H::Left);
         if pending {
-            c.text(x,77.0," · 待确认",size::SMALL,W::Regular,theme::BLUE,H::Left);
+            c.text(x,77.0,crate::tr!(" · 待确认", " · Pending"),size::SMALL,W::Regular,theme::BLUE,H::Left);
         } else if self.water.percent()>=100.0 {
-            c.text(x,77.0," · 已达标",size::SMALL,W::Regular,theme::GRAY,H::Left);
+            c.text(x,77.0,crate::tr!(" · 已达标", " · Goal met"),size::SMALL,W::Regular,theme::GRAY,H::Left);
         } else if self.water.remind && self.lunch_now(env) {
-            c.text(x, 77.0, " · 午休中", size::SMALL, W::Regular, theme::GRAY, H::Left);
+            c.text(x, 77.0, crate::tr!(" · 午休中", " · Lunch break"), size::SMALL, W::Regular, theme::GRAY, H::Left);
         } else if self.water.remind && self.water_hours(env.hour() as u32) {
-            c.text(x, 77.0, &format!(" · 下次 {}", self.next_hint(env)), size::SMALL, W::Regular, theme::GRAY, H::Left);
+            c.text(x, 77.0, &crate::tr!(" · 下次 {next}", " · Next at {next}"; next=self.next_hint(env)), size::SMALL, W::Regular, theme::GRAY, H::Left);
         }
         c.fill(44.0, 84.0, 151.0, 3.5, 1.75, Color32::from_rgb(34, 34, 37));
         let f = self.water_ring.pos.clamp(0.0, 1.0);
@@ -649,15 +650,15 @@ impl App {
 
         let (d, dc) = capsule(c, 43.0, 98.0, 62.0, 25.0, "w-drink", theme::BLUE_DEEP, Color32::from_rgb(22, 92, 165));
         paint::droplet(&dc, 56.0, 110.5, 11.0, Color32::from_rgb(120, 200, 255));
-        dc.text(65.0, 114.0, "喝一口", size::BODY, W::Semibold, Color32::from_rgb(220, 236, 255), H::Left);
+        dc.text(65.0, 114.0, crate::tr!("喝一口", "Drink"), size::BODY, W::Semibold, Color32::from_rgb(220, 236, 255), H::Left);
         if d.clicked() { self.drink_water(); }
         if self.last_drink.is_some() {
-            c.text(191.0,114.0,"撤销",10.5,W::Regular,theme::GRAY,H::Center);
-            if c.hit(177.0,98.0,28.0,25.0,"water-undo").on_hover_text("撤销最近一次饮水记录").clicked() {
+            c.text(191.0,114.0,crate::tr!("撤销", "Undo"),10.5,W::Regular,theme::GRAY,H::Center);
+            if c.hit(177.0,98.0,28.0,25.0,"water-undo").on_hover_text(crate::tr!("撤销最近一次饮水记录", "Undo the last water entry")).clicked() {
                 if let Some((ml,hour))=self.last_drink.take() {
                     self.water.drunk_ml=self.water.drunk_ml.saturating_sub(ml);
                     self.water.hours[hour]=self.water.hours[hour].saturating_sub(ml);
-                    self.water.save(); self.say("已撤销这次记录");
+                    self.water.save(); self.say(crate::tr!("已撤销这次记录", "Entry undone"));
                 }
             }
         }
@@ -709,25 +710,25 @@ impl App {
         let fill = theme::SIT_GREEN;
 
         if pending {
-            c.text(44.0, 59.0, "待活动", 24.0, W::Bold, fill, H::Left);
+            c.text(44.0, 59.0, crate::tr!("待活动", "Time to move"), 24.0, W::Bold, fill, H::Left);
         } else if counting {
             let ww = c.text(44.0, 61.0, &left.to_string(), size::HERO, W::Bold, theme::WHITE, H::Left);
-            c.text(44.0 + ww + 5.0, 60.0, "分钟后提醒", 11.0, W::Semibold, theme::GRAY, H::Left);
+            c.text(44.0 + ww + 5.0, 60.0, crate::tr!("分钟后提醒", "min to go"), 11.0, W::Semibold, theme::GRAY, H::Left);
         } else {
-            c.text(44.0,59.0,if on{"等待提醒"}else{"已关闭"},24.0,W::Bold,theme::GRAY,H::Left);
+            c.text(44.0,59.0,if on{crate::tr!("等待提醒", "Waiting")}else{crate::tr!("已关闭", "Off")},24.0,W::Bold,theme::GRAY,H::Left);
         }
 
         // 已坐 25 分钟 · 10:45 提醒
-        let tail = if pending { "确认提醒或起身后重新计时".to_string() }
-            else if !on { "久坐提醒已关闭".to_string() }
-            else if lunch { "午休中不提醒".to_string() }
-            else if !in_hours { format!("{:02}:00–{:02}:00 外不提醒", self.settings.water_start, self.settings.water_end) }
-            else if !counting && focusing { "专注结束后再提醒".to_string() }
-            else { format!("{} 提醒", Self::clock_after(env, self.sit_due() - self.t)) };
+        let tail = if pending { crate::tr!("确认提醒或起身后重新计时", "Stand or confirm to reset").to_string() }
+            else if !on { crate::tr!("久坐提醒已关闭", "Movement reminders off").to_string() }
+            else if lunch { crate::tr!("午休中不提醒", "Paused during lunch").to_string() }
+            else if !in_hours { crate::tr!("{start:02}:00–{end:02}:00 外不提醒", "Active {start:02}:00–{end:02}:00"; start=self.settings.water_start, end=self.settings.water_end) }
+            else if !counting && focusing { crate::tr!("专注结束后再提醒", "Resumes after focus").to_string() }
+            else { crate::tr!("{time} 提醒", "Next at {time}"; time=Self::clock_after(env, self.sit_due() - self.t)) };
         let mut x = 44.0;
         if !pending && counting {
-            x += c.text(x, 77.0, "已坐 ", size::SMALL, W::Regular, theme::GRAY, H::Left);
-            x += c.text(x, 77.0, &format!("{sat} 分钟"), size::SMALL, W::Bold, fill, H::Left);
+            x += c.text(x, 77.0, crate::tr!("已坐 ", "Seated "), size::SMALL, W::Regular, theme::GRAY, H::Left);
+            x += c.text(x, 77.0, &crate::tr!("{sat} 分钟", "{sat} min";), size::SMALL, W::Bold, fill, H::Left);
             x += c.text(x,77.0," · ",size::SMALL,W::Regular,theme::GRAY,H::Left);
         }
         c.text(x, 77.0, &tail, size::SMALL, W::Regular, theme::GRAY, H::Left);
@@ -738,14 +739,14 @@ impl App {
 
         let (b, bc) = capsule(c, 43.0, 98.0, 62.0, 25.0, "sit-stand", Color32::from_rgb(24, 84, 52), Color32::from_rgb(30, 104, 64));
         paint::chair(&bc, 55.5, 110.5, 0.36, Color32::from_rgb(150, 230, 180));
-        bc.text(64.0, 114.0, "起身了", size::BODY, W::Semibold, Color32::from_rgb(220, 244, 228), H::Left);
-        if b.on_hover_text("确认已起身，重新计时").clicked() { self.stood_up(); }
+        bc.text(64.0, 114.0, crate::tr!("起身了", "Stood up"), if crate::locale::is_english() {9.0} else {size::BODY}, W::Semibold, Color32::from_rgb(220, 244, 228), H::Left);
+        if b.on_hover_text(crate::tr!("确认已起身，重新计时", "Confirm you stood up and reset the timer")).clicked() { self.stood_up(); }
 
         // 右侧：与喝水同一个环，环心是椅子。
         Self::progress_ring(c, 292.0, 78.0, 33.0, 6.0, frac, Color32::from_rgb(16, 48, 32), if on { fill } else { Color32::from_gray(90) });
-        let (label, ink) = if !on { ("已关", theme::GRAY) }
-            else if pending { ("动一动", fill) }
-            else { ("坐着", Color32::from_gray(217)) };
+        let (label, ink) = if !on { (crate::tr!("已关", "Off"), theme::GRAY) }
+            else if pending { (crate::tr!("动一动", "Move"), fill) }
+            else { (crate::tr!("坐着", "Seated"), Color32::from_gray(217)) };
         paint::chair(c, 292.0, 76.0, 0.75, if !on { theme::GRAY } else if pending { fill } else { theme::WHITE });
         c.text(292.0, 101.0, label, 10.5, W::Semibold, ink, H::Center);
     }
@@ -809,7 +810,7 @@ impl App {
     /// 标题旁的「文件 | 剪贴板」分栏，返回分栏右边缘。
     /// 页面标题处的「置物架 | 剪贴板」分栏，返回分栏右边缘。
     fn shelf_tabs(&mut self, c: &Card, x: f32) -> f32 {
-        let labels = ["置物架", "剪贴板"];
+        let labels = [crate::tr!("置物架", "Shelf"), crate::tr!("剪贴板", "Clipboard")];
         let font = 12.0;
         let widths: Vec<f32> = labels.iter().map(|l| c.text_w(l, font, W::Bold) + 14.0).collect();
         let total = widths.iter().sum::<f32>() + 4.0;
@@ -851,16 +852,17 @@ impl App {
             self.page_clipboard(c, &header, env, cmds);
             return;
         }
-        header.text(344.0,23.0,"添加",size::SMALL,W::Regular,theme::GRAY,H::Right);
-        if header.hit(311.0,8.0,38.0,22.0,"shelf-add").on_hover_text("从电脑选择文件").clicked(){cmds.push(Cmd::AddFiles);}
-        if n>5 {c.text(209.5,121.0,&format!("{}–{} / {n} · 滚轮查看",self.shelf_first+1,(self.shelf_first+5).min(n)),10.5,W::Regular,theme::DIM,H::Center);}
+        header.text(344.0,23.0,crate::tr!("添加", "Add"),size::SMALL,W::Regular,theme::GRAY,H::Right);
+        if header.hit(311.0,8.0,38.0,22.0,"shelf-add").on_hover_text(crate::tr!("从电脑选择文件", "Choose files from your computer")).clicked(){cmds.push(Cmd::AddFiles);}
+        if n>5 {c.text(209.5,121.0,&crate::tr!("{first}–{last} / {n} · 滚轮查看", "{first}–{last} / {n} · Scroll for more"; first=self.shelf_first+1,last=(self.shelf_first+5).min(n)),10.5,W::Regular,theme::DIM,H::Center);}
 
         if n > 0 {
             // 「添加」左边的「清空」：第一次点变红，3 秒内再点才真正清空。
             // 「确认」与「清空」同宽，不会挤到顶栏时间。
             let confirming = self.confirm_clear.is_some();
-            let label = if confirming { "确认" } else { "清空" };
-            let lw = c.text_w("清空", size::SMALL, W::Regular) + 16.0;
+            let label = if confirming { crate::tr!("确认", "Confirm") } else { crate::tr!("清空", "Clear") };
+            let lw = c.text_w(crate::tr!("清空", "Clear"), size::SMALL, W::Regular)
+                .max(c.text_w(crate::tr!("确认", "Confirm"), size::SMALL, W::Regular)) + 16.0;
             let base = if confirming { Color32::from_rgb(120, 28, 36) } else { theme::BTN };
             let hover = if confirming { Color32::from_rgb(150, 34, 44) } else { theme::BTN_HOVER };
             // 放在右下角：顶栏中间是日期时间，宽度随 12 小时制等设置变化。
@@ -870,7 +872,7 @@ impl App {
             } else {
                 capsule(&c.faded(1.0 - drag), x, y, lw, 17.0, "shelf-clear", base, hover)
             };
-            let r = if confirming { r.on_hover_text("再点一次清空置物架（文件本身不动）") } else { r.on_hover_text("清空置物架") };
+            let r = if confirming { r.on_hover_text(crate::tr!("再点一次清空置物架（文件本身不动）", "Click again to clear the shelf and keep the files")) } else { r.on_hover_text(crate::tr!("清空置物架", "Clear the shelf")) };
             bc.text(x + lw / 2.0, y + 12.0, label, size::SMALL, W::Regular, theme::WHITE, H::Center);
             if r.clicked() {
                 if confirming {
@@ -880,7 +882,7 @@ impl App {
                     self.shelf_x.clear();
                     self.shelf_first = 0;
                     self.confirm_clear = None;
-                    self.say("置物架已清空（文件本身没动）");
+                    self.say(crate::tr!("置物架已清空（文件本身没动）", "Shelf cleared. Files kept."));
                 } else {
                     self.confirm_clear = Some(self.t);
                 }
@@ -894,8 +896,8 @@ impl App {
                 let ec = body.faded(a);
                 ec.dashed(42.0, 32.0, 335.0, 91.0, 12.0, 1.2, Color32::from_gray(70), 0.0);
                 paint::tray(&ec, 209.5, 60.0, 28.0, 0.0, Color32::from_gray(200), Color32::from_gray(80));
-                ec.text(209.5, 93.0, "把文件拖到这儿", 12.0, W::Semibold, theme::WHITE, H::Center);
-                ec.text(209.5, 108.0, "只记位置，不复制文件 · 点一下打开", size::TINY, W::Regular, theme::GRAY, H::Center);
+                ec.text(209.5, 93.0, crate::tr!("把文件拖到这儿", "Drop files here"), 12.0, W::Semibold, theme::WHITE, H::Center);
+                ec.text(209.5, 108.0, crate::tr!("只记位置，不复制文件 · 点一下打开", "Stores file paths · Click to open"), size::TINY, W::Regular, theme::GRAY, H::Center);
             }
         } else {
             self.shelf_row(&body, cmds);
@@ -963,16 +965,15 @@ impl App {
             remove_card.circle(x+23.5,39.0,7.5,Color32::from_rgb(55,40,46));
             paint::close(&remove_card,x+23.5,39.0,2.4,theme::WHITE);
             let mut delete=remove.clicked();
-            if show_hint {remove.on_hover_text("从置物架移除，保留原文件");}
+            if show_hint {remove.on_hover_text(crate::tr!("从置物架移除，保留原文件", "Remove from the shelf and keep the original file"));}
             r.context_menu(|ui|{
                 if ui.button("打开").clicked(){if p.exists(){cmds.push(Cmd::Open(p.clone()));}}
                 if ui.button("在文件夹中显示").clicked(){cmds.push(Cmd::Reveal(p.clone()));}
                 if ui.button("复制完整路径").clicked(){cmds.push(Cmd::Copy(p.display().to_string()));}
-                if ui.button("从置物架移除").clicked(){delete=true;}
-                self.shelf_menu_rect=Some(egui::Frame::menu(ui.style()).widget_rect(ui.min_rect()));
+                if ui.button("从置物架移除").clicked(){delete=true;}                self.shelf_menu_rect=Some(egui::Frame::menu(ui.style()).widget_rect(ui.min_rect()));
             });
             if delete { self.shelf.remove(p); self.icons.remove(p); self.shelf_x.remove(p); self.shelf_born.remove(p); self.shelf_first=self.shelf_first.min(self.shelf.items.len().saturating_sub(5)); }
-            else if r.clicked() { if p.exists(){cmds.push(Cmd::Open(p.clone()));} else {self.say("文件已移动或删除，可从置物架移除");} }
+            else if r.clicked() { if p.exists(){cmds.push(Cmd::Open(p.clone()));} else {self.say(crate::tr!("文件已移动或删除，可从置物架移除", "File moved or deleted. You can remove it from the shelf."));} }
         }
     }
 
@@ -1096,8 +1097,7 @@ impl App {
             } else {
                 capsule(c, 179.5, 92.0, 60.0, 20.0, "clip-enable", theme::BTN, theme::BTN_HOVER)
             };
-            bc.centered_text(209.5, 102.0, "开启", size::SMALL, W::Semibold, theme::WHITE, H::Center);
-            if r.clicked() { self.settings.clipboard_history = true; self.clipboard.set_enabled(true); self.settings.save(); }
+            bc.centered_text(209.5, 102.0, "开启", size::SMALL, W::Semibold, theme::WHITE, H::Center);            if r.clicked() { self.settings.clipboard_history = true; self.clipboard.set_enabled(true); self.settings.save(); }
             return;
         }
         // 只在版本变化时重建快照：之前是每帧把整份历史（最多 30×2 万字）克隆一遍。
@@ -1132,8 +1132,9 @@ impl App {
         if recent > 0 {
             let confirming = self.clip_confirm_clear.is_some_and(|at| self.t - at < 3.0);
             if !confirming { self.clip_confirm_clear = None; }
-            let label = if confirming { "确认" } else { "清空" };
-            let lw = c.text_w("清空", size::SMALL, W::Regular) + 16.0;
+            let label = if confirming { crate::tr!("确认", "Confirm") } else { crate::tr!("清空", "Clear") };
+            let lw = c.text_w(crate::tr!("清空", "Clear"), size::SMALL, W::Regular)
+                .max(c.text_w(crate::tr!("确认", "Confirm"), size::SMALL, W::Regular)) + 16.0;
             let base = if confirming { Color32::from_rgb(120, 28, 36) } else { theme::BTN };
             let hover = if confirming { Color32::from_rgb(150, 34, 44) } else { theme::BTN_HOVER };
             let x = 351.0 - lw;
@@ -1143,13 +1144,13 @@ impl App {
                 capsule(header, x, 11.5, lw, 17.0, "clip-clear", base, hover)
             };
             bc.text(x + lw / 2.0, 23.5, label, size::SMALL, W::Regular, theme::WHITE, H::Center);
-            let r = r.on_hover_text(if confirming { "再点一次清空未固定的记录" } else { "清空未固定的记录" });
+            let r = r.on_hover_text(if confirming { crate::tr!("再点一次清空未固定的记录", "Click again to clear unpinned items") } else { crate::tr!("清空未固定的记录", "Clear unpinned items") });
             if r.clicked() {
                 if confirming {
                     self.clipboard.lock().clear_recent();
                     self.clip_first = 0;
                     self.clip_confirm_clear = None;
-                    self.say("剪贴板记录已清空（固定的保留）");
+                    self.say(crate::tr!("剪贴板记录已清空（固定的保留）", "Clipboard history cleared. Pinned items kept."));
                 } else {
                     self.clip_confirm_clear = Some(self.t);
                 }
@@ -1166,8 +1167,7 @@ impl App {
                 c.text(209.5, 70.0, "没有匹配的记录", 12.0, W::Semibold, theme::WHITE, H::Center);
                 c.text(209.5, 86.0, "换个关键词试试，或点右侧小叉退出搜索", size::TINY, W::Regular, theme::GRAY, H::Center);
             }
-            self.clip_search(c, _cmds);
-            return;
+            self.clip_search(c, _cmds);            return;
         }
 
         // 卡片白边始终保留。融球材质已与其他控件统一，展开后叠在卡片顶边也不会
@@ -1263,18 +1263,16 @@ impl App {
                     ui.label("点击复制");
                 }
             });
-            let pin = c.hit(323.0, y - 9.0, 18.0, 18.0, ("clip-pin", index)).on_hover_text(if clip.pinned { "取消固定" } else { "固定（清空时保留）" });
-            paint::pin(c, 332.0, y, 9.0, if clip.pinned || pin.hovered() { theme::BLUE } else { theme::GRAY });
-            let delete = c.hit(345.0, y - 9.0, 17.0, 18.0, ("clip-delete", index)).on_hover_text("删除这条记录");
+            let pin = c.hit(323.0, y - 9.0, 18.0, 18.0, ("clip-pin", index)).on_hover_text(if clip.pinned { "取消固定" } else { "固定（清空时保留）" });            paint::pin(c, 332.0, y, 9.0, if clip.pinned || pin.hovered() { theme::BLUE } else { theme::GRAY });
+            let delete = c.hit(345.0, y - 9.0, 17.0, 18.0, ("clip-delete", index)).on_hover_text(crate::tr!("删除这条记录", "Delete item"));
             paint::close(c, 353.5, y, 2.4, theme::GRAY);
             if delete.clicked() { action = Some((index, 2)); }
             else if pin.clicked() { action = Some((index, 1)); }
             else if r.clicked() { action = Some((index, 0)); }
         }
         match action {
-            Some((index, 0)) => self.copy_clip(&items[index], _cmds),
-            Some((index, 1)) => {
-                if !self.clipboard.lock().toggle_pin(index) { self.say(format!("最多固定 {} 条", crate::clipboard::MAX_PINNED)); }
+            Some((index, 0)) => self.copy_clip(&items[index], _cmds),            Some((index, 1)) => {
+                if !self.clipboard.lock().toggle_pin(index) { self.say(crate::tr!("最多固定 {max} 条", "Up to {max} pinned items"; max=crate::clipboard::MAX_PINNED)); }
             }
             Some((index, _)) => { self.clipboard.lock().remove(index); }
             None => {}
@@ -1307,7 +1305,7 @@ impl App {
         c.dashed(x, y, w, h, 12.0, 1.4, Color32::from_white_alpha(230), self.t as f32 * 14.0);
         let bob = ((self.t * 5.0).sin() as f32 * 0.5 + 0.5) * 3.0;
         paint::tray(c, 209.5, 64.0, 30.0, bob, theme::WHITE, Color32::from_gray(90));
-        c.text(209.5, 98.0, "松手放进置物架", 12.0, W::Semibold, theme::WHITE, H::Center);
+        c.text(209.5, 98.0, crate::tr!("松手放进置物架", "Release to add to the shelf"), 12.0, W::Semibold, theme::WHITE, H::Center);
     }
 
     // ================= 待办 =================
@@ -1321,7 +1319,7 @@ impl App {
         let hc = c.scaled_text(60.0, 50.0, 1.0 + pop * 0.25, 1.0);
         let w = hc.text(42.0, 61.0, &format!("{done}"), size::HERO, W::Bold, if done > 0 && done == total { theme::GREEN } else { theme::WHITE }, H::Left);
         hc.text(42.0 + w, 61.0, &format!("/{total}"), size::HERO, W::Bold, theme::WHITE, H::Left);
-        c.text(42.0, 78.0, "已完成", size::SMALL, W::Regular, theme::GRAY, H::Left);
+        c.text(42.0, 78.0, crate::tr!("已完成", "Done"), size::SMALL, W::Regular, theme::GRAY, H::Left);
 
         let (add, ac) = if glassy {
             paint::glass_capsule(c, 41.0, 96.0, 74.0, 26.0, "t-add", 0.16, 0.42)
@@ -1329,7 +1327,7 @@ impl App {
             capsule(c, 41.0, 96.0, 74.0, 26.0, "t-add", theme::BTN, theme::BTN_HOVER)
         };
         paint::plus(&ac, 56.0, 109.0, 6.2, theme::WHITE, Color32::BLACK);
-        ac.text(67.0, 112.5, "加一个", size::BODY, W::Regular, theme::WHITE, H::Left);
+        ac.text(67.0, 112.5, crate::tr!("加一个", "Add"), size::BODY, W::Regular, theme::WHITE, H::Left);
         let can_edit = !self.todos.items.is_empty() && !self.adding && self.editing.is_none();
         let ec = if can_edit { c.clone() } else { c.faded(0.45) };
         let (edit, edc) = if glassy {
@@ -1338,13 +1336,13 @@ impl App {
             capsule(&ec, 121.0, 96.0, 68.0, 26.0, "t-edit", theme::BTN, if can_edit { theme::BTN_HOVER } else { theme::BTN })
         };
         if self.todo_choosing{paint::close(&edc,135.0,109.0,3.5,theme::WHITE);}else{paint::pencil(&edc,135.0,109.0,11.0,theme::WHITE);}
-        edc.text(145.0, 112.5, if self.todo_choosing{"取消"}else{"改一下"}, size::BODY, W::Regular, theme::WHITE, H::Left);
+        edc.text(145.0, 112.5, if self.todo_choosing{crate::tr!("取消", "Cancel")}else{crate::tr!("改一下", "Edit")}, size::BODY, W::Regular, theme::WHITE, H::Left);
 
         if glassy { paint::glass_chip(c, 196.0, 31.0, 181.0, 93.0, 12.0, 0.05); } else { c.fill(196.0, 31.0, 181.0, 93.0, 12.0, theme::CARD); }
         let editing = self.adding || self.editing.is_some();
         if count == 0 && !editing {
             paint::checklist(c, 286.5, 64.0, 32.0, Color32::from_gray(150), Color32::from_rgb(52, 54, 58));
-            c.text(286.5, 99.0, "今天还没有安排", size::SMALL, W::Regular, theme::GRAY, H::Center);
+            c.text(286.5, 99.0, crate::tr!("今天还没有安排", "No tasks today"), size::SMALL, W::Regular, theme::GRAY, H::Center);
         } else {
             let mut row = 0;
             let row_y = |r: usize| 46.0 + r as f32 * 22.0;
@@ -1392,8 +1390,8 @@ impl App {
                 let tag = crate::model::repeat_tag(item.repeat);
                 let tag_w = if tag.is_empty() { 0.0 } else { c.text_w(&tag, size::TINY, W::Regular) + 6.0 };
                 let text = c.fit(&item.text, size::BODY, W::Regular, 104.0 - tag_w);
-                let repeat_hint = if item.is_repeating() { format!("\n{}{}", crate::model::repeat_label(item.repeat), if today_item { "" } else { " · 今天不用做" }) } else { String::new() };
-                r.clone().on_hover_text(format!("{}{}{}",item.text,repeat_hint,item.reminder_text().map(|d|format!("\n提醒：{d}")).unwrap_or_default()));
+                let repeat_hint = if item.is_repeating() { format!("\n{}{}", crate::model::repeat_label(item.repeat), if today_item { "" } else { crate::tr!(" · 今天不用做", " · Not due today") }) } else { String::new() };
+                r.clone().on_hover_text(format!("{}{}{}",item.text,repeat_hint,item.reminder_text().map(|d|crate::tr!("\n提醒：{d}", "\nReminder: {d}";)).unwrap_or_default()));
                 let tcol = mix(Color32::from_gray(235), Color32::from_gray(110), ct);
                 let tw = rc.text(223.0, y + 3.8, &text, size::BODY, W::Regular, tcol, H::Left);
                 if !tag.is_empty() {
@@ -1403,13 +1401,13 @@ impl App {
                     c.fill(223.0, y + 0.2, tw * smoothstep(0.2, 1.0, ct), 1.0, 0.5, Color32::from_gray(110));
                 }
                 if self.todo_choosing{
-                    c.text(366.0,y+3.8,"修改",size::TINY,W::Regular,theme::BLUE,H::Right);
+                    c.text(366.0,y+3.8,crate::tr!("修改", "Edit"),size::TINY,W::Regular,theme::BLUE,H::Right);
                     if r.clicked(){self.todo_choosing=false;self.editing=Some(i);self.adding=false;self.buf=item.text.clone();self.todo_input_focused=false;break;}
                     row+=1;shown+=1;continue;
                 }
-                let delete=c.hit(353.0,y-9.0,17.0,18.0,("todo-delete",i)).on_hover_text("删除待办").clicked();
+                let delete=c.hit(353.0,y-9.0,17.0,18.0,("todo-delete",i)).on_hover_text(crate::tr!("删除待办", "Delete task")).clicked();
                 paint::close(c,361.5,y,2.4,theme::GRAY);
-                let reminder=c.hit(333.0,y-9.0,18.0,18.0,("todo-reminder",i)).on_hover_text(item.reminder_text().map(|due|format!("提醒：{due} · 点击修改")).unwrap_or_else(||"设置提醒与每周重复（可选）".into()));
+                let reminder=c.hit(333.0,y-9.0,18.0,18.0,("todo-reminder",i)).on_hover_text(item.reminder_text().map(|due|crate::tr!("提醒：{due} · 点击修改", "Reminder: {due} · Click to edit";)).unwrap_or_else(||crate::tr!("设置提醒与每周重复（可选）", "Set a reminder and weekly repeat (optional)").into()));
                 let reminder_clicked=reminder.clicked();
                 let ink=if item.due.is_some()||reminder.hovered(){theme::BLUE}else{theme::GRAY};
                 c.ring(342.0,y,4.7,1.1,ink);
@@ -1418,8 +1416,7 @@ impl App {
                 let mut edit_this=false;
                 r.context_menu(|ui|{
                     if ui.button("编辑与提醒…").clicked(){edit_this=true;}
-                    if ui.button("取消提醒").clicked(){self.todos.items[i].due=None;self.todos.save();}
-                });
+                    if ui.button("取消提醒").clicked(){self.todos.items[i].due=None;self.todos.save();}                });
                 if edit_this {self.open_task_dialog(i);}
                 if delete {
                     self.todos.items.remove(i);
@@ -1427,7 +1424,7 @@ impl App {
                     self.todos.save();self.todo_first=self.todo_first.min(self.todos.items.len().saturating_sub(3));break;
                 }
                 if r.clicked() && !edit_this && !reminder_clicked && !today_item {
-                    self.say(format!("{}的待办，今天不用做", crate::model::repeat_label(item.repeat)));
+                    self.say(crate::tr!("{repeat}的待办，今天不用做", "Not due today ({repeat})"; repeat=crate::model::repeat_label(item.repeat)));
                 } else if r.clicked() && !r.double_clicked() && !edit_this && !reminder_clicked {
                     let now = self.todos.items[i].done_for(&env.today);
                     self.todos.items[i].toggle(&env.today);
@@ -1442,9 +1439,9 @@ impl App {
             }
             let rest = count.saturating_sub(shown + self.editing.map(|_|1).unwrap_or(0));
             if self.todo_choosing{
-                c.text(370.0,120.0,if rest>0{"点选修改 · 滚轮查看"}else{"点击要修改的事项"},size::TINY,W::Regular,theme::GRAY,H::Right);
+                c.text(370.0,120.0,if rest>0{crate::tr!("点选修改 · 滚轮查看", "Click to edit · Scroll to see more")}else{crate::tr!("点击要修改的事项", "Click a task to edit it")},size::TINY,W::Regular,theme::GRAY,H::Right);
             }else if rest > 0 {
-                c.text(370.0, 120.0, &format!("共 {count} 项 · 滚轮查看"), size::TINY, W::Regular, theme::DIM, H::Right);
+                c.text(370.0, 120.0, &crate::tr!("共 {count} 项 · 滚轮查看", "{count} total · Scroll for more";), size::TINY, W::Regular, theme::DIM, H::Right);
             }
         }
 
@@ -1480,8 +1477,8 @@ impl App {
     pub(crate) fn page_mail(&mut self, c: &Card, _env: &Env, cmds: &mut Vec<Cmd>) {
         let glassy=self.glassy();
         if self.mail.accounts.is_empty() {
-            c.text(42.0, 60.0, "还没有邮箱", 13.0, W::Bold, theme::WHITE, H::Left);
-            let hint = c.fit("在设置 → 邮箱里添加；授权码只存进系统凭据管理器", 10.5, W::Regular, 344.0);
+            c.text(42.0, 60.0, crate::tr!("还没有邮箱", "No email accounts"), 13.0, W::Bold, theme::WHITE, H::Left);
+            let hint = c.fit(crate::tr!("在设置 → 邮箱里添加；授权码只存进系统凭据管理器", "Add an account in Settings → Email."), 10.5, W::Regular, 344.0);
             c.text(42.0, 77.0, &hint, 10.5, W::Regular, theme::GRAY, H::Left);
             // GPU 玻璃分支：透镜由着色器画（真折射），这里只留命中区、悬停反馈和文字；
             // 没上 GPU 时退回矢量玻璃片（非液态皮肤本来就没有折射层）。
@@ -1501,8 +1498,7 @@ impl App {
                 capsule(c, 42.0, 88.0, 84.0, 26.0, "mail-setup", theme::BTN, theme::BTN_HOVER)
             };
             // 胶囊横跨 42..126，文字居中就是 84（原来写在 58，整个按钮看着偏左）。
-            gc.text(84.0, 105.0, "去添加", size::BODY, W::Regular, theme::WHITE, H::Center);
-            if go.clicked() {
+            gc.text(84.0, 105.0, "去添加", size::BODY, W::Regular, theme::WHITE, H::Center);            if go.clicked() {
                 self.open_mail_settings();
             }
             return;
@@ -1529,16 +1525,15 @@ impl App {
             let hidden=self.mail_code_hidden(raw);
             let item=self.display_mail(raw);
             let value=item.code.as_deref().unwrap_or("••••••");
-            c.text(46.0,51.0,"验证码",10.5,W::Regular,theme::GRAY,H::Left);
+            c.text(46.0,51.0,crate::tr!("验证码", "Code"),10.5,W::Regular,theme::GRAY,H::Left);
             c.text(166.0,51.0,&c.fit(&item.from,10.5,W::Semibold,78.0),10.5,W::Semibold,theme::WHITE,H::Right);
             let code_size=23.0*(120.0/c.text_w(value,23.0,W::Bold)).min(1.0);
             c.text(46.0,75.0,value,code_size,W::Bold,theme::GREEN,H::Left);
             c.text(46.0,91.0,&c.fit(&item.subject,10.5,W::Regular,120.0),10.5,W::Regular,Color32::from_gray(190),H::Left);
-            c.text(46.0,108.0,if hidden{"已隐藏 · 点击查看"}else{"点击复制"},10.5,W::Regular,theme::DIM,H::Left);
+            c.text(46.0,108.0,if hidden{crate::tr!("已隐藏 · 点击查看", "Click to reveal")}else{crate::tr!("点击复制", "Click to copy")},10.5,W::Regular,theme::DIM,H::Left);
             c.text(166.0,108.0,item.time.rsplit(' ').next().unwrap_or(&item.time),10.0,W::Regular,theme::GRAY,H::Right);
             c.hit(42.0,38.0,128.0,16.0,"mail-code-source").on_hover_text(format!("来自：{}\n{}\n收件邮箱：{}\n{}",item.from,item.subject,item.account,item.time));
-            if c.hit(40.0,56.0,132.0,38.0,("mail-code",item.uid)).on_hover_text(format!("复制 {} 的验证码",item.from)).clicked(){if hidden{self.reveal_mail_code(raw);}else{cmds.push(Cmd::CopyOtp(value.to_string()));self.code_copied(value);}}
-        }
+            if c.hit(40.0,56.0,132.0,38.0,("mail-code",item.uid)).on_hover_text(format!("复制 {} 的验证码",item.from)).clicked(){if hidden{self.reveal_mail_code(raw);}else{cmds.push(Cmd::CopyOtp(value.to_string()));self.code_copied(value);}}        }
         use crate::mail_manage::{Action,Folder};
         let folder=self.mail.manage.folder();let trash=folder==Folder::Trash;
         #[cfg(feature = "sdk-js")]
@@ -1553,7 +1548,7 @@ impl App {
                 .map_or(0, |index| index + 1);
             let mut index = current;
             let y = 123.0;
-            for (x, label, delta, hint) in [(176.0, "‹", accounts.len(), "上一个邮箱"), (339.0, "›", 1, "下一个邮箱")] {
+            for (x, label, delta, hint) in [(176.0, "‹", accounts.len(), crate::tr!("上一个邮箱", "Previous account")), (339.0, "›", 1, crate::tr!("下一个邮箱", "Next account"))] {
                 c.text(x + 8.0, y + 12.0, label, 12.0, W::Bold, theme::BLUE, H::Center);
                 if c.hit(x, y, 16.0, 16.0, ("mail-view-account-step", x as i32))
                     .on_hover_text(hint).clicked()
@@ -1563,10 +1558,11 @@ impl App {
             }
             let address = index.checked_sub(1).map(|i| accounts[i].email.clone());
             let label = address.as_deref().map(|email| layout.aliases.get(&email.to_ascii_lowercase())
-                .map_or(email, String::as_str)).unwrap_or("全部邮箱");
+                .map_or(email, String::as_str)).unwrap_or(crate::tr!("全部邮箱", "All accounts"));
             c.text(267.0, y + 12.0, &c.fit(label, 9.0, W::Regular, 144.0), 9.0, W::Regular, theme::WHITE, H::Center);
-            let tooltip = format!("{}（{}/{}）{}", address.as_deref().unwrap_or("全部邮箱"),
-                index + 1, accounts.len() + 1, layout.start_date.map_or(String::new(), |date| format!(" · {} 起", date)));
+            let tooltip = crate::tr!("{address}（{index}/{total}）{from}", "{address} ({index}/{total}){from}";
+                address=address.as_deref().unwrap_or(crate::tr!("全部邮箱", "All accounts")),index=index+1,total=accounts.len()+1,
+                from=layout.start_date.map_or(String::new(), |date| crate::tr!(" · {date} 起", " · From {date}";)));
             c.hit(193.0, y, 145.0, 16.0, "mail-view-account-current").on_hover_text(tooltip);
             self.mail.manage.view_account = address.as_ref().map(|email| (id.clone(), email.clone()));
             selected = address;
@@ -1611,12 +1607,17 @@ impl App {
             if hit_acct.on_hover_text("选择要看的邮箱账号").clicked(){
                 self.mail.manage.account_menu=!self.mail.manage.account_menu;
             }
-            c.text(375.0,47.0,"返回邮件",10.0,W::Regular,theme::BLUE,H::Right);
-            if c.hit(322.0,33.0,56.0,19.0,"mail-trash-back").clicked(){self.mail_toggle_trash();return;}
+            c.text(375.0,47.0,"返回邮件",10.0,W::Regular,theme::BLUE,H::Right);            if c.hit(322.0,33.0,56.0,19.0,"mail-trash-back").clicked(){self.mail_toggle_trash();return;}
         }else{
+            // 有验证码大卡时列表整体右移到 list_x=182，右栏只剩 198px：
+            // 全部坐标一律从 list_x 派生并压缩，避免「全部/未读」tab 与账号 chip 重叠成
+            // 「全部全部账号未读0」（36→182 只有列表移动、chip 仍写死 182 的老 bug）。
+            let compact_code = code.is_some();
+            let tab_w = if compact_code { 44.0 } else { 52.0 };
+            let tab_gap = if compact_code { 3.0 } else { 4.0 };
             for (x,width,label,selected,id) in [
-                (list_x,52.0,format!("全部 {all_count}"),!self.mail.manage.unread_only,"mail-all"),
-                (list_x+56.0,52.0,if show_unread {format!("未读 {unread}")}else{"未读".into()},self.mail.manage.unread_only,"mail-unread"),
+                (list_x,tab_w,crate::tr!("全部 {all_count}", "All {all_count}";),!self.mail.manage.unread_only,"mail-all"),
+                (list_x+tab_w+tab_gap,tab_w,if show_unread {crate::tr!("未读 {unread}", "Unread {unread}";)}else{crate::tr!("未读", "Unread").into()},self.mail.manage.unread_only,"mail-unread"),
             ]{
                 // Pack-v2 demo 的 tab：选中的底是**一个滑动指示器透镜**（MailTab，
                 // 随弹簧滑到当前段，滑动拉伸+按压果冻），不是每段一块静止玻璃。
@@ -1626,66 +1627,69 @@ impl App {
                     if glassy { paint::glass_chip(c,x,33.0,width,19.0,6.0,0.30); } else { c.fill(x,33.0,width,19.0,6.0,theme::BTN); }
                 }
                 c.text(x+width/2.0,47.0,&label,10.0,W::Semibold,if selected{theme::WHITE}else{theme::GRAY},H::Center);
-                if c.hit(x,33.0,width,19.0,id).on_hover_text("当前加载的最近邮件").clicked(){self.mail.manage.unread_only=id=="mail-unread";}
+                if c.hit(x,33.0,width,19.0,id).on_hover_text(crate::tr!("当前加载的最近邮件", "Recent emails loaded on this device")).clicked(){self.mail.manage.unread_only=id=="mail-unread";}
             }
-            // 账号筛选：模式信息放进悬停提示。
+            // 账号筛选：模式信息放进悬停提示。验证码态压缩到 48px，跟随 list_x。
             let filter_label=match &self.mail.manage.account_filter{
                 Some(email)=>Self::mail_account_label(email),
-                None=>"全部账号".to_string(),
+                None=>if compact_code {crate::tr!("账号", "Account").into()} else {crate::tr!("全部账号", "All accounts").into()},
             };
+            let acct_x = list_x + 2.0*(tab_w+tab_gap) + 2.0;
+            let acct_w = if compact_code { 48.0 } else { 100.0 };
             let (hit_acct,b_acct)=if glassy && self.ctl_on_gpu(Ctl::MailAccount) {
                 // 透镜由着色器出（真折射），这里只留命中区、悬停反馈和文字。
-                let r=c.hit(182.0,33.0,100.0,19.0,"mail-account-filter");
+                let r=c.hit(acct_x,33.0,acct_w,19.0,"mail-account-filter");
                 let (hover,_)=c.hover_t(&r);
-                let b=c.scaled(232.0,42.5,self.ctl_scale(Ctl::MailAccount));
+                let b=c.scaled(acct_x+acct_w/2.0,42.5,self.ctl_scale(Ctl::MailAccount));
                 if hover>0.01 {
                     let from=paint::chrome_mark(c);
-                    b.fill(182.0,33.0,100.0,19.0,9.5,Color32::from_white_alpha((12.0+hover*16.0) as u8));
+                    b.fill(acct_x,33.0,acct_w,19.0,9.5,Color32::from_white_alpha((12.0+hover*16.0) as u8));
                     paint::chrome_since(c,from);
                 }
                 (r,b)
             }else{
                 let from=paint::chrome_mark(c);
-                if glassy { paint::glass_chip(c, 182.0,33.0,100.0,19.0,6.0, 0.10); } else { c.fill(182.0,33.0,100.0,19.0,6.0,theme::CARD); }
+                if glassy { paint::glass_chip(c,acct_x,33.0,acct_w,19.0,6.0, 0.10); } else { c.fill(acct_x,33.0,acct_w,19.0,6.0,theme::CARD); }
                 paint::chrome_since(c,from);
-                (c.hit(182.0,33.0,100.0,19.0,"mail-account-filter"),c.scaled_static(232.0,42.5,1.0))
+                (c.hit(acct_x,33.0,acct_w,19.0,"mail-account-filter"),c.scaled_static(acct_x+acct_w/2.0,42.5,1.0))
             };
-            b_acct.text(232.0,47.0,&c.fit(&filter_label,10.0,W::Semibold,96.0),10.0,W::Semibold,if self.mail.manage.account_filter.is_some(){theme::WHITE}else{theme::GRAY},H::Center);
+            b_acct.text(acct_x+acct_w/2.0,47.0,&c.fit(&filter_label,10.0,W::Semibold,acct_w-4.0),10.0,W::Semibold,if self.mail.manage.account_filter.is_some(){theme::WHITE}else{theme::GRAY},H::Center);
             if hit_acct.on_hover_text(format!("选择要看的邮箱账号\n当前模式：{}",if self.settings.mail_sync_operations{"同步邮箱"}else{"仅本机"})).clicked(){
                 self.mail.manage.account_menu=!self.mail.manage.account_menu;
             }
-            c.text(307.0,46.0,if self.settings.mail_sync_operations{"同步"}else{"仅本机"},8.0,W::Regular,theme::DIM,H::Center);
-            let scope_ready = extension.is_none() || (selected.is_some() && start.is_none());
+            if !compact_code { c.text(307.0,46.0,if self.settings.mail_sync_operations{"同步"}else{"仅本机"},8.0,W::Regular,theme::DIM,H::Center); }            let scope_ready = extension.is_none() || (selected.is_some() && start.is_none());
             let accounts_ready=self.mail.accounts.iter().any(|a|a.enabled
                 && selected.as_ref().is_none_or(|email| a.email.eq_ignore_ascii_case(email))
                 && self.mail_ready(&a.email,Folder::Inbox));
             let data_ready=self.mail_read_all_ready();
             let ready=scope_ready&&accounts_ready&&self.mail.manage.pending.is_empty()&&data_ready;
-            c.text(375.0,47.0,"全部已读",10.0,W::Regular,if ready{theme::BLUE}else{theme::DIM},H::Right);
+            let read_all_text = if compact_code {crate::tr!("已读", "Read")} else {crate::tr!("全部已读", "Mark all read")};
+            c.text(378.0,47.0,&read_all_text,10.0,W::Regular,if ready{theme::BLUE}else{theme::DIM},H::Right);
             let hint = if extension.is_some() && start.is_some() {"有日期筛选时不支持批量标记，请逐封操作"}
                 else if extension.is_some() && selected.is_none() {"请先选择具体邮箱"}
                 else if extension.is_some() && self.settings.mail_sync_operations {"将当前邮箱的未读邮件全部标为已读，并同步到邮箱"}
                 else if self.settings.mail_sync_operations {"将已连接邮箱的未读邮件全部标为已读"}
                 else {"仅将当前范围内岛仔已加载的邮件标为已读，不更改邮箱"};
-            if c.hit(325.0,33.0,53.0,19.0,"mail-read-all").on_hover_text(hint).clicked(){
+            let read_all_x = if compact_code { 330.0 } else { 325.0 };
+            let read_all_w = 378.0 - read_all_x;
+            if c.hit(read_all_x,33.0,read_all_w,19.0,"mail-read-all").on_hover_text(hint).clicked(){
                 crate::extras::log_mail(&format!("read-all ready={ready} scope={scope_ready} data={data_ready} pending={} accounts={}",self.mail.manage.pending.len(),self.mail.accounts.len()));
                 if ready{self.mail_manage_request(selected.as_deref(),Folder::Inbox,Action::ReadAll);}
                 else if scope_ready&&data_ready&&accounts_ready{self.mail.manage.read_all_queued=true;self.mail.manage.message="正在同步邮件，完成后自动标记已读".into();}
-                else{self.mail.manage.message="邮件状态还没同步完或筛选范围不支持批量标记".into();}
-            }
+                else{self.mail.manage.message="邮件状态还没同步完或筛选范围不支持批量标记".into();}            }
         }
         if !trash{
-            let hit=c.hit(359.0,122.0,22.0,17.0,"mail-trash").on_hover_text("回收站");
+            let hit=c.hit(359.0,122.0,22.0,17.0,"mail-trash").on_hover_text(crate::tr!("回收站", "Trash"));
             crate::mail_manage_ui::trash_icon(c,370.0,130.0,if hit.hovered(){theme::WHITE}else{theme::GRAY});
             if hit.clicked(){self.mail_toggle_trash();return;}
         }
         if !self.mail.manage.message.is_empty(){
             c.text(42.0,134.0,&c.fit(&self.mail.manage.message,8.0,W::Regular,125.0),8.0,W::Regular,theme::GRAY,H::Left);
-            if c.hit(40.0,123.0,130.0,16.0,"mail-manage-status").on_hover_text(format!("{}\n点击刷新邮件状态",self.mail.manage.message)).clicked(){self.mail_manage_request(None,folder,Action::Load);}
+            if c.hit(40.0,123.0,130.0,16.0,"mail-manage-status").on_hover_text(crate::tr!("{message}\n点击刷新邮件状态", "{message}\nClick to refresh email status"; message=self.mail.manage.message)).clicked(){self.mail_manage_request(None,folder,Action::Load);}
         }
         let indices:Vec<_>=self.mail_rows().iter().enumerate().filter(|(_,m)|in_scope(m)&&self.mail_account_match(m)&&(trash||!self.mail.manage.unread_only||self.mail_seen(m,folder)==Some(false))).map(|(i,_)|i).collect();
         if indices.is_empty(){
-            let message=if !self.mail.manage.pending.is_empty(){"正在同步邮件…"}else if trash{"回收站为空"}else if self.mail.manage.unread_only{"没有未读邮件"}else{"还没有收到邮件"};
+            let message=if !self.mail.manage.pending.is_empty(){crate::tr!("正在同步邮件…", "Syncing email…")}else if trash{crate::tr!("回收站为空", "Trash is empty")}else if self.mail.manage.unread_only{crate::tr!("没有未读邮件", "No unread email")}else{crate::tr!("还没有收到邮件", "No email yet")};
             c.text(list_x+6.0,80.0,message,11.0,W::Regular,theme::GRAY,H::Left);return;
         }
         let mut content=egui::Ui::new(c.ui.ctx().clone(),egui::Id::unique(("mail-list",c.live)),
@@ -1712,7 +1716,7 @@ impl App {
                     row.text(12.0,14.0,&row.fit(&item.from,11.0,W::Semibold,57.0),11.0,W::Semibold,ink,H::Left);
                     let subject_w=(row_w-128.0-if hidden{32.0}else{0.0}).max(10.0);
                     let width=row.text(76.0,14.0,&row.fit(&item.subject,10.5,W::Regular,subject_w),10.5,W::Regular,if seen==Some(true){theme::GRAY}else{Color32::from_gray(210)},H::Left);
-                    if hidden{row.fill(80.0+width,5.0,29.0,12.0,3.0,theme::BTN);row.text(94.5+width,14.0,"已隐藏",8.0,W::Regular,theme::GRAY,H::Center);}
+                    if hidden{row.fill(80.0+width,5.0,29.0,12.0,3.0,theme::BTN);row.text(94.5+width,14.0,crate::tr!("已隐藏", "Hidden"),8.0,W::Regular,theme::GRAY,H::Center);}
                 }else{
                     row.text(12.0,12.0,&row.fit(&item.from,11.0,W::Semibold,row_w-65.0),11.0,W::Semibold,ink,H::Left);
                     row.text(12.0,27.0,&row.fit(&item.subject,10.0,W::Regular,row_w-20.0),10.0,W::Regular,theme::GRAY,H::Left);
@@ -1720,18 +1724,18 @@ impl App {
                 let cy=if compact{10.0}else{8.0};let mut acted=false;
                 if actions{
                     if trash{
-                        row.text(row_w-5.0,cy+4.0,"恢复",10.0,W::Regular,if ready{theme::BLUE}else{theme::DIM},H::Right);
+                        row.text(row_w-5.0,cy+4.0,crate::tr!("恢复", "Restore"),10.0,W::Regular,if ready{theme::BLUE}else{theme::DIM},H::Right);
                         if row.hit(row_w-39.0,0.0,36.0,20.0,("mail-restore",item.uid,item.account.as_str())).clicked()&&ready{self.mail_manage_request(Some(&item.account),folder,Action::Move{uid:item.uid});acted=true;}
                     }else{
                         row.ring(row_w-35.0,cy,4.7,1.1,theme::GRAY);paint::check(&row,row_w-35.0,cy,6.0,if seen==Some(true){1.0}else{0.0},1.1,theme::GRAY);
-                        if row.hit(row_w-45.0,0.0,20.0,20.0,("mail-seen",item.uid,item.account.as_str())).on_hover_text(if seen==Some(true){"标为未读"}else{"标为已读"}).clicked(){self.mail_manage_request(Some(&item.account),folder,Action::Read{uid:item.uid,seen:seen!=Some(true)});acted=true;}
-                        let remove=row.hit(row_w-24.0,0.0,21.0,20.0,("mail-delete",item.uid,item.account.as_str())).on_hover_text(if self.settings.mail_sync_operations{"移到邮箱回收站"}else{"移到本机回收站，不更改邮箱"});
+                        if row.hit(row_w-45.0,0.0,20.0,20.0,("mail-seen",item.uid,item.account.as_str())).on_hover_text(if seen==Some(true){crate::tr!("标为未读", "Mark unread")}else{crate::tr!("标为已读", "Mark read")}).clicked(){self.mail_manage_request(Some(&item.account),folder,Action::Read{uid:item.uid,seen:seen!=Some(true)});acted=true;}
+                        let remove=row.hit(row_w-24.0,0.0,21.0,20.0,("mail-delete",item.uid,item.account.as_str())).on_hover_text(if self.settings.mail_sync_operations{crate::tr!("移到邮箱回收站", "Move to account trash")}else{crate::tr!("移到本机回收站，不更改邮箱", "Move to local trash")});
                         crate::mail_manage_ui::trash_icon(&row,row_w-14.0,cy,if remove.hovered(){theme::RED}else{theme::GRAY});
                         if remove.clicked(){self.mail_manage_request(Some(&item.account),folder,Action::Move{uid:item.uid});acted=true;}
                     }
                 }else{row.text(row_w-6.0,cy+4.0,item.time.rsplit(' ').next().unwrap_or(&item.time),10.0,W::Regular,theme::GRAY,H::Right);}
                 row.seg((6.0,row_h-0.5),(row_w-6.0,row_h-0.5),0.5,Color32::from_gray(40));
-                hit.clone().on_hover_text(format!("{}\n{}\n收件邮箱：{}\n{}",item.from,item.subject,item.account,item.time));
+                hit.clone().on_hover_text(crate::tr!("{from}\n{subject}\n收件邮箱：{account}\n{time}", "{from}\n{subject}\nTo: {account}\n{time}"; from=item.from,subject=item.subject,account=item.account,time=item.time));
                 if hit.clicked()&&!acted{self.mail_open(&raw);}
             }
         });
@@ -1771,33 +1775,33 @@ impl App {
         if glassy { paint::glass_chip(c, 36.0, 36.0, 347.0, 188.0, 11.0, 0.05); } else { c.fill(36.0, 36.0, 347.0, 188.0, 11.0, theme::CARD); }
         let back = c.hit(330.0, 42.0, 44.0, 14.0, ("mail-back", item.uid));
         let bh = c.hover_t(&back).0;
-        c.text(374.0, 50.0, "返回", 10.5, W::Regular, if bh > 0.5 { theme::WHITE } else { theme::GRAY }, H::Right);
+        c.text(374.0, 50.0, crate::tr!("返回", "Back"), 10.5, W::Regular, if bh > 0.5 { theme::WHITE } else { theme::GRAY }, H::Right);
         if back.clicked() {
             self.mail.open_uid = None;
             return;
         }
         let folder=self.mail.manage.folder();let ready=self.mail_ready(&item.account,folder);
         let seen=self.mail_seen(raw,folder)==Some(true);
-        let status=if folder==crate::mail_manage::Folder::Trash{"恢复"}else if seen{"标为未读"}else{"标为已读"};
+        let status=if folder==crate::mail_manage::Folder::Trash{crate::tr!("恢复", "Restore")}else if seen{crate::tr!("标为未读", "Mark unread")}else{crate::tr!("标为已读", "Mark read")};
         c.text(215.0,50.0,status,9.0,W::Regular,if ready{theme::BLUE}else{theme::DIM},H::Right);
         if c.hit(166.0,39.0,50.0,18.0,("mail-detail-seen",item.uid)).clicked()&&ready{
             let action=if folder==crate::mail_manage::Folder::Trash{crate::mail_manage::Action::Move{uid:item.uid}}else{crate::mail_manage::Action::Read{uid:item.uid,seen:!seen}};
             self.mail_manage_request(Some(&item.account),folder,action);
         }
         if folder==crate::mail_manage::Folder::Inbox{
-            c.text(252.0,50.0,"删除",9.0,W::Regular,if ready{theme::RED}else{theme::DIM},H::Right);
-            if c.hit(220.0,39.0,35.0,18.0,("mail-detail-delete",item.uid)).on_hover_text(if self.settings.mail_sync_operations{"移到邮箱回收站"}else{"移到本机回收站，不更改邮箱"}).clicked()&&ready{self.mail_manage_request(Some(&item.account),folder,crate::mail_manage::Action::Move{uid:item.uid});}
+            c.text(252.0,50.0,crate::tr!("删除", "Delete"),9.0,W::Regular,if ready{theme::RED}else{theme::DIM},H::Right);
+            if c.hit(220.0,39.0,35.0,18.0,("mail-detail-delete",item.uid)).on_hover_text(if self.settings.mail_sync_operations{crate::tr!("移到邮箱回收站", "Move to account trash")}else{crate::tr!("移到本机回收站，不更改邮箱", "Move to local trash")}).clicked()&&ready{self.mail_manage_request(Some(&item.account),folder,crate::mail_manage::Action::Move{uid:item.uid});}
         }
         let from = c.fit(&item.from, 11.5, W::Semibold, 112.0);
         c.text(46.0, 50.0, &from, 11.5, W::Semibold, theme::WHITE, H::Left);
-        let read=c.hit(266.0,42.0,60.0,14.0,("mail-read",&item.account,item.uid)).on_hover_text("在独立窗口阅读完整正文");
-        c.text(324.0,50.0,"阅读全文",10.5,W::Regular,if read.hovered(){theme::BLUE}else{theme::GRAY},H::Right);
+        let read=c.hit(266.0,42.0,60.0,14.0,("mail-read",&item.account,item.uid)).on_hover_text(crate::tr!("在独立窗口阅读完整正文", "Read the full message in a separate window"));
+        c.text(324.0,50.0,crate::tr!("阅读全文", "Open email"),10.5,W::Regular,if read.hovered(){theme::BLUE}else{theme::GRAY},H::Right);
         if read.clicked(){self.mail_open_reader(raw);}
         let subject = c.fit(&item.subject, 13.5, W::Semibold, 328.0);
         c.text(46.0, 73.0, &subject, 13.5, W::Semibold, theme::WHITE, H::Left);
         c.hit(46.0,58.0,328.0,20.0,("mail-subject",&item.account,item.uid)).on_hover_text(&item.subject);
         c.text(374.0, 92.0, &item.time, 10.0, W::Regular, Color32::from_gray(170), H::Right);
-        let account=format!("收件邮箱：{}",item.account);
+        let account=crate::tr!("收件邮箱：{account}", "To: {account}"; account=item.account);
         c.text(46.0,92.0,&c.fit(&account,10.0,W::Regular,230.0),10.0,W::Regular,Color32::from_gray(175),H::Left);
         c.hit(46.0,80.0,230.0,16.0,("mail-account",&item.account,item.uid)).on_hover_text(&account);
 
@@ -1814,7 +1818,7 @@ impl App {
             if !body.is_empty() {
                 crate::mail_reader::body_ui(ui,body.as_ref(),11.5*c.s);
             }else if item.links.is_empty(){
-                ui.label(egui::RichText::new("（这封邮件没有正文）").font(c.font(12.0,W::Regular)).color(theme::DIM));
+                ui.label(egui::RichText::new(crate::tr!("（这封邮件没有正文）", "(This email has no body)")).font(c.font(12.0,W::Regular)).color(theme::DIM));
             }
             for link in &item.links {
                 let text=format!("{} ↗",c.fit(&link.label,12.0,W::Regular,295.0));
@@ -1832,20 +1836,20 @@ impl App {
         c.seg((46.0,199.0),(374.0,199.0),0.6,Color32::from_gray(48));
         let y = 214.0;
         if hidden {
-            c.text(46.0,y,"验证码已隐藏（不代表失效）",11.0,W::Regular,theme::GRAY,H::Left);
-            c.text(374.0,y,"查看 15 秒",10.5,W::Regular,theme::BLUE,H::Right);
+            c.text(46.0,y,crate::tr!("验证码已隐藏（不代表失效）", "Code hidden. It may still be valid."),11.0,W::Regular,theme::GRAY,H::Left);
+            c.text(374.0,y,crate::tr!("查看 15 秒", "Reveal for 15s"),10.5,W::Regular,theme::BLUE,H::Right);
             if c.hit(290.0,y-14.0,86.0,24.0,("mail-reveal",item.uid)).clicked(){self.reveal_mail_code(raw);}
         } else if let Some(m) = &item.meeting {
             let ignored=self.mail_event_ignored(m);
-            c.text(46.0,y,&format!("{} · {}",if ignored{"已忽略"}else{"日程"},m.at),10.5,W::Regular,if ignored{theme::DIM}else{theme::GREEN},H::Left);
-            let label=if ignored{"恢复日程"}else{"忽略日程"};
+            c.text(46.0,y,&format!("{} · {}",if ignored{crate::tr!("已忽略", "Ignored")}else{crate::tr!("日程", "Event")},m.at),10.5,W::Regular,if ignored{theme::DIM}else{theme::GREEN},H::Left);
+            let label=if ignored{crate::tr!("恢复日程", "Restore")}else{crate::tr!("忽略日程", "Ignore")};
             c.text(374.0,y,label,10.5,W::Regular,theme::GRAY,H::Right);
             if c.hit(316.0,y-14.0,60.0,24.0,("mail-ignore-event",item.uid)).on_hover_text(&m.title).clicked(){self.toggle_mail_event(m);}
         } else if let Some(code) = &item.code {
-            let label = format!("验证码 {code}");
+            let label = crate::tr!("验证码 {code}", "Code {code}";);
             let w = c.text(46.0, y, &label, 13.0, W::Semibold, theme::GREEN, H::Left);
-            c.text(46.0 + w + 6.0, y, "点击复制", 10.5, W::Regular, theme::DIM, H::Left);
-            let hit = c.hit(42.0, y - 14.0, w + 60.0, 24.0, ("mail-detail-code", item.uid));
+            c.text(46.0 + w + 6.0, y, crate::tr!("点击复制", "Click to copy"), 10.5, W::Regular, theme::DIM, H::Left);
+            let hit = c.hit(42.0, y - 14.0, w + 14.0 + c.text_w(crate::tr!("点击复制", "Click to copy"), 10.5, W::Regular), 24.0, ("mail-detail-code", item.uid));
             if hit.clicked() {
                 cmds.push(Cmd::CopyOtp(code.clone()));
                 self.code_copied(code);

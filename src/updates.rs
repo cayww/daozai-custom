@@ -4,7 +4,13 @@ use std::{io::{Read, Write}, path::PathBuf, sync::{mpsc::{self, Receiver}, Arc, 
 
 const REPOSITORY: &str = "https://github.com/cayww/daozai-custom";
 const API: &str = "https://api.github.com/repos/cayww/daozai-custom/releases/latest";
-const RELEASES: &str = "https://github.com/Renly1994/xiaotang-daozai/releases/latest";
+// Gitee 镜像：仓库必须公开，raw 清单与 release 附件需免登录可下载。
+// 正式版优先 GitHub；GitHub 检查/下载失败时才走这里，且同一 ZIP 必须通过同一 SHA-256 校验。
+const GITEE_REPO: &str = "https://gitee.com/ireinasuki/daozai-custom";
+const GITEE_MANIFEST: &str = "https://gitee.com/ireinasuki/daozai-custom/raw/master/updates/latest.json";
+const GITEE_RELEASES: &str = "https://gitee.com/ireinasuki/daozai-custom/releases";
+const MAX_METADATA: usize = 256 * 1024;
+const RELEASES: &str = "https://github.com/cayww/daozai-custom/releases/latest";
 const STARTUP_WINDOW: Duration = Duration::from_secs(10);
 // 常规检查间隔 1 小时：单次只是一次几 KB 的 HTTPS 请求 + 一个短命线程，
 // 空闲期只有时间戳比较，不会常驻轮询占 CPU。
@@ -26,7 +32,7 @@ enum Event {
     /// GitHub 建议：把 ETag / Last-Modified 存下来做条件请求，304 不消耗配额；
     /// 限流时按 Retry-After / X-RateLimit-Reset 退避。
     Headers(CheckHeaders),
-    Progress(f32), Ready(PathBuf), Installed, Failed(String),
+    Progress(f32), MirrorDownload, Ready(PathBuf), Installed, Failed(String),
 }
 
 #[derive(Clone, Default)]
@@ -153,7 +159,7 @@ impl State {
                 Some(Err(mpsc::TryRecvError::Disconnected)) => {
                     self.rx = None; self.cancel = None;
                     if self.automatic_check_until.take().is_some() { self.remember_check(RETRY_INTERVAL); }
-                    self.message = "检查或下载已中断，请重试。".into(); break;
+                    self.message = crate::tr!("检查或下载已中断，请重试。", "The update was interrupted. Try again.").into(); break;
                 }
                 _ => break,
             };
@@ -180,16 +186,20 @@ impl State {
                     self.result = Some(result); self.rx = None;
                 }
                 Event::Progress(value) => self.progress = value,
+                Event::MirrorDownload => {
+                    self.progress = 0.0;
+                    self.message = crate::tr!("正在通过 Gitee 镜像下载…", "Downloading from the Gitee mirror…").into();
+                }
                 Event::Failed(message) => { self.message = message; self.rx = None; self.cancel = None; }
                 Event::Ready(work) => {
                     if self.cancel.as_ref().is_some_and(|cancel| cancel.load(Ordering::Relaxed)) {
                         self.rx = None; self.cancel = None;
-                        self.message = "下载已取消".into();
+                        self.message = crate::tr!("下载已取消", "Download canceled").into();
                         let _ = std::fs::remove_dir_all(work);
                         continue;
                     }
                     let (tx, rx) = mpsc::channel(); self.rx = Some(rx); self.cancel = None;
-                    self.message = "正在准备重启…".into();
+                    self.message = crate::tr!("正在准备重启…", "Preparing to restart…").into();
                     let ctx = ctx.clone();
                     std::thread::spawn(move || {
                         let event = match launch_installer(&work) { Ok(()) => Event::Installed, Err(error) => Event::Failed(error) };
@@ -216,23 +226,26 @@ impl State {
 
     pub(crate) fn ui(&mut self, ui: &mut egui::Ui) {
         let wait = self.manual_wait();
-        if ui.add_enabled(self.rx.is_none() && wait.is_zero(), egui::Button::new("检查更新")).clicked() {
+        if ui.add_enabled(self.rx.is_none() && wait.is_zero(), egui::Button::new(crate::tr!("检查更新", "Check for updates"))).clicked() {
             self.begin_check(ui.ctx(), None, check);
         }
         match &self.result {
             Some(Ok(Some(release))) => {
-                if ui.button(format!("发现新版本 {} · 查看更新", release.version)).clicked() {
+                if ui.button(crate::tr!("发现新版本 {} · 查看更新", "Version {} available · View update"; release.version)).clicked() {
                     self.dialog_open = true; self.focus_requested = true;
                 }
             }
-            Some(Ok(None)) => { ui.label("当前已是最新版本"); }
-            Some(Err(message)) => { ui.label(message); if ui.link("打开发布页").clicked() { self.pending_cmds.push(crate::app::Cmd::OpenUrl(RELEASES.into())); } }
-            None if self.rx.is_some() => { ui.label("正在检查…"); }
+            Some(Ok(None)) => { ui.label(crate::tr!("当前已是最新版本", "You have the latest version")); }
+            Some(Err(message)) => {
+                ui.label(message);
+                if ui.link(crate::tr!("打开发布页", "Open the releases page")).clicked() { self.pending_cmds.push(crate::app::Cmd::OpenUrl(RELEASES.into())); }
+            }
+            None if self.rx.is_some() => { ui.label(crate::tr!("正在检查…", "Checking…")); }
             _ => {}
         }
         if self.rx.is_none() && !wait.is_zero() {
             let seconds = wait.as_secs_f64().ceil() as u64;
-            ui.weak(format!("显示上次结果，本机 {seconds} 秒后可重新检查。"));
+            ui.weak(crate::tr!("显示上次结果，本机 {seconds} 秒后可重新检查。", "Showing the last result. Check again in {seconds} sec.";));
             ui.ctx().request_repaint_after(Duration::from_secs(1).min(wait));
         }
         ui.add_space(5.0);
@@ -262,7 +275,7 @@ impl State {
         }).id();
         let installing = self.rx.is_some() && self.cancel.is_none();
         ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("daozai-update"),
-            egui::ViewportBuilder::default().with_title("岛仔更新").with_icon(theme::app_icon())
+            egui::ViewportBuilder::default().with_title(crate::tr!("岛仔更新", "Daozai Update")).with_icon(theme::app_icon())
                 .with_inner_size([520.0, 416.0]).with_resizable(false).with_decorations(false)
                 .with_transparent(true).with_active(true), |ctx, _| {
                 if focus {
@@ -281,7 +294,7 @@ impl State {
                     ui.painter().rect_filled(window, 22.0, egui::Color32::from_rgb(25,25,28));
                     ui.painter().rect_stroke(window, 22.0, egui::Stroke::new(1.0, egui::Color32::from_rgb(55,55,61)), egui::StrokeKind::Inside);
                     let close_rect = egui::Rect::from_min_size(window.right_top()+egui::vec2(-42.0,12.0),egui::vec2(28.0,28.0));
-                    let close = ui.interact(close_rect, ui.scope_id().with("update-close"), egui::Sense::click()).on_hover_text("关闭");
+                    let close = ui.interact(close_rect, ui.scope_id().with("update-close"), egui::Sense::click()).on_hover_text(crate::tr!("关闭", "Close"));
                     if close.hovered() { ui.painter().rect_filled(close_rect, 8.0, theme::BTN_HOVER); }
                     let center = close_rect.center();
                     for direction in [-1.0,1.0] {
@@ -305,7 +318,7 @@ impl State {
                             ui.image((logo,egui::vec2(52.0,52.0)));
                             ui.add_space(4.0);
                             ui.vertical(|ui| {
-                                ui.label(egui::RichText::new("岛仔有新版本了").font(theme::font(21.0,W::Semibold)));
+                                ui.label(egui::RichText::new(crate::tr!("岛仔有新版本了", "A Daozai update is available")).font(theme::font(21.0,W::Semibold)));
                                 ui.horizontal(|ui| {
                                     ui.label(egui::RichText::new(option_env!("DAOZAI_BUILD_LABEL").unwrap_or(env!("CARGO_PKG_VERSION"))).color(theme::DIM));
                                     ui.label(egui::RichText::new("→").color(theme::DIM));
@@ -320,10 +333,10 @@ impl State {
                         egui::Frame::new().fill(egui::Color32::from_rgb(35,35,39)).corner_radius(12.0)
                             .inner_margin(16.0).show(ui, |ui| {
                                 ui.set_min_width(ui.available_width());
-                                ui.label(egui::RichText::new("本次更新").color(theme::GRAY).font(theme::font(11.5,W::Semibold)));
+                                ui.label(egui::RichText::new(crate::tr!("本次更新", "What's new")).color(theme::GRAY).font(theme::font(11.5,W::Semibold)));
                                 egui::ScrollArea::vertical().id_salt("update-notes").max_height(96.0).min_scrolled_height(96.0)
                                     .auto_shrink([false,false]).show(ui, |ui| {
-                                        if release.notes.trim().is_empty() { ui.label("新版本已准备好。"); }
+                                        if release.notes.trim().is_empty() { ui.label(crate::tr!("新版本已准备好。", "The update is ready.")); }
                                         else { for line in release.notes.lines() {
                                             let line = line.trim();
                                             if line.is_empty() { ui.add_space(3.0); continue; }
@@ -336,18 +349,18 @@ impl State {
                                     });
                             });
                         ui.add_space(4.0);
-                        ui.label(egui::RichText::new(if self.message.is_empty(){"更新后自动重启，设置和记录会保留。"}else{&self.message}).color(theme::DIM).size(11.5));
+                        ui.label(egui::RichText::new(if self.message.is_empty(){crate::tr!("更新后自动重启，设置和记录会保留。", "Daozai restarts after updating and keeps your settings and history.")}else{&self.message}).color(theme::DIM).size(11.5));
                         if self.cancel.is_some() {
                             ui.add(egui::ProgressBar::new(self.progress).fill(theme::BLUE).desired_height(8.0));
                             ui.horizontal(|ui| {
-                                ui.label(egui::RichText::new(if self.progress==0.0{"正在连接下载服务器…".into()}else if self.progress<1.0{format!("正在下载更新 · {:.0}%",self.progress*100.0)}else{"正在校验安装包…".into()}).color(theme::GRAY));
-                                if ui.button("取消下载").clicked() { self.cancel.as_ref().unwrap().store(true,Ordering::Relaxed); }
+                                ui.label(egui::RichText::new(if self.progress==0.0{crate::tr!("正在连接下载服务器…", "Connecting to the download server…").into()}else if self.progress<1.0{crate::tr!("正在下载更新 · {:.0}%", "Downloading update · {:.0}%";self.progress*100.0)}else{crate::tr!("正在校验安装包…", "Verifying the download…").into()}).color(theme::GRAY));
+                                if ui.button(crate::tr!("取消下载", "Cancel download")).clicked() { self.cancel.as_ref().unwrap().store(true,Ordering::Relaxed); }
                             });
                         } else {
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
-                                if ui.add_enabled(!installing,egui::Button::new("稍后").fill(theme::BTN).min_size(egui::vec2(110.0,40.0))).clicked() { self.dismiss(); }
-                                let install = egui::Button::new(egui::RichText::new(if installing{"正在准备重启…"}else{"下载并安装"}).color(theme::WHITE))
+                                if ui.add_enabled(!installing,egui::Button::new(crate::tr!("稍后", "Later")).fill(theme::BTN).min_size(egui::vec2(110.0,40.0))).clicked() { self.dismiss(); }
+                                let install = egui::Button::new(egui::RichText::new(if installing{crate::tr!("正在准备重启…", "Preparing to restart…")}else{crate::tr!("下载并安装", "Download and install")}).color(theme::WHITE))
                                     .fill(theme::BLUE).min_size(egui::vec2(ui.available_width(),40.0));
                                 if ui.add_enabled(release.package.is_some() && self.rx.is_none(),install).clicked() {
                                     let (tx,rx)=mpsc::channel(); self.rx=Some(rx);
@@ -363,15 +376,15 @@ impl State {
                         }
                         ui.add_space(2.0);
                         ui.horizontal(|ui| {
-                            if ui.link(egui::RichText::new("浏览器下载").size(11.5).color(theme::GRAY)).clicked() {
+                            if ui.link(egui::RichText::new(crate::tr!("浏览器下载", "Download in browser")).size(11.5).color(theme::GRAY)).clicked() {
                                 self.pending_cmds.push(crate::app::Cmd::OpenUrl(release.page.clone()));
                             }
                             ui.label(egui::RichText::new("·").color(theme::DIM));
-                            if ui.link(egui::RichText::new("查看发布说明").size(11.5).color(theme::GRAY)).clicked() {
+                            if ui.link(egui::RichText::new(crate::tr!("查看发布说明", "Release notes")).size(11.5).color(theme::GRAY)).clicked() {
                                 self.pending_cmds.push(crate::app::Cmd::OpenUrl(release.page.clone()));
                             }
                         });
-                        if release.package.is_none() { ui.label(egui::RichText::new("此版本请通过浏览器下载。").size(11.5).color(theme::DIM)); }
+                        if release.package.is_none() { ui.label(egui::RichText::new(crate::tr!("此版本请通过浏览器下载。", "Download this version in your browser.")).size(11.5).color(theme::DIM)); }
                     });
                     if self.rx.is_some() { ui.ctx().request_repaint_after(Duration::from_millis(100)); }
                 });
@@ -413,7 +426,7 @@ fn clip_update_window(rect: egui::Rect, scale: f32) {
     unsafe extern "system" fn visit(hwnd: HWND, data: LPARAM) -> BOOL {
         let mut title = [0u16; 64];
         let len = GetWindowTextW(hwnd, &mut title) as usize;
-        if String::from_utf16_lossy(&title[..len]) != "岛仔更新" { return BOOL(1); }
+        if !matches!(String::from_utf16_lossy(&title[..len]).as_str(), "岛仔更新" | "Daozai Update") { return BOOL(1); }
         let &(rect, scale) = &*(data.0 as *const (egui::Rect, f32));
         let region = update_window_region(rect, scale);
         let old = CreateRectRgn(0, 0, 0, 0);
@@ -442,7 +455,7 @@ fn update_agent_builder(proxy: Option<&str>, timeout: Duration) -> Result<ureq::
     let mut builder = ureq::AgentBuilder::new().try_proxy_from_env(false)
         .timeout_connect(Duration::from_secs(20)).timeout_read(timeout).timeout_write(timeout);
     if let Some(proxy) = proxy {
-        builder = builder.proxy(ureq::Proxy::new(proxy).map_err(|_| "代理地址无效，请检查代理设置后重试")?);
+        builder = builder.proxy(ureq::Proxy::new(proxy).map_err(|_| crate::tr!("代理地址无效，请检查代理设置后重试", "Invalid proxy address. Check your proxy settings and try again."))?);
     }
     Ok(builder)
 }
@@ -455,17 +468,17 @@ pub(crate) fn http_agent_builder() -> Result<ureq::AgentBuilder, String> {
 }
 
 fn check_error(error: ureq::Error) -> String {
-    const LIMITED: &str = "更新服务暂时限流，请稍后再试。";
+    let limited_message = crate::tr!("更新服务暂时限流，请稍后再试。", "The update service is rate-limited. Try again later.");
     match error {
-        ureq::Error::Status(429, _) => LIMITED,
+        ureq::Error::Status(429, _) => limited_message,
         ureq::Error::Status(403, response) => {
             let limited = response.header("X-RateLimit-Remaining") == Some("0") || response.has("Retry-After")
                 || serde_json::from_reader::<_, serde_json::Value>(response.into_reader().take(8192))
                     .is_ok_and(|body| body["message"].as_str().is_some_and(|s| s.to_ascii_lowercase().contains("rate limit")));
-            if limited { LIMITED } else { "更新服务拒绝访问（403），可打开发布页查看版本。" }
+            if limited { limited_message } else { crate::tr!("更新服务拒绝访问（403），可打开发布页查看版本。", "The update service denied access (403). See the releases page.") }
         }
-        ureq::Error::Status(404, _) => "暂未找到正式版本，请查看发布页",
-        _ => "无法连接更新服务，请检查网络或代理后重试",
+        ureq::Error::Status(404, _) => crate::tr!("暂未找到正式版本，请查看发布页", "No release found. See the releases page."),
+        _ => crate::tr!("无法连接更新服务，请检查网络或代理后重试", "Could not reach the update service. Check your connection or proxy and try again."),
     }.to_owned()
 }
 
@@ -518,24 +531,139 @@ fn check_with_headers(headers: CheckHeaders) -> (Result<Option<Release>, String>
 }
 
 fn check() -> Result<Option<Release>, String> {
-    let response = http_agent_builder()?.build()
+    check_sources(check_github, check_gitee)
+}
+
+fn check_sources(
+    github: impl FnOnce() -> Result<Option<Release>, String>,
+    gitee: impl FnOnce() -> Result<Option<Release>, String>,
+) -> Result<Option<Release>, String> {
+    match github() {
+        ok @ Ok(_) => ok,
+        Err(_) => gitee().map_err(|_| crate::tr!(
+            "无法从 GitHub 或 Gitee 检查更新，可打开发布页手动下载。",
+            "Could not check GitHub or Gitee. Open a releases page to download manually."
+        ).into()),
+    }
+}
+
+fn check_github() -> Result<Option<Release>, String> {
+    let response = http_agent_builder()?.timeout(Duration::from_secs(5)).build()
         .get(API).set("User-Agent", concat!("Daozai/", env!("CARGO_PKG_VERSION")))
         .set("Accept", "application/vnd.github+json").call().map_err(check_error)?;
-    let value: serde_json::Value = serde_json::from_reader(response.into_reader())
-        .map_err(|_| "更新信息格式异常，请稍后重试".to_owned())?;
-    release_info(&value, env!("CARGO_PKG_VERSION"))
+    release_info(&metadata(response)?, env!("CARGO_PKG_VERSION"))
+}
+
+fn metadata(response: ureq::Response) -> Result<serde_json::Value, String> {
+    let invalid = || crate::tr!("更新信息格式异常，请稍后重试", "Invalid update data. Try again later.").to_owned();
+    let mut bytes = Vec::new();
+    response.into_reader().take((MAX_METADATA + 1) as u64).read_to_end(&mut bytes).map_err(|_| invalid())?;
+    if bytes.len() > MAX_METADATA { return Err(invalid()); }
+    serde_json::from_slice(&bytes).map_err(|_| invalid())
+}
+
+fn valid_package_fields(size: u64, hash: &str) -> bool {
+    size > 0 && size <= 200 * 1024 * 1024 && hash.len() == 64 && hash.bytes().all(|c| c.is_ascii_hexdigit())
+}
+
+fn package_name(tag: &str) -> String {
+    format!("Daozai-v{}-windows-x64.zip", tag.trim_start_matches('v'))
+}
+
+fn gitee_zip(tag: &str) -> String {
+    format!("{GITEE_REPO}/releases/download/{tag}/{}", package_name(tag))
+}
+
+fn check_gitee() -> Result<Option<Release>, String> {
+    let agent = update_agent_builder(None, Duration::from_secs(4))?.timeout(Duration::from_secs(4)).redirects(0).build();
+    let response = gitee_get(&agent, GITEE_MANIFEST, None, &AtomicBool::new(false)).map_err(|e| e.message)?;
+    mirror_release(&metadata(response)?, env!("CARGO_PKG_VERSION"))
+}
+
+fn mirror_release(value: &serde_json::Value, current: &str) -> Result<Option<Release>, String> {
+    let invalid = || crate::tr!("Gitee 更新信息格式异常", "Invalid Gitee update data").to_owned();
+    if value["schema"].as_u64() != Some(1) { return Err(invalid()); }
+    let tag = value["version"].as_str().ok_or_else(invalid)?;
+    let latest = version(tag).ok_or_else(invalid)?;
+    if tag != format!("v{}.{}.{}", latest[0], latest[1], latest[2]) { return Err(invalid()); }
+    let size = value["size"].as_u64().ok_or_else(invalid)?;
+    let hash = value["sha256"].as_str().ok_or_else(invalid)?;
+    if !valid_package_fields(size, hash) { return Err(invalid()); }
+    if latest <= version(current).ok_or_else(invalid)? { return Ok(None); }
+    Ok(Some(Release {
+        version: tag.into(),
+        notes: value["notes"].as_str().unwrap_or("").to_owned(),
+        page: format!("{GITEE_REPO}/releases/tag/{tag}"),
+        package: Some(Package {url: gitee_zip(tag), size, hash: hash.to_ascii_lowercase()}),
+    }))
+}
+
+fn https_host(url: &url::Url, host: &str) -> bool {
+    url.scheme() == "https" && url.host_str() == Some(host) && url.port().is_none()
+        && url.username().is_empty() && url.password().is_none() && url.fragment().is_none()
+}
+
+fn numbered_path(path: &str, prefix: &str, suffix: &str) -> bool {
+    path.strip_prefix(prefix).and_then(|s| s.strip_suffix(suffix))
+        .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
+}
+
+fn mirror_redirect(first: &url::Url, from: &url::Url, next: &str, name: Option<&str>) -> Option<url::Url> {
+    let target = from.join(next).ok()?;
+    let allowed = match name {
+        None => from == first && https_host(&target, "raw.giteeusercontent.com")
+            && target.path() == first.path()
+            && target.query_pairs().any(|(k, v)| k == "signature" && !v.is_empty()),
+        Some(name) => {
+            let attach_prefix = match url::Url::parse(GITEE_REPO) {
+                Ok(u) => format!("{}/attach_files/", u.path().trim_end_matches('/')),
+                Err(_) => String::new(),
+            };
+            let attachment = |u: &url::Url| https_host(u, "gitee.com")
+                && numbered_path(u.path(), &attach_prefix, &format!("/download/{name}"));
+            if from == first { attachment(&target) }
+            else { attachment(from) && https_host(&target, "foruda.gitee.com")
+                && numbered_path(target.path(), "/attach_file/", &format!("/{name}")) }
+        }
+    };
+    allowed.then_some(target)
+}
+
+fn gitee_get(agent: &ureq::Agent, initial: &str, name: Option<&str>, cancel: &AtomicBool) -> Result<ureq::Response, DownloadError> {
+    let failed = || DownloadError::source(crate::tr!("无法连接 Gitee 镜像", "Could not reach the Gitee mirror"));
+    let first = url::Url::parse(initial).map_err(|_| failed())?;
+    let mut current = first.clone();
+    let metadata_deadline = name.is_none().then(|| Instant::now() + Duration::from_secs(4));
+    for _ in 0..3 {
+        if cancel.load(Ordering::Relaxed) { return Err(DownloadError::canceled()); }
+        let mut request = agent.get(current.as_str()).set("User-Agent", concat!("Daozai/", env!("CARGO_PKG_VERSION")))
+            .set("Cache-Control", "no-cache");
+        if let Some(deadline) = metadata_deadline {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() { return Err(failed()); }
+            request = request.timeout(remaining);
+        }
+        let response = request.call().map_err(|_| failed())?;
+        match response.status() {
+            200 => return Ok(response),
+            301 | 302 | 303 | 307 | 308 => {
+                current = response.header("Location").and_then(|loc| mirror_redirect(&first, &current, loc, name)).ok_or_else(failed)?;
+            }
+            _ => return Err(failed()),
+        }
+    }
+    Err(failed())
 }
 
 fn release_info(value: &serde_json::Value, current: &str) -> Result<Option<Release>, String> {
     let Some(tag) = parse_release(value, current)? else { return Ok(None); };
-    let name = format!("Daozai-v{}-windows-x64.zip", tag.trim_start_matches('v'));
+    let name = package_name(&tag);
     let expected = format!("{REPOSITORY}/releases/download/{tag}/{name}");
     let package = value["assets"].as_array().and_then(|assets| assets.iter().find(|asset| asset["name"] == name))
         .and_then(|asset| {
             let hash = asset["digest"].as_str()?.strip_prefix("sha256:")?;
             let size = asset["size"].as_u64()?;
-            (asset["browser_download_url"].as_str()? == expected && size > 0 && size <= 200 * 1024 * 1024
-                && hash.len() == 64 && hash.bytes().all(|c| c.is_ascii_hexdigit()))
+            (asset["browser_download_url"].as_str()? == expected && valid_package_fields(size, hash))
                 .then(|| Package { url: expected, size, hash: hash.to_ascii_lowercase() })
         });
     Ok(Some(Release { page: format!("{REPOSITORY}/releases/tag/{tag}"), version: tag,
@@ -543,10 +671,10 @@ fn release_info(value: &serde_json::Value, current: &str) -> Result<Option<Relea
 }
 
 fn download(release: &Release, tx: &mpsc::Sender<Event>, cancel: &AtomicBool) -> Result<PathBuf, String> {
-    let package = release.package.as_ref().ok_or("请通过浏览器下载此版本")?;
-    let root = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).ok_or("无法找到更新缓存目录")?.join("Daozai/Updates");
+    let package = release.package.as_ref().ok_or(crate::tr!("请通过浏览器下载此版本", "Download this version in your browser"))?;
+    let root = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).ok_or(crate::tr!("无法找到更新缓存目录", "Could not find the update cache folder"))?.join("Daozai/Updates");
     let work = root.join(format!("{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos()));
-    std::fs::create_dir_all(&work).map_err(|_| "无法创建更新缓存")?;
+    std::fs::create_dir_all(&work).map_err(|_| crate::tr!("无法创建更新缓存", "Could not create the update cache"))?;
     let result = (|| {
         let response = http_agent_builder()?.build()
             .get(&package.url).call().map_err(|_| "连接下载服务器失败，请检查网络或代理，请重试")?;
@@ -564,45 +692,86 @@ fn download(release: &Release, tx: &mpsc::Sender<Event>, cancel: &AtomicBool) ->
     result
 }
 
-pub(crate) fn transfer(input: &mut impl Read, output: &mut impl Write, package: &Package, cancel: &AtomicBool, mut progress: impl FnMut(f32)) -> Result<(), String> {
+#[derive(Debug)]
+struct DownloadError { can_retry: bool, message: String }
+
+impl DownloadError {
+    fn source(message: impl Into<String>) -> Self { Self { can_retry: true, message: message.into() } }
+    fn local(message: impl Into<String>) -> Self { Self { can_retry: false, message: message.into() } }
+    fn canceled() -> Self { Self::local(crate::tr!("下载已取消", "Download canceled")) }
+    fn untrusted() -> Self {
+        Self::source(crate::tr!("下载地址发生非预期跳转", "Unexpected download redirect"))
+    }
+}
+
+fn download_sources<T>(
+    mirror_only: bool, cancel: &AtomicBool,
+    github: impl FnOnce() -> Result<T, DownloadError>,
+    gitee: impl FnOnce() -> Result<T, DownloadError>,
+) -> Result<T, DownloadError> {
+    if cancel.load(Ordering::Relaxed) { return Err(DownloadError::canceled()); }
+    if !mirror_only {
+        match github() {
+            success @ Ok(_) => return success,
+            Err(error) if !error.can_retry => return Err(error),
+            Err(_) if cancel.load(Ordering::Relaxed) => return Err(DownloadError::canceled()),
+            Err(_) => {}
+        }
+    }
+    gitee().map_err(|e| if e.can_retry {
+        DownloadError::source(crate::tr!(
+            "更新包下载或校验失败，请重试，或通过发布页和网盘手动下载。",
+            "The download failed or could not be verified. Retry or use a releases page or the backup download."
+        ))
+    } else { e })
+}
+
+pub(crate) fn transfer(input: &mut impl Read, output: &mut impl Write, package: &Package, cancel: &AtomicBool, progress: impl FnMut(f32)) -> Result<(), String> {
+    transfer_checked(input, output, package, cancel, progress).map_err(|e| e.message)
+}
+
+fn transfer_checked(input: &mut impl Read, output: &mut impl Write, package: &Package, cancel: &AtomicBool, mut progress: impl FnMut(f32)) -> Result<(), DownloadError> {
     let mut hash = ring::digest::Context::new(&ring::digest::SHA256);
     let mut buffer = [0u8; 65536]; let mut total = 0u64;
     loop {
-        if cancel.load(Ordering::Relaxed) { return Err("下载已取消".into()); }
-        let length = input.read(&mut buffer).map_err(|_| "下载中断或等待超时，请重试")?;
+        if cancel.load(Ordering::Relaxed) { return Err(DownloadError::canceled()); }
+        let length = input.read(&mut buffer).map_err(|_| DownloadError::source(
+            crate::tr!("下载中断或等待超时，请重试", "Download interrupted or timed out. Try again.")))?;
         if length == 0 { break; }
         total += length as u64;
-        if total > package.size { return Err("更新包大小不符，请重新下载".into()); }
-        output.write_all(&buffer[..length]).map_err(|_| "无法保存更新包，请检查磁盘空间")?;
+        if total > package.size { return Err(DownloadError::source(crate::tr!("更新包大小不符，请重新下载", "Unexpected download size. Download again."))); }
+        output.write_all(&buffer[..length]).map_err(|_| DownloadError::local(
+            crate::tr!("无法保存更新包，请检查磁盘空间", "Could not save the update. Check available disk space.")))?;
         hash.update(&buffer[..length]); progress(total as f32 / package.size as f32);
     }
     let digest: String = hash.finish().as_ref().iter().map(|b| format!("{b:02x}")).collect();
-    if total != package.size || digest != package.hash { return Err("更新包不完整或校验失败，请重新下载".into()); }
+    if total != package.size || digest != package.hash { return Err(DownloadError::source(
+        crate::tr!("更新包不完整或校验失败，请重新下载", "The update is incomplete or failed verification. Download again."))); }
     Ok(())
 }
 
 #[cfg(windows)]
 fn launch_installer(work: &std::path::Path) -> Result<(), String> {
-    let target = std::env::current_exe().map_err(|_| "无法找到当前程序")?;
-    let shell = std::env::var_os("SystemRoot").map(PathBuf::from).ok_or("无法找到 Windows 目录")?
+    let target = std::env::current_exe().map_err(|_| crate::tr!("无法找到当前程序", "Could not locate the current app"))?;
+    let shell = std::env::var_os("SystemRoot").map(PathBuf::from).ok_or(crate::tr!("无法找到 Windows 目录", "Could not locate the Windows folder"))?
         .join("System32/WindowsPowerShell/v1.0/powershell.exe");
     let mut child = crate::child_process::spawn(std::process::Command::new(shell).args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
         .arg(work.join("apply.ps1")).arg("-WorkPath").arg(work).arg("-TargetExe").arg(target)
         .arg("-ParentProcessId").arg(std::process::id().to_string()))
-        .map_err(|_| "无法启动更新程序，请通过浏览器下载安装")?;
+        .map_err(|_| crate::tr!("无法启动更新程序，请通过浏览器下载安装", "Could not start the updater. Download and install the update in your browser."))?;
     // 脚本完成二次校验和解压后，才允许主程序退出。
     let ready = work.join("ready");
     let deadline = Instant::now() + INSTALL_PREPARE_TIMEOUT;
     let failure = loop {
         match child.try_wait() {
             Ok(None) => {}
-            Ok(Some(status)) => break format!("更新程序在准备安装时退出（退出码 {}），请通过浏览器下载后安装。", status.code().unwrap_or(-1)),
-            Err(error) => break format!("无法读取更新程序状态（{error}），请通过浏览器下载后安装。"),
+            Ok(Some(status)) => break crate::tr!("更新程序在准备安装时退出（退出码 {}），请通过浏览器下载后安装。", "The updater exited during setup (code {}). Download and install the update in your browser."; status.code().unwrap_or(-1)),
+            Err(error) => break crate::tr!("无法读取更新程序状态（{error}），请通过浏览器下载后安装。", "Could not read updater status ({error}). Download and install the update in your browser.";),
         }
         if ready.is_file() { return Ok(()); }
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
-            break "安装准备超时，请稍后重试或通过浏览器下载后安装。".into();
+            break crate::tr!("安装准备超时，请稍后重试或通过浏览器下载后安装。", "Installation preparation timed out. Try again or download the update in your browser.").into();
         }
         std::thread::sleep(remaining.min(Duration::from_millis(50)));
     };
@@ -610,7 +779,7 @@ fn launch_installer(work: &std::path::Path) -> Result<(), String> {
     Err(std::fs::read_to_string(work.join("error.txt")).unwrap_or(failure))
 }
 #[cfg(not(windows))]
-fn launch_installer(_: &std::path::Path) -> Result<(), String> { Err("仅支持 Windows 应用内更新".into()) }
+fn launch_installer(_: &std::path::Path) -> Result<(), String> { Err(crate::tr!("仅支持 Windows 应用内更新", "In-app updates are available on Windows").into()) }
 
 fn version(value: &str) -> Option<[u64; 3]> {
     let mut parts = value.strip_prefix('v').unwrap_or(value).split('.');
@@ -624,7 +793,7 @@ fn version(value: &str) -> Option<[u64; 3]> {
 }
 
 fn parse_release(value: &serde_json::Value, current: &str) -> Result<Option<String>, String> {
-    let invalid = || "更新信息格式异常，请稍后重试".to_owned();
+    let invalid = || crate::tr!("更新信息格式异常，请稍后重试", "Invalid update data. Try again later.").to_owned();
     if value["draft"].as_bool() != Some(false) || value["prerelease"].as_bool() != Some(false) {
         return Err(invalid());
     }
@@ -651,6 +820,71 @@ mod install_size_tests {
 
 #[cfg(all(test, feature="__upstream_tests_off__"))]
 mod tests {
+    #[test]
+    fn falls_back_for_check_failure_but_not_for_a_valid_no_update() {
+        assert!(super::check_sources(|| Ok(None), || panic!("valid GitHub result must not query Gitee")).unwrap().is_none());
+        let value = serde_json::json!({"schema": 1, "version": "v0.6.72", "size": 32,
+            "sha256": "A".repeat(64), "notes": "release notes",
+            "url": "https://untrusted.invalid/file.zip"});
+        let release = super::check_sources(|| Err("GitHub blocked".into()), || super::mirror_release(&value, "0.6.71"))
+            .unwrap().unwrap();
+        let package = release.package.unwrap();
+        assert_eq!(release.notes, "release notes");
+        assert_eq!(package.url, super::gitee_zip("v0.6.72"));
+        assert_eq!(package.hash, "a".repeat(64));
+        assert!(super::mirror_release(&value, "0.6.72").unwrap().is_none());
+        assert!(super::mirror_release(&value, "0.6.73").unwrap().is_none());
+        for (field, bad) in [("schema", serde_json::json!(2)), ("size", serde_json::json!(0)),
+            ("version", serde_json::json!("v0.06.72")), ("sha256", serde_json::json!("broken"))] {
+            let mut broken = value.clone(); broken[field] = bad;
+            assert!(super::mirror_release(&broken, "0.6.71").is_err());
+        }
+    }
+
+    #[test]
+    fn retries_interrupted_or_invalid_bytes_against_the_original_checksum() {
+        use super::*;
+        let downloaded = b"verified bytes";
+        let package = Package { url: String::new(), size: downloaded.len() as u64,
+            hash: ring::digest::digest(&ring::digest::SHA256, downloaded).as_ref().iter().map(|b| format!("{b:02x}")).collect() };
+        let cancel = AtomicBool::new(false);
+        let attempt = |bytes: &[u8]| {
+            let mut out = Vec::new();
+            transfer_checked(&mut &bytes[..], &mut out, &package, &cancel, |_|{})?;
+            Ok(out)
+        };
+        assert_eq!(download_sources(false, &cancel, || attempt(b"partial"), || attempt(downloaded)).unwrap(), downloaded);
+        assert!(download_sources(false, &cancel, || attempt(b"partial"), || attempt(b"tampered data!")).is_err());
+        assert_eq!(download_sources(true, &cancel, || panic!("Gitee-only update"), || attempt(downloaded)).unwrap(), downloaded);
+        assert_eq!(download_sources(false, &cancel, || attempt(downloaded), || panic!("already downloaded")).unwrap(), downloaded);
+        assert!(download_sources::<()>(false, &cancel, || Err(DownloadError::local("disk full")), || panic!("disk error")).is_err());
+        assert!(download_sources::<()>(false, &cancel, || {
+            cancel.store(true, Ordering::Relaxed);
+            Err(DownloadError::source("connection reset"))
+        }, || panic!("canceled")).is_err());
+    }
+
+    #[test]
+    fn permits_only_official_gitee_release_and_raw_redirects() {
+        use super::*;
+        let first = url::Url::parse(GITEE_MANIFEST).unwrap();
+        let raw = format!("https://raw.giteeusercontent.com{}?signature=signed", first.path());
+        assert!(mirror_redirect(&first, &first, &raw, None).is_some());
+        assert!(mirror_redirect(&first, &first, &raw.replace("signed", ""), None).is_none());
+        assert!(mirror_redirect(&first, &first, &raw.replace("https:", "http:"), None).is_none());
+        let first = url::Url::parse(&gitee_zip("v0.6.72")).unwrap();
+        let name = package_name("v0.6.72");
+        let attach_prefix = url::Url::parse(GITEE_REPO).unwrap().path().trim_end_matches('/').to_owned();
+        let link = format!("{attach_prefix}/attach_files/12/download/{name}");
+        let attachment = mirror_redirect(&first, &first, &link, Some(&name)).unwrap();
+        let object = format!("https://foruda.gitee.com/attach_file/456/{name}?token=test");
+        assert!(mirror_redirect(&first, &attachment, &object, Some(&name)).is_some());
+        for other in [object.replace("foruda.gitee.com", "foruda.gitee.com.evil.invalid"), object.replace(&name, "other.zip")] {
+            assert!(mirror_redirect(&first, &attachment, &other, Some(&name)).is_none());
+        }
+        assert!(mirror_redirect(&first, &first, &object, Some(&name)).is_none());
+    }
+
     use super::*;
     #[test]
     fn automatic_check_does_not_wait_for_cooldown_in_this_session() {

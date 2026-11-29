@@ -1360,6 +1360,23 @@ pub fn coffee(c: &Card, x: f32, y: f32, color: egui::Color32) {
     c.seg((x + 0.6, y - 6.4), (x + 0.6, y - 3.8), 1.0, color);
 }
 
+/// 「我的日子」日历图标：设置页插件图标与岛上快捷导航共用同一份矢量（上游 8983b81）。
+pub(crate) fn days_calendar_icon(painter: &egui::Painter, rect: Rect, color: Color32) {
+    let scale = rect.width() / 23.0;
+    let at = |x: f32, y: f32| rect.min + Vec2::new(x, y) * scale;
+    let stroke = Stroke::new(1.3 * scale, color);
+    let line = |a, b| { painter.line_segment([a, b], stroke); };
+    painter.add(Shape::closed_line(vec![
+        at(5.5, 6.5), at(17.5, 6.5), at(17.5, 15.0),
+        at(14.0, 18.5), at(5.5, 18.5),
+    ], stroke));
+    line(at(8.5, 4.5), at(8.5, 8.0));
+    line(at(14.5, 4.5), at(14.5, 8.0));
+    line(at(5.5, 10.0), at(17.5, 10.0));
+    line(at(14.0, 18.5), at(14.0, 15.0));
+    line(at(14.0, 15.0), at(17.5, 15.0));
+}
+
 /// 底部快捷切换使用适合小尺寸的单色图标。
 pub(crate) fn page_shortcut_icon(c: &Card, page: usize, x: f32, y: f32, color: Color32) {
     use crate::app::{BLUETOOTH_PAGE, CALENDAR_PAGE, FOCUS_PAGE, MAIL_PAGE, MUSIC_PAGE,
