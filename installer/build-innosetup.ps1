@@ -8,6 +8,7 @@
     产物固定写到 dist/：
       Daozai-Setup-v<version>-x64.exe
       Daozai-v<version>-windows-x64.zip
+      Daozai-BrowserExtension.zip（浏览器扩展压缩包，解压后拖文件夹进扩展页）
       SHA256SUMS.txt
     zip 的名字与内部结构对齐更新模块（updates.rs::release_info）。
 
@@ -122,6 +123,25 @@ $packageName = "Daozai-v$cargoVersion-windows-x64"
 $staging = Join-Path $dist $packageName
 $archive = Join-Path $dist "$packageName.zip"
 
+# ---------- 浏览器扩展压缩包 ----------
+# Chrome/Edge 的扩展页只接受「文件夹」拖入（或「加载已解压的扩展程序」时选文件夹），
+# 拖 zip 是不认的。所以这份 zip 是给「换电脑 / 发给别人」用的：解压后把里面的
+# 文件夹拖进扩展页即可。它同时随安装包落到 {app}\bridge\ 下。
+$extZip = Join-Path $dist 'Daozai-BrowserExtension.zip'
+$extFolder = '岛仔浏览器扩展'
+$extStage = Join-Path ([IO.Path]::GetTempPath()) ('daozai-ext-' + [guid]::NewGuid().ToString('N'))
+try {
+    $extOut = Join-Path $extStage $extFolder
+    New-Item -ItemType Directory -Path $extOut -Force | Out-Null
+    @('manifest.json', 'sw.js', '安装说明.txt') | ForEach-Object {
+        Copy-Item -LiteralPath (Join-Path $projectRoot ('browser-bridge\extension\' + $_)) -Destination $extOut
+    }
+    if (Test-Path -LiteralPath $extZip) { [IO.File]::Delete($extZip) }
+    Compress-Archive -LiteralPath $extOut -DestinationPath $extZip
+} finally {
+    if (Test-Path -LiteralPath $extStage) { [IO.Directory]::Delete($extStage, $true) }
+}
+
 # ---------- Inno Setup 编译 ----------
 Push-Location $installerDir
 try {
@@ -147,6 +167,19 @@ if (-not (Test-Path -LiteralPath $issSetup)) { throw "未找到 Inno 产物：$i
 if (Test-Path -LiteralPath $setup) { [IO.File]::Delete($setup) }
 Copy-Item -LiteralPath $issSetup -Destination $setup
 
+# 工作区若被外部工具（沙箱类加固）打过 Low 完整性标签，安装器会以低完整性进程启动，
+# 无法在 Medium 完整性的 %TEMP% 里建 is-*.tmp —— 表现是双击即 Error 5，
+# 静默模式直接 exit=1 且连 /LOG 都不写。这里检出并就地修正。
+$lowLabel = @($setup, $dist) | Where-Object { ((& icacls $_ 2>$null) -join "`n") -match 'Low Mandatory Level' }
+if ($lowLabel) {
+    Write-Warning "检测到 Low 完整性标签（$($lowLabel -join '; ')），安装器运行会报 Error 5，正修正为 Medium。"
+    & icacls $setup /setintegritylevel Medium | Out-Null
+    & icacls $dist /setintegritylevel Medium | Out-Null
+    & icacls $dist '/setintegritylevel' '(OI)(CI)Medium' | Out-Null
+    $stillLow = @($setup, $dist) | Where-Object { ((& icacls $_ 2>$null) -join "`n") -match 'Low Mandatory Level' }
+    if ($stillLow) { Write-Warning "完整性标签仍未修正：$($stillLow -join '; ')" }
+}
+
 # ---------- 便携 zip（更新模块依赖这个名字和内部结构） ----------
 if (Test-Path -LiteralPath $staging) { [IO.Directory]::Delete($staging, $true) }
 if (Test-Path -LiteralPath $archive) { [IO.File]::Delete($archive) }
@@ -154,13 +187,15 @@ New-Item -ItemType Directory -Path $staging -Force | Out-Null
 Copy-Item -LiteralPath $exe -Destination (Join-Path $staging 'daozai.exe')
 Copy-Item -LiteralPath $haloExe -Destination (Join-Path $staging 'daozai-halo.exe')
 Copy-Item -LiteralPath $bridge -Destination (Join-Path $staging 'daozai-bridge.exe')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'browser-bridge\extension\sw.js') -Destination (Join-Path $staging 'sw.js')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'browser-bridge\extension\manifest.json') -Destination (Join-Path $staging 'manifest.json')
 @('LICENSE', 'THIRD_PARTY_NOTICES.txt') | ForEach-Object {
     Copy-Item -LiteralPath (Join-Path $projectRoot $_) -Destination $staging -Recurse
 }
 Copy-Item -LiteralPath (Join-Path $installerDir '收集岛仔诊断.cmd') -Destination $staging
 Compress-Archive -LiteralPath $staging -DestinationPath $archive
 
-@($setup, $archive) | ForEach-Object {
+@($setup, $archive, $extZip) | ForEach-Object {
     $checksum = (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash.ToLowerInvariant()
     "$checksum  $([IO.Path]::GetFileName($_))"
 } | Set-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt') -Encoding ascii

@@ -62,18 +62,26 @@ Source: "..\target\{#TargetProfile}\daozai-bridge.exe"; DestDir: "{app}\bridge";
 Source: "..\vendor\halo-rust\target\{#TargetProfile}\daozai-halo.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\browser-bridge\extension\manifest.json"; DestDir: "{app}\bridge\extension"; Flags: ignoreversion
 Source: "..\browser-bridge\extension\sw.js"; DestDir: "{app}\bridge\extension"; Flags: ignoreversion
+; 同一份扩展的压缩包：换电脑 / 发给别人时用。Chrome/Edge 的扩展页不认 zip，
+; 要解压后把里面的「岛仔浏览器扩展」文件夹拖进去（包内附安装说明）。
+Source: "..\dist\Daozai-BrowserExtension.zip"; DestDir: "{app}\bridge"; Flags: ignoreversion
 Source: "INSTALL-NOTES.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 
 [Registry]
 ; 浏览器扩展桥宿主：Chrome 与 Edge 各注册一份（HKCU，无需管理员）
 Root: HKCU; Subkey: "Software\Google\Chrome\NativeMessagingHosts\com.daozai.island"; ValueType: string; ValueData: "{app}\bridge\com.daozai.island.json"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Microsoft\Edge\NativeMessagingHosts\com.daozai.island"; ValueType: string; ValueData: "{app}\bridge\com.daozai.island.json"; Flags: uninsdeletekey
-; 开机自启（与之前手动建的 Run 项同名，安装即接管）
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Daozai"; ValueData: """{app}\daozai.exe"""; Tasks: autostart; Flags: uninsdeletevalue
+; 开机自启：值名必须与程序自己用的那一个一致（tray.rs 的 RUN_VALUE = DaozaiCustom），
+; 否则安装器写一条、托盘菜单再写一条，开机就拉起两次进程——第二个进程会把设置窗口顶上屏幕。
+; 带 --boot：这条自启项拉起的进程若撞上已在运行的实例，只唤醒岛体，不打开任何窗口。
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "DaozaiCustom"; ValueData: """{app}\daozai.exe"" --boot"; Tasks: autostart; Flags: uninsdeletevalue
+; 旧版本安装器写下的自启值名是 Daozai，与程序不一致，留着就会重复启动，装完顺手清掉。
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Daozai"; Flags: deletevalue
 
 [Icons]
 Name: "{group}\岛仔"; Filename: "{app}\daozai.exe"; IconFilename: "{app}\daozai.ico"
-Name: "{group}\浏览器扩展（加载这个文件夹）"; Filename: "{app}\bridge\extension"
+Name: "{group}\岛仔设置"; Filename: "{app}\daozai.exe"; Parameters: "--settings"; IconFilename: "{app}\daozai.ico"
+Name: "{group}\浏览器扩展（把文件夹拖进扩展页）"; Filename: "{app}\bridge\extension"
 Name: "{autodesktop}\岛仔"; Filename: "{app}\daozai.exe"; IconFilename: "{app}\daozai.ico"; Tasks: desktopicon
 
 ; [Code] 在安装时生成的文件不在 [Files] 清单里，卸载时要显式删掉
@@ -97,6 +105,18 @@ var
   manifest, exePath, jsonPath: string;
   resultCode: Integer;
 begin
+  // 浏览器扩展在后台常驻 daozai_bridge.exe（Chrome 拉起的 Native Messaging 宿主）。
+  // 正在运行的 exe 无法被 DeleteFile 覆盖（错误代码 5：拒绝访问），而且这一步必须
+  // 发生在复制文件之前——放在 ssPostInstall 就太晚了，用户只会看到
+  // 「尝试替换已存在的文件时出错」。结束后扩展下次收发消息时浏览器会自动重新拉起。
+  if CurStep = ssInstall then
+  begin
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM daozai_bridge.exe /F',
+      '', SW_HIDE, ewWaitUntilTerminated, resultCode);
+    // 无线设备电量组件由主程序拉起，可能还在跑，同样会挡住覆盖。
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM daozai-halo.exe /F',
+      '', SW_HIDE, ewWaitUntilTerminated, resultCode);
+  end;
   if CurStep = ssPostInstall then
   begin
     exePath := ExpandConstant('{app}\bridge\daozai_bridge.exe');

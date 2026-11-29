@@ -45,6 +45,22 @@ pub fn startup(stage:&str) {
 
 static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
+/// 第二个进程被单实例挡下时记一笔：开机时若有两个自启项各拉起一次，
+/// 这里会留下时间和参数，直接看出是谁又拉起了一遍。只保留最近 20 条。
+pub fn duplicate_launch(action: &str) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let entry = format!("{now} pid={} 动作={action} 参数={args:?}", std::process::id());
+    let path = diagnostics_dir().join("duplicate-launch.log");
+    let history = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut lines: Vec<&str> = history.lines().collect();
+    if lines.len() > 19 { lines.drain(..lines.len() - 19); }
+    lines.push(&entry);
+    let _ = std::fs::create_dir_all(diagnostics_dir());
+    let _ = std::fs::write(&path, lines.join("\n") + "\n");
+}
+
 fn diagnostics_dir() -> PathBuf { daozai::model::config_dir().join("diagnostics") }
 
 /// 自动重启的频率限制：本次至少运行 30 秒（避免启动即崩的死循环），且一小时内最多 3 次。

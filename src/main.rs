@@ -259,13 +259,16 @@ impl Shell {
     }
 
     #[cfg(windows)]
-    fn poll_tray(&mut self) {
+    fn poll_tray(&mut self, ctx: &egui::Context) {
         use daozai::tray::{self, Event};
         let events = self.tray.as_ref().map(|t| t.poll()).unwrap_or_default();
         for e in events {
             match e {
                 Event::OpenSettings=>self.app.open_settings(),
                 Event::OpenCalendar=>self.app.open_calendar(None),
+                // 重复启动只要岛体露面：开机时两条自启项会各拉起一次进程，
+                // 第二个进程如果顺手开设置窗口，用户开机就会看到一个莫名其妙的设置页。
+                Event::Show=>ctx.send_viewport_cmd(egui::ViewportCommand::Focus),
                 Event::TogglePet => {
                     self.app.set_pet(!self.app.settings.pet);
                     self.app.say(if self.app.settings.pet { "吉祥物已打开" } else { "吉祥物已关闭" });
@@ -439,7 +442,7 @@ impl Shell {
             self.frame_at=Instant::now();
         }
         #[cfg(windows)]
-        self.poll_tray();
+        self.poll_tray(&ctx);
         #[cfg(windows)]
         let foreground_changed=self.native.as_mut().is_some_and(|window|window.take_foreground_change());
         #[cfg(windows)]
@@ -866,7 +869,17 @@ impl Shell {
                     ctx.input_mut(|i| i.pointer=Default::default());
                 },
                 Cmd::DisconnectNotifications=>{#[cfg(windows)]{self.incoming=None;self.app.settings.read_notifications=false;self.app.settings.save();self.app.listener_status="已断开，不再读取 Windows 通知".into();}},
-                Cmd::Reveal(p)=>{let _=daozai::child_process::spawn(std::process::Command::new("explorer.exe").arg(format!("/select,{}",p.display())));},
+                Cmd::Reveal(p)=>{
+                    #[cfg(windows)] {
+                        // /select 的开关必须在引号外：路径含空格时整体加引号会让 explorer
+                        // 把 `/select,C:\...` 当成文件名，直接弹 0xc0000142。
+                        let explorer=std::env::var_os("SystemRoot")
+                            .map(|root|std::path::PathBuf::from(root).join("System32").join("explorer.exe"))
+                            .unwrap_or_else(||std::path::PathBuf::from("explorer.exe"));
+                        let arg=format!("/select,\"{}\"",p.display());
+                        let _=daozai::child_process::spawn(std::process::Command::new(explorer).arg(arg));
+                    }
+                },
                 Cmd::QuotaChooseFile=>{
                     #[cfg(windows)] match daozai::system::pick_files_for("选择 AI 账号的登录 JSON 文件",false){Ok(files)=>if let Some(path)=files.into_iter().next(){self.app.quota_set_source(path);},Err(_)=>self.app.say("无法选择登录文件")}
                 },
@@ -1269,15 +1282,36 @@ fn main() -> std::process::ExitCode {
     }
 }
 
+/// 第二个进程该让现有实例做什么：只有显式参数才打开具体窗口；
+/// 开机自启（`--boot`）和无参数启动一律只唤醒岛体。
+#[cfg(windows)]
+fn duplicate_activation(args: impl Iterator<Item = String>) -> daozai::tray::Activation {
+    let mut action = daozai::tray::Activation::Show;
+    for arg in args {
+        match arg.as_str() {
+            "--settings" | "--maa" => action = daozai::tray::Activation::Settings,
+            "--calendar" => action = daozai::tray::Activation::Calendar,
+            _ => {}
+        }
+    }
+    action
+}
+
 fn run() -> eframe::Result<()> {
     // 自动重启或「立即重启」拉起的新进程：先等旧进程退出，再做单实例检查。
     diagnostics::wait_for_previous_instance();
     // 单实例（与原版同名互斥体）
     #[cfg(windows)]
     if !daozai::tray::single_instance() {
-        if !daozai::tray::activate_existing(std::env::args().any(|arg|arg=="--calendar")) {
+        let action = duplicate_activation(std::env::args().skip(1));
+        if !daozai::tray::activate_existing(action) {
             diagnostics::report("岛仔已在运行，但暂时无法打开窗口。\n请稍后重试；若仍无法打开，请在任务管理器的“详细信息”中结束 daozai.exe 后重试。", "已有实例可能正在启动或已无响应。请稍后重试；若仍无法打开，请在任务管理器的“详细信息”中结束 daozai.exe，再重新启动。");
         }
+        diagnostics::duplicate_launch(match action {
+            daozai::tray::Activation::Settings => "打开设置",
+            daozai::tray::Activation::Calendar => "打开日历",
+            daozai::tray::Activation::Show => "唤醒岛体",
+        });
         return Ok(());
     }
     #[cfg(windows)]

@@ -4,7 +4,9 @@
 安装内容
   daozai.exe            主程序（灵动岛）
   默认安装到 C:\Program Files\DaozaiCustom（安装时可选其它目录，需管理员权限）
-  bridge\extension\     浏览器扩展（岛仔状态桥，Chrome/Edge 通用）
+  bridge\extension\     浏览器扩展（岛仔状态桥，Chrome/Edge 通用，已解压好）
+  bridge\Daozai-BrowserExtension.zip
+                        同一份扩展的压缩包：换电脑或发给别人时用
   bridge\daozai_bridge.exe   浏览器扩展桥宿主（独立精简程序，约 0.5 MB）
   注册表：浏览器 Native Messaging 宿主 + 开机自启（HKCU）+ 卸载信息（HKLM，需管理员）
 
@@ -12,11 +14,14 @@
   1. 安装包已注册好桥宿主（本机程序 + 注册表）。
   2. 更简单：岛仔设置 → 通知 →「浏览器下载」→ 点「连接 Chrome/Edge」，
      会同时打开浏览器扩展页和 extension 文件夹，把文件夹拖进去即可。
-     （手动路径：chrome://extensions 开开发者模式 →「加载已解压的扩展程序」
-     → 选本目录的 bridge\extension 文件夹。）
+     （手动路径：chrome://extensions 开「开发者模式」→ 把 bridge\extension
+     文件夹直接拖进去；或点「加载已解压的扩展程序」→ 选这个文件夹。）
+  注意：扩展页只认「文件夹」，不能把 zip 拖进去。zip 是给另一台电脑用的：
+     解压 bridge\Daozai-BrowserExtension.zip，把里面「岛仔浏览器扩展」文件夹
+     拖进扩展页（包内附安装说明）。
 
 之后浏览器里的下载会实时显示在灵动岛上：
-  蓝色胶囊 = 下载中（进度条 + 速度）；绿色 = 完成（点一下打开文件）。
+  蓝色环 = 下载中（进度 + 速度）；琥珀色环 = 已暂停；绿色 = 完成（点一下打开文件）。
 
 说明
   - 用户数据在 %APPDATA%\DaozaiCustom，升级安装与卸载都不会动它。

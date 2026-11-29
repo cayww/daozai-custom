@@ -35,6 +35,11 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 pub const WM_TRAY: u32 = WM_APP + 9;
 /// 在屏幕坐标 (wparam, lparam) 弹出菜单（隐藏桌面取证用）。
 pub const WM_TRAY_MENU: u32 = WM_APP + 3;
+/// 重复启动：只把岛体唤到前台。开机自启的两条 Run 项会各拉起一次进程，
+/// 第二个进程必须什么窗口都不开，否则设置页会自己弹出来。
+pub const WM_SHOW_ISLAND: u32 = WM_APP + 6;
+/// 一条自启项被拉起时带的标记参数：任何时候都只做「唤醒岛体」。
+pub const BOOT_ARG:&str="--boot";
 
 const TRAY_UID: u32 = 1;
 const CMD_EXIT: u32 = 1;
@@ -84,6 +89,16 @@ pub enum Event {
     OpenCalendar,
     ToggleMinimal,
     ToggleAutostart,
+    /// 重复启动只要岛体露个面，不打开任何窗口。
+    Show,
+}
+
+/// 第二个进程请求现有实例做什么。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Activation {
+    Show,
+    Settings,
+    Calendar,
 }
 
 fn wide(s: &str) -> Vec<u16> {
@@ -302,6 +317,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     }
     if msg == WM_APP+4 {return LRESULT(ctx.tx.send(Event::OpenSettings).is_ok() as isize);}
     if msg == WM_APP+5 {return LRESULT(ctx.tx.send(Event::OpenCalendar).is_ok() as isize);}
+    if msg == WM_SHOW_ISLAND {return LRESULT(ctx.tx.send(Event::Show).is_ok() as isize);}
     if msg == WM_TRAY_MENU {
         show_menu_at(hwnd, ctx, wp.0 as i32, lp.0 as i32);
         return LRESULT(0);
@@ -535,7 +551,8 @@ pub fn set_autostart(on: bool) -> Result<(), String> {
     unsafe {
         if on {
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-            let value = format!("\"{}\"", exe.display());
+            // self 带 --boot：开机时由这条自启项拉起的第二个进程只唤醒岛体，不弹设置窗口。
+            let value = format!("\"{}\" {}", exe.display(), BOOT_ARG);
             let utf16 = wide(&value);
             let bytes = std::slice::from_raw_parts(utf16.as_ptr() as *const u8, utf16.len() * 2);
             let key = run_key().ok_or_else(|| "打不开 HKCU\\Run".to_string())?;
@@ -560,13 +577,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn repeated_launch_requests_settings_or_calendar() {
+    fn repeated_launch_requests_the_right_window() {
         let tray=Tray::start(State::default()).expect("托盘应能启动");
-        for (calendar,expected) in [(false,Event::OpenSettings),(true,Event::OpenCalendar)] {
-            assert!(request_existing_window(tray.hwnd(),calendar));
+        for (action,expected) in [
+            (Activation::Settings,Event::OpenSettings),
+            (Activation::Calendar,Event::OpenCalendar),
+            (Activation::Show,Event::Show),
+        ] {
+            assert!(request_existing_window(tray.hwnd(),action));
             assert_eq!(tray.events.recv_timeout(Duration::from_secs(2)).unwrap(),expected);
         }
-        assert!(!request_existing_window(HWND::default(),false));
+        assert!(!request_existing_window(HWND::default(),Activation::Show));
     }
 
     #[test]
@@ -582,7 +603,7 @@ mod tests {
         let _=responded;
         assert_ne!(probe,usize::MAX,"可响应窗口应写入 lpdwresult，不能用返回值 0 判失败");
         // 同一判断逻辑用于 activate_existing：哨兵被改写即认为界面线程可响应。
-        assert!(request_existing_window(tray.hwnd(),false));
+        assert!(request_existing_window(tray.hwnd(),Activation::Settings));
         assert_eq!(tray.events.recv_timeout(Duration::from_secs(2)).unwrap(),Event::OpenSettings);
     }
 
@@ -633,15 +654,16 @@ mod tests {
     }
 }
 
-/// 重复启动时请求现有实例打开窗口，限制等待时间以免跟随挂起。
-fn request_existing_window(hwnd:HWND,calendar:bool)->bool {unsafe{
+/// 重复启动时请求现有实例做事，限制等待时间以免跟随挂起。
+fn request_existing_window(hwnd:HWND,action:Activation)->bool {unsafe{
     if hwnd.0.is_null(){return false;}
+    let message=match action{Activation::Show=>WM_SHOW_ISLAND,Activation::Settings=>WM_APP+4,Activation::Calendar=>WM_APP+5};
     let mut reply=0usize;
-    SendMessageTimeoutW(hwnd,if calendar{WM_APP+5}else{WM_APP+4},WPARAM(0),LPARAM(0),
+    SendMessageTimeoutW(hwnd,message,WPARAM(0),LPARAM(0),
         SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,1500,Some(&mut reply)).0!=0 && reply==1
 }}
 
-pub fn activate_existing(calendar:bool)->bool {unsafe{
+pub fn activate_existing(action:Activation)->bool {unsafe{
     let Ok(tray)=FindWindowW(w!("DaozaiTray"),PCWSTR::null()) else{return false;};
     let Ok(window)=FindWindowW(PCWSTR::null(),w!("岛仔")) else{return false;};
     let(mut tray_pid,mut window_pid)=(0,0);
@@ -659,5 +681,5 @@ pub fn activate_existing(calendar:bool)->bool {unsafe{
     if probe==usize::MAX{return false;}
     // 用户再次启动时，把新进程的前台激活权限交给现有实例，无需模拟按键。
     let _=AllowSetForegroundWindow(tray_pid);
-    request_existing_window(tray,calendar)
+    request_existing_window(tray,action)
 }}
