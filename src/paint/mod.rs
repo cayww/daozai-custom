@@ -1260,6 +1260,25 @@ pub fn glass_disc(c: &Card, cx: f32, cy: f32, r: f32, level: f32) {
     chrome_since(c, from);
 }
 
+/// GPU 控件在展开动画期间的矢量预览：只画一层与 GPU 最终态同色的淡底，
+/// 不画亮白描边。展开完成 GPU 透镜接管时不再出现「白边消失 + 选中态跳变」。
+pub(crate) fn gpu_preview_disc(c: &Card, cx: f32, cy: f32, r: f32, level: f32) {
+    if r < 2.0 { return; }
+    let from = chrome_mark(c);
+    let lv = level.clamp(0.0, 1.0);
+    c.circle(cx, cy, r, Color32::from_white_alpha((10.0 + 12.0 * lv) as u8));
+    chrome_since(c, from);
+}
+
+/// 胶囊控件的 GPU 展开预览，语义同 [`gpu_preview_disc`]。
+pub(crate) fn gpu_preview_chip(
+    c: &Card, x: f32, y: f32, w: f32, h: f32, r: f32, fill: Color32,
+) {
+    let from = chrome_mark(c);
+    c.fill(x, y, w, h, r, fill);
+    chrome_since(c, from);
+}
+
 /// 玻璃凹槽：进度条底槽用（竖向滑槽也能用）。
 /// 黑 46% 的底 + 上缘阴影 + 下缘 1px 反光，读出「凹进去」的玻璃感。
 /// 曾经用在进度条上失败过（浅色皮肤换色把压暗翻成提亮），液态皮肤改成恒 GLASS_DARK
@@ -1463,7 +1482,14 @@ pub(crate) fn material_capsule<'a>(
             }
             (response, inner)
         }
-        Some((false, level, boost)) => glass_capsule(c, x, y, w, h, id, level, boost),
+        Some((false, level, boost)) => {
+            let r = c.hit(x, y, w, h, id);
+            let (hover, _) = c.hover_t(&r);
+            let card = c.scaled(x + w * 0.5, y + h * 0.5, 1.0);
+            gpu_preview_chip(&card, x, y, w, h, h * 0.5,
+                Color32::from_white_alpha((10.0 + level * 24.0 + hover * boost * 20.0) as u8));
+            (r, card)
+        },
         None => capsule(c, x, y, w, h, id, base, hover),
     }
 }

@@ -3,7 +3,7 @@
 //! 图标只依赖 [`super::Card`] 的 `pos/fill/stroke/poly/...` 原语。
 //! 从 `paint.rs` 拆出来，让画布/文字与图标库各自独立演进。
 
-use super::{alpha, glass_disc, mix, Card, H};
+use super::{alpha, gpu_preview_disc, mix, Card, H};
 use crate::theme::{self, W};
 use eframe::egui::{self, Color32, Stroke};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
@@ -20,7 +20,7 @@ pub fn chevron(c: &Card, x: f32, y: f32, dir: f32, hover: f32, scale: f32, glass
     let c = c.scaled(x, y, scale);
     if glass {
         // 液态玻璃：整颗换成玻璃片，箭头保持白色（浅色皮肤由换色改成墨色）。
-        if !gpu { glass_disc(&c, x, y, 12.0, 0.18 + hover * 0.82); }
+        if !gpu { gpu_preview_disc(&c, x, y, 12.0, 0.18 + hover * 0.82); }
     } else {
         c.circle(x, y, 9.0, mix(theme::ARROW_BG, Color32::from_rgb(78, 78, 82), hover));
     }

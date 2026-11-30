@@ -186,8 +186,8 @@ impl App {
             let s=ctl_s[ctl.idx()];
             let gpu=ctl_gpu[ctl.idx()];
             if has && glassy && !gpu {
-                // 没有 wgpu 设备（没开兼容渲染）时的兜底：矢量玻璃片。
-                paint::glass_disc(&c.scaled(x,y,s),x,y,crate::app::MEDIA_CTL_R,0.16+hover*0.74);
+                // GPU 接管前只给淡底，不画白边；接管后由 shader 画透镜。
+                paint::gpu_preview_disc(&c.scaled(x,y,s),x,y,crate::app::MEDIA_CTL_R,0.16+hover*0.74);
             } else if has && hover>0.01 {
                 // GPU 玻璃自己不跟悬停变亮，补一层很淡的白，保住「这个能点」的反馈。
                 // 液态玻璃(gpu)跟随圆盘半径；else 12.5 是其他皮肤的悬停圈，不动。
@@ -264,7 +264,9 @@ impl App {
                     // 那层现在归 GPU 了，这里补一层很淡的白把开关状态留住。
                     if on {card.fill(279.0,108.0,68.0,20.0,10.0,Color32::from_white_alpha((24.0+hover*24.0) as u8));}
                 } else {
-                    paint::glass_chip(c,279.0,108.0,68.0,20.0,10.0,if on {0.62+hover*0.3}else{0.10+hover*0.5});
+                    let fill=if on {Color32::from_white_alpha((18.0+hover*22.0) as u8)}
+                             else {Color32::from_white_alpha((8.0+hover*14.0) as u8)};
+                    paint::gpu_preview_chip(&card,279.0,108.0,68.0,20.0,10.0,fill);
                 }
                 (button,card)
             } else {
@@ -476,25 +478,16 @@ impl App {
             // 上游原仓库（upstream/main:src/pages.rs）的按钮底色：选中混强调色 22%，未选中中性 BTN。
             let background=if selected{mix(theme::BTN,accent,0.22)}else{theme::BTN};
             let hover_bg=if selected{mix(theme::BTN_HOVER,accent,0.25)}else{theme::BTN_HOVER};
-            let (response,button)=if glassy && self.ctl_on_gpu(ctl) {
-                // 玻璃由 GPU 着色器出，这里只留命中区、文字和选中态。
-                // 再叠一层矢量玻璃胶囊会和 GPU 那块错开双边缘（其他控件早就这么让位了）。
+            let (response,button)=if glassy {
+                // 展开动画期还没有 GPU 透镜；用同一份选中底色做矢量预览，
+                // 不画白色描边（GPU 接管后白边会消失，提前画只会闪一下）。
                 let response=c.hit(x,94.0,width,25.0,id);
                 let (hover,_)=c.hover_t(&response);
                 let card=c.scaled(x+width/2.0,106.5,self.ctl_scale(ctl));
-                // 上游靠 sdk-material 的 material_control 给控件上底色；定制版没有那条材质栈，
-                // 直接把同一份底色叠在 GPU 透镜上：选中用上游的 accent 0.28 彩色底，未选中中性底。
-                let from=paint::chrome_mark(c);
                 let tint=if selected{paint::alpha(accent,0.28)}else{paint::alpha(background,0.34)};
-                card.fill(x,94.0,width,25.0,12.5,mix(tint,Color32::from_white_alpha((12.0+16.0*hover) as u8),hover));
-                paint::chrome_since(c,from);
+                let fill=mix(tint,Color32::from_white_alpha((12.0+16.0*hover) as u8),hover);
+                paint::gpu_preview_chip(&card,x,94.0,width,25.0,12.5,fill);
                 (response,card)
-            } else if glassy {
-                // 矢量玻璃兜底也保留底色，不能只剩一圈白边。
-                let from=paint::chrome_mark(c);
-                c.fill(x,94.0,width,25.0,12.5,paint::alpha(background,if selected{0.45}else{0.30}));
-                paint::chrome_since(c,from);
-                paint::glass_capsule(c,x,94.0,width,25.0,id,if selected {0.55}else{0.10},if selected {0.20}else{0.45})
             } else {
                 capsule(c,x,94.0,width,25.0,id,background,hover_bg)
             };
@@ -1493,7 +1486,12 @@ impl App {
                 }
                 (go, gc)
             } else if glassy {
-                paint::glass_capsule(c, 42.0, 88.0, 84.0, 26.0, "mail-setup", 0.16, 0.42)
+                let r=c.hit(42.0,88.0,84.0,26.0,"mail-setup");
+                let (hover,_)=c.hover_t(&r);
+                let b=c.scaled(84.0,101.0,self.ctl_scale(Ctl::MailSetup));
+                paint::gpu_preview_chip(&b,42.0,88.0,84.0,26.0,13.0,
+                    Color32::from_white_alpha((10.0+hover*14.0) as u8));
+                (r,b)
             } else {
                 capsule(c, 42.0, 88.0, 84.0, 26.0, "mail-setup", theme::BTN, theme::BTN_HOVER)
             };
@@ -1599,7 +1597,8 @@ impl App {
                 (r,b)
             }else{
                 let from=paint::chrome_mark(c);
-                if glassy { paint::glass_chip(c, 182.0,33.0,100.0,19.0,6.0, 0.10); } else { c.fill(182.0,33.0,100.0,19.0,6.0,theme::CARD); }
+                if glassy { paint::gpu_preview_chip(c,182.0,33.0,100.0,19.0,6.0,Color32::from_white_alpha(10)); }
+                else { c.fill(182.0,33.0,100.0,19.0,6.0,theme::CARD); }
                 paint::chrome_since(c,from);
                 (c.hit(182.0,33.0,100.0,19.0,"mail-account-filter"),c.scaled_static(232.0,42.5,1.0))
             };
@@ -1621,7 +1620,9 @@ impl App {
                 // GPU 未接管（非液态皮肤/兜底/回收站）时保留原来的静态选中片。
                 let tab_gpu=glassy && self.ctl_on_gpu(Ctl::MailTab);
                 if selected && !tab_gpu {
-                    if glassy { paint::glass_chip(c,x,33.0,width,19.0,6.0,0.30); } else { c.fill(x,33.0,width,19.0,6.0,theme::BTN); }
+                    if glassy {
+                        paint::gpu_preview_chip(c,x,33.0,width,19.0,6.0,Color32::from_white_alpha(28));
+                    } else { c.fill(x,33.0,width,19.0,6.0,theme::BTN); }
                 }
                 c.text(x+width/2.0,47.0,&label,10.0,W::Semibold,if selected{theme::WHITE}else{theme::GRAY},H::Center);
                 if c.hit(x,33.0,width,19.0,id).on_hover_text(crate::tr!("当前加载的最近邮件", "Recent emails loaded on this device")).clicked(){self.mail.manage.unread_only=id=="mail-unread";}
@@ -1644,7 +1645,8 @@ impl App {
                 (r,b)
             }else{
                 let from=paint::chrome_mark(c);
-                if glassy { paint::glass_chip(c,acct_x,33.0,acct_w,19.0,6.0, 0.10); } else { c.fill(acct_x,33.0,acct_w,19.0,6.0,theme::CARD); }
+                if glassy { paint::gpu_preview_chip(c,acct_x,33.0,acct_w,19.0,6.0,Color32::from_white_alpha(10)); }
+                else { c.fill(acct_x,33.0,acct_w,19.0,6.0,theme::CARD); }
                 paint::chrome_since(c,from);
                 (c.hit(acct_x,33.0,acct_w,19.0,"mail-account-filter"),c.scaled_static(acct_x+acct_w/2.0,42.5,1.0))
             };

@@ -5779,7 +5779,7 @@ impl App {
         // 齿轮：玻璃（上了 GPU 就由着色器画）+ 图标一起走弹簧缩放。
         let (gear_s, gear_gpu)=(self.ctl_scale(Ctl::Gear), self.ctl_on_gpu(Ctl::Gear));
         if self.glassy() {
-            if !gear_gpu {paint::glass_disc(&c.scaled(394.0,18.0,gear_s),394.0,18.0,13.0,0.12+hover*0.72);}
+            if !gear_gpu {paint::gpu_preview_disc(&c.scaled(394.0,18.0,gear_s),394.0,18.0,13.0,0.12+hover*0.72);}
         } else {
             c.circle(394.0,18.0,13.0,Color32::from_white_alpha((hover*24.0) as u8));
         }
