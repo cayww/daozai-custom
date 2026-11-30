@@ -2795,5 +2795,6 @@ exe `94ed6f5fe60d8ca1`，bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`）�
 ### 7.0zzzzz-aj 提交分组 + fwidth 白边 AA + 最终 release（2026-11-30 03:50～04:05）
 - 按功能提交：`fcfd8c0 perf(glass)`、`ebd42c7 feat(theme)`、`4bfcf4d chore(release)`、`8919c49 ui(settings)` 把液态玻璃开关集中到「优先独显」之后、数值项之前。
 - 白边锯齿：社区通行做法是 `fwidth(d)` 解析 AA（覆盖带≥1px），不是继续缩高斯。`glass.hlsl` 新增 `rim_aa(d,width_px,center_ratio)`：`fw=clamp(fwidth(d),0.75,2.5)`、`rim=1-smoothstep(halfw,halfw+fw*1.15,abs(d-center))`；岛体和控件两条 rim 路径都改用它。**注意运行时用的是预编译 `glass_ps.bin`，必须用 fxc 重编译**（`/T ps_5_0 /E fs`）。新 bin sha `9f710cf23be7d4c8da98aaa0208895d404ccec4ba0a47aed9450b5f545ad0c87`。提交 `6430d01 fix(glass)`。
-- 最终 release 包：setup `da65b0d939f26372030bacae59d10896b3f8ca900f4937101648187516d0517c`，zip `52d06be339aaea4ed023400422dd35994e53f8152ba36350a1628cae11f17156`，`updates/latest.json` / `RELEASE-1.4.6.md` 已同步。未提交最后这批文档 sha 更新、未 push/未上传 Release/未部署。
+- 最终 release 包：setup `da65b0d939f26372030bacae59d10896b3f8ca900f4937101648187516d0517c`，zip `52d06be339aaea4ed023400422dd35994e53f8152ba36350a1628cae11f17156`，`updates/latest.json` / `RELEASE-1.4.6.md` 已同步。最后这批 sha 文档已提交 `dc935ef`。
+- **已发布**：`main` 与 tag `v1.4.6`（`dc935ef`）已 push 到 GitHub `origin` 与 Gitee `gitee`。GitHub Release id `462822641`，Gitee Release id `1385616`，正文 1009 字符（两端一致，来自 RELEASE-1.4.6.md 去掉一级标题）；两端 4 个附件全部上传成功，GitHub 的 zip/setup digest 与本地一致。地址：GitHub `https://github.com/cayww/daozai-custom/releases/tag/v1.4.6`；Gitee `https://gitee.com/ireinasuki/daozai-custom/releases/tag/v1.4.6`。未部署安装。
 
