@@ -2862,3 +2862,17 @@ exe `94ed6f5fe60d8ca1`，bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`）�
 编译通过、本仓库 warning 0；dev-release lib 1690 passed / 0 failed / 142 ignored。最终 dev-release 包：
 setup `572da2bfbf719b0c18fad6f22b6f649f00c4eb0baa23d0cb4e05dacc5e73397a`、zip
 `83e673c11799febdd4ff84f1e1bba4732eb23a28d10bd77b4c4dc8794d21b75c`、exe `459f60135133b39e`。未部署。
+
+### 7.0zzzzz-ao 展开动画期间直接放行 GPU 控件玻璃（2026-11-30 15:56）
+
+用户反馈 §7.0zzzzz-am/an 的矢量预览「展开过程中没有玻璃效果」。根因是 `ctl_glass_ready()` 仍要求
+`progress>=0.985`，展开动画没走完就不放行 GPU 透镜，控件只能用矢量淡底。既然控件几何与入场弹簧
+（`ctl_geom` / `ctl_scale` / `reveal`）已经同步，且材质快照已锁定，就不再需要等进度收敛。
+
+修复（`bd6653c`）：`ctl_glass_ready()` 在液态皮肤、无二级页/任务弹窗、非抓屏稳定期、且
+`open && reveal>=0.6` 后直接放行 GPU 控件玻璃；展开动画期间就是真折射玻璃，接管帧不再有质感切换。
+`flip_glass_until` 保留作翻页稳定窗口字段，不再作为展开期门槛。
+
+验证：dev-release check 本仓库 warning 0；lib 1690 passed / 0 failed / 142 ignored。
+最终 dev-release 包：setup `a9a1c56df48189dd7aa1170911e1c7597962b30307def7a539cd0e731bec1b14`、
+zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60b7e71975737464`。未部署。
