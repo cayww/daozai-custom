@@ -3042,4 +3042,15 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   - 浏览器扩展 zip sha256 `f9f2e05b73b2f03e37997b322ec6267eb552e66635d9d2f979a27da79a6952a5`（未变）
 - 发布文件：`RELEASE-1.4.8.md`（面向用户，逐条标注【1.4.8 新增】/【1.4.7】/【1.4.6】）、`updates/latest.json` 更新到 v1.4.8（size/sha256/notes 对齐 zip）。提交 `c1786f4 chore(release): 发布 1.4.8 正式版`。
 - 全量测试（改版本号前，代码未变）：1692 passed / 0 failed / 142 ignored。
-- **未部署、未上传 GitHub/Gitee、未打 tag**。是否发布由用户决定；发布时注意 tag `v1.4.8` 应指向 `c1786f4`（版本号在此提交已就位，不再像 1.4.7 那样需要临时改回）。
+- ~~未部署、未上传 GitHub/Gitee、未打 tag~~ → 见 §7.0zzzzz-aw（已发布）。本地**未部署**（用户运行的是旧版），但两端 Release 已上线。
+
+### 7.0zzzzz-aw v1.4.8 正式发布（GitHub + Gitee，2026-11-30 18:55）
+
+用户要求上传，确认双平台 + 精简版文案（`dab4bf9`，用户/另一会话在我提交后精简的 `RELEASE-1.4.8.md`）。
+
+- **本地**：tag `v1.4.8`  annotated 指向 `dab4bf9`（sha `2686ffea…`）。origin/main 早已与本地同步（0/0），本次只推 tag。
+- **GitHub**（`cayww/daozai-custom`）：Release id `463236894`，非 draft/prerelease，URL `https://github.com/cayww/daozai-custom/releases/tag/v1.4.8`；4 附件 id 812285457/812285820/812286268/812286357。匿名下载 zip HTTP 200 / 15,008,109 字节。
+- **Gitee**（`ireinasuki/daozai-custom`）：先推 main（cbff9d6→dab4bf9）、tag v1.4.8、master 对齐 main；Release id `1388098`，4 附件 id 3909873/3909876/3909877/3909879（另有 Gitee 自动生成 2 个源码包）；匿名下载 zip HTTP 200 / 15,008,109 字节。`updates/latest.json` 已在提交 `c1786f4` 里更新到 v1.4.8（sha d8b0c0a3…，size 15008109），无需再动。
+- **坑**：Gitee 上传附件端点是 `POST /releases/{id}/attach_files` + multipart（`file` 字段），**不是** `/assets`（那个返回 404 HTML）；token 用 header `Authorization: token <token>`。GitHub 上传端点才是 `/releases/{id}/assets{?name}` + `Content-Type: application/octet-stream`。GitHub release 创建/asset 上传没有 MCP 工具，走 REST API + 本机 git credential；Gitee token 也在 `git credential fill`（host=gitee.com）。
+- **临时文件**：`release148.json` / `gitee-*.json` / `ga-*.txt` 等已删，工作树干净。
+- **未部署**：用户桌面运行的仍是旧版 PID 5936；是否替换部署目录由用户决定。
