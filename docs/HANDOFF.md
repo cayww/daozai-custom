@@ -1,9 +1,8 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-11-29 12:57
+> **最后更新**：2026-11-30 14:14
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
-> 仓库内同步副本：`D:\code\daozai-custom\docs\HANDOFF.md`；凌晨版原件在
-> `Daozai-液态玻璃预览\_archive\交接文档-2026-11-16.md`。
+> 仓库内同步副本：`D:\code\daozai-custom\docs\HANDOFF.md`。
 
 ---
 
@@ -11,6 +10,7 @@
 
 | 项目 | 当前值 |
 |---|---|
+| **三次玻璃跳样式尝试回退（2026-11-30 14:14）** | 03735ed / 73ac435 及未提交的 GPU 质感层尝试均未修复展开完成帧跳样式；源码 `git reset --hard cbff9d6`，工作树干净，未推 origin。dev-release 回退包 setup `1a87a2c7518ebd205ad27619149f7c4eb41a258b470f4b48b1fbcad0908de711`。见 §7.0zzzzz-al。 |
 | **宠物表情切换纹理复用（2026-11-29 12:57）** | `src/pet_expressions.rs`：表情纹理常驻复用一张，播完不再释放/重建，换表情只原地上载内容；新增 2 项回归。全量 lib **1629 passed / 1 failed（QQ 托盘基线 flaky）/ 141 ignored**。新 `daozai.exe` sha `c56382c2da021033` 已部署并重启，旧版备份 `daozai.exe.bak-before-expression-texture-reuse`。见 §7.0zzzzz-p。 |
 | **超宽岛手机图标最后一闪（2026-11-29 12:20）** | `src/extras.rs` 的 `device_icon` 固定 SVG URI 与 64px 光栅尺寸，动画期不再因 rect 尺寸变化重新光栅化；全量 lib **1629 passed / 1 failed（QQ 托盘 NIM_ADD 基线 flaky）/ 141 ignored**。新 `daozai.exe` sha `34f508e2b9b8d07b` 已部署到 `C:\Program Files (x86)\DaozaiCustom`，旧版备份 `daozai.exe.bak-before-icon-cache-fix`，岛仔已重启。见 §7.0zzzzz-o。 |
 | **无线设备电量不显示修复（2026-11-28 19:35）** | main `dc9b4a9`：Rust HaloBattery 把首次/变化后的读数误判 `fresh=false`，宿主直接丢弃；已修正 `fresh/age_ms` 并让每次读数都写入观测缓存。DeathAdder V3 Pro 实测 100%、fresh=true。组件 170+3 测试通过；新 `daozai-halo.exe` 已替换到 `C:\Program Files (x86)\DaozaiCustom`，旧版备份 `.bak-before-fresh-fix`。**岛仔已停止，需手动重启**。 |
@@ -119,17 +119,22 @@ C:\Users\cay\.workbuddy\skills\daozai-custom-build\   本项目的 skill（脚�
 ### 5.3 构建 / 测试 / 打包
 
 ```bash
-# 编译（两个 bin 都要，`cargo test` 不编译 main.rs）
+# 编译（两个 bin 都要，`cargo test` 不编译 lib test target）
 cd /d/code/daozai-custom
-MSYS_NO_PATHCONV=1 cargo build --release --locked --manifest-path dz-custom/Cargo.toml \
-  --bin daozai --bin daozai-bridge
+MSYS_NO_PATHCONV=1 cargo build --locked --release --bin daozai --bin daozai-bridge
 
-# 全量测试（必须串行 + 数据目录隔离，约 5 分钟）
+# 全量测试（必须串行 + 数据目录隔离；正式发版必跑）
 MSYS_NO_PATHCONV=1 DAOZAI_DATA_DIR=D:/code/daozai-custom/merge-work/test-data \
-  cargo test --manifest-path dz-custom/Cargo.toml --locked --release --lib -- --test-threads=1
+  cargo test --locked --release --lib -- --test-threads=1
+```
 
-# 打包（Inno Setup 7 在 D:\software\Inno Setup 7）
-cd installer/<对应工程> && MSYS_NO_PATHCONV=1 "/d/software/Inno Setup 7/ISCC.exe" <工程>.iss
+**打包只有唯一入口**：`installer/build-innosetup.ps1 -CargoProfile <release|dev-release>`。
+不要再手写 ISCC 直调、NSIS / makensis、`scripts/package.ps1` 等旧方式。dev-release 自测包
+必须显式指定 profile，可按用户要求跳过全量测试：
+
+```powershell
+& "D:\code\daozai-custom\installer\build-innosetup.ps1" -CargoProfile dev-release
+# 正式发版：把 dev-release 换成 release（默认值）；复用已有产物加 -SkipBuild
 ```
 
 **静默安装必须这样写**（Git Bash 会把 `/VERYSILENT` 当 POSIX 路径转换掉，安装器会弹向导等人点）：
@@ -2798,3 +2803,23 @@ exe `94ed6f5fe60d8ca1`，bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`）�
 - 最终 release 包：setup `da65b0d939f26372030bacae59d10896b3f8ca900f4937101648187516d0517c`，zip `52d06be339aaea4ed023400422dd35994e53f8152ba36350a1628cae11f17156`，`updates/latest.json` / `RELEASE-1.4.6.md` 已同步。最后这批 sha 文档已提交 `dc935ef`。
 - **已发布**：`main` 与 tag `v1.4.6`（`dc935ef`）已 push 到 GitHub `origin` 与 Gitee `gitee`。GitHub Release id `462822641`，Gitee Release id `1385616`，正文 1009 字符（两端一致，来自 RELEASE-1.4.6.md 去掉一级标题）；两端 4 个附件全部上传成功，GitHub 的 zip/setup digest 与本地一致。地址：GitHub `https://github.com/cayww/daozai-custom/releases/tag/v1.4.6`；Gitee `https://gitee.com/ireinasuki/daozai-custom/releases/tag/v1.4.6`。未部署安装。
 
+### 7.0zzzzz-al 三次玻璃跳样式尝试回退 + 打包入口统一（2026-11-30 14:14）
+
+**结论**：03735ed（展开后冻结 `liquid_k` 1.2s）、73ac435（整个展开态锁定材质）以及随后
+「GPU 控件保留 0.65 强度矢量质感层」的未提交尝试，用户实机均确认**没有修复**展开完成帧的
+样式跳变。按用户要求，源码已 `git reset --hard cbff9d66bb3cd9a86c293f18cfd4bac289c64a8c`，
+当前 HEAD = `cbff9d6`，工作树干净；**未推 origin、未发布**。
+
+**教训**：跳变发生在展开完成帧，与冻结时长无关。下次不要继续在 `liquid_k` 冻结时长上打转；
+应先抓真实帧或对比 CPU 矢量层与 GPU HLSL 层的实际像素（用户此前要求以专注按钮分层分析为例），
+再改 shader / 控件绘制分支。
+
+**打包入口统一**：现行流程只用
+`installer/build-innosetup.ps1 -CargoProfile dev-release`（自测）/ `release`（正式）。
+旧 ISCC 直调、NSIS / `scripts/package.ps1` 等说明已从 skill 与 HANDOFF 现行流程删除
+（历史章节保留不改，避免篡改史料）。dev-release 按用户明确要求可跳过全量测试。
+
+**回退后 dev-release 产物**（版本仍 1.4.6）：setup
+`1a87a2c7518ebd205ad27619149f7c4eb41a258b470f4b48b1fbcad0908de711`、zip
+`b13bfdb0589f83004ae008fca3113fc49eef1374df12baf891154b6a8fe354f8`。
+按用户要求**未部署**；构建前已停掉岛仔进程，如需使用请自行启动。
