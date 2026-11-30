@@ -2876,3 +2876,18 @@ setup `572da2bfbf719b0c18fad6f22b6f649f00c4eb0baa23d0cb4e05dacc5e73397a`、zip
 验证：dev-release check 本仓库 warning 0；lib 1690 passed / 0 failed / 142 ignored。
 最终 dev-release 包：setup `a9a1c56df48189dd7aa1170911e1c7597962b30307def7a539cd0e731bec1b14`、
 zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60b7e71975737464`。未部署。
+
+### 7.0zzzzz-ap 翻页旧页 GPU 透镜提前放行（2026-11-30 16:15）
+
+用户追问「翻页还没有更早的放行」：`ctl_glass_ready()` 在 §7.0zzzzz-ao 已经不要求 `progress>=0.985`，所以**新页**从翻页第一帧就是 GPU；但 `panel_body` 的 `old_page_render=true` 让旧页控件 `ctl_on_gpu()` 恒 false，旧页仍走矢量预览。旧页控制和 GPU 透镜的淡出不同步，这是翻页时白边/选中态再现的残留点。
+
+修复（`7934234`）：
+- `gpu_glass::Ctl` 增加 `alpha`，runtime 写入 `cstyle[slot].y`，HLSL `pick_ctl` 跳过 alpha≈0 的槽并把 alpha 乘到控件透镜上；
+- `glass_controls()` 在翻页过渡同时发布旧页/新页两套透镜：旧页按 `page_from` 取几何、乘 `old_a` 淡出；新页按当前页取几何、乘 `new_a` 淡入；
+- 齿轮/翻页箭头是全局 chrome，只发布一次且保持不透明，避免同位置 alpha 抖动；
+- shader 重编译：`glass_ps.bin` sha256 `5c721c525c79f65911ea38cee9c76ce3d7838ff8df8d...`（完整值见提交内二进制）；
+- 控件槽位从 13 扩到 32，容纳翻页双页几何。
+
+关于 `481c054`：仍然是**回退/叠色辅助**，不是主修复。GPU 提前放行后，`gpu_preview_*` 主要在 `wgc::settling()`、二级页/任务弹窗、以及旧页 CPU 侧选中底色上起作用；保留，不要回退。
+
+验证：dev-release check 本仓库 warning 0；lib 1690 passed / 0 failed / 142 ignored。
