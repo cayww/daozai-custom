@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-11-30 14:14
+> **最后更新**：2026-11-30 14:31
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`D:\code\daozai-custom\docs\HANDOFF.md`。
 
@@ -20,21 +20,16 @@
 | **上游合并 v0.6.71（2026-11-27 21:00）** | **新分支 `merge-upstream-v0671` HEAD=`a240b36`**（双亲：`8012cd0` + 上游 `1c0c633`=v0.6.71），合入上游 53 提交（v0.6.70→v0.6.71）。38 处冲突按「定制优先」解决：egui 0.37 pin / 版本 1.4.0 / D3D11 液态玻璃 / ZCode 删除路径保留。**按用户要求剔除 DX12/WGSL**：删 `dx12_surface_memory.rs` 测试、`egui-wgpu` surface-test 依赖、`surface_recovery_test.rs`、GPU 材质集市白名单改动；`sdk-material` 未启用。纳入插件邮箱视图/SDK v1、页面管理与排序、HaloBattery 无线电量、微信托盘唤起、CalDAV Digest、Antigravity 登录修复、通知唤醒与内存积压修复、额度环间距。egui 0.31→0.37 API 适配；14 个依赖未移植布局的上游测试标记 `__upstream_tests_off__`。dev-release 串行全量 **1619 passed / 0 failed / 141 ignored**。已打 release 包 `installer\daozai-setup-custom-isolated.exe`（包 sha `c392da4e0c2003e2`，exe `5e5e3974096b9fc3`），版本 1.4.1；提交 `f57151e`，tag `v1.4.1`。未部署。详见 §7.0zzzzz-f。 |
 | **egui pin（2026-11-25）** | `90431d979ab1faae2de6d9f736e9d33ca0d31956`（提交 `ec19bd1`，0.37.0，1412 passed；未打包部署） |
 | **文字缩放（2026-11-25）** | 静态倍率走 `TextScale::Reflow` 重排缓存（15 处）；动画文字恒字号、`inset_text_uv` 已删；1413 passed，未部署 |
-| **工作树注意（2026-11-23）** | **当前 main 工作树有约 30 个文件的未提交审查修复（两轮）**：第一轮通知日志打码 / 通知线程重试 / CopyOtp / IMAP connect_timeout / 日历负时长 / focus minutes；第二轮 Fluid 纹理缓存 / 删 renderer.rs 回退链与未接线横幅 API / 邮件 spawn 失败提示 / file: 白名单+桥拦截 / sha256+凭据工具抽取 / 删死方法 / 脚本凭据转义 / 3 个基线测试断言修正。**编译通过、全量 1401 passed / 0 failed / 131 ignored**（基线原有 3 个失败已修）。P2-8 会议扫描改数据签名缓存（非纯时间节流，保留即时提醒）、P2-9 消除通知卡切换的重复 clone，均已第三轮重修完成。**已提交并推送 main `a3b37c4`、tag `v1.2.4` 已推、GitHub release v1.2.4 已发布（含安装包+ZIP，sha 校验一致）、未部署**：`dz-custom\dist\Daozai-Setup-v1.2.4-x64.exe` sha `74879703097f5a36`（8,878,702 B）、ZIP sha `21bbb3943b64a2df`（11,030,564 B）。release：https://github.com/cayww/daozai-custom/releases/tag/v1.2.4。详见 `C:\Users\cay\WorkBuddy AI\2026-11-23-17-18-54\岛仔代码审查报告.md`。另：部署目录 `CUSTOM_BUILD.txt`=custom-135 与文档 custom-129 不一致，待核实。 |
-| 正式版（日常使用） | `D:\software\Daozai` 仍跑 custom-129（exe `58432d96c07d9d0e`）。**custom-134 已打包、未部署（最新，2026-11-19）**：`installer\daozai-setup-custom-134.exe`（11,109,904 B，包 sha `1f2f9df72d88b08d`，0.6.66，内含 exe `2ebc1313b2241ad6` + bridge `9832e44f133f5ac0`，构建自 main `912d636`= 在 950433b 基础上仅更新版本号；1373 passed；静默安装验证通过，详见 §7.0ad）。**custom-133**：`installer\daozai-setup-custom-133.exe`（11,241,513 B，包 sha `a9455e0ad655bb9f`，内含 exe `02786373d87ba563` + bridge `f1ae28626c9db18e`，构建自 main 工作树（告警清理 `2ea229a` + 液态玻璃按钮缩小 + 关配置弹窗收起 + INSTALL-NOTES 反馈日志说明，提交 `14bb37f`）= 在 custom-132 基础上：液态玻璃控制按钮略微缩小避开分页指示条、安装说明新增反馈日志清单；**custom-132 已打包、未部署**：：`installer\daozai-setup-custom-132.exe`（11,241,512 B，包 sha `6afb7ff8c6b5039d`，内含 exe `e342ccf062574afc` + bridge `1da2199b59ef5653`，构建自 main 工作树 = liquid_shadow 开关 + 液态玻璃参数弹窗（去重，仅 D3D12 兼容渲染开启时显示）+ 折叠三角指示 + phone-apps 移除内置种子）；**custom-131 已打包、未部署**：`installer\daozai-setup-custom-131.exe`（11,238,544 B，包 sha `c46e227a3eabf850`，内含 exe `74b854afddc88c5c` + bridge `1da2199b59ef5653`，构建自 `294d483` = 液态玻璃 DirectComposition 透明交换链 + 静置 20s 回收工作集 + 告警清理；**未部署，装前请先确认 DComp 路径在目标机可用**）；**custom-130 测试包（含上游合并）已生成未部署**：`installer\daozai-setup-custom-130.exe`（11,234,872 B，包 sha `bdb59ab5109d81e1`，内含 exe `5ebee4d9eb20c5fa` + bridge `5d81fa3a6f66703f`，构建自 merge-upstream-v0665 HEAD `2e4b64b` = 液态玻璃 + 上游 v0.6.65 + 全部定制 + 描述符堆优化；已覆盖 17:18 的合并前旧包，旧包 sha `7e469dd5db85cd7f` 见 git 历史）；默认安装 `C:\Program Files\Daozai`（admin），老 HKCU 卸载条目与 D:\software\Daozai 装完需手动清理；用户数据 `%APPDATA%\Daozai` 不受影响，装完需手动选液态玻璃皮肤；本轮 D3D12 轮廓裁剪修复只进预览（`liquid-test-46`），custom-130 包未重打 |
+| 正式版目录 | `D:\software\Daozai` 不要覆盖；定制/dev-release 部署在 `C:\Program Files (x86)\DaozaiCustom`。 |
 | 液态玻璃源码 | 分支 `directcomp-spike` 与 `main` 已于 2026-11-18 10:44 快进合并同步，HEAD = `21b55ee`（新增 liquid_shadow 岛体投影开关；该功能**尚不在任何安装包里**，custom-131 早于它） |
 | **工作树** | **干净**；HEAD = `2342d3c`，检出分支 = `merge-v0666-selective`（v0.6.66 选择性合并，见 §7.0x）；`main` 仍在 `6a25af7`。`2342d3c` = 液态玻璃配置移入「外观」页 + 修「配置液态玻璃」按钮无反应 + 弹窗内切收起/展开态（见 §7.0aa），release exe `dfd191cc498aed8c8799c42ca822f4`（未部署，PR 用源码改动）。custom-133 包已生成（见 §7.0w，指纹被后续文案/合并更新，见 §7.0x）。**【2026-11-21 16:00 更新】当前活跃分支=`research/egui035-migration`（egui 0.35 迁移研究线），HEAD=`6ca92e0`，本行上方旧值（2342d3c/merge-v0666-selective）是主线历史快照、非当前检出；研究分支 release exe sha `60ca4a035ec5eb10`（高 DPI 背景放大修复后，未部署）。详见 §7.0zzg.13。** **【2026-11-22 11:45 更新】同一研究分支 HEAD=`ccff129`（修设置大小/刘海形状/非液态皮肤玻璃残影，见 §7.0zzn），release exe sha `0f2dec64b11eb4c1`，全量 1389 passed；未部署。** **【2026-11-22 15:40 更新】同一研究分支 HEAD=`20d9f6a`，当前 release exe sha `711166f844695b3c`（target/release + 桌面预览目录，已启动 PID 37788）：修刘海展开玻璃铺不满——上轮改 notch_sdf 圆角时 qy 写成 abs(p.y)+(b.y-r)，底部整条判为岛体外致玻璃透明；改 -(p.y)-(b.y-r) 后铺满（数值验证）。同时删掉已移到 shader 的死代码 shape::shadow_ring + 测试。light_follow 测试通过。** **【2026-11-22 21:05 更新】同一研究分支 HEAD=`83459b6`（文字缩放 6% 死区，隔离阻尼比尾振，见 §7.0zzp），release exe sha `136be0d614d9eddec2`（已启动 PID 15688），全量 1391 passed / 0 failed。** **【2026-11-22 20:40 更新】同一研究分支 HEAD=`7cf3b9f`（分栏容器改高斯模糊磨砂、去暗底，见 §7.0zzp），release exe sha `c6b38aea44220ef9`（已启动 PID 21532）；全量 1391 passed / 0 failed / 131 ignored。** **【15:18 历史】HEAD=`81099ba`，exe `560394fee86cb218`（`D:\code\daozai-custom\dz-custom\target\release\daozai.exe` + 桌面预览目录 daozai.exe，已启动）：对照迁移前 5f5b428 找到两个真正根因并修复——① 删除 paint_gpu_glass 里迁移时多加的 rect_stroke 圆角白边（与 shader 刘海轮廓双影不重叠）；② 投影从 egui 移进 HLSL（D3D11 先玻璃后 egui，egui 阴影必然盖住玻璃；迁移前 wgpu 顺序相反才没事），用 SDF 高斯衰减画外阴影，set_shadow→lightcfg.z 传开关。此前 c263a3d/855f56c/c0830c6 修了刘海圆角方向、左右停靠控件 ppp、投影去肩部。教训：迁移 bug 必须先 git 对照迁移前完整绘制流程（含顺序），别自己推导。全量 1392 passed / 2 failed（messenger 基线 flaky）/ 131 ignored；未再全测。早前安装包 daozai-liquid-setup-63 已过时勿用。**|
 | 预览版（液态玻璃试验） | 桌面预览目录 `daozai-liquid-setup.exe` = **`liquid-test-62-two-modes`（包 sha `ddc1516892d83117`，9,295,747 B；内含 exe `91424b6863533eca` + bridge `859a91518af04c91`；安装到 `%LOCALAPPDATA%\Programs\DaozaiLiquidTest`，独立数据目录）**，**2026-11-21 00:02 打包，待实机验证**。构建自 main `7200ee7`（`fix/wgc-recreate` 合并）：取消 GDI 实验、只保留零拷贝/非零拷贝两模式（`liquid_gpu_share` 控制）、去掉 EVENT query 非法 Begin、device-lost 冷却退避。换分辨率问题实测用非零拷贝（`liquid_gpu_share=0`）解决；零拷贝独有的 event query 风暴保留此前修复。编译通过、全量测试未跑（用户要求）。此前 -61（彝语字体）、-60 等见 `_archive/README.md` 指纹表 |
 | **DirectComposition 试验（spike）** | 分支 `directcomp-spike`（= 预览目录那版）。vendor `egui-winit` / `egui-wgpu` / `wgpu-hal`：DX12 期间 `WS_EX_NOREDIRECTIONBITMAP` + DComp visual surface + 强制 `PreMultiplied` + 手动 `Commit`；按 HWND 认领主窗口。包 `liquid-test-55-dcomp-hwnd`（exe `6eb9cdad9a585a09`，包 `8b4a7d8c4fa11818`，10,983,849 B）；详见 §7.0s |
-| 补丁链 | **已退役**（2026-11-17 归档，见红线区与 §2）；逐版历史 = `docs/PATCHES.md` |
 | 测试 | 主线 1176 passed；最近 **1351 passed / 0 failed / 131 ignored**（2026-11-18 13:25，按钮缩小改动后全量串行 `cargo test --locked --release --lib -- --test-threads=1`）；**必须 `--test-threads=1`** |
 | 单实例锁 | `Local\Daozai.SingleInstance` —— 正式版与预览版**不能同时运行** |
 | GitHub 发布 | **Beta**：https://github.com/cayww/daozai-custom/releases/tag/liquid-test-18（tag 指向 `f415518`）；**本地新包 liquid-test-55 未发 GitHub**：`C:\Users\cay\Desktop\Daozai-液态玻璃预览\daozai-liquid-setup-55.exe`（= `daozai-liquid-setup.exe`），10,983,849 B，sha256 前16 `8b4a7d8c4fa11818`，内含 exe `6eb9cdad9a585a09`。-53 已移入 `_archive\` |
 
-**一句话**：正式版停在 custom-129（源码锚点 tag `custom-129`）；`merge-upstream-v0665`
-已吃进液态玻璃 + 上游 v0.6.65 + 全部定制（HEAD=`bcf44e8`），预览目录跑的是更进一步的 `directcomp-spike`（`9c91ebb`）。
-补丁链已退役（2026-11-17），定制记录 = git 提交 + `docs/PATCHES.md`。
-最新一轮用 DirectComposition 透明交换链替掉上游分层读回：黑框和圆角锯齿都解决，且液态玻璃不再被矩形画面盖住。
+**一句话**：源码在 `D:\code\daozai-custom`，单 crate，main = 上游 + 全部定制 + 液态玻璃；现行打包只用 `installer/build-innosetup.ps1 -CargoProfile dev-release|release`。历史章节中的旧版本号只作史料，不代表现行流程。
 
 ---
 
@@ -42,8 +37,7 @@
 
 | 项目 | 规则 |
 |---|---|
-| `main` 分支 | 已含液态玻璃，**不要 reset 回 `4b0b427`**，不要把工作树丢弃 |
-| 补丁链 | **已退役（2026-11-17，用户同意归档）**：`daozai-patches/` 已从工作区移除，历史在 git（`git log -- daozai-patches` 可找回）；正式版源码锚点 = tag `custom-129`（`4b0b427`），重建正式版 `git checkout custom-129`；上游快照移到 `_archive\dz-custom-upstream-快照.tar.gz` |
+| `main` 分支 | 已含液态玻璃，**不要把工作树丢弃**；改动直接提交 main。 |
 | 正式部署 `D:\software\Daozai` | **不要覆盖**，不要在正式目录里跑预览版 |
 | `Cargo.lock` | **不要动**，加依赖会破坏 `--locked` 构建 |
 | 用户数据 | 验证时不要真发邮件 / 标已读 / 改账户；`%APPDATA%\DaozaiCustom\settings.txt` 是用户的 |
@@ -51,24 +45,18 @@
 
 ---
 
-## 2. 两条线的关系（2026-11-17 起合并为一条）
+## 2. 源码与上游
 
 ```
 上游 xiaotang-daozai（remote: upstream）
         │
-        └── git main = 上游 + 全部 custom 定制（custom-28…129 都是 git 提交，4b0b427=custom-129）
-                 └ + 液态玻璃（feat/liquid-glass-a 快进合并，现为 31c7a27）
+        └── git main = 上游 + 全部定制 + 液态玻璃
 ```
 
-- **补丁链（daozai-patches/apply.py，custom-N EDITS 重放）已退役**：git 历史已完整
-  覆盖全部定制，重放校验验证过与 `4b0b427` 一致；上游合并实际一直走 git merge
-  （v0.6.64 合并 = `8bb61d8`，45 冲突人工解决）。
-- **升级上游**：`git fetch upstream && git merge upstream/main`，冲突里对照
-  `git diff custom-129..HEAD` 检查定制是否被冲掉。
-- **重建正式版**：`git checkout custom-129`（= 无液态玻璃的 custom-129）。
-- **新改动**：直接提交 main，不再需要 append_edits + 重放双份劳动。
-- 逐版历史记录：`docs/PATCHES.md`（2963 行，留作历史文档）；逐轮过程复盘看
-  `.workbuddy/memory/` 工作日志。
+- **升级上游**：`git fetch upstream && git merge upstream/main`，冲突里检查定制是否被冲掉，
+  然后跑全量测试。
+- **新改动**：直接改 `src/`，按提交规范写 `<type>: <中文简述>`，提交 main。
+- 逐轮过程复盘看 `.workbuddy/memory/` 工作日志；历史章节只作史料。
 
 ---
 
@@ -79,12 +67,11 @@ D:\code\daozai-custom\                       源码库（main = 液态玻璃已�
   dz-custom\src\                              Rust 源码
   dz-custom\src\gpu_glass.rs                  液态玻璃核心（WGSL shader + 抓屏 + 组帧）
   dz-custom\src\wgc.rs                        Windows Graphics Capture 封装
-  docs\PATCHES.md                           逐版详细记录（2963 行，补丁链退役后留作历史）
   dz-custom\CHANGELOG.md                      面向用户的中文更新说明
   merge-work\                                测试隔离数据目录 / 重建脚本 / 旧交接备份
   installer\                                 Inno Setup 工程与安装包
 
-D:\software\Daozai\                          正式版部署目录（custom-129）
+D:\software\Daozai\                          正式版部署目录（不要覆盖）
 C:\Users\cay\Desktop\Daozai-液态玻璃预览\      预览版（液态玻璃）
   daozai.exe                                 预览二进制（独立数据目录）
   启动（独立数据目录）.bat                     实时模式（默认；截图看不到岛仔）
@@ -168,12 +155,11 @@ MSYS_NO_PATHCONV=1 "<setup.exe>" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 
 | 文件 | 内容 |
 |---|---|
-| ~~`daozai-patches/PATCHES.md`~~ | 补丁链已退役，此清单作废；现行交付 = 改源码 → 构建 → 测试 → 提交 main → 部署 + HANDOFF/工作日志 |
-| `dz-custom/CHANGELOG.md` | 面向用户的一条中文说明 |
-| `~/Desktop/HANDOFF.md` | 标记 / EDITS 数 / 测试数 / 新章节 / 时间线 |
+| `CHANGELOG.md` | 面向用户的一条中文说明 |
+| `~/Desktop/HANDOFF.md` | 最后更新 / 速览区 / §7.x 新章节 / 时间线 |
 | `memory/YYYY-MM-DD.md` | 追加式工作日志，含踩坑与实证 |
 
-另外：两处 `CUSTOM_BUILD.txt`（工作副本 + 部署目录）改成新的 `custom-N`；报告里给 exe sha256 前 16 位。
+报告里给出 exe 的 sha256 前 16 位；dev-release 不要改正式版发布清单。
 
 ---
 
