@@ -1189,6 +1189,11 @@ pub struct App {
     /// progress 短暂跌破 0.985 —— 这个窗口比 0.55s 的滑入动画长一点，盖住收敛期，
     /// 避免翻页刚结束又掉回矢量版闪一次边。
     flip_glass_until: f64,
+    /// 稳定态材质样式快照：收起态跟随实时采样，展开瞬间/翻页前锁定。
+    /// 展开期矢量预览与 GPU 透镜都读同一个 liquid_k，避免两套画法各自判材质。
+    liquid_k_snapshot: f32,
+    /// 上一帧是否展开，用来捕捉「收起 → 展开」沿并锁定快照。
+    was_open: bool,
     dots: [Spring; 11],
     #[cfg(feature="sdk-js")]
     status_dots: Vec<Spring>,
@@ -1641,6 +1646,8 @@ impl App {
             page_t0: -10.0,
             old_page_render: false,
             flip_glass_until: -10.0,
+            liquid_k_snapshot: 1.0,
+            was_open: false,
             mail_tab: anim::Spring::new(0.0, 300.0, 0.5),
             dots: std::array::from_fn(|i| Spring::new(if i == initial_page { 16.0 } else { 4.0 }, 380.0, 0.86)),
             #[cfg(feature="sdk-js")]
@@ -2774,6 +2781,8 @@ impl App {
         let elapsed = self.page_e();
         self.page_from_offset = self.page_slide_offset(elapsed);
         self.page_from_elapsed = elapsed;
+        // 翻页前的稳定态就是这一页过渡期的样式快照；新页控件与 shader 都读它。
+        self.liquid_k_snapshot = self.liquid_k;
         self.page_from = self.page;
         self.page = page;
         if page==CALENDAR_PAGE {self.request_calendar_month(false);}
@@ -3148,6 +3157,10 @@ impl App {
         self.current_hour=env.hour();
         self.system_idle=env.idle_seconds;
         self.dt = dt;
+        // 收起 → 展开的瞬间锁定当前材质：这就是用户看到的「收起态样式」，
+        // 后续展开动画与 GPU 接管都沿用同一份快照，不再因采样框变化重判深/浅。
+        if self.open && !self.was_open { self.liquid_k_snapshot = self.liquid_k; }
+        self.was_open = self.open;
         if self.settings.skin == model::Skin::Liquid {
             // 桌面拓扑检测放在这里（而不是只放在抓屏路径）：切显示模式时岛仔多半
             // 是收起态、根本不抓屏，只在抓屏时检测会整段错过 —— 展开后仍用旧拓扑
@@ -3162,13 +3175,21 @@ impl App {
             self.glass_tick = 0;
         }
         // 液态玻璃深/浅主题：自动模式按 OKLab 感知亮度判断（0.61/0.73 滞回避免闪），
-        // 手动模式直接固定深或浅；WCAG luma 只做极端值兜底：过亮必须深墨字、过暗必须白字，
-        // 保证文字对比度。两者都走同一条指数平滑，shader 与文字颜色同步过渡。
-        let tone=crate::gpu_glass::background_tone();
-        let wcag=crate::gpu_glass::background_luma();
-        let mut target=self.settings.liquid_theme.target_tone(tone,self.liquid_k);
-        if wcag>0.82 {target=1.0;} else if wcag<0.06 {target=0.0;}
-        self.liquid_k+=(target-self.liquid_k)*(dt as f32*6.0).clamp(0.0,1.0);
+        // 手动模式直接固定深或浅；WCAG luma 只做极端值兜底：过亮必须深墨字、过暗必须白字。
+        // 展开态与翻页过渡沿用稳定态快照，矢量预览和 shader 读同一个 liquid_k，
+        // 不再出现「展开前白边、展开后换色」的两套样式。
+        let in_turn = self.page_from != self.page && self.page_e() < PAGE_TURN_DURATION;
+        let hold_style = self.open || in_turn;
+        if hold_style {
+            self.liquid_k = self.liquid_k_snapshot;
+        } else {
+            let tone=crate::gpu_glass::background_tone();
+            let wcag=crate::gpu_glass::background_luma();
+            let mut target=self.settings.liquid_theme.target_tone(tone,self.liquid_k);
+            if wcag>0.82 {target=1.0;} else if wcag<0.06 {target=0.0;}
+            self.liquid_k+=(target-self.liquid_k)*(dt as f32*6.0).clamp(0.0,1.0);
+            self.liquid_k_snapshot = self.liquid_k;
+        }
         // 形变强度：用展开进度的变化率驱动，按帧衰减。
         // 展开/折叠只有约 100ms，progress 一帧就到 1，所以不能用 progress 本身
         // 做包络；用速度才能在形变期间持续给出「玻璃被拉动」的增强。
@@ -4367,7 +4388,10 @@ impl App {
 
     /// 测试专用：直接设定材质明暗系数，验证两套主题的选择逻辑。
     #[cfg(test)]
-    pub(crate) fn set_liquid_k_for_test(&mut self, v: f32) { self.liquid_k = v; }
+    pub(crate) fn set_liquid_k_for_test(&mut self, v: f32) {
+        self.liquid_k = v;
+        self.liquid_k_snapshot = v;
+    }
 
     /// 当前皮肤的换色调色板（经典为 None）。
     pub(crate) fn skin_palette(&self)->Option<crate::skin_paint::Palette> {
