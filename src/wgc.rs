@@ -42,6 +42,10 @@ const CHROMA_NOISE_FLOOR: f32 = 0.015;
 static THEME_DARK_PENDING: AtomicBool = AtomicBool::new(false);
 static THEME_DARK_PENDING_CONTENT: AtomicBool = AtomicBool::new(false);
 static THEME_LAST_SAMPLE: Mutex<Option<Instant>> = Mutex::new(None);
+/// 真实抓屏采样提交计数：内容区序列号用于让展开材质快照等到首帧有效采样。
+/// 启动时的壁纸播种不计入，避免用壁纸值冒充实时背景。
+static THEME_SAMPLE_SEQ: AtomicU64 = AtomicU64::new(0);
+static THEME_CONTENT_SAMPLE_SEQ: AtomicU64 = AtomicU64::new(0);
 /// 毫秒时间戳的进程级原点（OnceLock 保证只初始化一次，跨平台安全）。
 static THEME_EPOCH: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
 fn theme_epoch() -> Instant { *THEME_EPOCH.get_or_init(Instant::now) }
@@ -66,6 +70,12 @@ pub fn set_theme_rects(top: Option<(i32, i32, i32, i32)>, content: Option<(i32, 
 }
 pub fn theme_luma_top() -> f32 { f32::from_bits(THEME_LUMA.load(Ordering::Relaxed)) }
 pub fn theme_luma_content() -> f32 { f32::from_bits(THEME_LUMA_CONTENT.load(Ordering::Relaxed)) }
+/// 内容区真实采样提交次数。app 用它判断展开材质快照能否锁定。
+pub fn theme_content_sample_seq() -> u64 { THEME_CONTENT_SAMPLE_SEQ.load(Ordering::Relaxed) }
+/// 请求下一帧立即采样：清掉节流时钟。展开瞬间调用，避免等满 500ms。
+pub fn request_theme_sample() {
+    if let Ok(mut last) = THEME_LAST_SAMPLE.lock() { *last = None; }
+}
 
 /// 决定主题的最终亮度。
 ///
@@ -331,9 +341,10 @@ fn sample_theme_luma(
     // 上缘用壁纸锚点挡掉开机过渡暗帧；内容区常有真实的深色窗口，不能用壁纸锚点判假。
     // 壁纸亮度是 sRGB 均值，先转到相对亮度再和采样值比较，口径必须一致。
     let anchor = crate::wallpaper::luma().map(srgb_linear_f32);
-    for (rect, prev_atomic, tone_atomic, pending_atomic, region_anchor) in [
-        (top_rect, &THEME_LUMA, &THEME_TONE, &THEME_DARK_PENDING, anchor),
-        (content_rect, &THEME_LUMA_CONTENT, &THEME_TONE_CONTENT, &THEME_DARK_PENDING_CONTENT, None),
+    for (rect, prev_atomic, tone_atomic, pending_atomic, seq_atomic, region_anchor) in [
+        (top_rect, &THEME_LUMA, &THEME_TONE, &THEME_DARK_PENDING, &THEME_SAMPLE_SEQ, anchor),
+        (content_rect, &THEME_LUMA_CONTENT, &THEME_TONE_CONTENT, &THEME_DARK_PENDING_CONTENT,
+         &THEME_CONTENT_SAMPLE_SEQ, None),
     ] {
         let Some(sample) = sample_rect_luma(device, context, &stage, src_tex, sx, sy, sw, sh, rect) else { continue; };
         // 开机/切屏早期桌面还在合成，大幅变暗要连续两次确认；平滑变化/变亮立即采纳。
@@ -343,6 +354,7 @@ fn sample_theme_luma(
         if let Some(v) = commit {
             prev_atomic.store(v.to_bits(), Ordering::Relaxed);
             store_f32(tone_atomic, sample.tone);
+            seq_atomic.fetch_add(1, Ordering::Relaxed);
         }
         pending_atomic.store(new_pending, Ordering::Relaxed);
         // 内容区后写，和 effective_luma「内容优先」的口径一致；没有内容区时留下上缘色。
