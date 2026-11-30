@@ -2891,3 +2891,19 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 关于 `481c054`：仍然是**回退/叠色辅助**，不是主修复。GPU 提前放行后，`gpu_preview_*` 主要在 `wgc::settling()`、二级页/任务弹窗、以及旧页 CPU 侧选中底色上起作用；保留，不要回退。
 
 验证：dev-release check 本仓库 warning 0；lib 1690 passed / 0 failed / 142 ignored。
+
+### 7.0zzzzz-aq 展开材质快照等待首个有效采样（2026-11-30 16:35）
+
+用户反馈混合背景采样不准：岛仔上半覆盖浅色壁纸、下半覆盖深灰应用窗口，自动模式选了浅色材质，导致下半的文字和按钮难以看清。根因不是两区平均，而是 `app.rs` 在 `open && !was_open` 当帧就把**收起态（只有壁纸）**的 `liquid_k` 锁进快照；展开后的内容区采样没有机会纠正。
+
+社区参考：WCAG 1.4.3 / G145 要求按文字局部背景评估对比度，背景不均时给文字区域加 fog/halo；Microsoft Mica 用不透明基层 + 低透明度内容层 + 可读性好的 fallback 保证稳定；Linux 桌面实现（Singularity OS）也指出应采样“实际位于栏后方”的背景带，而不是整张壁纸平均。
+
+修复（`00de65e`）：
+- `wgc.rs` 增加 `THEME_SAMPLE_SEQ` / `THEME_CONTENT_SAMPLE_SEQ`，只有真实抓屏采样 commit 才递增；壁纸播种不计入。
+- 新增 `request_theme_sample()`：展开瞬间清掉节流时钟，下一帧立即采样，不等满 500ms。
+- `app.rs` 展开时标记 `style_snapshot_pending`，首个有效内容区采样提交后才锁 `liquid_k_snapshot`；pending 期间 `liquid_k` 继续跟随实时背景。大幅变暗仍按现有防抖连续两次确认，避免抓到过渡黑帧。
+- 手动深/浅主题仍不受快照限制，立即生效。
+
+验证：dev-release check 本仓库 warning 0；lib 1690 passed / 0 failed / 142 ignored。dev-release 包：setup `3918f6b4d2e7c7a2afa681d5b4fcaf45c714822f7e99480451d7a8c647252d06`、zip `7f6a81077ca8924575f62913888a06ecb5760cf2656aa2b39b943bda1f6cafb6`、exe `30616ac9b98bdd72`。未部署。
+
+后续（用户选做）：按标题/内容/底栏三带分别算对比度，必要时加局部 scrim，才能根治“一浅一深”混合背景无法用单一主题兼顾的问题。
