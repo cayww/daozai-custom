@@ -2216,6 +2216,9 @@ fn status_action(spec: &str) -> Option<(&'static str, StatusAct)> {
     if let Some(target) = spec.strip_prefix("reveal:") {
         let path = std::path::PathBuf::from(target);
         if path.exists() {
+            // 在资源管理器里定位但不执行文件本体（下载的可能是 .exe）。
+            // 打开方式交给 Cmd::Reveal：与关于页「打开本地数据目录」一样用
+            // ShellExecuteEx 在当前会话启动资源管理器，而不是 explorer.exe /select。
             return Some(("打开", Shell(Cmd::Reveal(path))));
         }
     }
@@ -2352,6 +2355,10 @@ impl App {
                 let tone = status_color(&st.color);
                 let progress = st.progress.filter(|v| v.is_finite()).map(|v| v.clamp(0.0, 1.0) as f32);
                 let has_detail = !a.body.trim().is_empty();
+                let action = status_action(&st.click);
+                // 文字/进度条只能占到第一个按钮左边：有「打开」按钮时它在 x=160，
+                // 文字从 x=16 起最多 136 宽（留 8px 间距），否则长标题会压到按钮上。
+                let text_w = if action.is_some() { 136.0 } else { 206.0 };
                 // 状态横幅固定高 44：有副标题/进度条时标题在上、副标题在下；
                 // 下载完成、取消这类只有一行字的终态横幅把标题落在正中，否则看着像顶到上沿。
                 let title_y = if has_detail || progress.is_some() { 14.0 } else { 22.0 };
@@ -2359,7 +2366,7 @@ impl App {
                 nc.centered_text(
                     16.0,
                     title_y,
-                    &nc.fit(&a.title, 11.0, W::Semibold, 198.0),
+                    &nc.fit(&a.title, 11.0, W::Semibold, text_w),
                     11.0,
                     W::Semibold,
                     theme::WHITE,
@@ -2369,7 +2376,7 @@ impl App {
                     nc.centered_text(
                         16.0,
                         30.0,
-                        &nc.fit(&a.body, 10.5, W::Regular, 198.0),
+                        &nc.fit(&a.body, 10.5, W::Regular, text_w),
                         10.5,
                         W::Regular,
                         theme::GRAY,
@@ -2377,10 +2384,10 @@ impl App {
                     );
                 }
                 if let Some(p) = progress {
-                    nc.fill(16.0, 37.0, 198.0, 2.0, 1.0, Color32::from_gray(60));
-                    nc.fill(16.0, 37.0, 198.0 * p, 2.0, 1.0, tone);
+                    nc.fill(16.0, 37.0, text_w, 2.0, 1.0, Color32::from_gray(60));
+                    nc.fill(16.0, 37.0, text_w * p, 2.0, 1.0, tone);
                 }
-                if let Some((label, act)) = status_action(&st.click) {
+                if let Some((label, act)) = action {
                     if notice_button(&nc, 160.0, 12.0, 60.0, label, "status-action") {
                         match act {
                             StatusAct::Shell(cmd) => _cmds.push(cmd),
@@ -6797,7 +6804,7 @@ mod status_action_safety_tests {
         );
         assert!(status_action("url:https://example.com").is_some());
         assert!(status_action("url:file:///C:/Windows/System32/cmd.exe").is_none());
-        // 下载完成横幅用 reveal:：任何存在的文件都能定位，但不执行文件本体。
+        // 下载完成横幅用 reveal:：在资源管理器里定位但不执行文件本体。
         let (label, action) = status_action(&format!("reveal:{}", exe.display()))
             .expect("reveal 应对存在的文件生成打开按钮");
         assert_eq!(label, "打开");

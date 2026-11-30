@@ -870,15 +870,7 @@ impl Shell {
                 },
                 Cmd::DisconnectNotifications=>{#[cfg(windows)]{self.incoming=None;self.app.settings.read_notifications=false;self.app.settings.save();self.app.listener_status="已断开，不再读取 Windows 通知".into();}},
                 Cmd::Reveal(p)=>{
-                    #[cfg(windows)] {
-                        // /select 的开关必须在引号外：路径含空格时整体加引号会让 explorer
-                        // 把 `/select,C:\...` 当成文件名，直接弹 0xc0000142。
-                        let explorer=std::env::var_os("SystemRoot")
-                            .map(|root|std::path::PathBuf::from(root).join("System32").join("explorer.exe"))
-                            .unwrap_or_else(||std::path::PathBuf::from("explorer.exe"));
-                        let arg=format!("/select,\"{}\"",p.display());
-                        let _=daozai::child_process::spawn(std::process::Command::new(explorer).arg(arg));
-                    }
+                    #[cfg(windows)] if let Err(e)=reveal_path(&p){self.app.say(e);}
                 },
                 Cmd::QuotaChooseFile=>{
                     #[cfg(windows)] match daozai::system::pick_files_for("选择 AI 账号的登录 JSON 文件",false){Ok(files)=>if let Some(path)=files.into_iter().next(){self.app.quota_set_source(path);},Err(_)=>self.app.say("无法选择登录文件")}
@@ -1231,6 +1223,44 @@ fn open_path_result(p:&std::path::Path,result:windows::core::Result<()>,choose:i
         other=>other.map_err(|_|"无法打开，请检查文件位置和默认应用".into()),
     }
 }
+
+/// 在资源管理器里定位到文件（选中它），但不执行文件本体。
+/// 与 open_path（关于页「打开本地数据目录」）一样走 ShellExecuteEx：
+/// 之前的 explorer.exe /select + Command::spawn 在当前会话完整性/令牌下会静默失败，
+/// 点「打开」没反应。参数用 `explorer.exe /select,<path>`，ShellExecuteEx 启动。
+#[cfg(windows)]
+fn reveal_path(p: &std::path::Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::UI::Shell::{ShellExecuteExW, SHELLEXECUTEINFOW, SEE_MASK_FLAG_NO_UI};
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let explorer = std::env::var_os("SystemRoot")
+        .map(|root| std::path::PathBuf::from(root).join("System32").join("explorer.exe"))
+        .unwrap_or_else(|| std::path::PathBuf::from("explorer.exe"));
+    // /select 开关在引号外，路径整体加引号；ShellExecuteEx 会正确拆分参数。
+    let arg = format!("/select,\"{}\"", p.display());
+    let exe_wide: Vec<u16> = explorer.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let arg_wide: Vec<u16> = arg.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_FLAG_NO_UI,
+        lpFile: PCWSTR(exe_wide.as_ptr()),
+        lpParameters: PCWSTR(arg_wide.as_ptr()),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    match unsafe { ShellExecuteExW(&mut info) } {
+        Ok(()) => Ok(()),
+        Err(_) => {
+            // 定位失败时至少打开父目录，不让「打开」按钮完全没反应。
+            let parent = p.parent().unwrap_or(p);
+            open_path(parent)
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn reveal_path(_p: &std::path::Path) -> Result<(), String> { Ok(()) }
 
 #[cfg(not(windows))]
 fn open_path(_p: &std::path::Path)->Result<(),String> {Ok(())}
