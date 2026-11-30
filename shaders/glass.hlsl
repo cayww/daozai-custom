@@ -490,6 +490,15 @@ float4 fs(VSOut i) : SV_TARGET {
             ce.rgb = lerp(ce.rgb, float3(1,1,1), saturate(tabRim * 0.75));
             ce.a = saturate(max(ce.a, tabRim * 0.9));
         }
+        if (style > 2.5) {
+            // 喝水/起身按钮：静置透出原本的蓝/绿，hover 时褪成清透液态玻璃。
+            float2 hc = cr.xy + cr.zw * 0.5;
+            float2 hd = abs(misc.xy - hc) - cr.zw * 0.5;
+            float hov = 1.0 - smoothstep(0.0, 4.0, max(hd.x, hd.y));
+            float3 tint = (style < 3.5) ? float3(0.05, 0.42, 0.75) : float3(0.06, 0.55, 0.32);
+            ce.rgb = lerp(ce.rgb, tint, 0.32 * (1.0 - hov));
+            ce.a = saturate(max(ce.a, 0.30 * (1.0 - hov)));
+        }
         ce.a *= cs.alpha;
         col = lerp(col, ce.rgb, ce.a);
     }

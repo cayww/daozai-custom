@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-01 00:31
+> **最后更新**：2026-12-01 00:48
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`D:\code\daozai-custom\docs\HANDOFF.md`。
 
@@ -13,7 +13,7 @@
 | **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
 | **源码与工作树** | `D:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
 | **打包** | 唯一入口 `installer/build-innosetup.ps1 -CargoProfile release|dev-release`，产物在 `dist\`。dev-release 不更新 `RELEASE-*.md` / `updates/latest.json`；是否部署由用户决定。 |
-| **现行正式版** | v1.4.9（2026-12-01 00:30 release 打包，基线 `17a0b1b` + 未提交修复，**本地产物，未上传 GitHub/Gitee**）：setup `164ce6027036e32a9841e71db63ba444f02b1647ac3c3a3d7a4986e8537c669f`、zip `1633af8e4a48a7e8294b58634ea292f61531d3248ac3cb79aa44ebb6b2ad69f1`（15,022,753 字节）。三处版本号均为 1.4.9，`RELEASE-1.4.9.md` 与 `updates/latest.json` 已就绪。 |
+| **现行正式版** | v1.4.9（2026-12-01 00:47 release 重打包，本地产物未上传）：setup `7571521922e66d184fc393058f9cae6587a0aef748469f1f67f4efaed3900bed`、zip `bc5b78f58d39761d185a1f9ecc92e2759ecd502f421e410aa3932d8b2524251d`（15,022,563 字节）。健康按钮补回原色（style 3/4）、配置窗口三个功能分页；bin sha `65f1f5bb4f7842a21092be1de22f50df34f1ea76bbd78e80648940c68a85a929`。三处版本号 1.4.9，发布文案/更新清单已对齐。 |
 | **专注设置 ± 透镜修复** | `ctl_glass_ready()` 原先在 `subpage.is_some()` 时整段禁用 GPU 控件，导致专注设置页 ± 按钮只有矢量淡底。拆出 `ctl_glass_ready_for_controls()`（保留皮肤/稳定期/展开状态判断，去掉 subpage 判断）供 `update_ctl_springs()` 与 `glass_controls()` 使用；主体玻璃判定不变。 |
 | **验证** | fxc bin sha `f29bc74e1bb04de03af7a6de71123379a633322d41c3e32ebd3316e039632013`；全量 1692 passed / 0 failed；release 构建通过。未部署。 |
 | **提交规范** | `<type>: <中文简述>`，见 §5。 |

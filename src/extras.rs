@@ -4411,6 +4411,11 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                     let forms:[(bool,&str);2]=[(false,"展开态"),(true,"收起态")];
                     settings_control_row_right(ui,"预览形态",|ui|{settings_segmented(ui,&mut app.liquid_preview_collapsed,&forms,62.0);});
                     settings_hint(ui,"展开态看展开后的控件玻璃；收起态看胶囊常驻条的玻璃");
+                    // 参数变多后按功能分页，避免一屏塞满滑杆。
+                    let tabs:[(u8,&str);3]=[(0,"材质光学"),(1,"高光"),(2,"动效性能")];
+                    settings_control_row_right(ui,"功能",|ui|{settings_segmented(ui,&mut app.liquid_cfg_tab,&tabs,64.0);});
+                    ui.separator();
+                    if app.liquid_cfg_tab == 0 {
                     // 深/浅主题：自动按抓屏背景亮度切换，也可固定成深或浅。
                     let themes:[(crate::model::LiquidTheme,&str);3]=[
                         (crate::model::LiquidTheme::Auto,"自动"),
@@ -4496,6 +4501,7 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                                     }).response
                                 });
                                 settings_hint(ui,"折射从边缘往里延伸多深（默认 87）；小 = 只有边缘一圈在弯，大 = 大半块面板都在弯");
+                                } else if app.liquid_cfg_tab == 1 {
                                 ui.separator();
                                 settings_control_row(ui,"白边亮度",56.0,|ui|{
                                     ui.horizontal(|ui|{
@@ -4516,6 +4522,7 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                                     resp
                                 });
                                 settings_hint(ui,"定向高光：单侧定向高光；轮廓光：四边均匀高光");
+                                } else {
                                 ui.separator();
                                 settings_control_row(ui,"弹簧刚度",56.0,|ui|{
                                     ui.horizontal(|ui|{
@@ -4543,6 +4550,7 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                                     }).response
                                 });
                                 settings_hint(ui,"无悬停、无动画时的重绘帧率（默认 15）：调低更省电，但壁纸/窗口变化时玻璃背景跟得越慢；30 = 静止不降档");
+                                }
                 });
             });
     app.liquid_cfg_open = open;

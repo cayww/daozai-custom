@@ -1387,6 +1387,8 @@ pub struct App {
     pub(crate) phone_apps:crate::model::PhoneApps,
     /// 液态玻璃参数弹窗的开关（设置 → 岛体外观 → 配置液态玻璃）。
     pub(crate) liquid_cfg_open:bool,
+    /// 液态玻璃配置窗口的功能分页（0=材质光学 1=高光 2=动效性能）。
+    pub(crate) liquid_cfg_tab:u8,
     /// 液态玻璃配置弹窗里的「预览形态」：false=展开态（默认，弹窗开着时强制展开），
     /// true=收起态（强制收回胶囊）。只影响调参时的取景，不写入 settings.txt。
     pub(crate) liquid_preview_collapsed:bool,
@@ -1775,6 +1777,7 @@ impl App {
             phone_icons:Default::default(),
             phone_apps:model::PhoneApps::load(),
             liquid_cfg_open:false,
+            liquid_cfg_tab:0,
             liquid_preview_collapsed:false,
             browser_prefs:model::BridgePrefs::load(),
             maa_watch:Default::default(),
@@ -4958,7 +4961,11 @@ impl App {
                 rect.translate(egui::vec2(shift,0.0))
             }else{rect};
             // 材质样式: 分栏容器高斯模糊磨砂(1，不压暗)、指示器提亮(2)，其余普通(0)。
-            let style=match ctl { Ctl::ShelfTabBar=>1, Ctl::ShelfTab=>2, _=>0 };
+            let style=match ctl {
+                Ctl::ShelfTabBar=>1, Ctl::ShelfTab=>2,
+                Ctl::WaterDrink=>3, Ctl::SitStand=>4,
+                _=>0,
+            };
             out.push(crate::gpu_glass::Ctl {
                 rect:Rect::from_center_size(rect.center(),rect.size()*s).translate(origin.to_vec2()),
                 radius:radius*s,

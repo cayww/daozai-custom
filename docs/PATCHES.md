@@ -3105,4 +3105,14 @@ if hovered { row.fill(...); }
 
 **修复**：拆出 `ctl_glass_ready_for_controls()`（保留皮肤/稳定期/展开态判断，去掉 subpage 判断），`update_ctl_springs()` 和 `glass_controls()` 改用它；`ctl_glass_ready()` 仍禁止子页，主体判定不变。
 
-**发版**：三处版本号 1.4.8→1.4.9（Cargo.toml / Cargo.lock / daozai.iss）；新增 `RELEASE-1.4.9.md`，`updates/latest.json` 指向 v1.4.9（zip 15,022,753 字节，sha `1633af8e4a48a7e8294b58634ea292f61531d3248ac3cb79aa44ebb6b2ad69f1`）。`build-innosetup.ps1` 默认 release profile 打包成功：setup `164ce6027036e32a9841e71db63ba444f02b1647ac3c3a3d7a4986e8537c669f`、zip `1633af8e4a48a7e8294b58634ea292f61531d3248ac3cb79aa44ebb6b2ad69f1`。未部署、未上传、未打 tag。
+**发版**：三处版本号 1.4.8→1.4.9（Cargo.toml / Cargo.lock / daozai.iss）；新增 `RELEASE-1.4.9.md`，`updates/latest.json` 指向 v1.4.9。`build-innosetup.ps1` 默认 release profile 打包成功。未部署、未上传、未打 tag。
+
+## v1.4.9 重打包：健康按钮原色 + 配置分页（2026-12-01 00:47）
+
+**问题**：①「喝一口」「起身了」在液态玻璃下丢了原本的蓝/绿色；②液态玻璃配置窗口参数太多不好找。
+
+**改动**：
+- 控制样式 `Ctl.style` 扩到 3/4：`WaterDrink=3`（蓝）、`SitStand=4`（绿）。shader 在透镜合成后按 style 叠原色 tint（约 32%），并用指针与控制矩形的 SDF 算 hover：静置透色，hover 时 tint 淡出成为清透玻璃。`gpu_glass_stub.rs` 注释同步。
+- `App` 新增 `liquid_cfg_tab:u8`，配置窗口加「材质光学 / 高光 / 动效性能」三个分页：材质页含主题/独显/休眠/投影/抓指针/形变/折射/色散/模糊/带宽，高光页含白边亮度与高光模式，动效页含弹簧/阻尼/刷新率。仅运行时状态，不写 settings.txt。
+
+**验证**：fxc 重编 `glass_ps.bin` sha `65f1f5bb4f7842a21092be1de22f50df34f1ea76bbd78e80648940c68a85a929`；全量测试 1692 passed / 0 failed；release 重打包 setup `7571521922e66d184fc393058f9cae6587a0aef748469f1f67f4efaed3900bed`、zip `bc5b78f58d39761d185a1f9ecc92e2759ecd502f421e410aa3932d8b2524251d`（15,022,563 字节），`RELEASE-1.4.9.md` 与 `updates/latest.json` 已对齐新哈希。未部署、未上传、未打 tag。
