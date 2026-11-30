@@ -298,14 +298,16 @@ float4 fs(VSOut i) : SV_TARGET {
     float aa_w = (notch.w > 0.5) ? max(fwidth(d) * 1.1, 1.4) : 1.2;
     float aa = 1.0 - smoothstep(-aa_w, aa_w, d);
 
-    // Virtual light source follows pointer horizontally; light always from above.
+    // 虚拟光源：y 符号修正（原 20834ff）。p/bounds/misc 都做了 h-y 翻转（底原点），
+    // +y 是屏幕上方；Ld 是「从表面指向光源」的方向，y 为正才是光从上方来。
+    // wgpu→D3D11 迁移时漏翻这两个 y 符号，导致固定光实际落在左下。
     float2 center = bounds.xy + bounds.zw * 0.5;
     float2 to_ptr = misc.xy - center;
     float plen = length(to_ptr);
     float2 swung = to_ptr / max(plen, 1e-3);
-    float2 up_bias = float2(swung.x, min(swung.y, -0.18));
+    float2 up_bias = float2(swung.x, max(swung.y, 0.18));
     float follow = saturate(lightcfg.x);
-    float2 Ld = normalize(lerp(normalize(float2(-0.45,-0.65)), up_bias,
+    float2 Ld = normalize(lerp(normalize(float2(-0.45, 0.65)), up_bias,
                                smoothstep(3.0, 48.0, plen) * follow)
                         + float2(1e-6, 1e-6));
 
