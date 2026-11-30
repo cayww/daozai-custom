@@ -672,6 +672,19 @@ fn release_info(value: &serde_json::Value, current: &str) -> Result<Option<Relea
         notes: value["body"].as_str().unwrap_or("").to_owned(), package }))
 }
 
+/// 写出给 PowerShell 执行的安装脚本，保证恰好一个 UTF-8 BOM。
+/// `installer/update.ps1` 源文件本身已带 BOM，早期代码又拼了一个 `\u{feff}`，
+/// 结果写出双 BOM：PowerShell 把第二个 BOM 当成字符 `?` 拼到首行 `param` 前，
+/// 脚本在解析阶段就失败（退出码 1、无 error.txt），应用内更新永远走不通。
+fn installer_script() -> Vec<u8> {
+    const BOM: &str = "\u{feff}";
+    let source = include_str!("../installer/update.ps1");
+    let body = source.strip_prefix(BOM).unwrap_or(source);
+    let mut bytes = BOM.as_bytes().to_vec();
+    bytes.extend_from_slice(body.as_bytes());
+    bytes
+}
+
 fn download(release: &Release, tx: &mpsc::Sender<Event>, cancel: &AtomicBool) -> Result<PathBuf, String> {
     let package = release.package.as_ref().ok_or(crate::tr!("请通过浏览器下载此版本", "Download this version in your browser"))?;
     let root = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).ok_or(crate::tr!("无法找到更新缓存目录", "Could not find the update cache folder"))?.join("Daozai/Updates");
@@ -684,7 +697,7 @@ fn download(release: &Release, tx: &mpsc::Sender<Event>, cancel: &AtomicBool) ->
         let mut input = response.into_reader();
         let mut output = std::fs::File::create(work.join("update.zip")).map_err(|_| "无法保存更新包")?;
         transfer(&mut input, &mut output, package, cancel, |progress| { let _ = tx.send(Event::Progress(progress)); })?;
-        std::fs::write(work.join("apply.ps1"), concat!("\u{feff}", include_str!("../installer/update.ps1"))).map_err(|_| "无法准备更新程序")?;
+        std::fs::write(work.join("apply.ps1"), installer_script()).map_err(|_| "无法准备更新程序")?;
         std::fs::write(work.join("version.txt"), release.version.trim_start_matches('v')).map_err(|_| "无法保存更新信息")?;
         std::fs::write(work.join("hash.txt"), &package.hash).map_err(|_| "无法保存校验信息")?;
         if cancel.load(Ordering::Relaxed) { return Err("下载已取消".into()); }
@@ -1280,6 +1293,22 @@ fn update_window_region_excludes_black_corners() {
 #[cfg(test)]
 mod update_schedule_tests {
     use super::*;
+
+    #[test]
+    fn installer_script_has_exactly_one_bom() {
+        // 双 BOM 会让 PowerShell 把第二个 BOM 当字符拼到 `param` 前，
+        // 脚本解析即失败、退出码 1 且不写 error.txt。
+        let bytes = installer_script();
+        let bom = "\u{feff}".as_bytes();
+        assert_eq!(&bytes[..bom.len()], bom, "脚本必须以 UTF-8 BOM 开头");
+        assert!(!bytes[bom.len()..].starts_with(bom), "脚本出现了双 BOM");
+        let text = std::str::from_utf8(&bytes[bom.len()..]).unwrap();
+        assert!(
+            text.starts_with("param("),
+            "BOM 之后应紧接 param，实际是 {:?}",
+            &text[..text.len().min(20)]
+        );
+    }
 
     #[test]
     fn periodic_check_is_scheduled_with_a_retry_floor() {
