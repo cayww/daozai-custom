@@ -2921,3 +2921,17 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 验证：dev-release check 本仓库 warning 0；lib 1690 passed / 0 failed / 142 ignored。dev-release 包：setup `9bf83cc34acaf3a49c548121a8ccb7917c85e703e4e823ac931882696e68ab0b`、zip `11d60e83b21d917e02c421d307db0781983f98e22fecbf0f73f31ac043b6b11c`、exe `cdff2a142f99f5ec`。未部署。
 
 若这版仍选浅色：请看 `liquid-glass.log` 里 `theme: content ... tone=` 的实际值。content tone 应约 0.2（深灰窗口）；若仍是 0.85+，说明采样框没落在窗口区域，下一步改分区几何而不是改阈值。
+
+### 7.0zzzzz-as GPU 降采样主题背景 + 对比度保底（2026-11-30 17:05）
+
+用户要求按推荐方案做。移除原先「500ms 定时 + WGC 抓屏 → 1024×256 staging → CPU 3.3 万点循环 + 大幅变暗两次确认」的采样路径。
+
+实现（`4cec4f0`）：
+- `wgc.rs` 改为 GPU 分区降采样：每个区域先用 `CopySubresourceRegion` 把采样框（256×64）拷到带 mip 的纹理，`GenerateMips` 后取 1×1 最小级，再拷到 1×1 staging；CPU 只读 4 字节（BGRA）。不再有 1MB staging 和 CPU 像素循环。
+- 展开瞬间 `request_theme_sample()` 清节流并置 2 次快速采样：前两次间隔 200ms，之后恢复 500ms；用户主动展开后的内容区首个大幅变暗样本直接提交（`theme_luma_commit_forced(force=true)`），开机/拓扑变化仍保留两次确认。
+- HLSL 在 body 和控件透镜各加对称 contrast guard：浅材质对暗背景提亮、深材质对亮背景压暗，按像素 `edge_bg` 局部生效，避免混合背景上单一主题不可读。
+- `glass_ps.bin` 用 fxc 重编译，sha256 前缀 `57e514ce...`。
+
+验证：dev-release check 本仓库 warning 0；lib 1691 passed / 0 failed / 142 ignored（新增 `forced_content_commit_accepts_first_dark_sample`）。dev-release 包：setup `70c9129228ddf9a6d3d83ba5928182e331ad6a32dada6ff70faa18aeaa9e5364`、zip `05dac17dd3e674dbc0cec2c4e3bbcc9a7bc72d3d8dac32f917a8e482c0bf10fb`、exe `23630966036ecbd9`。未部署。
+
+诊断日志仍保留 `theme: top/content ... force=...`，确认稳定后可移除。
