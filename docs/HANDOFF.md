@@ -2802,6 +2802,70 @@ exe `94ed6f5fe60d8ca1`，bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`）�
 - 最终 release 包：setup `da65b0d939f26372030bacae59d10896b3f8ca900f4937101648187516d0517c`，zip `52d06be339aaea4ed023400422dd35994e53f8152ba36350a1628cae11f17156`，`updates/latest.json` / `RELEASE-1.4.6.md` 已同步。最后这批 sha 文档已提交 `dc935ef`。
 - **已发布**：`main` 与 tag `v1.4.6`（`dc935ef`）已 push 到 GitHub `origin` 与 Gitee `gitee`。GitHub Release id `462822641`，Gitee Release id `1385616`，正文 1009 字符（两端一致，来自 RELEASE-1.4.6.md 去掉一级标题）；两端 4 个附件全部上传成功，GitHub 的 zip/setup digest 与本地一致。地址：GitHub `https://github.com/cayww/daozai-custom/releases/tag/v1.4.6`；Gitee `https://gitee.com/ireinasuki/daozai-custom/releases/tag/v1.4.6`。未部署安装。
 
+
+### 7.0zzzzz-ab 应用内更新退出码1 + 状态横幅两处修复（2026-11-30 10:20，main `3312b52` + `48763bf`，未推/未发包）
+
+**背景**：项目已到 1.4.6（本会话之前发布）。用户 1.4.5 应用内更新到 1.4.6 失败，截图提示「更新程序在准备安装时退出（退出码 1）」。
+
+**Bug 1 根因（双 BOM）**：`installer/update.ps1` 源文件自带 UTF-8 BOM（efbbbf），`src/updates.rs::download()` 写 apply.ps1 时又拼了 `concat!("\u{feff}", include_str!(...))`，产出双 BOM。实测缓存目录的 apply.ps1 前 8 字节 = efbbbf efbbbf；手动运行报 `?param : 无法将" ?param"项识别为 cmdlet`——第二个 BOM 被当成字符 `?` 拼到首行 `param` 前，脚本解析阶段即失败，退出码 1、不写 error.txt（客户端只读 error.txt 失败回退显示退出码）。修复：新增 `installer_script()` 先剥掉源文件 BOM 再统一加一个；加回归测试 `installer_script_has_exactly_one_bom`（放在正常启用的 `update_schedule_tests` 模块——注意 updates.rs 有两个 `mod tests` 带 `feature="__upstream_tests_off__"` 永不启用，别把测试加进去）。实测单 BOM 脚本准备阶段退出码 0。提交 `3312b52`。
+
+**Bug 2 状态横幅**：截图外用户另报两点：① 下载完成弹窗文字长了与按钮重叠；② 点「打开」没反应，不能打开资源管理器。
+- 重叠：`src/extras.rs` 状态横幅标题/副标题/进度条用固定宽 198，按钮在 x=160（打开）和 x=226（关闭），文字从 x=16 到 214，压到按钮。改为按 `status_action` 是否存在动态宽：有 action 136、无 206。
+- 打开无反应：`Cmd::Reveal` 用 `explorer.exe /select` + `Command::spawn`，在当前会话完整性/令牌下静默失败。改为 `src/main.rs::reveal_path()` 用 ShellExecuteExW 启动 explorer.exe /select（与关于页 open_path 同一 API），失败回退打开父目录。仍保持 `reveal:` 语义——定位文件但不执行（下载的是 .exe，不能 Cmd::Open 执行）。提交 `48763bf`。
+
+**验证**：dev-release 全量 lib 1690 passed / 0 failed / 142 ignored。**未推 origin、未打包、未发布**，等用户修完其他 bug 一起发。
+
+### 7.0zzzzz-ac 双版本 release 打包：1.4.7（测试）+ 1.4.6（11-30 10:44）
+
+用户要求 release 打包两份：先 1.4.7 作测试、再 1.4.6，最终 Cargo.toml 留 1.4.6。两版都完整重编（改 Cargo.toml + Cargo.lock + installer/daozai.iss 的 MyAppVersion 三处版本号）。
+
+**1.4.7（测试包）**：setup `f232b65142debbc5136967abe1f7f2f92294b6be0e7be2c7959fd60d0b8947f2`、zip `446af4dc2f321c783e703a7464a12f46fd2e8771dee856f46ccb9d038449aae6`；bin 前16 main `e17533bd91c912c6`、bridge `284f702327091cf8`、halo `f3c2b890628f934e`。
+
+**1.4.6（正式包，含本轮双BOM+状态横幅修复）**：setup `ed3fd4d33ef4e7914f9f1a450cc55202a4179fe6f7b527b9060c97e8903f47e5`、zip `273c03490a6b845e4de8ebb52b9e469725278662f95edd80570ceb0481cf4c8a`；扩展 `f9f2e05b73b2f03e37997b322ec6267eb552e66635d9d2f979a27da79a6952a5`。注意：此 1.4.6 哈希与此前 GitHub/Gitee 上 1.4.6 Release 的旧包不同（旧 setup da65b0d9... / zip 52d06be3...），因为源码多了两个修复但版本号未变。
+
+**产物**：`dist\` 两套 exe+zip 共存（文件名含版本号，不互相覆盖）；`SHA256SUMS.txt` 由脚本每次只写当前版本，我手工合并为含全部 5 个文件的清单，`sha256sum -c` 全部 OK。
+
+**状态**：main `48763bf`，工作区干净（版本已回 1.4.6）。**两版均未推 origin、未上传 GitHub/Gitee**。RELEASE-1.4.6.md 仍是旧哈希，未同步。
+
+### 7.0zzzzz-ad 1.4.7 正式发布（GitHub + Gitee，2026-11-30 10:51）
+
+用户要求只上传 1.4.7（1.4.6 不传），直接正式版。文案 `RELEASE-1.4.7.md`：从 1.4.6 起的累计更新，逐条用 **【1.4.7 新增】/【1.4.6】** 标注来源（3 条新增 + 9 条 1.4.6）。
+
+- 本地：提交 `46e91a1`（文案），tag `v1.4.7` 指向它；Cargo.toml/ISS/lock 均为 1.4.6（打包时临时改 1.4.7 后已改回，工作区干净）。
+- GitHub：main + tag 推到 `46e91a1`；Release id `462859963`（非 draft/prerelease），4 附件：setup 13068715、zip 15003621、扩展 4582、SHA256SUMS 474（合并清单含 1.4.6+1.4.7 共 5 文件）。
+- Gitee：main/tag/master 推送（main `46e91a1`、tag `46e91a1`、master `46e91a1`）；Release id `1385940`，4 附件 + Gitee 自动生成 2 个源码包；回退清单 `updates/latest.json` 用 API PUT 更新到 v1.4.7（sha256 `446af4dc...`），main 因该 API 提交前进到 `f6b9616`（正常：GitHub 主路径不用清单，Gitee 回退用）。
+- 验证：GitHub/Gitee 的 v1.4.7 zip 匿名下载均 HTTP 200 size=15003621；raw/main 清单读到 v1.4.7（这次没触发之前的 raw 缓存延迟）。
+- 1.4.7 包校验：setup `f232b65142debbc5136967abe1f7f2f92294b6be0e7be2c7959fd60d0b8947f2`、zip `446af4dc2f321c783e703a7464a12f46fd2e8771dee856f46ccb9d038449aae6`。
+- 上传方式：本机 git credential（GitHub）+ cmdkey GITEE_TOKEN（ctx API 读）+ curl REST API；临时凭证文件已删。
+
+### 7.0zzzzz-ae 覆盖 v1.4.6 assets + 文案 + 修复 Gitee 清单被回退（2026-11-30 11:00）
+
+**需求**：把两端 v1.4.6 Release 的旧包换成新打的 1.4.6（含双BOM+状态横幅修复），文案同步。
+
+**GitHub**：删旧 Release 462822641 的 4 个 asset（id 810666061/810665818/810665932/810666110）→ 重传新 4 附件。setup 从 13067017→13068161、zip 15001481→15003054。PATCH Release 正文为新文案（含新哈希 ed3fd4d3 / 273c0349 + 重打包说明）。
+
+**Gitee**：asset 返回无 id、API 不支持单删 → 删整个 Release 1385616 重建为 1385970，传 4 附件；PATCH 正文同步。
+
+**文案**：`RELEASE-1.4.6.md` 更新两个 SHA-256 为新包值，开头加「2026-11-30 重打包说明…详见 v1.4.7」。提交 `8524911`。
+
+**关键坑（Gitee 清单被 git 强推覆盖）**：更新清单后推文案提交 `8524911`，Gitee main 因 API 单文件提交分叉 → `git push --force` 对齐，结果把 API 改的 v1.4.7 清单覆盖回 git 历史里的旧 v1.4.6（sha256 52d06be3）。raw/main 显示旧值但 API 读到新值（缓存延迟假象）。**正解**：把 v1.4.7 清单作为 git 文件提交（`61ad464 chore(release): Gitee 回退清单更新到 v1.4.7`，改 `updates/latest.json`），推 main/master，这样强推也不会丢。注意 updates/latest.json 在 git 仓库里本来就有（旧 v1.4.6），API 改的是远端 working copy 不进 git 历史。
+
+**最终状态**：GitHub main / Gitee main+master = `61ad464`；两端 tag v1.4.7 = `46e91a1`；GitHub v1.4.6 Release 4 附件新包+新文案；Gitee v1.4.6 Release 1385970 新包+新文案；Gitee raw/main 清单 v1.4.7（sha 446af4dc…），模拟客户端 302→签名直链校验通过。工作区干净，临时凭证文件已删。
+
+### 7.0zzzzz-af 液态玻璃「展开完成后二次换样式」修复 + dev-release 打包（2026-11-30 13:25）
+
+**现象**：收起→展开，展开完成前玻璃偏灰白自然、按钮白边清晰；展开完成后整体偏紫、按钮染色加重（翻页/设置/专注/休息全部受影响）。用户怀疑「应用第二次样式」。
+
+**社区调研**：上游 xiaotang-daozai issues/commits 无同类现成修复。社区通用三类做法：①透明窗口排除自身抓取（WDA_EXCLUDEFROMCAPTURE/采样只取背后桌面）②材质切换滞回 ③几何变化稳定期冻结采样。项目已有①②（`set_capture_exclusion`、`theme_luma_commit` 壁纸锚点、`target_tone` 0.61/0.73 滞回、`wgc::settling()`），问题在③的窗口不够。
+
+**根因**：不是画两次，是两件事撞同一帧——展开到 reveal≥0.6 且 progress≥0.985 时 `ctl_glass_ready()` 翻转，所有控件从 CPU 矢量玻璃切到 GPU HLSL 玻璃；同时采样框从窄药丸扩成大面板、500ms 节流到期，新抓屏亮度让 `liquid_k` 从浅判成深，shader tint 与 egui 控件配色整体偏紫。
+
+**修复**（`03735ed`）：App 新增 `glass_material_hold_until` / `glass_material_hold_k`；展开开始时锁定当前 liquid_k、冻结 1.2s（与 flip_glass_until 同量级）；frame() 的 liquid_k 更新在冻结期沿用锁定值，到点后恢复逐帧平滑。加纯逻辑单测锁定冻结期语义。注意 app.rs 是 CRLF，用 Python 写回必须转回 CRLF（否则 diff 全文件）。dev-release 全量 lib 1691 passed。
+
+**dev-release 包**（供用户实机验证）：setup `7d7b34004432d80521e37f98e4207418fdabc48cef791fd2ea2821dff3b342c5`、zip `ad2983494ad705020b59f18556d90c3de8a7d651a59f630ee91b49b541eb258c`；bin main `26b254023f205d13`、bridge `54b470a65a94e551`、halo `80403ab4f4ace6b8`。版本号 1.4.6（脚本固定输出名覆盖了之前 dev-release 包）。打包首次因构建中间态失败一次，重试即成功。
+
+**未推 origin / 未发布**。若实机确认修复有效，需考虑发版（1.4.6 重建或 1.4.8）。
+
 ### 7.0zzzzz-al 三次玻璃跳样式尝试回退 + 打包入口统一（2026-11-30 14:14）
 
 **结论**：03735ed（展开后冻结 `liquid_k` 1.2s）、73ac435（整个展开态锁定材质）以及随后
@@ -2948,3 +3012,19 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 验证：dev-release check 本仓库 warning 0；lib 1691 passed / 0 failed / 142 ignored。dev-release 包：setup `fd60216482aa11213c760ed52d37ba600871e2b85faba3812b419d2c920c075c`、zip `f3a990b747f86d9e863b3c08415d94a2eaaadc074c3813c598f34ab85bd515c2`、exe `d504e000fa8f27f7`。未部署。
 
 实机确认：装包后日志 `theme: ... luma/tone` 应不再是 0；手动深色/浅色应各自立即生效且不被背景翻转。
+
+### 7.0zzzzz-au 采样污染 / 浅材质对比度方向修复（2026-11-30 17:50，main `edebb4f`，未打包）
+
+对 `481c054..8396baf` 全量 review（报告 `~/Desktop/改动Review-481c054到HEAD-20261130.md`），逐条修复确认的问题：
+
+- **P0 浅材质 scrim 方向反了**：`glass.hlsl` body 与 `ctrl_glass` 两处删除旧 `scrim`（亮背景把浅材质压到 0.30，与 `contrast_lift` 抵消、黑字更难读）；两处 guard 顺序统一为 `lift → darken → matdark`。`glass_ps.bin` fxc 重编译，sha256 `6648daa6524323baf130d4621d0f39684e2a167c60791e7a8812812b20f40870`。
+- **P0 mip 采样陈旧像素污染**：`theme_sample_box()` 源 box 从「按 rect 夹到 ≤256×64」改为**恒定 256×64**，`CopySubresourceRegion` 无 DstBox，小于 region 的 box 会在 level 0 留下旧数据（top/content 共用 region，残留的就是另一分区），`GenerateMips` 会平均进读回值。框不足整块则跳过。
+- **P0 编码空间平均偏暗 / 丢抗离群点**：读回从 1×1 改为 **mip level 4 的 16×4=64 像素**（staging 同尺寸，256 字节），CPU 逐像素 `relative_luma/oklab_tone/chroma_hue` 后 `trimmed_median`。1×1 把「亮暗各半」压成 128（luma≈0.216），64 像素保留空间分布，恢复原来「截尾中位数抗离群点」口径。tint 色相向量长度重回统计置信度语义。
+- **P0 `pData` 空指针被当全黑样本提交**：改为 `Unmap` 后 `return None`，异常路径不再把主题误判成深色。
+- **P2 快速采样计数**：`sample_theme_luma()` 返回「是否真有有效读回」，只在 true 时递减 `THEME_FAST_SAMPLES_LEFT`，失败不再消耗快速窗口；`force` 只给快速窗口第一次（request 置 2），第二次走常规两次确认。
+- **P2 `flip_glass_until` 死字段**：字段/初始化/赋值/过时注释全删（`ctl_glass_ready` 已不读它，注释却仍称兜住翻页稳定期）。
+- **P2 旧页 `ctl_gpu` 边界**：补注释说明旧页分支有意不看 ctl_gpu（它按当前页算，会漏掉整张旧页），真正判据是 `ctl_geom_for(ctl, page_from)`。
+- **P3 清理**：500ms 主题日志默认关闭（`DAOZAI_THEME_LOG=1` 打开）、`theme_luma_commit` 改 `#[cfg(test)]` / `trimmed_median` 去掉 dead_code allow、`effective_luma` 注释 0.25→0.16、测试期望同步新语义。
+
+验证：`cargo check --locked --profile dev-release --features sdk-js,sdk-material --bin daozai --bin daozai-bridge` 通过、本仓库 warning 0；全量 `cargo test --locked --release --lib -- --test-threads=1` = **1692 passed / 0 failed / 142 ignored**（比基线多 1 个新测试 `theme_sample_box_rejects_box_smaller_than_region`）。
+未打包、未部署；是否出 dev-release 包由用户决定。实机重点：100% 缩放上缘采样不再偏暗、浅材质亮背景黑字不被 scrim 压灰、手动主题不被兜底翻回。
