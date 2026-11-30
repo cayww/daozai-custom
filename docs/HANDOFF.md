@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-11-30 14:31
+> **最后更新**：2026-11-30 18:20
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`D:\code\daozai-custom\docs\HANDOFF.md`。
 
@@ -13,7 +13,8 @@
 | **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
 | **源码与工作树** | `D:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
 | **打包** | 唯一入口 `installer/build-innosetup.ps1 -CargoProfile release|dev-release`，产物在 `dist\`。dev-release 不更新 `RELEASE-*.md` / `updates/latest.json`；是否部署由用户决定。 |
-| **现行自测包** | 当前源码基线对应的 dev-release 包：setup `1a87a2c7518ebd205ad27619149f7c4eb41a258b470f4b48b1fbcad0908de711`、zip `b13bfdb0589f83004ae008fca3113fc49eef1374df12baf891154b6a8fe354f8`。未部署。 |
+| **现行正式版** | v1.4.8（2026-11-30 18:18 打包，main `c1786f4`，**本地产物，未上传 GitHub/Gitee**）：setup `fd89858c958b4005976f1a80aa75e8565be72e1345264a8fd425ba7ee6ebf69c`、zip `d8b0c0a310e31b3029353dde641a197c1edc0d4466d1d29a1985767d0f362915`（15,008,109 字节）。三处版本号 Cargo.toml/Cargo.lock/daozai.iss 均为 1.4.8，`updates/latest.json` 已指向 v1.4.8。见 §7.0zzzzz-av。 |
+| **现行自测包** | 上一基线 dev-release 包：setup `1a87a2c7518ebd205ad27619149f7c4eb41a258b470f4b48b1fbcad0908de711`、zip `b13bfdb0589f83004ae008fca3113fc49eef1374df12baf891154b6a8fe354f8`。未部署。 |
 | **提交规范** | `<type>: <中文简述>`，见 §5。 |
 | **部署目录** | 定制版 `C:\Program Files (x86)\DaozaiCustom`；`D:\software\Daozai` 不要覆盖。 |
 | **用户数据** | `%APPDATA%\DaozaiCustom\`。 |
@@ -3028,3 +3029,17 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 
 验证：`cargo check --locked --profile dev-release --features sdk-js,sdk-material --bin daozai --bin daozai-bridge` 通过、本仓库 warning 0；全量 `cargo test --locked --release --lib -- --test-threads=1` = **1692 passed / 0 failed / 142 ignored**（比基线多 1 个新测试 `theme_sample_box_rejects_box_smaller_than_region`）。
 未打包、未部署；是否出 dev-release 包由用户决定。实机重点：100% 缩放上缘采样不再偏暗、浅材质亮背景黑字不被 scrim 压灰、手动主题不被兜底翻回。
+
+### 7.0zzzzz-av v1.4.8 正式版打包（2026-11-30 18:18，main `c1786f4`，本地产物未上传）
+
+用户要求 release 打包、版本号 1.4.8。流程：
+- 三处版本号同改为 1.4.8：`Cargo.toml`、`Cargo.lock`（daozai 包）、`installer/daozai.iss` 的 `MyAppVersion`。**这次正式版不回退版本号**（不像 1.4.7 测试包那样改回 1.4.6）。
+- 打包前停掉运行中的岛仔（PID 9316 / halo 35100），否则 exe 被占用会导致构建失败。
+- 唯一入口 `installer/build-innosetup.ps1 -CargoProfile release`（完整重编双 bin + halo + shader bin + Inno Setup 7）。注意：**必须从 PowerShell 工具调用**，Bash 里调 powershell 会被安全策略拒绝。
+- 产物与哈希（已与脚本打印值交叉核对）：
+  - setup `Daozai-Setup-v1.4.8-x64.exe` 13,072,360 字节，sha256 `fd89858c958b4005976f1a80aa75e8565be72e1345264a8fd425ba7ee6ebf69c`（前 16 `fd89858c958b4005`）
+  - zip `Daozai-v1.4.8-windows-x64.zip` 15,008,109 字节，sha256 `d8b0c0a310e31b3029353dde641a197c1edc0d4466d1d29a1985767d0f362915`（前 16 `d8b0c0a310e31b30`）
+  - 浏览器扩展 zip sha256 `f9f2e05b73b2f03e37997b322ec6267eb552e66635d9d2f979a27da79a6952a5`（未变）
+- 发布文件：`RELEASE-1.4.8.md`（面向用户，逐条标注【1.4.8 新增】/【1.4.7】/【1.4.6】）、`updates/latest.json` 更新到 v1.4.8（size/sha256/notes 对齐 zip）。提交 `c1786f4 chore(release): 发布 1.4.8 正式版`。
+- 全量测试（改版本号前，代码未变）：1692 passed / 0 failed / 142 ignored。
+- **未部署、未上传 GitHub/Gitee、未打 tag**。是否发布由用户决定；发布时注意 tag `v1.4.8` 应指向 `c1786f4`（版本号在此提交已就位，不再像 1.4.7 那样需要临时改回）。
