@@ -1189,14 +1189,8 @@ pub struct App {
     /// progress 短暂跌破 0.985 —— 这个窗口比 0.55s 的滑入动画长一点，盖住收敛期，
     /// 避免翻页刚结束又掉回矢量版闪一次边。
     flip_glass_until: f64,
-    /// 稳定态材质样式快照：收起态跟随实时采样；展开后等首个有效内容区采样再锁。
-    /// 展开期矢量预览与 GPU 透镜都读同一个 liquid_k，避免两套画法各自判材质。
-    liquid_k_snapshot: f32,
-    /// 展开后是否还在等内容区采样。未锁定时 liquid_k 继续跟随实时背景。
-    style_snapshot_pending: bool,
-    /// 展开瞬间的内容区采样序号；只有序号前进才说明采到了新背景。
-    style_snapshot_seq_at_open: u64,
-    /// 上一帧是否展开，用来捕捉「收起 → 展开」沿。
+    /// 上一帧是否展开，只在「收起 → 展开」沿请求一次立即采样。
+    /// 自动主题不再锁快照：GPU 透镜提前放行后，矢量预览与 GPU 读同一个 liquid_k。
     was_open: bool,
     dots: [Spring; 11],
     #[cfg(feature="sdk-js")]
@@ -1650,9 +1644,6 @@ impl App {
             page_t0: -10.0,
             old_page_render: false,
             flip_glass_until: -10.0,
-            liquid_k_snapshot: 1.0,
-            style_snapshot_pending: false,
-            style_snapshot_seq_at_open: 0,
             was_open: false,
             mail_tab: anim::Spring::new(0.0, 300.0, 0.5),
             dots: std::array::from_fn(|i| Spring::new(if i == initial_page { 16.0 } else { 4.0 }, 380.0, 0.86)),
@@ -2787,8 +2778,6 @@ impl App {
         let elapsed = self.page_e();
         self.page_from_offset = self.page_slide_offset(elapsed);
         self.page_from_elapsed = elapsed;
-        // 翻页前的稳定态就是这一页过渡期的样式快照；新页控件与 shader 都读它。
-        self.liquid_k_snapshot = self.liquid_k;
         self.page_from = self.page;
         self.page = page;
         if page==CALENDAR_PAGE {self.request_calendar_month(false);}
@@ -3163,23 +3152,8 @@ impl App {
         self.current_hour=env.hour();
         self.system_idle=env.idle_seconds;
         self.dt = dt;
-        // 收起 → 展开时请求立即采样；等首个有效内容区采样提交后才锁定材质，
-        // 避免把收起态的壁纸亮色当成展开后的真实背景。锁定后展开动画与 GPU 接管
-        // 都沿用同一份快照，不再因采样框变化重判深/浅。
-        if self.open && !self.was_open {
-            // 不再用收起态（往往只有壁纸）的旧值直接锁材质：展开覆盖了真实窗口，
-            // 必须等首个有效内容区采样提交后才锁，否则整段展开都会沿用错误主题。
-            self.style_snapshot_seq_at_open = crate::wgc::theme_content_sample_seq();
-            self.style_snapshot_pending = true;
-            crate::wgc::request_theme_sample();
-        }
-        if self.style_snapshot_pending
-            && crate::wgc::theme_content_sample_seq() > self.style_snapshot_seq_at_open
-        {
-            self.liquid_k_snapshot = self.liquid_k;
-            self.style_snapshot_pending = false;
-        }
-        if !self.open && self.was_open { self.style_snapshot_pending = false; }
+        // 展开瞬间请求立即采样：收起态往往只有壁纸，展开后必须尽快采到真实背景。
+        if self.open && !self.was_open { crate::wgc::request_theme_sample(); }
         self.was_open = self.open;
         if self.settings.skin == model::Skin::Liquid {
             // 桌面拓扑检测放在这里（而不是只放在抓屏路径）：切显示模式时岛仔多半
@@ -3196,22 +3170,13 @@ impl App {
         }
         // 液态玻璃深/浅主题：自动模式按 OKLab 感知亮度判断（0.61/0.73 滞回避免闪），
         // 手动模式直接固定深或浅；WCAG luma 只做极端值兜底：过亮必须深墨字、过暗必须白字。
-        // 展开态与翻页过渡沿用稳定态快照，矢量预览和 shader 读同一个 liquid_k，
-        // 不再出现「展开前白边、展开后换色」的两套样式。
-        let in_turn = self.page_from != self.page && self.page_e() < PAGE_TURN_DURATION;
-        let hold_style = self.settings.liquid_theme == model::LiquidTheme::Auto
-            && !self.style_snapshot_pending
-            && (self.open || in_turn);
-        if hold_style {
-            self.liquid_k = self.liquid_k_snapshot;
-        } else {
-            let tone=crate::gpu_glass::background_tone();
-            let wcag=crate::gpu_glass::background_luma();
-            let mut target=self.settings.liquid_theme.target_tone(tone,self.liquid_k);
-            if wcag>0.82 {target=1.0;} else if wcag<0.06 {target=0.0;}
-            self.liquid_k+=(target-self.liquid_k)*(dt as f32*6.0).clamp(0.0,1.0);
-            self.liquid_k_snapshot = self.liquid_k;
-        }
+        // GPU 透镜已在展开期提前放行，矢量预览与 GPU 读同一个 liquid_k，
+        // 所以自动主题持续跟随实时采样，不再锁快照——否则会停在收起态的壁纸色。
+        let tone=crate::gpu_glass::background_tone();
+        let wcag=crate::gpu_glass::background_luma();
+        let mut target=self.settings.liquid_theme.target_tone(tone,self.liquid_k);
+        if wcag>0.82 {target=1.0;} else if wcag<0.06 {target=0.0;}
+        self.liquid_k+=(target-self.liquid_k)*(dt as f32*6.0).clamp(0.0,1.0);
         // 形变强度：用展开进度的变化率驱动，按帧衰减。
         // 展开/折叠只有约 100ms，progress 一帧就到 1，所以不能用 progress 本身
         // 做包络；用速度才能在形变期间持续给出「玻璃被拉动」的增强。
@@ -4412,7 +4377,6 @@ impl App {
     #[cfg(test)]
     pub(crate) fn set_liquid_k_for_test(&mut self, v: f32) {
         self.liquid_k = v;
-        self.liquid_k_snapshot = v;
     }
 
     /// 当前皮肤的换色调色板（经典为 None）。
