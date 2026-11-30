@@ -2907,3 +2907,17 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 验证：dev-release check 本仓库 warning 0；lib 1690 passed / 0 failed / 142 ignored。dev-release 包：setup `3918f6b4d2e7c7a2afa681d5b4fcaf45c714822f7e99480451d7a8c647252d06`、zip `7f6a81077ca8924575f62913888a06ecb5760cf2656aa2b39b943bda1f6cafb6`、exe `30616ac9b98bdd72`。未部署。
 
 后续（用户选做）：按标题/内容/底栏三带分别算对比度，必要时加局部 scrim，才能根治“一浅一深”混合背景无法用单一主题兼顾的问题。
+
+### 7.0zzzzz-ar 自动主题持续跟随实时采样（2026-11-30 16:45）
+
+`00de65e`（等首个有效采样再锁快照）用户实机反馈「还是一样的」。复核后确认：既然 `bd6653c` 已让 GPU 透镜在展开期提前放行，矢量预览与 GPU 现在读同一个 `liquid_k`，**展开/翻页期间锁定 `liquid_k` 本身已无必要**；只要采样框正确，自动主题就应该持续跟随内容区采样。
+
+修复（`6a2eaae`）：
+- 删除 `liquid_k_snapshot` / `style_snapshot_pending` / `style_snapshot_seq_at_open` 及 `hold_style` 分支；自动主题每帧按 `background_tone()` + `background_luma()` 计算 target，`liquid_k` 继续指数平滑。
+- 保留收起 → 展开时 `request_theme_sample()`，立即采一次真实背景。
+- 手动深/浅主题仍由 `target_tone()` 直接固定，不受影响。
+- `wgc.rs` 加诊断日志：`theme: top/content luma/tone/prev/commit/pending/effective_tone`，写到 `%APPDATA%\DaozaiCustom\diagnostics\liquid-glass.log`；每 500ms 两行，便于确认是“采样没进来”还是“采样值不对”。后续确认稳定后可移除。
+
+验证：dev-release check 本仓库 warning 0；lib 1690 passed / 0 failed / 142 ignored。dev-release 包：setup `9bf83cc34acaf3a49c548121a8ccb7917c85e703e4e823ac931882696e68ab0b`、zip `11d60e83b21d917e02c421d307db0781983f98e22fecbf0f73f31ac043b6b11c`、exe `cdff2a142f99f5ec`。未部署。
+
+若这版仍选浅色：请看 `liquid-glass.log` 里 `theme: content ... tone=` 的实际值。content tone 应约 0.2（深灰窗口）；若仍是 0.85+，说明采样框没落在窗口区域，下一步改分区几何而不是改阈值。
