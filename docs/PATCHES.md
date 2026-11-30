@@ -3116,3 +3116,11 @@ if hovered { row.fill(...); }
 - `App` 新增 `liquid_cfg_tab:u8`，配置窗口加「材质光学 / 高光 / 动效性能」三个分页：材质页含主题/独显/休眠/投影/抓指针/形变/折射/色散/模糊/带宽，高光页含白边亮度与高光模式，动效页含弹簧/阻尼/刷新率。仅运行时状态，不写 settings.txt。
 
 **验证**：fxc 重编 `glass_ps.bin` sha `65f1f5bb4f7842a21092be1de22f50df34f1ea76bbd78e80648940c68a85a929`；全量测试 1692 passed / 0 failed；release 重打包 setup `7571521922e66d184fc393058f9cae6587a0aef748469f1f67f4efaed3900bed`、zip `bc5b78f58d39761d185a1f9ecc92e2759ecd502f421e410aa3932d8b2524251d`（15,022,563 字节），`RELEASE-1.4.9.md` 与 `updates/latest.json` 已对齐新哈希。未部署、未上传、未打 tag。
+
+## 配置页分类胶囊（2026-12-01 01:02，v1.4.9 再打包）
+
+**问题**：`settings_segmented` 放在「功能」行里看起来像又一个设置项，用户不容易意识到是切换 tab。
+
+**改动**：新增 `liquid_cfg_chip()`，样式对齐插件市场分类筛选：12px 文字、圆角 7、选中填强调色 24% + 描边、未选中白/深卡片色 + 细边、min height 26；配置窗口里三页改成横向胶囊行，不再套「功能」标签。仍只改运行时 `liquid_cfg_tab`，不写 settings.txt。
+
+**验证**：全量 1692 passed / 0 failed；release 重打包 setup `890c911e25aa8689db5a852c93ffb804f0a076767dad2f18143380818445987d`、zip `1d70d190e1109705a88fb5a6c96d372b3007992884d793bd29122f34d05ba907`（15,024,960 字节）。`RELEASE-1.4.9.md` 与 `updates/latest.json` 已对齐。未部署、未上传、未打 tag。

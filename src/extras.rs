@@ -4387,6 +4387,28 @@ pub(crate) fn settings_control_row_right(
 /// 设置项下方的说明文字。
 /// 液态玻璃参数弹窗：入口按钮在「外观 → 液态玻璃与交互」卡里，靠「配置液态玻璃」唤出。
 /// 调参时的取景形态（展开/收起）由弹窗里的「预览形态」开关决定，逻辑在 app 的状态机里
+/// 液态玻璃配置窗口的分类胶囊：样式对齐插件市场的分类筛选（选中填强调色、未选中描边卡片）。
+fn liquid_cfg_chip(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::Response {
+    let accent = settings_color(ui.ctx(), Color32::from_rgb(140, 127, 208), Color32::from_rgb(91, 80, 140));
+    let card = settings_color(ui.ctx(), Color32::from_rgb(35, 35, 38), Color32::WHITE);
+    let line = settings_color(ui.ctx(), Color32::from_rgb(58, 58, 63), Color32::from_rgb(224, 227, 234));
+    let text = if selected {
+        settings_color(ui.ctx(), Color32::WHITE, Color32::from_rgb(30, 30, 34))
+    } else {
+        settings_color(ui.ctx(), Color32::from_gray(160), Color32::from_gray(92))
+    };
+    let fill = if selected { crate::paint::mix(card, accent, 0.24) } else { card };
+    let border = if selected { crate::paint::mix(line, accent, 0.55) } else { line };
+    ui.add(
+        egui::Button::new(egui::RichText::new(label).size(12.0).color(text))
+            .selected(selected)
+            .fill(fill)
+            .stroke(egui::Stroke::new(1.0, border))
+            .corner_radius(7.0)
+            .min_size(egui::vec2(0.0, 26.0)),
+    )
+}
+
 /// （设置页开着 + 外观页 + 玻璃皮肤 + 弹窗开着）；离开外观页或关掉设置窗就自动收起弹窗。
 fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
     // 液态玻璃参数与「兼容渲染（Direct3D 12）」无关：D3D11 自绘栈下也要能调。
@@ -4411,9 +4433,16 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                     let forms:[(bool,&str);2]=[(false,"展开态"),(true,"收起态")];
                     settings_control_row_right(ui,"预览形态",|ui|{settings_segmented(ui,&mut app.liquid_preview_collapsed,&forms,62.0);});
                     settings_hint(ui,"展开态看展开后的控件玻璃；收起态看胶囊常驻条的玻璃");
-                    // 参数变多后按功能分页，避免一屏塞满滑杆。
+                    // 参数变多后按功能分页；用插件市场同款分类胶囊，一眼能看出是切换。
                     let tabs:[(u8,&str);3]=[(0,"材质光学"),(1,"高光"),(2,"动效性能")];
-                    settings_control_row_right(ui,"功能",|ui|{settings_segmented(ui,&mut app.liquid_cfg_tab,&tabs,64.0);});
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        for (tab, label) in tabs {
+                            if liquid_cfg_chip(ui, label, app.liquid_cfg_tab == tab).clicked() {
+                                app.liquid_cfg_tab = tab;
+                            }
+                        }
+                    });
                     ui.separator();
                     if app.liquid_cfg_tab == 0 {
                     // 深/浅主题：自动按抓屏背景亮度切换，也可固定成深或浅。
