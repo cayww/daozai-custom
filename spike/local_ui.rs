@@ -231,13 +231,6 @@ pub(crate) fn plugin_tag(ui: &mut egui::Ui) {
     small_tag(ui, crate::tr!("插件", "Plugin"));
 }
 
-pub(crate) fn sidebar_plugin_tag(ui: &egui::Ui, row: egui::Rect) {
-    let (galley, fg, bg) = tag_style(ui, crate::tr!("插件", "Plugin"));
-    let size = galley.size() + egui::vec2(12.0, 2.0);
-    let center = egui::pos2(row.right() - 7.0 - size.x / 2.0, row.center().y);
-    paint_tag(ui, egui::Rect::from_center_size(center, size), galley, fg, bg);
-}
-
 /// 名称旁的小标签，例如「官方」「验收样例」「插件」。高度贴着文字，不撑高标题行。
 fn small_tag(ui: &mut egui::Ui, label: &str) {
     let (galley, fg, bg) = tag_style(ui, label);
@@ -1009,12 +1002,6 @@ impl LocalPlugins {
             } else {
                 PluginPage::Mine
             })
-    }
-
-    #[cfg(windows)]
-    pub(crate) fn settings_scroll_id(&self, ui: &egui::Ui) -> egui::Id {
-        let page = self.current_page(ui, self.visible_ids().is_empty());
-        egui::Id::unique("settings-plugin-list-scroll")
     }
 
     #[cfg(windows)]

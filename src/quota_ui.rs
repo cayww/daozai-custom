@@ -224,52 +224,6 @@ fn reset_text(at:Option<i64>,now:&chrono::DateTime<chrono::Local>)->String {
     let format=if at.date_naive()==now.date_naive(){crate::tr!("今天 %H:%M 重置", "Resets today at %H:%M")}else if at.year()==now.year(){crate::tr!("%-m月%-d日 %H:%M 重置", "Resets %b %-d at %H:%M")}else{crate::tr!("%Y/%-m/%-d %H:%M 重置", "Resets %Y/%-m/%-d at %H:%M")};
     at.format(format).to_string()
 }
-#[cfg(feature = "sdk-js")]
-fn quota_ring_number(c:&Card,x:f32,y:f32,value:&str){
-    let large=if value.len()>2{22.0}else{28.0};
-    let number_width=c.text_w(value,large,W::Bold);let width=number_width+c.text_w("%",11.0,W::Semibold)+2.0;
-    let left=x-width/2.0;c.centered_text(left,y,value,large,W::Bold,theme::WHITE,H::Left);
-    c.centered_text(left+number_width+2.0,y+3.0,"%",11.0,W::Semibold,theme::GRAY,H::Left);
-}
-fn plugin_quota_colors()->[Color32;2]{
-    [theme::CYAN,crate::paint::mix(theme::CYAN,Color32::WHITE,0.16)]
-}
-#[cfg(feature = "sdk-js")]
-fn draw_plugin_quota(c:&Card,name:&str,quota:&crate::quota_plugin::PluginQuota){
-    let colors=plugin_quota_colors();
-    let remaining:Vec<_>=quota.windows.iter().filter_map(|window|window.percent()).take(2).collect();
-    quota_rings(c,103.0,105.0,70.0,colors,remaining.iter().copied());
-    if let [percent]=remaining.as_slice(){
-        let value=if *percent>0.0&&*percent<1.0{"<1".into()}else{format!("{percent:.0}")};
-        quota_ring_number(c,103.0,105.0,&value);
-    }else{
-        c.centered_text(103.0,105.0,crate::tr!("额度", "Quota"),12.0,W::Semibold,theme::GRAY,H::Center);
-    }
-    c.text(157.0,64.0,&c.fit(&crate::tr!("{name} · 插件", "{name} · Plugin";),12.0,W::Semibold,197.0),12.0,W::Semibold,theme::WHITE,H::Left);
-    let now=chrono::Local::now();
-    for (i,window) in quota.windows.iter().enumerate(){
-        let y=83.0+i as f32*23.0;
-        let value=window.value_text();
-        let value_width=112.0;
-        let preferred_size=15.0;
-        let value_size=(preferred_size*(value_width-2.0)/c.text_w(&value,preferred_size,W::Semibold).max(value_width-2.0)).max(11.0);
-        let shown=c.fit(&value,value_size,W::Semibold,value_width);
-        let label_width=190.0-c.text_w(&shown,value_size,W::Semibold);
-        let color=if window.remaining==Some(0.0)||window.percent()==Some(0.0){Color32::from_rgb(255,166,77)}else{theme::WHITE};
-        c.text(157.0,y,&c.fit(&window.label,11.0,W::Semibold,label_width.max(0.0)),11.0,W::Semibold,theme::WHITE,H::Left);
-        c.text(355.0,y,&shown,value_size,W::Semibold,color,H::Right);
-        if window.reset_at.is_some(){
-            c.text(157.0,y+12.0,&c.fit(&reset_text(window.reset_at,&now),9.0,W::Regular,197.0),9.0,W::Regular,theme::GRAY,H::Left);
-        }
-        if shown!=value{
-            c.hit(235.0,y-13.0,122.0,16.0,("plugin-quota-value",i)).on_hover_text(value);
-        }
-    }
-    if let Some(at)=quota.expires_at.and_then(|at|chrono::DateTime::from_timestamp(at,0)){
-        let text=crate::tr!("{} 到期", "Expires {}";at.with_timezone(&chrono::Local).format("%Y/%-m/%-d %H:%M"));
-        c.text(157.0,154.0,&c.fit(&text,9.0,W::Regular,197.0),9.0,W::Regular,theme::GRAY,H::Left);
-    }
-}
 fn snapshot_details(snapshot:&Snapshot)->String{
     if let Some(relay)=&snapshot.relay{return relay.full();}
     if snapshot.kiro.is_some(){return kiro_details(snapshot);}

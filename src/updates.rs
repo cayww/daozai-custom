@@ -10,7 +10,6 @@ const GITEE_REPO: &str = "https://gitee.com/ireinasuki/daozai-custom";
 // 用 main 而非 master：Gitee 仓库初始分支是 main，raw 服务只对实际存在的分支
 // 生成到 raw.giteeusercontent.com 的重定向；写 master 会得到 404，回退路径失效。
 const GITEE_MANIFEST: &str = "https://gitee.com/ireinasuki/daozai-custom/raw/main/updates/latest.json";
-const GITEE_RELEASES: &str = "https://gitee.com/ireinasuki/daozai-custom/releases";
 const MAX_METADATA: usize = 256 * 1024;
 const RELEASES: &str = "https://github.com/cayww/daozai-custom/releases/latest";
 const STARTUP_WINDOW: Duration = Duration::from_secs(10);
@@ -34,7 +33,7 @@ enum Event {
     /// GitHub 建议：把 ETag / Last-Modified 存下来做条件请求，304 不消耗配额；
     /// 限流时按 Retry-After / X-RateLimit-Reset 退避。
     Headers(CheckHeaders),
-    Progress(f32), MirrorDownload, Ready(PathBuf), Installed, Failed(String),
+    Progress(f32), Ready(PathBuf), Installed, Failed(String),
 }
 
 #[derive(Clone, Default)]
@@ -188,10 +187,6 @@ impl State {
                     self.result = Some(result); self.rx = None;
                 }
                 Event::Progress(value) => self.progress = value,
-                Event::MirrorDownload => {
-                    self.progress = 0.0;
-                    self.message = crate::tr!("正在通过 Gitee 镜像下载…", "Downloading from the Gitee mirror…").into();
-                }
                 Event::Failed(message) => { self.message = message; self.rx = None; self.cancel = None; }
                 Event::Ready(work) => {
                     if self.cancel.as_ref().is_some_and(|cancel| cancel.load(Ordering::Relaxed)) {
@@ -708,17 +703,20 @@ fn download(release: &Release, tx: &mpsc::Sender<Event>, cancel: &AtomicBool) ->
 }
 
 #[derive(Debug)]
-struct DownloadError { can_retry: bool, message: String }
+struct DownloadError {
+    // 仅 __upstream_tests_off__ 下的镜像回退测试读取。
+    #[allow(dead_code)]
+    can_retry: bool,
+    message: String,
+}
 
 impl DownloadError {
     fn source(message: impl Into<String>) -> Self { Self { can_retry: true, message: message.into() } }
     fn local(message: impl Into<String>) -> Self { Self { can_retry: false, message: message.into() } }
     fn canceled() -> Self { Self::local(crate::tr!("下载已取消", "Download canceled")) }
-    fn untrusted() -> Self {
-        Self::source(crate::tr!("下载地址发生非预期跳转", "Unexpected download redirect"))
-    }
 }
 
+#[cfg(all(test, feature="__upstream_tests_off__"))]
 fn download_sources<T>(
     mirror_only: bool, cancel: &AtomicBool,
     github: impl FnOnce() -> Result<T, DownloadError>,

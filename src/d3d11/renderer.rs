@@ -270,6 +270,7 @@ impl Renderer {
         self.texture_pool.update(device_context, textures_delta)
     }
 
+    /// 上传 egui 纹理增量并绘制一帧；没有图形时直接返回。
     pub fn render(
         &mut self,
         device_context: &ID3D11DeviceContext,

@@ -1,4 +1,6 @@
 //! 允许插件在用户主动聚焦岛仔后，通过数字键切换内置页面。
+// 键盘跳页链路尚未接入 App；保留这些入口，避免后续接线时重复实现。
+#![allow(dead_code)]
 use super::{EventName, LocalPlugins};
 use eframe::egui::{Event, Key, Modifiers};
 use std::sync::atomic::{AtomicU64, Ordering};
