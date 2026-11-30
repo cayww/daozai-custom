@@ -84,7 +84,9 @@ fn refresh_glass_uniforms(u: &mut GlassParams) {
     u.extra[0] = snap.radius * ppp;
     u.params = [snap.chroma * ppp, ppp, snap.morph, snap.material];
     u.misc = [snap.pointer[0] * ppp, h - snap.pointer[1] * ppp, snap.refract * ppp, 0.0];
-    u.look = [snap.blur * ppp, snap.band * ppp, snap.edge_w * ppp, snap.edge_op];
+    // 白边宽度固定 1 px：look.z 是设备像素，按 ppp 换算。
+    // 不再读 snap.edge_w；设置项保留只为兼容旧 settings.txt，不再影响渲染。
+    u.look = [snap.blur * ppp, snap.band * ppp, 1.0 * ppp, snap.edge_op];
     u.lightcfg = [snap.light_follow, 0.0, snap.shadow, 0.0];
     u.tint = if snap.material > 0.5 { [0.96, 0.97, 1.0, 0.10] } else { [0.55, 0.72, 0.90, 0.10] };
     let shape = crate::gpu_glass::shape_params();
@@ -552,13 +554,15 @@ impl D3d11Runtime {
                 }, Some(&mut blend))?;
 
             // 背景纹理：BGRA，尺寸匹配 WGC 帧。初始全黑（WGC 首帧后由 CopyResource 覆盖）。
+            // MipLevels=0 + RENDER_TARGET + GENERATE_MIPS：大半径磨砂走 mip 链做区域平均，
+            // 比稀疏多点采样更接近高斯，不会在高对比线条上留下重影。
             let desc = D3D11_TEXTURE2D_DESC {
-                Width: bg_w, Height: bg_h, MipLevels: 1, ArraySize: 1,
+                Width: bg_w, Height: bg_h, MipLevels: 0, ArraySize: 1,
                 Format: DXGI_FORMAT_B8G8R8A8_UNORM,
                 SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
                 Usage: D3D11_USAGE_DEFAULT,
-                BindFlags: D3D11_BIND_SHADER_RESOURCE.0 as u32,
-                CPUAccessFlags: 0, MiscFlags: 0,
+                BindFlags: (D3D11_BIND_SHADER_RESOURCE.0 | D3D11_BIND_RENDER_TARGET.0) as u32,
+                CPUAccessFlags: 0, MiscFlags: D3D11_RESOURCE_MISC_GENERATE_MIPS.0 as u32,
             };
             let mut bg_tex = None;
             device.CreateTexture2D(&desc, None, Some(&mut bg_tex))?;
@@ -581,13 +585,14 @@ impl D3d11Runtime {
         if w == 0 || h == 0 || (self.glass.bg_w == w && self.glass.bg_h == h) {
             return true;
         }
+        // 同样要带完整 mip 链：磨砂模糊的 SampleLevel 会取 >0 的 LOD。
         let desc = D3D11_TEXTURE2D_DESC {
-            Width: w, Height: h, MipLevels: 1, ArraySize: 1,
+            Width: w, Height: h, MipLevels: 0, ArraySize: 1,
             Format: DXGI_FORMAT_B8G8R8A8_UNORM,
             SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
             Usage: D3D11_USAGE_DEFAULT,
-            BindFlags: D3D11_BIND_SHADER_RESOURCE.0 as u32,
-            CPUAccessFlags: 0, MiscFlags: 0,
+            BindFlags: (D3D11_BIND_SHADER_RESOURCE.0 | D3D11_BIND_RENDER_TARGET.0) as u32,
+            CPUAccessFlags: 0, MiscFlags: D3D11_RESOURCE_MISC_GENERATE_MIPS.0 as u32,
         };
         let built = unsafe {
             let mut tex = None;
@@ -753,6 +758,10 @@ impl D3d11Runtime {
                 if wgc.grab_into(&self.ctx, &self.glass.bg_tex, (crop_x, crop_y, crop_w, crop_h)) {
                     self.wgc_ever_frame = true;
                     self.wgc_last_frame_at = Some(std::time::Instant::now());
+                    // 磨砂态才需要 mip 链；普通透明态停在 LOD 0，不付 GenerateMips 的开销。
+                    if params.look[0] > 4.0 * params.params[1] {
+                        unsafe { self.ctx.GenerateMips(&self.glass.bg_srv); }
+                    }
                 }
                 size_mismatch = wgc.take_size_mismatch();
             }

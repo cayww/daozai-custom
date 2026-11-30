@@ -646,7 +646,8 @@ fn build_glass_params(ppp: f32, liquid: bool, dock: daozai::model::Dock) -> Glas
     // 不能再用 canvas_h/WIN_H 反推）。shader 里 params.y 未参与光学计算，安全复用。
     p.params = [u.chroma * ppp, ppp, u.morph, u.material];
     p.misc = [u.pointer[0] * ppp, h - u.pointer[1] * ppp, u.refract * ppp, 0.0];
-    p.look = [u.blur * ppp, u.band * ppp, u.edge_w * ppp, u.edge_op];
+    // 白边宽度固定 1 px，不读 u.edge_w。
+    p.look = [u.blur * ppp, u.band * ppp, 1.0 * ppp, u.edge_op];
     // x=高光跟随, z=岛体投影开关（shader 在玻璃 pass 里画外阴影）
     p.lightcfg = [u.light_follow, 0.0, u.shadow, 0.0];
     // 控件玻璃透镜在 D3d11Runtime::render 里、run_ui 之后填充——

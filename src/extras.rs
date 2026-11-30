@@ -4465,11 +4465,11 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                                 settings_control_row(ui,"内部模糊",56.0,|ui|{
                                     ui.horizontal(|ui|{
                                         ui.spacing_mut().slider_width=180.0;
-                                        ui.add(egui::Slider::new(&mut app.settings.liquid_blur_px,0.0..=4.0).fixed_decimals(1));
+                                        ui.add(egui::Slider::new(&mut app.settings.liquid_blur_px,0.0..=20.0).fixed_decimals(1));
                                         if ui.add_enabled((app.settings.liquid_blur_px-1.5).abs()>0.05,egui::Button::new("恢复默认")).clicked(){app.settings.liquid_blur_px=1.5;}
                                     }).response
                                 });
-                                settings_hint(ui,"折射带里五点采样的步长（默认 1.5）；调大整个折射带更「磨」");
+                                settings_hint(ui,"0=透明；默认 1.5，4 以内是原来的小模糊，4~6 渐变到磨砂玻璃（对齐网页 demo，最大 20）");
                                 ui.separator();
                                 settings_control_row(ui,"折射带宽",56.0,|ui|{
                                     ui.horizontal(|ui|{
@@ -4481,13 +4481,9 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                                 settings_hint(ui,"折射从边缘往里延伸多深（默认 87）；小 = 只有边缘一圈在弯，大 = 大半块面板都在弯");
                                 ui.separator();
                                 settings_control_row(ui,"白边宽度",56.0,|ui|{
-                                    ui.horizontal(|ui|{
-                                        ui.spacing_mut().slider_width=180.0;
-                                        ui.add(egui::Slider::new(&mut app.settings.liquid_edge_w_px,0.0..=4.0).fixed_decimals(1));
-                                        if ui.add_enabled((app.settings.liquid_edge_w_px-1.5).abs()>0.05,egui::Button::new("恢复默认")).clicked(){app.settings.liquid_edge_w_px=1.5;}
-                                    }).response
+                                    ui.label("1 px（固定）")
                                 });
-                                settings_hint(ui,"边缘高光的宽度（默认 1.5）；0 = 关掉白边");
+                                settings_hint(ui,"按资料包固定为 1px；宽度不再可调，用下面的「白边亮度」调强度（设 0 可关掉白边）");
                                 ui.separator();
                                 settings_control_row(ui,"白边亮度",56.0,|ui|{
                                     ui.horizontal(|ui|{

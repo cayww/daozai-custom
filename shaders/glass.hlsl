@@ -46,12 +46,16 @@ float rr_sdf(float2 p, float2 b, float r) {
     return min(max(q.x, q.y), 0.0) + length(max(q, float2(0,0))) - r;
 }
 
-// SDF 白边的解析抗锯齿。
-float rim_aa(float d, float width_px, float center_ratio) {
-    float fw = clamp(fwidth(d), 0.75, 2.5);
+// SDF 白边的解析抗锯齿。1px 细线必须保留 ≥1px 的覆盖带，否则亚像素采样会出台阶。
+// 控件透镜处于 if 分支里，导数结果未定义；走带 fw 形参的重载，由调用方在分支外算好。
+float rim_aa(float d, float width_px, float center_ratio, float fw) {
+    float f = clamp(fw, 1.2, 2.8);
     float center = -max(width_px, 0.0) * center_ratio;
-    float halfw = max(width_px * 0.45, 0.35);
-    return 1.0 - smoothstep(halfw, halfw + fw * 1.15, abs(d - center));
+    float halfw = max(width_px * 0.30, 0.25);
+    return 1.0 - smoothstep(halfw, halfw + f * 1.15, abs(d - center));
+}
+float rim_aa(float d, float width_px, float center_ratio) {
+    return rim_aa(d, width_px, center_ratio, fwidth(d));
 }
 
 // 梯度感知 smooth-union (Apple QuartzCore sdf_union / IQ 多项式 smin)。
@@ -116,7 +120,7 @@ float hash21(float2 p) {
     return frac((q.x + q.y) * q.x);
 }
 
-float3 sample_px(float2 px) {
+float3 sample_px_lod(float2 px, float lod) {
     if (misc.w > 1.5) {
         // Anti-aliased grid (FLAT=2): makes refraction/dispersion/overflow visible.
         float2 q = px / 20.0;
@@ -139,7 +143,11 @@ float3 sample_px(float2 px) {
     // 采样 BGRA 背景纹理：D3D11 SRV 已把 B8G8R8A8 映射成正确的 RGBA 语义（.r=红），
     // 直接取 .rgb 即可。切勿照搬独立工程的 .bgr 交换——那套 pipeline 手动上传 BGRA
     // 字节才需要交换；WGC CopyResource 路径再交换会把 RGB 翻一次，暖色壁纸变青蓝。
-    return bg.SampleLevel(samp, uv, 0.0).rgb;
+    return bg.SampleLevel(samp, uv, lod).rgb;
+}
+
+float3 sample_px(float2 px) {
+    return sample_px_lod(px, 0.0);
 }
 
 // Per-channel 5-point cross average: R samples +ca side, B samples -ca side.
@@ -153,6 +161,31 @@ float3 tap5(float2 px, float2 ca, float blur) {
         s += float3(sample_px(q + ca).r, sample_px(q).g, sample_px(q - ca).b);
     }
     return s / 5.0;
+}
+
+// 磨砂模糊：小半径沿用 5 点十字（保留默认 1.5px 的清晰度与色散）。
+// 大半径走背景纹理的 mip 链，用连续 LOD 做真正的区域平均：
+// 稀疏采样的 13 点版本会在高对比线条上留下重影，mip 链是逐级 2x2 盒式平均，
+// 等效高斯；SampleLevel 的浮点 LOD 由三线性过滤插值，半径连续可调。
+// 每帧在 Rust 侧 grab_into 成功后调用 GenerateMips 生成链（见 d3d11/runtime.rs）。
+float3 blur_tap(float2 px, float2 ca, float radius) {
+    float r = max(radius, 0.0);
+    // 必须用设置值（look.x/ppp = CSS px）判断档位，不能用 r：
+    // r 还叠了折射边缘的 k*1.2/k*1.6，默认 1.5 在边缘会超过 2 被误判成磨砂。
+    float blur_css = look.x / max(params.y, 0.1);
+    float lod = max(log2(max(r, 1.0)) + 1.8, 1.0);
+    float3 result = 0.0;
+    if (blur_css <= 4.0) {
+        // 0~4 完全走原 5 点十字，保留以前的小模糊感与色散。
+        result = tap5(px, ca, r);
+    } else if (blur_css <= 6.0) {
+        // 4~6 渐变到 mip 磨砂，避免档位切换处突然变糊。
+        result = lerp(tap5(px, ca, r), sample_px_lod(px, lod),
+                      smoothstep(4.0, 6.0, blur_css));
+    } else {
+        result = sample_px_lod(px, lod);
+    }
+    return result;
 }
 
 // 高斯模糊采样（容器磨砂玻璃用）：中心 + 内环4点 + 外环8点，共13点，
@@ -196,7 +229,7 @@ CtlSel pick_ctl(float2 p) {
 
 // Small lens drawn for one control (same material as island body, tighter band).
 float4 ctrl_glass(float2 p, float2 local, float2 hs, float radius, float d,
-                  float mat, float2 Ld, float3 edge_bg, float mag, float refr) {
+                  float mat, float2 Ld, float3 edge_bg, float mag, float refr, float ctl_fw) {
     float e = 1.0;
     float gx = rr_sdf(local + float2(e,0), hs, radius) - rr_sdf(local - float2(e,0), hs, radius);
     float gy = rr_sdf(local + float2(0,e), hs, radius) - rr_sdf(local - float2(0,e), hs, radius);
@@ -214,7 +247,7 @@ float4 ctrl_glass(float2 p, float2 local, float2 hs, float radius, float d,
     float2 q = p - local * (1.0 - 1.0 / m);
     float2 bp = q - g * k * strength;
 
-    float3 col = tap5(bp, -g * k * chroma, look.x * 0.80 + k * 1.2);
+    float3 col = blur_tap(bp, -g * k * chroma, look.x * 0.80 + k * 1.2);
     // Material compensation identical to the island body.
     float lum_c = dot(col, float3(0.299,0.587,0.114));
     col = col * (1.0 + lerp(0.045,-0.035,smoothstep(0.42,0.88,lum_c)));
@@ -238,25 +271,26 @@ float4 ctrl_glass(float2 p, float2 local, float2 hs, float radius, float d,
     float lobe = pow(max(dot(g,Ld),0.0),1.5);
     col += float3(0.62,0.86,0.96) * bleed * (lobe*0.15 + 0.055);
     float edge_on = smoothstep(0.01, 0.25, look.z);
-    float rim = rim_aa(d, look.z, 0.65);
+    float rim = rim_aa(d, look.z, 0.75, ctl_fw);
     float dirw = lerp(0.55,1.0,pow(max(dot(g,Ld),0.0),1.3));
     float line_v = rim * dirw;
     float edge_a = saturate(look.w) * edge_on;
     col = lerp(col, float3(1,1,1), saturate(line_v*edge_a));
-    float aa = 1.0 - smoothstep(-1.0,1.0,d);
+    // 透镜自身边缘也按屏幕导数自适应，小控件圆角处不再被写死的 ±1px 过渡切出台阶。
+    float aa_w = max(ctl_fw, 1.0) * 1.2;
+    float aa = 1.0 - smoothstep(-aa_w, aa_w, d);
     return float4(col, saturate(max(aa, line_v*edge_a)));
 }
 
 // 液态玻璃「水滴」：直接复用其他控件的玻璃管线 ctrl_glass，材质天然一致（无特殊底色）。
 // meta.xy=水滴中心(device px,底原点), zw=半宽半高; meta2.z=开关。
-float4 metaball_glass(float2 p, float mat, float2 Ld, float3 edge_bg) {
+float4 metaball_glass(float2 p, float mat, float2 Ld, float3 edge_bg, float d, float fw) {
     float2 dropB = max(meta.zw, float2(1.0,1.0));
     float dropR = min(dropB.x, dropB.y);
     float2 dl = p - meta.xy;
-    float d = rr_sdf(dl, dropB, dropR);
     // 和其他控件一模一样的液态玻璃：折射/色散/压暗/白边全走 ctrl_glass。
     // mag=1 不放大, refr=1 标准折射强度（与多数控件默认值一致）。
-    return ctrl_glass(p, dl, dropB, dropR, d, mat, Ld, edge_bg, 1.0, 1.0);
+    return ctrl_glass(p, dl, dropB, dropR, d, mat, Ld, edge_bg, 1.0, 1.0, fw);
 }
 
 float4 fs(VSOut i) : SV_TARGET {
@@ -317,10 +351,11 @@ float4 fs(VSOut i) : SV_TARGET {
     if (misc.w > 0.5) {
         float3 flat_col = sample_px(p);
         CtlSel cs = pick_ctl(p);
+        float ctl_fw = fwidth(cs.d);   // 导数必须在分支外算，分支内结果未定义
         if (cs.idx < MAX_CTL) {
             float4 cr = crect[cs.idx];
             float4 ce = ctrl_glass(p, p - cr.xy - cr.zw*0.5, cs.hs, cs.r, cs.d,
-                                   mat, Ld, edge_bg, cs.mag, cs.refr);
+                                   mat, Ld, edge_bg, cs.mag, cs.refr, ctl_fw);
             ce.a *= cs.alpha;
             flat_col = lerp(flat_col, ce.rgb, ce.a);
         }
@@ -355,7 +390,7 @@ float4 fs(VSOut i) : SV_TARGET {
     float2 ca = -g * k * chroma;
     float2 bp = p + refr;
 
-    float3 col = tap5(bp, ca, max(look.x, 0.0) + k * 1.6);
+    float3 col = blur_tap(bp, ca, max(look.x, 0.0) + k * 1.6);
     col = col * 1.004 + float3(0.002, 0.003, 0.006);
 
     // Top cold light -> glass thickness.
@@ -414,10 +449,11 @@ float4 fs(VSOut i) : SV_TARGET {
 
     // Per-control inner glass lenses (same capture, multiple small lenses).
     CtlSel cs = pick_ctl(p);
+    float ctl_fw = fwidth(cs.d);   // 导数必须在分支外算，分支内结果未定义
     if (cs.idx < MAX_CTL) {
         float4 cr = crect[cs.idx];
         float4 ce = ctrl_glass(p, p - cr.xy - cr.zw*0.5, cs.hs, cs.r, cs.d,
-                               mat, Ld, edge_bg, cs.mag, cs.refr);
+                               mat, Ld, edge_bg, cs.mag, cs.refr, ctl_fw);
         // 分栏标签栏层次（资料包）：容器高斯模糊磨砂+细白边（不压暗），
         // 指示器清晰折射的亮玻璃+强白边。样式由 cstyle[槽位].x 传入
         // （槽位是 pick_ctl 命中的紧凑索引，不是 Ctl 枚举 idx）。
@@ -447,8 +483,11 @@ float4 fs(VSOut i) : SV_TARGET {
     float cov = saturate(max(aa, line_v * edge_a));
 
     // 液态玻璃融球水滴：作为独立玻璃层浮在岛体之上（不合并进岛体 SDF）。
+    float meta_d = rr_sdf(p - meta.xy, max(meta.zw, float2(1.0,1.0)),
+                          min(meta.zw.x, meta.zw.y));
+    float meta_fw = fwidth(meta_d);   // 同上，融球导数也在分支外取
     if (meta2.z > 0.5) {
-        float4 mb = metaball_glass(p, mat, Ld, edge_bg);
+        float4 mb = metaball_glass(p, mat, Ld, edge_bg, meta_d, meta_fw);
         col = lerp(col, mb.rgb, mb.a);
         cov = saturate(max(cov, mb.a));
     }

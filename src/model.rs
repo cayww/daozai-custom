@@ -697,7 +697,7 @@ impl Settings {
                 "liquid_idle_fps" => s.liquid_idle_fps = v.parse::<u8>().unwrap_or(15).clamp(1, 30),
                 "liquid_deep_sleep" => s.liquid_deep_sleep = v != "0",
                 "liquid_shadow" => s.liquid_shadow = v != "0",
-                "liquid_blur_px" => s.liquid_blur_px = v.parse::<f32>().unwrap_or(1.5).clamp(0.0, 4.0),
+                "liquid_blur_px" => s.liquid_blur_px = v.parse::<f32>().unwrap_or(1.5).clamp(0.0, 20.0),
                 "liquid_band_px" => s.liquid_band_px = v.parse::<f32>().unwrap_or(87.0).clamp(10.0, 140.0),
                 "liquid_edge_w_px" => s.liquid_edge_w_px = v.parse::<f32>().unwrap_or(1.5).clamp(0.0, 4.0),
                 "liquid_cursor_capture" => s.liquid_cursor_capture = v != "0",

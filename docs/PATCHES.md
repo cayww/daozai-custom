@@ -2961,3 +2961,66 @@ if hovered { row.fill(...); }
 
 **验证**：`771 passed / 0 failed / 85 ignored`；干净源码重放 custom-20，103 处 EDITS、
 76 个 src 文件逐字节一致。
+
+## 白边宽度固定为 1 CSS px（2026-11-30 22:08，dev-release 自测包）
+
+**问题**：液态玻璃白边宽度原默认 1.5px 且可调；用户要求固定成 1。
+
+**改动**：
+
+- `src/d3d11/runtime.rs::refresh_glass_uniforms` 与 `src/winit_runner.rs::build_glass_params`：两处 `u/p.look.z` 从 `edge_w * ppp` 改成 `1.0 * ppp`。`look.z` 是设备像素，乘 `ppp` 才是资料包的 CSS 1px（125% 缩放下是 1.25 设备像素）。
+- `settings.txt` 的 `liquid_edge_w_px` 保留用于兼容旧配置，不再参与渲染；设置页「白边宽度」滑块改为「1 px（固定）」标签，提示改为用「白边亮度」调强度（0 可关掉）。
+- shader 未改，玻璃 bin 无需重编译。注意 `glass.hlsl` 的 `gq` 用 `look.z / 1.5` 算外围 glow 宽度，固定成 1 后 glow 范围会相应收窄，属于本次改动的连带效果。
+
+**验证**：`installer\build-innosetup.ps1 -CargoProfile dev-release` 成功（cargo 构建 + Inno Setup 编译 + 校验和）：setup `5997d84a2b21473470fec601ae8cc19ee378e45fa2a050e2827d4d1b1125ad2c`，zip `6d765d4aecdb839963be0c5d89a4a6a860a29c8ca5018afd03b63fe947ce0daf`。当前仓库已不走 `daozai-patches/apply.py` 补丁链，重放校验不适用；未部署、未重启。
+
+## 内部玻璃控件白边锯齿（2026-11-30 22:20，dev-release 自测包）
+
+**问题**：用户实机反馈锯齿主要在岛体内部的小玻璃控件，不是岛体轮廓。根因有三条：①`fs()` 在 `if (cs.idx < MAX_CTL)` 分支内调用 `ctrl_glass()`，而 `rim_aa()` 的 `fwidth(d)` 正在分支内——non-uniform flow 下导数未定义，控件边界像素的 AA 宽度不稳定；②控件透镜自身 alpha 是写死的 `smoothstep(-1,1,d)`，不随屏幕梯度变化，小控件圆角处过渡不够；③固定 1px 后白边实心核仅 0.9px、过渡带 0.86px，亚像素采样出现台阶。
+
+**改动**（均在 `shaders/glass.hlsl`）：
+
+- `rim_aa()` 拆出带 `fw` 形参的重载；`ctrl_glass()` 增 `ctl_fw` 形参并走该重载。FLAT 诊断分支、正常分支和融球路径都把 `fwidth` 提到 `if` 外统一计算后传入。
+- 控件透镜 alpha 改为 `aa_w = max(ctl_fw, 1.0) * 1.2` 的自适应 smoothstep。
+- 白边覆盖带 `fw` 下限 0.75→1.2、上限 2.5→2.8；实心核系数 0.45→0.30；控件 `center_ratio` 0.65→0.75，让白边更多落在透镜内侧。
+- 融球 `metaball_glass()` 改为接收预先算好的 `d`/`fw`，避免在分支内求导。
+
+**验证**：fxc `/T ps_5_0 /E fs` 重编译 `glass_ps.bin` 成功，sha256 `9fbf1a3f5636f182835467519ae7dc280693b032a2ed96ef6afdeca428e291a1`；旧 bin 备份 `glass_ps.bin.bak-before-control-aa`。重新 dev-release 打包成功：setup `9e5c58cf69f2b5c4b3df7916223eedf3aac8af002c2c0cd159ae4c6291d0e094`，zip `0003811e91b60ecbd41b9085e2d701f848d913500ad2072395e81e21a44979c7`。首次打包因 sccache 连接被网络中断失败，`SCCACHE_DISABLE=1` 后重跑通过。未部署、未重启，实机效果待用户确认。
+
+## 复刻网页「磨砂模糊」（2026-11-30 22:37，dev-release 自测包）
+
+**需求与可行性**：用户录屏 `QQ20261130-222817-HD.mp4` 是 `透明液态玻璃_边缘折射` demo，`最终模糊` 从 0→14px→5.5px→0 变化。源码 `index.html` 的滤镜链是 `feGaussianBlur(stdDeviation=blur)` → `feDisplacementMap` → `saturate(1.15)`：模糊先于折射，磨砂态不带色散。社区调研（知乎 URP Gaussian/Box/Kawase/Dual Blur 对比）结论：单 pass 无法实时做像素级高斯（半径 R 需要 R² 采样）；大半径正解是 Dual Kawase 多 pass 或 mipmap。岛仔当前是单 pass 全屏 D3D11，背景纹理无 mip 链（`MipLevels: 1`、无 RENDER_TARGET），改多 pass/mipmap 属于中等重构，本次先做低风险单 pass 近似。
+
+**改动**：
+
+- `shaders/glass.hlsl` 新增 `blur_tap(px, ca, radius)`：半径 ≤2px 沿用原 `tap5` 五点十字（保留默认 1.5px 的清晰度与色散）；>2px 改用 13 点双线性近似高斯（中心 + 两圈八向采样，权重和 1.0），磨砂态不叠色散，贴近网页 `feGaussianBlur`。岛体与控件两条 `tap5` 调用都换成 `blur_tap`。
+- `src/model.rs`：`liquid_blur_px` 载入 clamp 从 0~4 放到 0~20；设置项默认 1.5 不变，旧 settings.txt 兼容。
+- `src/extras.rs`：「内部模糊」滑块上限 4→20，提示改为「0=透明玻璃；默认 1.5，超过 3 变磨砂玻璃（对齐网页 demo 的最终模糊，最大 20）」。
+- fxc 重编 `glass_ps.bin`，sha256 `75254f23a351fb9c449f8c1d559b3ea4e50709d45f462aee303eee5e6059df59`；旧 bin 备份 `glass_ps.bin.bak-before-blur`。
+
+**验证**：`SCCACHE_DISABLE=1` 下 `build-innosetup.ps1 -CargoProfile dev-release` 成功；setup `9cf62c3dc26e9f7b52a454b1a46e8b0ceb19f68106dc199e86308b13a5556ac3`，zip `0f9da8c40e8cc91faf9f535985085f2f1c6c8138f95df0c304dcf7855f426f6b`。未部署、未重启；实机效果待用户确认。若要像素级更接近高斯，下一步可给背景纹理加 mip 链用 `SampleLevel` 做连续 LOD 模糊，或上 Dual Kawase 多 pass。
+
+## 磨砂模糊改 mipmap 连续 LOD（2026-11-30 22:43，dev-release 自测包）
+
+**问题**：用户实机反馈 13 点近似高斯「不像模糊，更像很多重影」——高对比线条被稀疏采样成多份拷贝，这是取样数不足的必然结果，不是参数问题。
+
+**改动**：
+
+- `src/d3d11/runtime.rs`：背景纹理（初始全屏 + `ensure_bg_texture` 岛体裁剪）改为 `MipLevels: 0`、`BindFlags: SRV | RENDER_TARGET`、`MiscFlags: D3D11_RESOURCE_MISC_GENERATE_MIPS`。`wgc.grab_into()` 成功后，仅在 `params.look[0] > 2.0`（磨砂生效）时调用 `ctx.GenerateMips(&bg_srv)`；透明态零开销。采样器本来就是 `D3D11_FILTER_MIN_MAG_MIP_LINEAR`，三线性已具备。
+- `shaders/glass.hlsl`：`sample_px()` 拆成带 `lod` 形参的 `sample_px_lod()`；`blur_tap()` 大半径分支改为 `lod = max(log2(r) + 1.8, 1.0)` + `sample_px_lod(px, lod)`。mip 链是逐级 2x2 盒式平均（等效高斯），浮点 LOD 由三线性插值得到连续半径，不产生重影；小半径仍走原 5 点十字保留色散。
+- fxc 重编 `glass_ps.bin`，sha256 `e342677f6ec9ffebcaecd2625a6ddf7d4db59f920154713d19013c05f346cc43`。
+
+**验证**：`SCCACHE_DISABLE=1` 下 dev-release 打包成功；setup `846ba7b1476dcfcf16fec55b5c80ea3f86240302a9edb75cb1f263da914ecd72`，zip `de9528934553cda2dc286d51c59f76804cd2038354ed2df7a05e1194b4af1c69`。未部署、未重启；实机效果待用户确认。若 mip 的盒式感仍偏硬，下一步才需要 Dual Kawase 多 pass。
+
+## 修正小模糊档位误入 mip（2026-11-30 22:49，dev-release 自测包）
+
+**问题**：用户反馈「效果有了，但 0~4 也很模糊，没有之前的小模糊感」。根因是档位判断用了 `r = look.x*0.8 + k*1.2`（含折射边缘加成），默认 blur=1.5 在边缘 `r≈2.4 > 2.0` 直接跑进 mip 分支。
+
+**改动**：
+
+- `glass.hlsl::blur_tap()`：改用 `blur_css = look.x / params.y`（设置值，CSS px）判断。`blur_css ≤ 4` 完全走原 `tap5` 五点十字（保留旧小模糊感与色散）；`4~6` 用 `smoothstep` 在 `tap5` 与 mip 结果间渐变；`>6` 纯 mip。
+- `runtime.rs`：`GenerateMips` 触发阈值同步改为 `look.x > 4.0 * params.y`。
+- `extras.rs`：提示改为「0=透明；默认 1.5，4 以内是原来的小模糊，4~6 渐变到磨砂」。
+- fxc 重编 `glass_ps.bin`，sha256 `6812ff347cdcfdf4405a190c7c550b9cc540e164979cfe8e877906a5258a3577`。
+
+**验证**：`SCCACHE_DISABLE=1` 下 dev-release 打包成功；setup `1c8de6bed15d9f626726f40f1459cbf1df2675ccdcde5105d9b9faa941524a06`，zip `f21e1192e013470cbc3285cdfe1c87edbe6194cd8c76b206c92be02c4e68155a`。未部署、未重启。
