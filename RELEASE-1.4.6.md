@@ -2,6 +2,8 @@
 
 本版本是内存优化版，基于社区 WGC/OBS 的区域拷贝方案，减少液态玻璃常驻背景纹理占用。
 
+> 2026-11-30 重打包说明：安装包已更新，额外包含应用内更新脚本与下载完成横幅的修复（详见 v1.4.7）；下方校验值为重打包后的新包。
+
 ## 界面与渲染
 
 - 液态玻璃抓屏改为区域 `CopySubresourceRegion`：WGC 帧池仍按整屏抓取，但常驻背景纹理只保留岛体画布大小。
@@ -20,8 +22,8 @@
 
 | 文件                              | SHA-256 |
 | ------------------------------- | ------- |
-| `Daozai-Setup-v1.4.6-x64.exe`   | `da65b0d939f26372030bacae59d10896b3f8ca900f4937101648187516d0517c` |
-| `Daozai-v1.4.6-windows-x64.zip` | `52d06be339aaea4ed023400422dd35994e53f8152ba36350a1628cae11f17156` |
+| `Daozai-Setup-v1.4.6-x64.exe`   | `ed3fd4d33ef4e7914f9f1a450cc55202a4179fe6f7b527b9060c97e8903f47e5` |
+| `Daozai-v1.4.6-windows-x64.zip` | `273c03490a6b845e4de8ebb52b9e469725278662f95edd80570ceb0481cf4c8a` |
 | `Daozai-BrowserExtension.zip`   | `f9f2e05b73b2f03e37997b322ec6267eb552e66635d9d2f979a27da79a6952a5` |
 
 完整校验清单见 `SHA256SUMS.txt`。
