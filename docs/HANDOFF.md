@@ -100,7 +100,7 @@ C:\Users\cay\.workbuddy\skills\daozai-custom-build\   本项目的 skill（脚�
 
 ## 4. 目录
 
-- [5. 主线工作流（补丁链已退役）](#5-主线工作流补丁链已退役2026-11-17)
+- [5. 主线工作流](#5-主线工作流)
 - [6. 液态玻璃：架构与硬约束](#6-液态玻璃架构与硬约束)
 - [7. 待办（接手先做这个）](#7-待办接手先做这个)
 - [8. 版本时间线](#8-版本时间线)
@@ -110,11 +110,32 @@ C:\Users\cay\.workbuddy\skills\daozai-custom-build\   本项目的 skill（脚�
 
 ---
 
-## 5. 主线工作流（补丁链已退役，2026-11-17）
+## 5. 主线工作流
 
-> 5.1/5.2/5.4 的补丁链流程已随链退役作废，历史全文见 git（`git log -- daozai-patches`）。
-> 现行流程：改源码 → `cargo build --release --locked` → 全量测试 → 提交 main → 部署。
-> 正式版重建 `git checkout custom-129`；升级上游 `git merge upstream/main`。
+现行流程：改源码 → `cargo build --locked --release` → 全量测试（正式发版必跑）→ 提交 main → 部署。
+升级上游用 `git merge upstream/main`。
+
+### 提交规范（统一使用 Conventional Commits + 中文说明）
+
+格式：`<type>: <中文简述>`。不要使用版本号式前缀。
+
+| type | 含义 |
+|---|---|
+| `init` | 项目初始化 |
+| `feat` | 添加新特性 |
+| `fix` | 修复 bug |
+| `docs` | 仅仅修改文档 |
+| `style` | 仅仅修改了空格、格式编辑、逗号等等，不改变代码逻辑 |
+| `refactor` | 代码重构，没有加新功能或者修复 bug |
+| `perf` | 优化相关，比如提升性能、体验 |
+| `test` | 增加测试用例 |
+| `build` | 修改构建系统或外部依赖（编译 / 打包脚本） |
+| `ci` | 修改 CI 配置或脚本 |
+| `chore` | 杂项维护，不改变功能 |
+| `revert` | 回滚之前的提交 |
+
+示例：`fix: 修复展开完成帧控件换色`、`docs: 统一打包入口说明`。
+
 
 ### 5.3 构建 / 测试 / 打包
 
