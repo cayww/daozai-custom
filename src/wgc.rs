@@ -296,7 +296,9 @@ fn ensure_theme_reduction(device: &ID3D11Device) -> Option<ThemeReduction> {
             SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
             Usage: D3D11_USAGE_DEFAULT,
             BindFlags: (D3D11_BIND_SHADER_RESOURCE.0 | D3D11_BIND_RENDER_TARGET.0) as u32,
-            CPUAccessFlags: 0, MiscFlags: 0,
+            // 没有 GENERATE_MIPS 时 GenerateMips 静默失败：1×1 级一直是黑，
+            // 主题采样读回全 0，自动模式永久浅色。这行是必须的。
+            CPUAccessFlags: 0, MiscFlags: D3D11_RESOURCE_MISC_GENERATE_MIPS.0 as u32,
         };
         if device.CreateTexture2D(&desc, None, Some(&mut region)).is_err() { return None; }
         let region = region?;
