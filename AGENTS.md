@@ -1,26 +1,17 @@
-# 分支与环境
+# 分支与工作区
 
-| 环境 | 对应 | 内容 |
-|---|---|---|
-| 线上 | `main` 上的版本标签（如 `v0.6.66`） | 用户正在用的正式版 |
-| 预发布 | `main` | 已验收、准备进下一版的改动 |
-| 测试 | `test/acceptance` | `main` 加上所有待验收的功能分支 |
-
-- 确定无争议的小修复直接提交到 `main`。
-- 新功能和较大改动在 `feat/…`、`fix/…` 分支开发，做完先合进 `test/acceptance`，不进 `main`。
-- 功能验收通过后才合进 `main`；被否掉的从 `test/acceptance` 撤出，`main` 保持干净。
-- `main` 有新提交后，把 `main` 合进 `test/acceptance`。合并冲突在 `test/acceptance` 上解决，不回写 `main`。
-- 发版只在 `main` 上进行：改版本号、写 CHANGELOG 和公告、打标签。线上急修而 `main` 有不想带出去的改动时，从线上标签拉 `hotfix/…`，发版后合回 `main`。
-- 待验收的功能分支列在 `test/acceptance` 的合并记录里；临时测试分支用完就删，不长期保留。
+- 当前工作区：`D:\code\daozai-custom`，检出 `main`。
+- 当前只有一个实际工作树；不要假设 `test/acceptance` 或其他固定工作树存在。
+- 改动按用户要求直接在 `main` 处理；需要隔离时先向用户确认，不自行新建固定工作树。
+- 发版时在 `main` 上改版本号、写 CHANGELOG 和发布说明、打标签。
 
 # 对话工作方式
 
-用户只说要做什么，分支、工作树和出包由对话按本文件和工作区根规则处理。
+用户只说要做什么，分支、出包和部署由对话按本文件处理。
 
-- 开工前先判断：确定无争议的小修复在 `main` 工作树改；新功能和较大改动新建 `feat/…` 或 `fix/…` 分支和对应工作树，已有对应分支的接着用。同一时间只由一个对话改 `main`，`main` 正被其他对话修改时改用 `fix/…` 分支。开工时告诉用户放在哪条分支。
-- 改完先做相关的定向验证并提交。需要测试版时，按工作区根规则登记已就绪的提交，合批验收并交付。用户明确说不用出包时只提交。
-- 用户说「出包给我看」时，按工作区根规则交付当前已就绪批次。
-- 用户验收说「可以」时，把对应功能分支合进 `main`，删除分支和工作树；说「不要」时，从 `test/acceptance` 撤出该分支的合并，删除分支和工作树，撤出后重新出包。
+- 开工前确认当前仓库状态和 `main` 工作树是否干净；同一时间只由一个对话改 `main`。
+- 改完先做相关的定向验证。正式发版必须跑全量测试；dev-release 自测包是否跑全量测试以用户要求为准。
+- 打包只走 `installer\build-innosetup.ps1 -CargoProfile <release|dev-release>`。是否部署、是否重启由用户决定，部署时不备份旧 exe。
 - 一个对话只做一件事；用户中途提出不相关的事，另开对话处理。
 
 # 邮箱与日历兼容
@@ -32,32 +23,15 @@
 
 插件提供的设置在所属设置页的标题旁显示「插件」小标。插件开关开启用紫色，关闭用灰色。新增或修改这类设置时复用宿主的小标和开关组件，显示位置开关只调整对应的显示偏好。验收以所属设置页的实际显示为准。 具体见[插件 SDK 的设置规范](docs/plugins/sdk-v1-design.md)。
 
-# 工作树
-
-一条分支对应一个固定工作树：
-
-| 分支 | 工作树 |
-|---|---|
-| `main` | `D:\A-TangHao\REA\Windows小工具\00-主工程\daozai` |
-| `test/acceptance` | `D:\daozai-build\worktrees\acceptance` |
-| `feat/…`、`fix/…` | `D:\A-TangHao\REA\Windows小工具\01-专项工程\<功能中文名>` |
-| 临时复测、审 PR | `D:\daozai-build\tmp\<事由>` |
-
-- 功能分支用 `feat/` 或 `fix/` 开头，名字说清功能，不带日期。
-- 功能合进 `main` 后，删除分支和它的工作树。
-- 复测旧版本、审 PR 等临时任务在 `tmp` 下建工作树，任务结束时删除；需要提交的临时分支用 `test/…`，一并删除。
-- 工作树不建在 `target`、`D:\Temp` 或其他工作树里面。
-
 # 发布打包（唯一入口）
 
-发布资源**只允许**用 `installer\build-innosetup.ps1`（Inno Setup 7 / `installer\daozai.iss`）生成，不再维护任何 NSIS 打包路径。脚本默认从零构建；`-SkipBuild` 复用 `target\<profile>` 下已有产物；`-CargoProfile dev-release` 用于自测，正式发版用默认 `release`。
+发布资源**只允许**用 `installer\build-innosetup.ps1`（Inno Setup 7 / `installer\daozai.iss`）生成。脚本默认从零构建；`-SkipBuild` 复用 `target\<profile>` 下已有产物；`-CargoProfile dev-release` 用于自测，正式发版用默认 `release`。
 
 产物固定落在 `dist\`，名字与历史发布一致：`Daozai-Setup-v<version>-x64.exe`、`Daozai-v<version>-windows-x64.zip`、`SHA256SUMS.txt`。zip 必须保持 `Daozai-v<version>-windows-x64/daozai.exe` 的结构（`updates.rs::release_info` 依赖它校验更新包）。上传 Release 时同时上传安装器和 zip，不能只传安装器；不要上传 `daozai-setup-custom-isolated.exe` 这类中间产物。
 
-CI 的打包步骤也只调用 `installer\build-innosetup.ps1`；不要恢复 `scripts\package.ps1`、`scripts\get-nsis.ps1`、`installer\setup.nsi` 或 `tests\native_installer.ps1`。
+CI 的打包步骤也只调用 `installer\build-innosetup.ps1`；不要根据其他历史脚本判断当前打包流程。
 
 # 本机测试版交付
 
-桌面「岛仔－当前测试版」只运行 `test/acceptance` 的编译结果，快捷方式指向测试分支工作树 `D:\daozai-build\worktrees\acceptance` 里的 `target/x86_64-pc-windows-msvc/release/daozai.exe`。任何会话都不用自己的分支或 `main` 直接覆盖测试版。
-
-所有工作树的编译排队、资源门槛、就绪登记和合批交付规则见 `D:\A-TangHao\REA\Windows小工具\AGENTS.md`。从验收工作树直接开工时也先读这份规则。
+dev-release 自测包由 `installer\build-innosetup.ps1 -CargoProfile dev-release` 生成，产物在 `dist\`。
+是否安装/部署到 `C:\Program Files (x86)\DaozaiCustom` 由用户决定；部署时不备份旧 exe。

@@ -23,7 +23,7 @@ Windows 桌面信息岛，抬眼就能看消息、歌词、日程、天气、系
 > 与原作者无关、也未获其背书；功能问题请提到
 > [本仓库 Issues](https://github.com/cayww/daozai-custom/issues)，**不要反馈给上游**。
 > 本仓库使用自己的版本号（1.x），保留 D3D11 自绘栈与液态玻璃等定制功能。
-> 最新发布说明见 [v1.4.0 Release Notes](docs/RELEASE_NOTES-1.4.0.md)；上游同期的更新见 [上游 v0.6.70 发布说明](https://github.com/Renly1994/xiaotang-daozai/releases/tag/v0.6.70)。
+> 累计发布说明见 [v1.4.7 Release Notes](RELEASE-1.4.7.md)；已发布的 1.4.6 说明见 [v1.4.6 Release Notes](RELEASE-1.4.6.md)。上游同步内容见 [更新记录](CHANGELOG.md)。
 > 接手开发请先读 [`docs/HANDOFF.md`](docs/HANDOFF.md)。
 >
 > 构建：`cd . && cargo build --locked --release --bin daozai`；
@@ -63,7 +63,7 @@ Windows 桌面信息岛，抬眼就能看消息、歌词、日程、天气、系
 
 **五款皮肤 × 两种形态，自由搭配。** 经典黑、奶油、毛玻璃·浅、毛玻璃·深和「悬浮云」，都能搭配刘海或胶囊。毛玻璃透出身后的桌面；悬浮云随专辑封面换色，光晕跟着鼠标移动。
 
-本构建额外提供 **液态玻璃** 渲染（D3D11 自绘栈）：支持自动 / 深色 / 浅色主题模式，按背景亮度自动切换或手动固定；亮度采样采用 WCAG 相对亮度与分区采样，浅色背景下的文字对比度更稳。液态玻璃等定制改动见 [v1.4.0 发布说明](docs/RELEASE_NOTES-1.4.0.md)。
+本构建额外提供 **液态玻璃** 渲染（D3D11 自绘栈）：支持自动 / 深色 / 浅色主题模式，按背景感知亮度切换或手动固定；亮度采样采用 OKLab 感知亮度与分区采样，WCAG 相对亮度只做文字对比度兜底。液态玻璃等定制改动见 [v1.4.6 发布说明](RELEASE-1.4.6.md)。
 
 ![顶部、左侧和右侧停靠，以及侧边收起与展开状态](docs/images/readme/docking.webp)
 
@@ -195,7 +195,7 @@ Windows 桌面信息岛，抬眼就能看消息、歌词、日程、天气、系
 | `Daozai-Setup-v版本号-x64.exe` | **推荐**。双击安装，可自行指定安装目录（默认 `C:\Program Files\DaozaiCustom`）、桌面快捷方式和开机自启 |
 | `Daozai-v版本号-windows-x64.zip` | 免安装。完整解压后运行 `daozai.exe`，用户数据仍保存在 `%APPDATA%\DaozaiCustom` |
 
-每个 release 的构建文件大小与 SHA256 见对应的发布说明，如 [v1.4.0 发布说明](docs/RELEASE_NOTES-1.4.0.md)；下载后可用 PowerShell `Get-FileHash -Algorithm SHA256` 比对。
+每个 release 的构建文件大小与 SHA256 见对应的发布说明，如 [v1.4.7 发布说明](RELEASE-1.4.7.md)；下载后可用 PowerShell `Get-FileHash -Algorithm SHA256` 比对。
 
 首次安装默认创建桌面快捷方式、不开机自启。安装后从小岛或托盘打开设置，选择需要的功能和连接。
 
@@ -244,25 +244,30 @@ QQ 收信、邮件日程和飞书个人日历已进行真实账号测试。其�
 
 ```powershell
 rustup default stable-x86_64-pc-windows-msvc
-cargo build --locked --release --bin daozai
+cargo build --locked --release --bin daozai --bin daozai-bridge
 .\target\release\daozai.exe
 ```
 
-运行测试与打包：
+运行测试：
 
 ```powershell
 cargo test --locked --release --lib -- --test-threads=1
 ```
 
-**发布资源只走一个入口**：`installer\build-innosetup.ps1`（Inno Setup）。它会构建主程序、bridge 和内置电量组件，编译 `installer\daozai.iss`，并在 `dist\` 产出历史命名的安装包、便携 zip 与校验和：
+**发布资源只走唯一入口**：`installer\build-innosetup.ps1`。脚本会构建主程序、bridge 和内置电量组件，编译 `installer\daozai.iss`，并在 `dist\` 产出安装包、便携 zip 与校验和：
 
 ```powershell
-powershell -NoProfile -File installer\build-innosetup.ps1
-# 自测用：可复用已有 dev-release 产物，跳过构建
-powershell -NoProfile -File installer\build-innosetup.ps1 -CargoProfile dev-release -SkipBuild
+# 正式发版（release 为默认值）
+& .\installer\build-innosetup.ps1 -CargoProfile release
+
+# 自测包（显式指定 profile）
+& .\installer\build-innosetup.ps1 -CargoProfile dev-release
+
+# 复用已有产物重打包
+& .\installer\build-innosetup.ps1 -CargoProfile dev-release -SkipBuild
 ```
 
-产物：`Daozai-Setup-v<版本>-x64.exe`、`Daozai-v<版本>-windows-x64.zip`、`SHA256SUMS.txt`。zip 的名字与内部结构对齐应用内更新检查，不能用别的方式替代。NSIS（`setup.nsi` / `scripts\package.ps1` / `get-nsis.ps1`）已移除，GitHub Actions 也只验证 Inno 打包。
+产物：`Daozai-Setup-v<版本>-x64.exe`、`Daozai-v<版本>-windows-x64.zip`、`SHA256SUMS.txt`。zip 的名字与内部结构对齐应用内更新检查，不能用别的方式替代。构建和打包流程以该脚本为准。
 
 测试按单线程运行，以隔离使用进程环境变量的数据目录测试；dev-release profile 可加快增量构建。低内存设备可设置 `$env:CARGO_BUILD_JOBS = "1"`。
 
