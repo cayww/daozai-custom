@@ -10,6 +10,7 @@
 
 | 项目 | 当前值 |
 |---|---|
+| **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
 | **源码与工作树** | `D:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
 | **打包** | 唯一入口 `installer/build-innosetup.ps1 -CargoProfile release|dev-release`，产物在 `dist\`。dev-release 不更新 `RELEASE-*.md` / `updates/latest.json`；是否部署由用户决定。 |
 | **现行自测包** | 当前源码基线对应的 dev-release 包：setup `1a87a2c7518ebd205ad27619149f7c4eb41a258b470f4b48b1fbcad0908de711`、zip `b13bfdb0589f83004ae008fca3113fc49eef1374df12baf891154b6a8fe354f8`。未部署。 |
@@ -2821,3 +2822,30 @@ exe `94ed6f5fe60d8ca1`，bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`）�
 `1a87a2c7518ebd205ad27619149f7c4eb41a258b470f4b48b1fbcad0908de711`、zip
 `b13bfdb0589f83004ae008fca3113fc49eef1374df12baf891154b6a8fe354f8`。
 按用户要求**未部署**；构建前已停掉岛仔进程，如需使用请自行启动。
+
+### 7.0zzzzz-am 展开期控件样式跳变真正根因：双渲染路径样式不一致（2026-11-30 15:32）
+
+**证据**：用户用专注按钮抓帧定位：展开过程中按钮和翻页/设置控件都有亮白描边，且专注/休息的选中态没有体现；展开完成那一帧 GPU 接管后，选中态底色突然出现、白边同时消失。翻页动画也复现同一现象。
+
+**代码根因**：不是 `liquid_k` 主题采样，也不是「第二次应用样式」，而是两套控件画法没有共用同一套视觉状态：
+- 展开期 `ctl_glass_ready()` 尚未放行，控件走 `paint::glass_capsule` / `glass_disc` 矢量兜底：`glass_chip` 用白色填充 + 顶部渐变 + 1.5px 亮白描边；专注按钮矢量底色为 `alpha(background, 0.45/0.30)` + level 白层。
+- 展开完成 `progress>=0.985 && reveal>=0.6` 后 GPU HLSL 透镜接管，egui 层只叠 `alpha(accent,0.28)`（选中）/ `alpha(background,0.34)`（未选中）的底色，白边由 shader 自己的 SDF rim 决定。
+- 两条路径的**选中色、填充透明度、描边**都不同，于是同一帧出现整体换样式。
+
+**社区对应做法**：
+- Windows App SDK 的 Materials 文档明确把 fallback 当作正式设计：材质不可用时退回纯色/低透明度替代，并要求 fallback 的颜色本身可读；核心是「fallback 与材质态视觉连续」。
+- SwiftUI Liquid Glass 用 `GlassEffectContainer` + 稳定 `glassEffectID` 让两个状态被当作同一个玻璃角色的 morph，而不是旧元素消失、新元素出现；本质是避免双路径的身份断裂。
+- Unity LOD 的 Cross Fade、浏览器 View Transitions 的 old/new 快照交叉淡入，都是同一类方案：两套渲染结果必须在时间上重叠或视觉等价，不能直接硬切。
+- egui/Rust 自绘生态的做法是 GPU effect 提供 fallback 图/CPU 路径，并由 `is_gpu()` 明确选择；文档强调 fallback 不能让窗口空白，但视觉一致性由应用自己维护。
+
+**本次修复**（`481c054`）：GPU 注册控件在展开动画期不再画亮白描边，而是用与 GPU 最终态相同的底色做矢量预览：
+- 专注/休息改为始终用 GPU 分支的选中底色 `alpha(accent,0.28)` / `alpha(background,0.34)`，展开期和接管后同一套；
+- 新增 `gpu_preview_chip` / `gpu_preview_disc`：只画淡底，不画亮白描边；
+- 翻页箭头、设置齿轮、媒体按钮、岛上歌词、邮件/日历等 GPU 注册控件同步改用预览层；
+- 非液态皮肤和未注册 GPU 的普通玻璃控件不改。
+
+**验证**：`cargo check --locked --profile dev-release --features sdk-js,sdk-material --lib --bins` 通过，本仓库 warning 0；dev-release lib 全量 **1690 passed / 0 failed / 142 ignored**。
+
+**dev-release 产物**：setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`、zip `77566e3c3ace361cfeb5e4998bc555366c8e1061a188dba139920440bca5e0f4`；exe `a31f7b57e8848a79`、bridge `cb977bb6e98573bc`、halo `80403ab4f4ace6b8`。未部署。
+
+**后续若仍有轻微差异**：只剩 shader 透镜自身的折射/高光与矢量淡底的差异，应该走真正的 temporal cross-fade（过渡窗内同时出两套结果并按透明度混合），而不是再改 `liquid_k` 或冻结时长。
