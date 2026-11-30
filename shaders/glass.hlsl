@@ -49,13 +49,18 @@ float rr_sdf(float2 p, float2 b, float r) {
 // SDF 白边的解析抗锯齿。1px 细线必须保留 ≥1px 的覆盖带，否则亚像素采样会出台阶。
 // 控件透镜处于 if 分支里，导数结果未定义；走带 fw 形参的重载，由调用方在分支外算好。
 float rim_aa(float d, float width_px, float center_ratio, float fw) {
-    float f = clamp(fw, 1.2, 2.8);
+    // 控件版：亮背景高对比下 1.2px 覆盖带仍会显齿，加宽到 1.8~3.2px。
+    float f = clamp(fw, 1.6, 3.2);
     float center = -max(width_px, 0.0) * center_ratio;
-    float halfw = max(width_px * 0.30, 0.25);
+    float halfw = max(width_px * 0.28, 0.25);
     return 1.0 - smoothstep(halfw, halfw + f * 1.15, abs(d - center));
 }
 float rim_aa(float d, float width_px, float center_ratio) {
-    return rim_aa(d, width_px, center_ratio, fwidth(d));
+    // 岛体边缘维持原来的窄带，不跟着控件一起变糊。
+    float f = clamp(fwidth(d), 0.75, 2.5);
+    float center = -max(width_px, 0.0) * center_ratio;
+    float halfw = max(width_px * 0.45, 0.35);
+    return 1.0 - smoothstep(halfw, halfw + f * 1.15, abs(d - center));
 }
 
 // 梯度感知 smooth-union (Apple QuartzCore sdf_union / IQ 多项式 smin)。
@@ -286,7 +291,7 @@ float4 ctrl_glass(float2 p, float2 local, float2 hs, float radius, float d,
     float edge_a = saturate(look.w) * edge_on;
     col = lerp(col, float3(1,1,1), saturate(line_v*edge_a));
     // 透镜自身边缘也按屏幕导数自适应，小控件圆角处不再被写死的 ±1px 过渡切出台阶。
-    float aa_w = max(ctl_fw, 1.0) * 1.2;
+    float aa_w = max(ctl_fw, 1.0) * 1.6;
     float aa = 1.0 - smoothstep(-aa_w, aa_w, d);
     return float4(col, saturate(max(aa, line_v*edge_a)));
 }

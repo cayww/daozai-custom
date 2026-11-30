@@ -458,13 +458,16 @@ impl App {
 
         // 重置：点一下图标转一圈
         let r = c.hit(317.0, 38.0, 24.0, 24.0, "f-reset");
-        let (h, p) = c.hover_t(&r);
-        let rc = c.scaled(329.0, 50.0, 1.0 - 0.1 * p);
+        let (h, _) = c.hover_t(&r);
+        let reset_ctl = Ctl::FocusReset;
+        let rc = c.scaled(329.0, 50.0, self.ctl_scale(reset_ctl));
         if glassy {
-                paint::glass_disc(&rc, 329.0, 50.0, 11.0, 0.14 + h * 0.40);
-            } else {
-                rc.circle(329.0, 50.0, 11.0, mix(Color32::from_rgb(28, 28, 30), Color32::from_rgb(50, 50, 54), h));
+            if !self.ctl_on_gpu(reset_ctl) {
+                paint::gpu_preview_disc(&rc, 329.0, 50.0, 11.0, 0.14 + h * 0.40);
             }
+        } else {
+            rc.circle(329.0, 50.0, 11.0, mix(Color32::from_rgb(28, 28, 30), Color32::from_rgb(50, 50, 54), h));
+        }
         paint::reset(&rc, 329.0, 50.0, -self.reset_spin.pos, Color32::from_gray(230));
         if r.clicked() {
             self.pomo.remaining = self.phase_secs(self.pomo.phase);
@@ -491,7 +494,7 @@ impl App {
             } else {
                 capsule(c,x,94.0,width,25.0,id,background,hover_bg)
             };
-            button.text(x+width/2.0,110.0,label,size::BODY,W::Semibold,if selected{mix(accent,theme::WHITE,0.5)}else{theme::WHITE},H::Center);
+            button.text(x+width/2.0,110.0,label,size::BODY,W::Semibold,theme::WHITE,H::Center);
             if response.clicked(){self.set_phase(phase);}
         }
         let (b2, c2) = capsule(c, 246.0, 94.0, 36.0, 25.0, "f-start", theme::RED, Color32::from_rgb(255, 82, 98));
@@ -560,12 +563,22 @@ impl App {
             }
         }
 
+        let set_ctl = Ctl::HealthSettings;
+        let set_s = self.ctl_scale(set_ctl);
         let (s, sc) = if glassy {
-            paint::glass_capsule(c, 111.0, 98.0, 66.0, 25.0, "w-set", 0.14, 0.42)
+            let s = c.hit(111.0, 98.0, 66.0, 25.0, "w-set");
+            let (hv, _) = c.hover_t(&s);
+            let sc = c.scaled_text(144.0, 110.5, set_s, set_s);
+            if !self.ctl_on_gpu(set_ctl) {
+                paint::gpu_preview_chip(&sc, 111.0, 98.0, 66.0, 25.0, 12.5,
+                    Color32::from_white_alpha((12.0 + 16.0 * hv) as u8));
+            }
+            (s, sc)
         } else {
             capsule(c, 111.0, 98.0, 66.0, 25.0, "w-set", theme::BTN, theme::BTN_HOVER)
         };
-        let (icon_x,label_x,label_size)=if crate::locale::is_english() {(120.0,151.0,10.5)}else{(126.0,149.0,size::BODY)};
+        // 图标 + 文字作为一组居中（此前偏左 3px）。
+        let (icon_x,label_x,label_size)=if crate::locale::is_english() {(123.0,154.0,10.5)}else{(129.0,152.0,size::BODY)};
         paint::sliders(&sc, icon_x, 110.5, theme::WHITE);
         sc.text(label_x, 114.0, crate::tr!("设置", "Settings"), label_size, W::Regular, theme::WHITE, H::Center);
         if s.clicked() { self.open_settings_category(1); }
@@ -612,6 +625,7 @@ impl App {
     }
 
     fn water_body(&mut self, c: &Card, env: &Env) {
+        let glassy = self.glassy();
         let pct = self.water.percent();
         let liters = self.water_ml / 1000.0;
         let pending=self.health_pending[crate::extras::HealthReminder::Water as usize];
@@ -641,7 +655,20 @@ impl App {
             c.fill(44.0, 84.0, (151.0 * f).max(3.5), 3.5, 1.75, theme::BLUE);
         }
 
-        let (d, dc) = capsule(c, 43.0, 98.0, 62.0, 25.0, "w-drink", theme::BLUE_DEEP, Color32::from_rgb(22, 92, 165));
+        let drink_ctl = Ctl::WaterDrink;
+        let drink_s = self.ctl_scale(drink_ctl);
+        let (d, dc) = if glassy {
+            let d = c.hit(43.0, 98.0, 62.0, 25.0, "w-drink");
+            let (hv, _) = c.hover_t(&d);
+            let dc = c.scaled_text(74.0, 110.5, drink_s, drink_s);
+            if !self.ctl_on_gpu(drink_ctl) {
+                paint::gpu_preview_chip(&dc, 43.0, 98.0, 62.0, 25.0, 12.5,
+                    mix(paint::alpha(theme::BLUE, 0.28), Color32::from_white_alpha((10.0 + 12.0 * hv) as u8), hv));
+            }
+            (d, dc)
+        } else {
+            capsule(c, 43.0, 98.0, 62.0, 25.0, "w-drink", theme::BLUE_DEEP, Color32::from_rgb(22, 92, 165))
+        };
         paint::droplet(&dc, 56.0, 110.5, 11.0, Color32::from_rgb(120, 200, 255));
         dc.text(65.0, 114.0, crate::tr!("喝一口", "Drink"), size::BODY, W::Semibold, Color32::from_rgb(220, 236, 255), H::Left);
         if d.clicked() { self.drink_water(); }
@@ -688,6 +715,7 @@ impl App {
     /// 左边大数字是倒计时，状态行补充已坐多久和几点提醒；右侧环是到下次提醒的进度，环心是椅子，
     /// 提醒后保持待处理，确认或起身后才重新计时。
     fn sit_body(&mut self, c: &Card, env: &Env) {
+        let glassy = self.glassy();
         let on = self.settings.sit_remind;
         let sat = self.sat_minutes();
         let goal = self.settings.sit_minutes.max(1);
@@ -730,7 +758,20 @@ impl App {
             c.fill(44.0, 84.0, (151.0 * frac).max(3.5), 3.5, 1.75, fill);
         }
 
-        let (b, bc) = capsule(c, 43.0, 98.0, 62.0, 25.0, "sit-stand", Color32::from_rgb(24, 84, 52), Color32::from_rgb(30, 104, 64));
+        let stand_ctl = Ctl::SitStand;
+        let stand_s = self.ctl_scale(stand_ctl);
+        let (b, bc) = if glassy {
+            let b = c.hit(43.0, 98.0, 62.0, 25.0, "sit-stand");
+            let (hv, _) = c.hover_t(&b);
+            let bc = c.scaled_text(74.0, 110.5, stand_s, stand_s);
+            if !self.ctl_on_gpu(stand_ctl) {
+                paint::gpu_preview_chip(&bc, 43.0, 98.0, 62.0, 25.0, 12.5,
+                    mix(paint::alpha(theme::SIT_GREEN, 0.28), Color32::from_white_alpha((10.0 + 12.0 * hv) as u8), hv));
+            }
+            (b, bc)
+        } else {
+            capsule(c, 43.0, 98.0, 62.0, 25.0, "sit-stand", Color32::from_rgb(24, 84, 52), Color32::from_rgb(30, 104, 64))
+        };
         paint::chair(&bc, 55.5, 110.5, 0.36, Color32::from_rgb(150, 230, 180));
         bc.text(64.0, 114.0, crate::tr!("起身了", "Stood up"), if crate::locale::is_english() {9.0} else {size::BODY}, W::Semibold, Color32::from_rgb(220, 244, 228), H::Left);
         if b.on_hover_text(crate::tr!("确认已起身，重新计时", "Confirm you stood up and reset the timer")).clicked() { self.stood_up(); }
@@ -1314,18 +1355,36 @@ impl App {
         hc.text(42.0 + w, 61.0, &format!("/{total}"), size::HERO, W::Bold, theme::WHITE, H::Left);
         c.text(42.0, 78.0, crate::tr!("已完成", "Done"), size::SMALL, W::Regular, theme::GRAY, H::Left);
 
+        let can_edit = !self.todos.items.is_empty() && !self.adding && self.editing.is_none();
+        let add_ctl = Ctl::TodoAdd;
         let (add, ac) = if glassy {
-            paint::glass_capsule(c, 41.0, 96.0, 74.0, 26.0, "t-add", 0.16, 0.42)
+            let add = c.hit(41.0, 96.0, 74.0, 26.0, "t-add");
+            let (hv, _) = c.hover_t(&add);
+            let add_s = self.ctl_scale(add_ctl);
+            let ac = c.scaled_text(78.0, 109.0, add_s, add_s);
+            if !self.ctl_on_gpu(add_ctl) {
+                paint::gpu_preview_chip(&ac, 41.0, 96.0, 74.0, 26.0, 13.0,
+                    Color32::from_white_alpha((12.0 + 16.0 * hv) as u8));
+            }
+            (add, ac)
         } else {
             capsule(c, 41.0, 96.0, 74.0, 26.0, "t-add", theme::BTN, theme::BTN_HOVER)
         };
         paint::plus(&ac, 56.0, 109.0, 6.2, theme::WHITE, Color32::BLACK);
         ac.text(67.0, 112.5, crate::tr!("加一个", "Add"), size::BODY, W::Regular, theme::WHITE, H::Left);
-        let can_edit = !self.todos.items.is_empty() && !self.adding && self.editing.is_none();
-        let ec = if can_edit { c.clone() } else { c.faded(0.45) };
-        let (edit, edc) = if glassy {
-            paint::glass_capsule(&ec, 121.0, 96.0, 68.0, 26.0, "t-edit", if can_edit {0.16}else{0.05}, 0.42)
+        let edit_ctl = Ctl::TodoEdit;
+        let (edit, edc) = if glassy && can_edit {
+            let edit = c.hit(121.0, 96.0, 68.0, 26.0, "t-edit");
+            let (hv, _) = c.hover_t(&edit);
+            let edit_s = self.ctl_scale(edit_ctl);
+            let edc = c.scaled_text(155.0, 109.0, edit_s, edit_s);
+            if !self.ctl_on_gpu(edit_ctl) {
+                paint::gpu_preview_chip(&edc, 121.0, 96.0, 68.0, 26.0, 13.0,
+                    Color32::from_white_alpha((12.0 + 16.0 * hv) as u8));
+            }
+            (edit, edc)
         } else {
+            let ec = if can_edit { c.clone() } else { c.faded(0.45) };
             capsule(&ec, 121.0, 96.0, 68.0, 26.0, "t-edit", theme::BTN, if can_edit { theme::BTN_HOVER } else { theme::BTN })
         };
         if self.todo_choosing{paint::close(&edc,135.0,109.0,3.5,theme::WHITE);}else{paint::pencil(&edc,135.0,109.0,11.0,theme::WHITE);}

@@ -3072,3 +3072,37 @@ if hovered { row.fill(...); }
 **改动**：两处都读 `DAOZAI_LIQUID_FLAT`（f32，clamp 0~2）写入 `misc.w`；shader 未改。用法：`DAOZAI_LIQUID_FLAT=1` 玻璃内原样输出背景查对齐，`=2` 20px 网格 + AA 细线查折射/色散；建议同时设 `DAOZAI_DATA_DIR` 用独立数据目录，避免污染正式设置。
 
 **验证**：`SCCACHE_DISABLE=1` 下 dev-release 打包成功，setup `ff7cfd458c414a48a2f9e1c481ab19ba7f42b4f702b956176644437f8250ee60`、zip `6fb2c25fbcb32dffdc8b79d20db92e778f72d91b74e5bc4b8ecc442e13d8b9c5`。未部署、未重启；改动未提交。
+
+## 控件液态玻璃补强（2026-12-01 00:05）
+
+**前置**：基线 `17a0b1b`（高光/设置项/棋盘诊断）已提交。
+
+**改动**（6 项）：
+1. `Ctl` 新增 10 个控件（FocusReset / FocusMinus0+ / FocusMinus1+ / HealthSettings / WaterDrink / SitStand / TodoAdd / TodoEdit），`CTL_N` 28→38，补 `ctl_geom_for` 几何；各页面液态皮肤下改画 `gpu_preview_*`，GPU 接管后由 shader 画真折射。
+2. 专注页「专注/休息」按钮文字统一用 `theme::WHITE`（选中不再混强调色）。
+3. 专注设置页 ± 四个按钮走 `setting_button_liquid()`：GPU 透镜 + 文字随弹簧缩放。
+4. 岛内设置页不再调用 `self.nav(c)`，`ctl_geom` 的 NavL/NavR 在 `subpage.is_some()` 时返回 None，消除翻页箭头残留。
+5. 健康页「设置」「喝一口」「起身了」改 GPU 控件；图标保留原色，图标与文字用 `c.scaled()` 跟按压弹簧一起放大；「设置」按钮图标+文字整体右移 3px 居中。
+6. 待办页「加一个」「改一下」同样处理；编辑按钮不可用时仍走原来的灰显矢量路径。
+
+**附带修复**：弹簧刚度默认 2.0 后按压缩放达 8%，触发 `control_scale_follows_spring_for_appear_and_press` 的 6% 文字死区断言；把 `ctl_scale()` 的 press 夹紧到 5.5%（刚度仍影响回弹速度，不突破死区）。
+
+**验证**：`cargo check` 通过；全量 `cargo test --profile dev-release --lib -- --test-threads=1` = **1692 passed / 0 failed / 142 ignored**；dev-release 打包成功，setup `05c6c1a1cb1c4da1fc47472d12b51ea45cf8fb9bdf8c28fcf4466fcd437d7b9c`、zip `f2aa28546c78e6a832292746926fd663e0a1670a5d6b40c6876addfa6b142e8b`。shader 未改，未重编 bin。未部署、未重启；改动未提交。
+
+## 控件 AA 加宽 + 文字跟随弹簧（2026-12-01 00:17）
+
+**问题**：用户反馈亮背景下液态玻璃按钮边缘有锯齿；且带图标+文字的按钮长按时只有图标和玻璃放大，文字不动。
+
+**原因与改动**：
+- 控件白边本来就有 `fwidth` AA，但覆盖带偏窄（1.2px），亮背景高对比显齿。控件版 `rim_aa()` 的 `fw` 下限 1.2→1.6、上限 2.8→3.2，实心核 0.30→0.28；岛体 3 参数版单独保留旧参数。控件透镜自身 alpha 的 `aa_w` 从 `1.2×fwidth` 提到 `1.6×fwidth`。
+- `Card::scaled()` 的文字有 6% 死区，而按压缩放刚夹紧到 5.5%，文字恰好永远不缩放。新增按钮（`setting_button_liquid`、健康设置/喝一口/起身了、待办加一个/改一下）改用 `scaled_text(..., s, s)` 显式让文字跟弹簧；原图标颜色不变。
+
+**验证**：fxc 重编 `glass_ps.bin`，sha256 `f29bc74e1bb04de03af7a6de71123379a633322d41c3e32ebd3316e039632013`；全量测试 1692 passed / 0 failed；dev-release 打包成功，setup `e3062ef891569ed93a725696cd2d5ea9a1409e617bfd16f7938d3db7627cb81f`、zip `5384c3cc6bf1f7e599ab18648b3e9a2b983336a1addbc2f22b267cd148667b1f`。未部署、未重启；改动未提交。
+
+## v1.4.9 正式版准备（2026-12-01 00:30）
+
+**问题**：用户反馈专注设置页的时间 ± 按钮没有完整液态玻璃效果。根因：`ctl_glass_ready()` 在 `subpage.is_some()` 时整段返回 false，岛内设置页所有控件都拿不到 GPU 透镜，只剩矢量淡底。
+
+**修复**：拆出 `ctl_glass_ready_for_controls()`（保留皮肤/稳定期/展开态判断，去掉 subpage 判断），`update_ctl_springs()` 和 `glass_controls()` 改用它；`ctl_glass_ready()` 仍禁止子页，主体判定不变。
+
+**发版**：三处版本号 1.4.8→1.4.9（Cargo.toml / Cargo.lock / daozai.iss）；新增 `RELEASE-1.4.9.md`，`updates/latest.json` 指向 v1.4.9（zip 15,022,753 字节，sha `1633af8e4a48a7e8294b58634ea292f61531d3248ac3cb79aa44ebb6b2ad69f1`）。`build-innosetup.ps1` 默认 release profile 打包成功：setup `164ce6027036e32a9841e71db63ba444f02b1647ac3c3a3d7a4986e8537c669f`、zip `1633af8e4a48a7e8294b58634ea292f61531d3248ac3cb79aa44ebb6b2ad69f1`。未部署、未上传、未打 tag。

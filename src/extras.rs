@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 //! 设置、通知队列与岛仔表情。
 use crate::app::{
-    App, Cmd, Env, NotificationSound, Phase, HUD_TRACK_W, HUD_TRACK_X, HUD_W, PAGE_NAMES,
+    App, Cmd, Ctl, Env, NotificationSound, Phase, HUD_TRACK_W, HUD_TRACK_X, HUD_W, PAGE_NAMES,
 };
 use crate::paint::{Card, H};
 use crate::settings_theme::color as settings_color;
@@ -3526,6 +3526,22 @@ fn notice_button(c: &Card, x: f32, y: f32, w: f32, text: &str, id: &str) -> bool
     );
     r.clicked()
 }
+/// 岛内设置页按钮：液态皮肤下走 GPU 控件，文字与图标跟按压弹簧一起缩放。
+fn setting_button_liquid(app: &App, c: &Card, x: f32, y: f32, w: f32, text: &str, id: &str, ctl: Ctl) -> bool {
+    if !app.glassy() { return setting_button(c, x, y, w, text, false, id); }
+    let r = c.hit(x, y, w, 19.0, id);
+    let (hv, _) = c.hover_t(&r);
+    let s = app.ctl_scale(ctl);
+    // 这几个小按钮要文字和图标一起弹：显式 k_text=s，绕开 scaled() 的 6% 文字死区。
+    let b = c.scaled_text(x + w * 0.5, y + 9.5, s, s);
+    if !app.ctl_on_gpu(ctl) {
+        crate::paint::gpu_preview_chip(&b, x, y, w, 19.0, 9.5,
+            Color32::from_white_alpha((12.0 + 16.0 * hv) as u8));
+    }
+    b.text(x + w * 0.5, y + 13.3, text, 10.5, W::Semibold, theme::WHITE, H::Center);
+    r.clicked()
+}
+
 fn setting_button(c: &Card, x: f32, y: f32, w: f32, text: &str, on: bool, id: &str) -> bool {
     let (r, b) = crate::paint::capsule(
         c,
@@ -4034,17 +4050,13 @@ impl App {
                 for (i, name) in ["专注", "休息"].iter().enumerate() {
                     let y = 53.0 + i as f32 * 23.0;
                     c.text(48.0, y + 13.0, name, 10.5, W::Regular, theme::GRAY, H::Left);
-                    let value = if i == 0 {
-                        &mut self.settings.focus_minutes
-                    } else {
-                        &mut self.settings.rest_minutes
-                    };
                     let max = if i == 0 { 180 } else { 60 };
+                    let mut value = if i == 0 { self.settings.focus_minutes } else { self.settings.rest_minutes };
                     let rect = c.rect(168.0, y, 76.0, 19.0);
                     let field = island_number_field(
                         c,
                         rect,
-                        egui::DragValue::new(value).range(1..=max).suffix(" 分钟"),
+                        egui::DragValue::new(&mut value).range(1..=max).suffix(" 分钟"),
                         ("focus-duration", i),
                     );
                     if field.gained_focus() {
@@ -4052,15 +4064,20 @@ impl App {
                         self.pending.push(Cmd::Focus);
                     }
                     self.settings_editing |= field.has_focus();
-                    if setting_button(c, 131.0, y, 27.0, "−", false, &format!("focus-minus-{i}"))
-                    {
+                    let (minus_ctl, plus_ctl) = if i == 0 {
+                        (Ctl::FocusMinus0, Ctl::FocusPlus0)
+                    } else {
+                        (Ctl::FocusMinus1, Ctl::FocusPlus1)
+                    };
+                    if setting_button_liquid(self, c, 131.0, y, 27.0, "−", &format!("focus-minus-{i}"), minus_ctl) {
                         clear_number_edit(c, ("focus-duration", i));
-                        *value = value.saturating_sub(1).max(1);
+                        value = value.saturating_sub(1).max(1);
                     }
-                    if setting_button(c, 255.0, y, 27.0, "+", false, &format!("focus-plus-{i}")) {
+                    if setting_button_liquid(self, c, 255.0, y, 27.0, "+", &format!("focus-plus-{i}"), plus_ctl) {
                         clear_number_edit(c, ("focus-duration", i));
-                        *value = (*value + 1).min(max);
+                        value = (value + 1).min(max);
                     }
+                    if i == 0 { self.settings.focus_minutes = value; } else { self.settings.rest_minutes = value; }
                 }
                 c.text(
                     315.0,

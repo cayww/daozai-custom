@@ -287,7 +287,7 @@ mod status_layout_tests {
 /// 只有「像玻璃」的配色，没有真折射。现在全部走真折射，矢量玻璃片只在
 /// 没有 wgpu 设备（没开兼容渲染）时兜底。
 /// 控件玻璃的槽位数（= `Ctl::ALL` 的长度；**同时可见数** ≤ `gpu_glass::MAX_CTL`）。
-pub(crate) const CTL_N: usize = 28;
+pub(crate) const CTL_N: usize = 38;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Ctl {
@@ -328,6 +328,20 @@ pub(crate) enum Ctl {
     ShelfTabBar,
     /// 置物架页「置物架/剪贴板」分栏的滑动指示器（资料包标签栏：单透镜随弹簧滑动+拉伸）。
     ShelfTab,
+    /// 专注页刷新时间圆钮。
+    FocusReset,
+    /// 专注设置页「专注/休息」各一行的时间加减按钮。
+    FocusMinus0,
+    FocusPlus0,
+    FocusMinus1,
+    FocusPlus1,
+    /// 健康提醒页共用「设置」按钮、喝水「喝一口」、久坐「起身了」。
+    HealthSettings,
+    WaterDrink,
+    SitStand,
+    /// 待办页「加一个」「改一下」。
+    TodoAdd,
+    TodoEdit,
 }
 
 // 分栏容器/指示器的材质样式通过 Ctl.style 字段传给 shader（不依赖枚举序号）。
@@ -338,7 +352,7 @@ const _: () = {
 };
 
 impl Ctl {
-    pub(crate) const ALL: [Ctl; CTL_N] = [Ctl::Gear, Ctl::Lyric, Ctl::Prev, Ctl::Play, Ctl::Next, Ctl::Volume, Ctl::IslandLyrics, Ctl::NavL, Ctl::NavR, Ctl::Seek, Ctl::Focus, Ctl::Rest, Ctl::QuotaAdd, Ctl::CalAdd, Ctl::CalAllDay, Ctl::CalRem0, Ctl::CalRem1, Ctl::CalRem2, Ctl::CalRem3, Ctl::CalRem4, Ctl::CalDelete, Ctl::CalCancel, Ctl::CalSave, Ctl::MailTab, Ctl::MailAccount, Ctl::MailSetup, Ctl::ShelfTabBar, Ctl::ShelfTab];
+    pub(crate) const ALL: [Ctl; CTL_N] = [Ctl::Gear, Ctl::Lyric, Ctl::Prev, Ctl::Play, Ctl::Next, Ctl::Volume, Ctl::IslandLyrics, Ctl::NavL, Ctl::NavR, Ctl::Seek, Ctl::Focus, Ctl::Rest, Ctl::QuotaAdd, Ctl::CalAdd, Ctl::CalAllDay, Ctl::CalRem0, Ctl::CalRem1, Ctl::CalRem2, Ctl::CalRem3, Ctl::CalRem4, Ctl::CalDelete, Ctl::CalCancel, Ctl::CalSave, Ctl::MailTab, Ctl::MailAccount, Ctl::MailSetup, Ctl::ShelfTabBar, Ctl::ShelfTab, Ctl::FocusReset, Ctl::FocusMinus0, Ctl::FocusPlus0, Ctl::FocusMinus1, Ctl::FocusPlus1, Ctl::HealthSettings, Ctl::WaterDrink, Ctl::SitStand, Ctl::TodoAdd, Ctl::TodoEdit];
     pub(crate) fn idx(self) -> usize { self as usize }
     /// 日程编辑器提醒分段的槽位下标（CalRem0..4）。
     pub(crate) fn rem_index(self) -> usize { self as usize - Ctl::CalRem0 as usize }
@@ -4514,11 +4528,18 @@ impl App {
     /// 之前过渡期回退矢量版，浅材质下白边要靠 `glass_chrome` 保，而且没有折射，
     /// 质感差一档 —— 翻一次页「玻璃变贴纸再变回玻璃」，观感跳。
     pub(crate) fn ctl_glass_ready(&self)->bool{
+        if self.subpage.is_some() {return false;}
+        self.ctl_glass_ready_for_controls()
+    }
+
+    /// 岛内设置页（subpage）原来整段禁掉 GPU 控件，导致专注设置的时间 ± 按钮
+    /// 只有矢量淡底、没有真折射。主体仍有玻璃，所以这里单独放行控件透镜。
+    pub(crate) fn ctl_glass_ready_for_controls(&self)->bool{
         if self.settings.skin!=model::Skin::Liquid {return false;}
         // 拓扑变化后的稳定期内纹理是旧屏内容，控件一并回退矢量版本。
         if crate::wgc::settling() {return false;}
         if !self.open || self.reveal<0.6 {return false;}
-        if self.subpage.is_some() || self.task_dialog.is_some() {return false;}
+        if self.task_dialog.is_some() {return false;}
         // 展开动画一揭开内容（reveal>=0.6）就放行 GPU 透镜，整段展开都有真玻璃；
         // 不再等 progress>=0.985，否则展开期只能画矢量淡底，接管帧质感会跳。
         true
@@ -4588,8 +4609,8 @@ impl App {
                 if !music||!has||self.side() {return None;}
                 (Rect::from_min_size(Pos2::new(279.0,108.0),Vec2::new(68.0,20.0)),10.0)
             }
-            Ctl::NavL=>{if !self.nav_arrows_visible() || chrome_gone {return None;} disc(21.0,arrow_y,12.0)}
-            Ctl::NavR=>{if !self.nav_arrows_visible() || chrome_gone {return None;} disc(398.0,arrow_y,12.0)}
+            Ctl::NavL=>{if !self.nav_arrows_visible() || chrome_gone || self.subpage.is_some() {return None;} disc(21.0,arrow_y,12.0)}
+            Ctl::NavR=>{if !self.nav_arrows_visible() || chrome_gone || self.subpage.is_some() {return None;} disc(398.0,arrow_y,12.0)}
             // 进度条圆钮：位置随播放进度移动，和 pages.rs 共用 seek_geom() 保证对齐。
             // 形状按 LiquidGlass-Pack-v2 的滑块圆钮标准：未拖是横向小胶囊（50×36 的
             // 比例 → 本坐标 28×20）、不着重放大（mag=1，就是一块浅玻璃）；拖动时整体
@@ -4677,6 +4698,39 @@ impl App {
                 if page!=5 || self.subpage.is_some() || !self.mail.accounts.is_empty() {return None;}
                 (Rect::from_min_size(Pos2::new(42.0,88.0),Vec2::new(84.0,26.0)),13.0)
             }
+            // 专注页刷新时间圆钮（pages.rs page_focus 的 f-reset）。
+            Ctl::FocusReset=>{
+                if page!=1 || self.subpage.is_some() {return None;}
+                disc(329.0,50.0,11.0)
+            }
+            // 专注设置页两行时间加减按钮（extras.rs page_settings category 2）。
+            Ctl::FocusMinus0=>{if page!=1 || self.subpage!=Some(1) {return None;} (Rect::from_min_size(Pos2::new(131.0,53.0),Vec2::new(27.0,19.0)),9.5)}
+            Ctl::FocusPlus0=>{if page!=1 || self.subpage!=Some(1) {return None;} (Rect::from_min_size(Pos2::new(255.0,53.0),Vec2::new(27.0,19.0)),9.5)}
+            Ctl::FocusMinus1=>{if page!=1 || self.subpage!=Some(1) {return None;} (Rect::from_min_size(Pos2::new(131.0,76.0),Vec2::new(27.0,19.0)),9.5)}
+            Ctl::FocusPlus1=>{if page!=1 || self.subpage!=Some(1) {return None;} (Rect::from_min_size(Pos2::new(255.0,76.0),Vec2::new(27.0,19.0)),9.5)}
+            // 健康提醒页：设置按钮两Mode共用，主按钮按当前模式只发布一个。
+            Ctl::HealthSettings=>{
+                if page!=2 || self.subpage.is_some() {return None;}
+                (Rect::from_min_size(Pos2::new(111.0,98.0),Vec2::new(66.0,25.0)),12.5)
+            }
+            Ctl::WaterDrink=>{
+                if page!=2 || self.subpage.is_some() || self.sit_mode {return None;}
+                (Rect::from_min_size(Pos2::new(43.0,98.0),Vec2::new(62.0,25.0)),12.5)
+            }
+            Ctl::SitStand=>{
+                if page!=2 || self.subpage.is_some() || !self.sit_mode {return None;}
+                (Rect::from_min_size(Pos2::new(43.0,98.0),Vec2::new(62.0,25.0)),12.5)
+            }
+            // 待办页两个主按钮。
+            Ctl::TodoAdd=>{
+                if page!=4 || self.subpage.is_some() {return None;}
+                (Rect::from_min_size(Pos2::new(41.0,96.0),Vec2::new(74.0,26.0)),13.0)
+            }
+            Ctl::TodoEdit=>{
+                if page!=4 || self.subpage.is_some() || self.todos.items.is_empty()
+                    || self.adding || self.editing.is_some() {return None;}
+                (Rect::from_min_size(Pos2::new(121.0,96.0),Vec2::new(68.0,26.0)),13.0)
+            }
             // 上游 v0.6.70：置物架/剪贴板分栏是静态选中填充，不做滑动透镜。
             Ctl::ShelfTabBar | Ctl::ShelfTab => return None,
         })
@@ -4703,7 +4757,7 @@ impl App {
         let zt=self.settings.liquid_zeta.clamp(0.1,1.0);
         self.seek_drag.tune(1000.0*sk,1.0);
         self.mail_tab.tune(300.0*sk,zt);
-        let ready=self.ctl_glass_ready();
+        let ready=self.ctl_glass_ready_for_controls();
         for ctl in Ctl::ALL {
             let i=ctl.idx();
             let Some((rect,_))=self.ctl_geom(ctl) else {
@@ -4844,7 +4898,8 @@ impl App {
         let i=ctl.idx();
         let sk=self.settings.liquid_spring.clamp(0.2,3.0);
         let appear=0.94+0.06*self.ctl_appear[i].pos.clamp(0.0,1.15);
-        let press=CTL_PRESS_SCALE*sk*self.ctl_press[i].pos.clamp(0.0,1.3);
+        // 刚度倍率只加快回弹，不突破 6% 文字死区（默认 2.0 时原始 4%×2=8% 会抖字）。
+        let press=(CTL_PRESS_SCALE*sk*self.ctl_press[i].pos.clamp(0.0,1.3)).min(0.055);
         if ctl==Ctl::Seek {return appear*(1.0+press*0.5);}
         appear*(1.0+press)
     }
@@ -4880,7 +4935,7 @@ impl App {
     /// 平移 `page_slide_tx()`，透镜跟图标逐像素对齐。齿轮和翻页箭头是全局 chrome
     /// （body()/nav() 直接画，不参与滑移），保持原位。
     pub(crate) fn glass_controls(&self,origin:Pos2)->Vec<crate::gpu_glass::Ctl>{
-        if !self.ctl_glass_ready() {return Vec::new();}
+        if !self.ctl_glass_ready_for_controls() {return Vec::new();}
         let e=self.page_e();
         let in_tx=self.page_from!=self.page && e<PAGE_TURN_DURATION;
         let old_a=if in_tx {
@@ -5843,7 +5898,8 @@ impl App {
             if c.hit(9.0,7.0,28.0,23.0,"subpage-back").clicked(){
                 if self.page==2 && self.health_time {self.health_time=false;} else {self.subpage=None;self.settings_editing=false;}
             }
-            self.page_settings(c);self.nav(c);return;
+            // 岛内设置页不翻页：残留的左右箭头会盖在设置内容上（用户反馈）。
+            self.page_settings(c);return;
         }
         let e = self.page_e();
         let in_tx = e < PAGE_TURN_DURATION && self.page_from != self.page;
