@@ -4523,7 +4523,7 @@ impl App {
         }
     }
 
-    /// 控件能不能走 GPU 玻璃：完全展开、内容揭开、没有二级页/任务弹窗。
+    /// 控件能不能走 GPU 玻璃：内容揭开、没有二级页/任务弹窗。
     ///
     /// 日程编辑器**放行**：整页表单的按钮（全天/提醒分段/删除/取消/保存）都注册了
     /// 控件几何，透镜跟图标逐像素对齐；编辑器替换了 panel_body，chrome 控件在
@@ -4532,14 +4532,18 @@ impl App {
     /// 里同步平移就能对上；面板高度变化与展开/折叠共用 morph 折射增强。
     /// 之前过渡期回退矢量版，浅材质下白边要靠 `glass_chrome` 保，而且没有折射，
     /// 质感差一档 —— 翻一次页「玻璃变贴纸再变回玻璃」，观感跳。
-    /// `flip_glass_until` 盖住翻页引发的高度弹簧收敛期，避免动画刚结束就掉回矢量版。
+    /// `flip_glass_until` 保留字段：翻页期间继续给 GPU 放行提供稳定窗口；
+    /// 现在展开动画本体也直接放行，不再等进度收敛。
     pub(crate) fn ctl_glass_ready(&self)->bool{
         if self.settings.skin!=model::Skin::Liquid {return false;}
         // 拓扑变化后的稳定期内纹理是旧屏内容，控件一并回退矢量版本。
         if crate::wgc::settling() {return false;}
         if !self.open || self.reveal<0.6 {return false;}
         if self.subpage.is_some() || self.task_dialog.is_some() {return false;}
-        self.progress()>=0.985 || self.t<self.flip_glass_until
+        // 展开动画一揭开内容（reveal>=0.6）就放行 GPU 透镜，整段展开都有真玻璃；
+        // 不再等 progress>=0.985，否则展开期只能画矢量淡底，接管帧质感会跳。
+        // 翻页/高度弹簧收敛期由 flip_glass_until 继续兜住。
+        true
     }
 
     /// 翻页过渡中新页内容的水平位移。与 body() 里 `nc.shifted(page_slide_offset(e),..)`
