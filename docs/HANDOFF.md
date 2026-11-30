@@ -2935,3 +2935,16 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 验证：dev-release check 本仓库 warning 0；lib 1691 passed / 0 failed / 142 ignored（新增 `forced_content_commit_accepts_first_dark_sample`）。dev-release 包：setup `70c9129228ddf9a6d3d83ba5928182e331ad6a32dada6ff70faa18aeaa9e5364`、zip `05dac17dd3e674dbc0cec2c4e3bbcc9a7bc72d3d8dac32f917a8e482c0bf10fb`、exe `23630966036ecbd9`。未部署。
 
 诊断日志仍保留 `theme: top/content ... force=...`，确认稳定后可移除。
+
+### 7.0zzzzz-at 主题统一浅色的两个回归根因（2026-11-30 17:20）
+
+用户实机反馈自动/手动深/浅都变成浅色。日志 `%APPDATA%\DaozaiCustom\diagnostics\liquid-glass.log` 显示 `theme: top/content luma=0.000 tone=0.000` 持续刷屏，确认两个独立 bug：
+
+1. **GPU 降采样读回全 0**：`ensure_theme_reduction()` 创建 256×64 mip 纹理时漏了 `D3D11_RESOURCE_MISC_GENERATE_MIPS`，`GenerateMips` 静默失败，1×1 级永远是黑，采样恒为 0。
+2. **WCAG 兜底覆盖手动主题**：`app.rs` 中 `if wcag>0.82 {target=1.0}` 对所有模式生效，违反 `LiquidTheme` 注释「深/浅：用户固定指定，忽略背景采样」，手动深色在亮背景被强制翻回浅色。
+
+修复（`2950285`）：mip 纹理加 `D3D11_RESOURCE_MISC_GENERATE_MIPS`；WCAG 兜底移入 `if liquid_theme==Auto` 分支。
+
+验证：dev-release check 本仓库 warning 0；lib 1691 passed / 0 failed / 142 ignored。dev-release 包：setup `fd60216482aa11213c760ed52d37ba600871e2b85faba3812b419d2c920c075c`、zip `f3a990b747f86d9e863b3c08415d94a2eaaadc074c3813c598f34ab85bd515c2`、exe `d504e000fa8f27f7`。未部署。
+
+实机确认：装包后日志 `theme: ... luma/tone` 应不再是 0；手动深色/浅色应各自立即生效且不被背景翻转。
