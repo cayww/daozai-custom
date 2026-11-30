@@ -22,10 +22,16 @@ use windows::Win32::Graphics::Gdi::{
 const THEME_SAMPLE_INTERVAL_MS: u64 = 500;
 /// 展开瞬间前两次采样用更短间隔，之后回到 500ms；避免常驻高频读回。
 const THEME_FAST_SAMPLE_INTERVAL_MS: u64 = 200;
-/// GPU 分区降采样纹理：256×64，生成 mip 后最小一级为 1×1。
+/// GPU 分区降采样纹理：256×64，生成 mip 后从 level 4 读回 16×4=64 像素。
+/// 不读 1×1：单个像素是整块在编码空间的平均，亮暗各半会被压成 128（luma≈0.216），
+/// 既系统性偏暗又丢失抗离群点。读 16×4 保留空间分布，CPU 侧 trim+median 能还原
+/// 「上半亮下半暗」这类聚集分布，读回量 64×4=256 字节，开销仍可忽略。
 const THEME_REGION_W: u32 = 256;
 const THEME_REGION_H: u32 = 64;
-const THEME_REGION_MIPS: u32 = 9; // 256×64 → ... → 1×1
+const THEME_REGION_MIPS: u32 = 9; // 256×64 → 128×32 → … → 2×1 → 1×1
+const THEME_READBACK_MIP: u32 = 4; // 16×4
+const THEME_READBACK_W: u32 = 16;
+const THEME_READBACK_H: u32 = 4;
 struct ThemeReduction {
     region: ID3D11Texture2D,
     region_srv: ID3D11ShaderResourceView,
@@ -85,7 +91,7 @@ pub fn request_theme_sample() {
 
 /// 决定主题的最终亮度。
 ///
-/// 两区亮度差小于 0.25 时取平均（和一整块采样差不多，但抗离群点）；
+/// 两区亮度差小于 0.16 时取平均（和一整块采样差不多，但抗离群点）；
 /// 差距明显时**内容区优先**——展开态下半部分才是文字/数据所在，
 /// 上缘一小条亮区不该把整个主题拉成浅色、让暗背景上的内容看不清。
 /// 这与 WCAG 的原则一致：对比度要按文字实际覆盖的局部背景评估。
@@ -135,7 +141,11 @@ pub fn sample_theme_luma_d3d11(
     src_tex: &ID3D11Texture2D, sx: i32, sy: i32, sw: i32, sh: i32,
 ) {
     let now = Instant::now();
-    let fast = THEME_FAST_SAMPLES_LEFT.load(Ordering::Relaxed) > 0;
+    let fast_left = THEME_FAST_SAMPLES_LEFT.load(Ordering::Relaxed);
+    let fast = fast_left > 0;
+    // force 只留给快速窗口的第一次采样（request 置 2）：展开首帧最容易采到过渡帧，
+    // 只信一次；第二次仍走常规两次确认。
+    let force = fast_left == 2;
     let interval = if fast { THEME_FAST_SAMPLE_INTERVAL_MS } else { THEME_SAMPLE_INTERVAL_MS };
     let due = match THEME_LAST_SAMPLE.lock() {
         Ok(mut guard) => {
@@ -150,15 +160,19 @@ pub fn sample_theme_luma_d3d11(
         Err(_) => false,
     };
     if due {
-        sample_theme_luma(device, context, src_tex, sx, sy, sw, sh, fast);
-        if fast { THEME_FAST_SAMPLES_LEFT.fetch_sub(1, Ordering::Relaxed); }
+        let sampled = sample_theme_luma(device, context, src_tex, sx, sy, sw, sh, force);
+        // 矩形无效/Map 失败时不能消耗快速窗口，否则两次机会可能在零样本下用光。
+        if sampled && fast { THEME_FAST_SAMPLES_LEFT.fetch_sub(1, Ordering::Relaxed); }
     }
 }
 
 /// 纯边界计算：把主题采样框 rect（相对抓屏缓冲坐标）换算成源 box（相对显示器帧）
 /// 与读回尺寸 (left,top,right,bottom,rw,rh)。任何退化/越界/溢出都返回 None，
 /// 调用方据此静默跳过。抽成不依赖 COM 的纯函数，专门单测「尺寸剧烈变化时绝不越界」。
-/// - rw/rh 先夹到 GPU 降采样纹理尺寸（256×64），杜绝越界；
+/// - 源 box 固定为 GPU 降采样纹理尺寸（256×64），**不允许小于它**：
+///   `CopySubresourceRegion` 没有 DstBox，源 box 小于 region 时目标只剩左上角一小块，
+///   其余像素保留上一次采样（top/content 共用 region，就是另一分区）的旧数据，
+///   随后的 `GenerateMips` 会把旧数据平均进读回值。框不足一整块时宁可跳过。
 /// - 源 box 必须完整落在显示器帧 [0,sw)×[0,sh) 内，否则 CopySubresourceRegion 会失败；
 /// - 全程用 i64 中间运算，极端 i32 坐标也不会溢出 panic（debug 构建尤其重要）。
 fn theme_sample_box(
@@ -166,10 +180,9 @@ fn theme_sample_box(
 ) -> Option<(i32, i32, i32, i32, u32, u32)> {
     let (rx0, ry0, rx1, ry1) = rect?;
     if rx1 <= rx0 || ry1 <= ry0 { return None; }
-    let rw = ((rx1 as i64 - rx0 as i64).min(THEME_REGION_W as i64) as u32).max(0);
-    let rh = ((ry1 as i64 - ry0 as i64).min(THEME_REGION_H as i64) as u32).max(0);
-    if rw == 0 || rh == 0 { return None; }
     if sw <= 0 || sh <= 0 { return None; }
+    let rw = THEME_REGION_W;
+    let rh = THEME_REGION_H;
     let left = sx as i64 + rx0 as i64;
     let top = sy as i64 + ry0 as i64;
     let right = left + rw as i64;
@@ -182,8 +195,8 @@ fn theme_sample_box(
 /// 主题亮度要不要落盘：大幅「浅→深」突变要求连续两次采样都低才采纳。
 /// `anchor` 是壁纸文件亮度（Some 时）：抓屏值与它差 >0.25 视为开机过渡帧/污染帧，
 /// 直接拒绝——这是比"连续两次"更直接的判据，因为壁纸文件是稳定的真值来源。
-/// 返回 (要写入的新亮度, 更新后的待确认标记)。
-#[cfg_attr(not(test), allow(dead_code))]
+/// 返回 (要写入的新亮度, 更新后的待确认标记)。仅测试直接调用；生产走 `_forced`。
+#[cfg(test)]
 pub(crate) fn theme_luma_commit(prev: f32, luma: f32, pending: bool, anchor: Option<f32>) -> (Option<f32>, bool) {
     theme_luma_commit_forced(prev, luma, pending, anchor, false)
 }
@@ -254,7 +267,6 @@ fn load_f32(atomic: &AtomicU32) -> f32 { f32::from_bits(atomic.load(Ordering::Re
 /// 10%~90% 截尾后取中位数。算术平均会被一小块高亮窗口拉高，
 /// 中位数对这种离群点不敏感，更适合判断「文字背后到底是什么底色」。
 /// 用 `select_nth_unstable_by` 只定位分位点（O(n)），不做整数组排序（O(n log n)）。
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn trimmed_median(mut values: Vec<f32>) -> f32 {
     if values.is_empty() { return 0.625; }
     let n = values.len();
@@ -276,7 +288,7 @@ pub(crate) fn trimmed_median(mut values: Vec<f32>) -> f32 {
     v.clamp(0.0, 1.0)
 }
 
-/// 确保 GPU 降采样资源存在：一张 256×64 带 mip 的纹理 + 1×1 staging。
+/// 确保 GPU 降采样资源存在：一张 256×64 带 mip 的纹理 + 16×4 staging。
 /// 只在首次采样时创建，之后复用；失败静默，主题回退到壁纸锚值。
 fn ensure_theme_reduction(device: &ID3D11Device) -> Option<ThemeReduction> {
     if let Ok(guard) = THEME_REDUCTION.lock() {
@@ -306,7 +318,7 @@ fn ensure_theme_reduction(device: &ID3D11Device) -> Option<ThemeReduction> {
         if device.CreateShaderResourceView(&region, None, Some(&mut region_srv)).is_err() { return None; }
         let mut staging = None;
         let sdesc = D3D11_TEXTURE2D_DESC {
-            Width: 1, Height: 1, MipLevels: 1, ArraySize: 1,
+            Width: THEME_READBACK_W, Height: THEME_READBACK_H, MipLevels: 1, ArraySize: 1,
             Format: DXGI_FORMAT_B8G8R8A8_UNORM,
             SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
             Usage: D3D11_USAGE_STAGING, BindFlags: 0,
@@ -327,8 +339,9 @@ fn ensure_theme_reduction(device: &ID3D11Device) -> Option<ThemeReduction> {
     }
 }
 
-/// GPU 侧把一个采样框降到 1×1，CPU 只读 4 字节。
-/// 原先是 256×64 staging + CPU 3.3 万点循环；现在 GPU Copy + GenerateMips 后就一个像素。
+/// GPU 侧把一个采样框降到 16×4（mip level 4），CPU 读 64 像素后逐像素线性化 + 截尾中位数。
+/// 读 1×1 会让「亮暗各半」在编码空间被压成 128（luma≈0.216），既偏暗又丢抗离群点；
+/// 读 16×4 保留空间分布，trim+median 恢复原来的鲁棒口径，读回量仅 256 字节。
 fn sample_rect_reduced(
     _device: &ID3D11Device, context: &ID3D11DeviceContext, red: &ThemeReduction,
     src_tex: &ID3D11Texture2D, sx: i32, sy: i32, sw: i32, sh: i32,
@@ -340,48 +353,87 @@ fn sample_rect_reduced(
         right: right as u32, bottom: bottom as u32, back: 1,
     };
     unsafe {
+        // 源 box 恒为 256×64，整块覆盖 region level 0，不会留下旧像素。
         context.CopySubresourceRegion(&red.region, 0, 0, 0, 0, src_tex, 0, Some(&box_src));
         context.GenerateMips(&red.region_srv);
-        // 最小 mip 是 1×1；把它拷到 1×1 staging，CPU 只读这一像素。
-        let mip = D3D11_BOX { left: 0, top: 0, front: 0, right: 1, bottom: 1, back: 1 };
+        let mip = D3D11_BOX {
+            left: 0, top: 0, front: 0,
+            right: THEME_READBACK_W as u32, bottom: THEME_READBACK_H as u32, back: 1,
+        };
         context.CopySubresourceRegion(
-            &red.staging, 0, 0, 0, 0, &red.region, THEME_REGION_MIPS - 1, Some(&mip),
+            &red.staging, 0, 0, 0, 0, &red.region, THEME_READBACK_MIP, Some(&mip),
         );
         let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
         if context.Map(&red.staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).is_err() { return None; }
-        let (r, g, b) = if mapped.pData.is_null() {
-            (0u8, 0u8, 0u8)
-        } else {
-            let row = std::slice::from_raw_parts(mapped.pData as *const u8, 4);
-            (row[2], row[1], row[0]) // BGRA
-        };
-        context.Unmap(&red.staging, 0);
-        let (chroma, hue_x, hue_y) = chroma_hue(r, g, b);
+        // 异常路径：pData 为空说明驱动没给有效映射，绝不能当全黑样本提交（会把主题误判成深色）。
+        if mapped.pData.is_null() {
+            let _ = context.Unmap(&red.staging, 0);
+            return None;
+        }
+        let ptr = mapped.pData as *const u8;
+        let pitch = mapped.RowPitch as usize;
+        let row_bytes = THEME_READBACK_W as usize * 4;
+        let mut values = Vec::with_capacity((THEME_READBACK_W * THEME_READBACK_H) as usize);
+        let mut tones = Vec::with_capacity(values.capacity());
+        let mut chromas = Vec::with_capacity(values.capacity());
+        let mut hue_x = 0.0f32;
+        let mut hue_y = 0.0f32;
+        let mut hue_weight = 0.0f32;
+        // staging 的 RowPitch 通常 >= row_bytes（有对齐填充），必须按 pitch 逐行读。
+        if pitch >= row_bytes {
+            for y in 0..THEME_READBACK_H as usize {
+                let row = std::slice::from_raw_parts(ptr.add(y * pitch), row_bytes);
+                for x in 0..THEME_READBACK_W as usize {
+                    let i = x * 4;
+                    let (r, g, b) = (row[i + 2], row[i + 1], row[i]); // BGRA
+                    values.push(relative_luma(r, g, b));
+                    tones.push(oklab_tone(r, g, b));
+                    let (c, hx, hy) = chroma_hue(r, g, b);
+                    chromas.push(c);
+                    let w = c * c;
+                    hue_x += hx * w;
+                    hue_y += hy * w;
+                    hue_weight += w;
+                }
+            }
+        }
+        let _ = context.Unmap(&red.staging, 0);
+        if values.is_empty() { return None; }
+        let (hue_x, hue_y) = if hue_weight > 0.0 {
+            (hue_x / hue_weight, hue_y / hue_weight)
+        } else { (0.0, 0.0) };
         Some(ThemeSample {
-            luma: relative_luma(r, g, b),
-            tone: oklab_tone(r, g, b),
-            chroma, hue_x, hue_y,
+            luma: trimmed_median(values),
+            tone: trimmed_median(tones),
+            chroma: trimmed_median(chromas),
+            hue_x, hue_y,
         })
     }
 }
 
 /// 从干净 WGC 帧里分别采「玻璃上缘」和「内容区」，写两个 THEME_LUMA。
 /// 全部失败路径静默——主题色只是视觉微调，绝不能影响主渲染或导致崩溃。
+/// 返回是否有任一区域真正读回有效样本（矩形有效 + 64 像素采样成功）。
+/// 调用方只在 true 时递减快速采样计数——失败路径不该消耗掉快速窗口。
 fn sample_theme_luma(
     device: &ID3D11Device, context: &ID3D11DeviceContext,
-    src_tex: &ID3D11Texture2D, sx: i32, sy: i32, sw: i32, sh: i32, fast: bool,
-) {
+    src_tex: &ID3D11Texture2D, sx: i32, sy: i32, sw: i32, sh: i32, force: bool,
+) -> bool {
     let top_rect = THEME_RECT.lock().ok().and_then(|g| *g);
     let content_rect = THEME_CONTENT_RECT.lock().ok().and_then(|g| *g);
-    let Some(red) = ensure_theme_reduction(device) else { return; };
+    let Some(red) = ensure_theme_reduction(device) else { return false; };
+    let mut sampled = false;
     // 上缘用壁纸锚点挡掉开机过渡暗帧；内容区常有真实的深色窗口，不能用壁纸锚点判假。
     let anchor = crate::wallpaper::luma().map(srgb_linear_f32);
     for (name, rect, prev_atomic, tone_atomic, pending_atomic, region_anchor, force) in [
+        // force 只给内容区、且只在快速窗口的第一次：展开动画第一帧的过渡帧风险最大，
+        // 第二次仍走常规两次确认，避免整段动画里的中间态被直接采纳。
         ("top", top_rect, &THEME_LUMA, &THEME_TONE, &THEME_DARK_PENDING, anchor, false),
         ("content", content_rect, &THEME_LUMA_CONTENT, &THEME_TONE_CONTENT,
-         &THEME_DARK_PENDING_CONTENT, None, fast),
+         &THEME_DARK_PENDING_CONTENT, None, force),
     ] {
         let Some(sample) = sample_rect_reduced(device, context, &red, src_tex, sx, sy, sw, sh, rect) else { continue; };
+        sampled = true;
         let prev = f32::from_bits(prev_atomic.load(Ordering::Relaxed));
         let pending = pending_atomic.load(Ordering::Relaxed);
         let (commit, new_pending) = theme_luma_commit_forced(prev, sample.luma, pending, region_anchor, force);
@@ -390,16 +442,21 @@ fn sample_theme_luma(
             store_f32(tone_atomic, sample.tone);
         }
         pending_atomic.store(new_pending, Ordering::Relaxed);
-        log(&format!(
-            "theme: {} luma={:.3} tone={:.3} prev={:.3} commit={} pending={} force={} effective_tone={:.3}",
-            name, sample.luma, sample.tone, prev, commit.is_some(), new_pending, force,
-            effective_tone(load_f32(&THEME_TONE), load_f32(&THEME_TONE_CONTENT)),
-        ));
+        // 高频主题日志默认关闭：每 500ms 两行长期写盘。排查主题问题时设
+        // DAOZAI_THEME_LOG=1 打开，避免常驻 I/O。
+        if std::env::var_os("DAOZAI_THEME_LOG").is_some() {
+            log(&format!(
+                "theme: {} luma={:.3} tone={:.3} prev={:.3} commit={} pending={} force={} effective_tone={:.3}",
+                name, sample.luma, sample.tone, prev, commit.is_some(), new_pending, force,
+                effective_tone(load_f32(&THEME_TONE), load_f32(&THEME_TONE_CONTENT)),
+            ));
+        }
         // 内容区后写，和 effective_luma「内容优先」的口径一致；没有内容区时留下上缘色。
         store_f32(&THEME_CHROMA, sample.chroma);
         store_f32(&THEME_HUE_X, sample.hue_x);
         store_f32(&THEME_HUE_Y, sample.hue_y);
     }
+    sampled
 }
 
 pub fn log(msg: &str) {
@@ -637,45 +694,48 @@ mod theme_sample_tests {
         assert!(!theme_sample_due(100, Some(500), iv), "时钟回拨不应触发采样");
     }
 
-    // 正常情况：采样框完整落在显示器帧内，原样换算。
+    // 正常情况：采样框完整落在显示器帧内，源 box 固定 256×64（不用 rect 的宽高）。
     #[test]
     fn theme_sample_box_normal_within_frame() {
         // rect=(10,20)-(110,80)，抓屏原点(0,0)，显示器 1920x1080
         assert_eq!(
             theme_sample_box(Some((10, 20, 110, 80)), 0, 0, 1920, 1080),
-            Some((10, 20, 110, 80, 100, 60))
+            Some((10, 20, 10 + THEME_REGION_W as i32, 20 + THEME_REGION_H as i32,
+                  THEME_REGION_W, THEME_REGION_H))
         );
     }
 
     // 抓屏原点非零（多显示器，主屏在右）：源 box 要叠加 sx/sy 偏移。
     #[test]
     fn theme_sample_box_respects_capture_origin() {
-        // 抓屏原点 sx=100,sy=50；rect=(10,20)-(60,40) → box=(110,70)-(160,90)
+        // 抓屏原点 sx=100,sy=50；rect 起点(10,20) → box 起点(110,70)，固定 256×64。
         assert_eq!(
             theme_sample_box(Some((10, 20, 60, 40)), 100, 50, 1920, 1080),
-            Some((110, 70, 160, 90, 50, 20))
+            Some((110, 70, 110 + THEME_REGION_W as i32, 70 + THEME_REGION_H as i32,
+                  THEME_REGION_W, THEME_REGION_H))
         );
     }
 
-    // 尺寸变化核心场景：采样框宽高超过固定 staging 上限，必须被夹住，
-    // 这样读回时 from_raw_parts(ptr, rw*4) 的 rw 恒 ≤ 1024，绝不越界。
+    // 源 box 固定 256×64，不随 rect 宽高伸缩——这是消除陈旧像素污染的关键：
+    // 小于 region 的 box 会在 level 0 留下旧数据，GenerateMips 会把它们平均进读回值。
     #[test]
-    fn theme_sample_box_clamps_to_staging_limit() {
-        // 起点在帧内、宽高远超 GPU 降采样纹理上限：必须夹到 256×64 而非越界。
-        let huge = (
-            0,
-            0,
-            THEME_REGION_W as i32 * 3,
-            THEME_REGION_H as i32 * 3,
-        );
+    fn theme_sample_box_always_full_region() {
+        let huge = (0, 0, THEME_REGION_W as i32 * 3, THEME_REGION_H as i32 * 3);
         let got = theme_sample_box(Some(huge), 0, 0, 100000, 100000);
-        let (l, t, r, b, rw, rh) = got.expect("宽高夹取后仍应有效");
-        assert_eq!(rw, THEME_REGION_W, "rw 必须夹到 256");
-        assert_eq!(rh, THEME_REGION_H, "rh 必须夹到 64");
-        assert_eq!(r - l, THEME_REGION_W as i32, "源 box 宽应与 rw 一致");
-        assert_eq!(b - t, THEME_REGION_H as i32, "源 box 高应与 rh 一致");
-        // 读回字节数不得超过一行 pitch 下限（256*4）——这就是防越界的本质。
-        assert!((rw as usize) * 4 <= THEME_REGION_W as usize * 4);
+        let (l, t, r, b, rw, rh) = got.expect("宽高远超上限仍应有效");
+        assert_eq!(rw, THEME_REGION_W);
+        assert_eq!(rh, THEME_REGION_H);
+        assert_eq!(r - l, THEME_REGION_W as i32, "源 box 恒为 256 宽");
+        assert_eq!(b - t, THEME_REGION_H as i32, "源 box 恒为 64 高");
+    }
+
+    // 小框不足以覆盖整个 region：必须拒绝，而不是只拷一部分留下旧像素。
+    #[test]
+    fn theme_sample_box_rejects_box_smaller_than_region() {
+        // 起点(1900,1000)，固定 256×64 → right=2156>1920、bottom=1064≤1080，越界拒绝。
+        assert_eq!(theme_sample_box(Some((1900, 1000, 1901, 1001)), 0, 0, 1920, 1080), None);
+        // 起点 y=1030 → bottom=1094>1080 拒绝。
+        assert_eq!(theme_sample_box(Some((10, 1030, 11, 1031)), 0, 0, 1920, 1080), None);
     }
 
     // 源 box 右下越出显示器帧 → 必须拒绝（CopySubresourceRegion 会失败）。
@@ -727,12 +787,12 @@ mod theme_sample_tests {
         );
     }
 
-    // 紧贴下/右边界：等于显示器帧尺寸是合法的（right==sw, bottom==sh）。
+    // 紧贴边界：固定 256×64 的源 box 右上角刚好等于显示器帧尺寸时合法。
     #[test]
     fn theme_sample_box_allows_exact_edge() {
         assert_eq!(
-            theme_sample_box(Some((1820, 1020, 1920, 1080)), 0, 0, 1920, 1080),
-            Some((1820, 1020, 1920, 1080, 100, 60))
+            theme_sample_box(Some((1664, 1016, 1920, 1080)), 0, 0, 1920, 1080),
+            Some((1664, 1016, 1920, 1080, THEME_REGION_W, THEME_REGION_H))
         );
     }
 

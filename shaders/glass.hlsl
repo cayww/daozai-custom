@@ -218,10 +218,9 @@ float4 ctrl_glass(float2 p, float2 local, float2 hs, float radius, float d,
     // Material compensation identical to the island body.
     float lum_c = dot(col, float3(0.299,0.587,0.114));
     col = col * (1.0 + lerp(0.045,-0.035,smoothstep(0.42,0.88,lum_c)));
+    // 对比度保底：只对「文字需要的方向」拉背景——浅材质(ink 黑字)在暗背景提亮，
+    // 深材质(ink 白字)在亮背景压暗。旧的 scrim 在亮背景压暗浅材质，与 lift 抵消，已删。
     float bg_l = dot(edge_bg, float3(0.299,0.587,0.114));
-    // 浅材质：压暗过亮背景；深材质：提亮过暗背景——让任意一块背景都满足文字对比。
-    float scrim = smoothstep(0.48,0.96,bg_l) * 0.16 * mat;
-    col = lerp(col, float3(0.30,0.30,0.30), scrim);
     float contrast_lift = (1.0 - smoothstep(0.06,0.42,bg_l)) * 0.20 * mat;
     col = lerp(col, float3(0.88,0.89,0.92), contrast_lift);
     float darken = smoothstep(0.55,0.95,bg_l) * 0.10 * (1.0 - mat);
@@ -366,22 +365,22 @@ float4 fs(VSOut i) : SV_TARGET {
     float lift = lerp(0.045, -0.035, smoothstep(0.42, 0.88, lum_m));
     col *= (1.0 + lift);
 
+    // 对比度保底：和 ctrl_glass 同一套顺序（lift → darken → matdark），
+    // 浅材质只在暗背景提亮、深材质只在亮背景压暗，保证任意背景上文字可读。
+    // 旧的 scrim 在亮背景压暗浅材质、与 lift 抵消，已删。
+    float bg_l = dot(edge_bg, float3(0.299, 0.587, 0.114));
+    float contrast_lift = (1.0 - smoothstep(0.06,0.42,bg_l)) * 0.20 * mat;
+    col = lerp(col, float3(0.88,0.89,0.92), contrast_lift);
+    float darken = smoothstep(0.55,0.95,bg_l) * 0.10 * (1.0 - mat);
+    col = lerp(col, float3(0.10,0.11,0.14), darken);
+
     // Material: dark variant must stay visibly below background.
     float matdark = (1.0 - mat) * 0.70;
     col = lerp(col, col * 0.58 + float3(0.010,0.014,0.020), float3(matdark,matdark,matdark));
     float matfog = mat * 0.02;
     col = lerp(col, float3(0.96,0.97,1.0), float3(matfog,matfog,matfog));
 
-    // Per-pixel contrast guard: 亮背景压暗、暗背景提亮，保证任意背景上文字可读。
-    float bg_l = dot(edge_bg, float3(0.299, 0.587, 0.114));
-    float scrim = smoothstep(0.48, 0.96, bg_l) * 0.16 * mat;
-    col = lerp(col, float3(0.30,0.30,0.30), scrim);
-    float contrast_lift = (1.0 - smoothstep(0.06,0.42,bg_l)) * 0.20 * mat;
-    col = lerp(col, float3(0.88,0.89,0.92), contrast_lift);
-    float darken = smoothstep(0.55,0.95,bg_l) * 0.10 * (1.0 - mat);
-    col = lerp(col, float3(0.10,0.11,0.14), darken);
-
-    // Restore a little saturation washed out by the scrim.
+    // Restore a little saturation washed out by the contrast guard.
     float lum0 = dot(col, float3(0.299, 0.587, 0.114));
     col = lerp(float3(lum0,lum0,lum0), col, 1.06);
 

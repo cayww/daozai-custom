@@ -1185,10 +1185,6 @@ pub struct App {
     /// 正在渲染翻页过渡里快速淡出的旧页（见 body 的 in_tx 分支）。
     /// 旧页控件一律走矢量玻璃：GPU 透镜没有透明度通道，跟不了 old_a 淡出。
     old_page_render: bool,
-    /// 最近一次翻页后 GPU 控件玻璃的放行截止时刻。翻页会让面板高度弹簧重新收敛，
-    /// progress 短暂跌破 0.985 —— 这个窗口比 0.55s 的滑入动画长一点，盖住收敛期，
-    /// 避免翻页刚结束又掉回矢量版闪一次边。
-    flip_glass_until: f64,
     /// 上一帧是否展开，只在「收起 → 展开」沿请求一次立即采样。
     /// 自动主题不再锁快照：GPU 透镜提前放行后，矢量预览与 GPU 读同一个 liquid_k。
     was_open: bool,
@@ -1643,7 +1639,6 @@ impl App {
             page_dir: 1.0,
             page_t0: -10.0,
             old_page_render: false,
-            flip_glass_until: -10.0,
             was_open: false,
             mail_tab: anim::Spring::new(0.0, 300.0, 0.5),
             dots: std::array::from_fn(|i| Spring::new(if i == initial_page { 16.0 } else { 4.0 }, 380.0, 0.86)),
@@ -2783,9 +2778,6 @@ impl App {
         if page==CALENDAR_PAGE {self.request_calendar_month(false);}
         self.page_dir = dir;
         self.page_t0 = self.t;
-        // GPU 控件玻璃在翻页期间保持放行（见 ctl_glass_ready），1.2s 盖住
-        // 滑入动画 + 面板高度弹簧收敛。
-        self.flip_glass_until = self.t + 1.2;
         self.dots_target();
         self.cancel_edit();
     }
@@ -4521,8 +4513,6 @@ impl App {
     /// 里同步平移就能对上；面板高度变化与展开/折叠共用 morph 折射增强。
     /// 之前过渡期回退矢量版，浅材质下白边要靠 `glass_chrome` 保，而且没有折射，
     /// 质感差一档 —— 翻一次页「玻璃变贴纸再变回玻璃」，观感跳。
-    /// `flip_glass_until` 保留字段：翻页期间继续给 GPU 放行提供稳定窗口；
-    /// 现在展开动画本体也直接放行，不再等进度收敛。
     pub(crate) fn ctl_glass_ready(&self)->bool{
         if self.settings.skin!=model::Skin::Liquid {return false;}
         // 拓扑变化后的稳定期内纹理是旧屏内容，控件一并回退矢量版本。
@@ -4531,7 +4521,6 @@ impl App {
         if self.subpage.is_some() || self.task_dialog.is_some() {return false;}
         // 展开动画一揭开内容（reveal>=0.6）就放行 GPU 透镜，整段展开都有真玻璃；
         // 不再等 progress>=0.985，否则展开期只能画矢量淡底，接管帧质感会跳。
-        // 翻页/高度弹簧收敛期由 flip_glass_until 继续兜住。
         true
     }
 
@@ -4939,6 +4928,11 @@ impl App {
             }
             // 翻页旧页：按 page_from 取几何，透明度跟随旧页淡出；
             // 新页：按当前页取几何，透明度跟随新页滑入。两套透镜同时发布。
+            // 旧页分支有意不看 ctl_gpu：ctl_gpu 按「当前页」的 ctl_geom 算，
+            // 旧页控件在新页几何里是 None（会被置 false），看它就会漏掉整张旧页。
+            // 真正的判据是下面的 ctl_geom_for(ctl, page_from) 是否为 Some —— 它
+            // 同时检查了 calendar.draft / mail.open_uid 等当前状态，编辑器或详情页
+            // 已经替换正文时旧页控件同样不会发布，不会留下空玻璃。
             if in_tx && old_a>0.001 {
                 if let Some((rect,radius))=self.ctl_geom_for(ctl,self.page_from) {
                     push(&mut out,ctl,rect,radius,old_a,self.page_from_offset);
