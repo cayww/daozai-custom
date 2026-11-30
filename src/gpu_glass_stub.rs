@@ -9,7 +9,7 @@
 
 use eframe::egui::Rect;
 
-pub const MAX_CTL: usize = 13;
+pub const MAX_CTL: usize = 32;
 
 #[derive(Clone, Copy)]
 pub struct Ctl {
@@ -19,9 +19,11 @@ pub struct Ctl {
     pub refract: f32,
     /// 材质样式: 0=普通, 1=分栏容器(暗), 2=分栏指示器(亮)。传给 shader 做层次区分。
     pub style: u8,
+    /// 透镜透明度。翻页旧页用它跟随淡出；常驻控件恒为 1。
+    pub alpha: f32,
 }
 impl Ctl {
-    const fn none() -> Self { Self { rect: Rect::ZERO, radius: 0.0, mag: 1.0, refract: 1.0, style: 0 } }
+    const fn none() -> Self { Self { rect: Rect::ZERO, radius: 0.0, mag: 1.0, refract: 1.0, style: 0, alpha: 0.0 } }
 }
 impl Default for Ctl {
     fn default() -> Self { Self::none() }

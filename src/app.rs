@@ -280,8 +280,8 @@ mod status_layout_tests {
 
 // ---------- 控件玻璃 ----------
 /// 岛内会上 GPU 玻璃的小控件。**顺序就是 uniform 槽位顺序**。
-/// `CTL_N` 是枚举总数（各页互斥，同时可见的 ≤ `gpu_glass::MAX_CTL`=13：
-/// 音乐页 10、编辑器页 9、日历/额度页 4），`frame_for` 按槽位截断。
+/// `CTL_N` 是枚举总数（同帧发布的透镜数 ≤ `gpu_glass::MAX_CTL`=32：
+/// 单页最多 10，翻页过渡会同时发布旧页与新页），`frame_for` 按槽位截断。
 ///
 /// 以前只有歌词卡一块走 GPU，其余小控件用 egui 画的矢量玻璃片 —— 那种做法
 /// 只有「像玻璃」的配色，没有真折射。现在全部走真折射，矢量玻璃片只在
@@ -4576,14 +4576,19 @@ impl App {
     }
 
     /// 控件在面板局部坐标里的几何：(矩形, 圆角)。不显示的控件返回 `None`。
+    /// `page` 参数用于翻页过渡计算旧页控件；常规绘制传 `self.page`。
     ///
     /// 坐标必须和 pages.rs / `nav()` / `panel_body()` 里画的那一份**逐像素一致**，
     /// 否则玻璃会错开自己的图标。
     pub(crate) fn ctl_geom(&self,ctl:Ctl)->Option<(Rect,f32)>{
+        self.ctl_geom_for(ctl,self.page)
+    }
+
+    fn ctl_geom_for(&self,ctl:Ctl,page:usize)->Option<(Rect,f32)>{
         // 音乐页与浏览器视频页共用 page_media 的同一套控件几何（视频页的"词"换成"打开"、
         // 有进度条/切歌/播放，但没有音量与岛上歌词），所以控件玻璃都要上 GPU ——
         // 以前这里写死 `!video_page()`，导致视频进度条只剩矢量白点、没有液态折射。
-        let media=self.page==0 && self.subpage.is_none();
+        let media=page==0 && self.subpage.is_none();
         let music=media && !self.video_page();
         let has=!self.media.title.is_empty();
         let disc=|x:f32,y:f32,r:f32|(Rect::from_center_size(Pos2::new(x,y),Vec2::splat(r*2.0)),r);
@@ -4622,21 +4627,21 @@ impl App {
             // 专注页「专注 / 休息」分段按钮：中心点的 x 由调用时传入的布局决定，
             // 这里给出固定锚点（和 pages.rs page_focus 的分段按钮一致）。
             Ctl::Focus=>{
-                if self.page!=1 || self.subpage.is_some() {return None;}
+                if page!=1 || self.subpage.is_some() {return None;}
                 focus_tab_geom(true)
             }
             Ctl::Rest=>{
-                if self.page!=1 || self.subpage.is_some() {return None;}
+                if page!=1 || self.subpage.is_some() {return None;}
                 focus_tab_geom(false)
             }
             // 额度页「添加账号」：只在无账号的引导态出现（quota_ui 同一条件）。
             Ctl::QuotaAdd=>{
-                if self.page!=6 || self.subpage.is_some() || self.quota.config.selected_index().is_some() {return None;}
+                if page!=6 || self.subpage.is_some() || self.quota.config.selected_index().is_some() {return None;}
                 (Rect::from_min_size(Pos2::new(43.0,92.0),Vec2::new(94.0,24.0)),12.0)
             }
             // 日历页「＋ 新增」：编辑器打开时整页被表单替换，按钮随之消失。
             Ctl::CalAdd=>{
-                if self.page!=CALENDAR_PAGE || self.calendar.draft.is_some() {return None;}
+                if page!=CALENDAR_PAGE || self.calendar.draft.is_some() {return None;}
                 (Rect::from_min_size(Pos2::new(101.0,9.0),Vec2::new(46.0,18.0)),9.0)
             }
             // 日程编辑器（calendar_editor.rs 同一套坐标）。编辑器替换了 panel_body，
@@ -4670,7 +4675,7 @@ impl App {
             // 在两段之间滑动，滑动时横向拉伸、纵向略压（st），按压果冻（sc）。
             // 段中心：list_x+26 与 list_x+82 —— 透镜中心必须逐像素对齐文字。
             Ctl::MailTab=>{
-                if self.page!=5 || self.subpage.is_some() || self.mail.open_uid.is_some()
+                if page!=5 || self.subpage.is_some() || self.mail.open_uid.is_some()
                     || self.mail.manage.trash_open || self.mail.accounts.is_empty() {return None;}
                 let (list_x,tab_w,tab_gap,_,_)=self.mail_filter_layout();
                 let s=self.mail_tab.pos.clamp(-0.25,1.25);
@@ -4684,14 +4689,14 @@ impl App {
             // 「全部账号」筛选 chip：收件箱与回收站同一坐标（pages.rs 两个分支共用）。
             // 邮件详情页整页换正文，工具栏不在，几何随之消失。
             Ctl::MailAccount=>{
-                if self.page!=5 || self.subpage.is_some() || self.mail.open_uid.is_some()
+                if page!=5 || self.subpage.is_some() || self.mail.open_uid.is_some()
                     || self.mail.accounts.is_empty() {return None;}
                 let (_,_,_,acct_x,acct_w)=self.mail_filter_layout();
                 (Rect::from_min_size(Pos2::new(acct_x,33.0),Vec2::new(acct_w,19.0)),9.5)
             }
             // 邮件页空态「去添加」：只在无账号的引导态出现（pages.rs page_mail 同一条件）。
             Ctl::MailSetup=>{
-                if self.page!=5 || self.subpage.is_some() || !self.mail.accounts.is_empty() {return None;}
+                if page!=5 || self.subpage.is_some() || !self.mail.accounts.is_empty() {return None;}
                 (Rect::from_min_size(Pos2::new(42.0,88.0),Vec2::new(84.0,26.0)),13.0)
             }
             // 上游 v0.6.70：置物架/剪贴板分栏是静态选中填充，不做滑动透镜。
@@ -4898,21 +4903,26 @@ impl App {
     /// （body()/nav() 直接画，不参与滑移），保持原位。
     pub(crate) fn glass_controls(&self,origin:Pos2)->Vec<crate::gpu_glass::Ctl>{
         if !self.ctl_glass_ready() {return Vec::new();}
+        let e=self.page_e();
+        let in_tx=self.page_from!=self.page && e<PAGE_TURN_DURATION;
+        let old_a=if in_tx {
+            Self::page_slide_alpha(self.page_from_elapsed)*(1.0-smoothstep(0.0,0.16,e))
+        }else{0.0};
+        let new_a=if in_tx {Self::page_slide_alpha(e)}else{1.0};
         // 日程编辑器整页替换 panel_body（不走 in_tx 的内容滑移），透镜保持原位；
         // 只在真正的翻页过渡里跟随 page_slide_tx()。
         let tx=if self.calendar.draft.is_none() {self.page_slide_tx()}else{0.0};
         let mut out=Vec::new();
-        for ctl in Ctl::ALL {
-            if !self.ctl_gpu[ctl.idx()] {continue;}
-            let Some((rect,radius))=self.ctl_geom(ctl) else {continue;};
+        let push=|out:&mut Vec<crate::gpu_glass::Ctl>,ctl:Ctl,rect:Rect,radius:f32,alpha:f32,shift:f32|{
+            if alpha<=0.001 {return;}
             let s=self.ctl_scale(ctl);
             let short=rect.width().min(rect.height());
             // 圆钮的放大镜倍数跟拖动弹簧走：未拖 mag=1（浅玻璃胶囊）、拖动 1.9
             //（资料包标准），与胶囊尺寸的 ×(1+0.9·sp) 同步。
             let mag=if ctl==Ctl::Seek {1.0+0.9*self.seek_drag.pos.clamp(0.0,1.0)}else{ctl.mag()};
             // 「＋ 新增」画在 header 上，和其它全局 chrome 一样不跟正文滑。
-            let rect=if tx!=0.0 && !matches!(ctl,Ctl::Gear|Ctl::NavL|Ctl::NavR|Ctl::CalAdd) {
-                rect.translate(egui::vec2(tx,0.0))
+            let rect=if shift!=0.0 && !matches!(ctl,Ctl::Gear|Ctl::NavL|Ctl::NavR|Ctl::CalAdd) {
+                rect.translate(egui::vec2(shift,0.0))
             }else{rect};
             // 材质样式: 分栏容器高斯模糊磨砂(1，不压暗)、指示器提亮(2)，其余普通(0)。
             let style=match ctl { Ctl::ShelfTabBar=>1, Ctl::ShelfTab=>2, _=>0 };
@@ -4923,7 +4933,33 @@ impl App {
                 // 短边相对原歌词卡（78px）缩放：27px 圆片 → 0.39，20px 胶囊 → 0.30。
                 refract:(short/70.0).clamp(0.30,1.0),
                 style,
+                alpha,
             });
+        };
+        for ctl in Ctl::ALL {
+            // 齿轮/翻页箭头是全局 chrome，不随页内容滑移；只发布一次并保持不透明，
+            // 否则旧页 alpha 淡出与新页 alpha 淡入会在同一位置互相覆盖，抖一下。
+            let global=matches!(ctl,Ctl::Gear|Ctl::NavL|Ctl::NavR);
+            if global {
+                if self.ctl_gpu[ctl.idx()] {
+                    if let Some((rect,radius))=self.ctl_geom(ctl) {
+                        push(&mut out,ctl,rect,radius,1.0,0.0);
+                    }
+                }
+                continue;
+            }
+            // 翻页旧页：按 page_from 取几何，透明度跟随旧页淡出；
+            // 新页：按当前页取几何，透明度跟随新页滑入。两套透镜同时发布。
+            if in_tx && old_a>0.001 {
+                if let Some((rect,radius))=self.ctl_geom_for(ctl,self.page_from) {
+                    push(&mut out,ctl,rect,radius,old_a,self.page_from_offset);
+                }
+            }
+            if !self.ctl_gpu[ctl.idx()] {continue;}
+            if let Some((rect,radius))=self.ctl_geom(ctl) {
+                let alpha=if in_tx {new_a}else{1.0};
+                push(&mut out,ctl,rect,radius,alpha,tx);
+            }
         }
         // 融球水滴由 shader 的 meta/meta2 uniform 直接画（见 paint_gpu_glass），
         // 不再作为控件透镜注入——否则和融球形状双层。

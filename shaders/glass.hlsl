@@ -4,7 +4,7 @@
 // directional Schlick-like rim highlight, bevel dark band, light bleed,
 // Beer-Lambert absorption, dither, plus per-control inner glass lenses.
 
-#define MAX_CTL 13
+#define MAX_CTL 32
 
 cbuffer U : register(b0) {
     float4 bounds;          // xy = top-left (device px), zw = size (device px)
@@ -15,7 +15,7 @@ cbuffer U : register(b0) {
     float4 misc;            // xy=pointer(px), z=refract strength, w=flat mode(0/1/2)
     float4 crect[MAX_CTL];  // (x, y, w, h) per control, capture-device px
     float4 cprm[MAX_CTL];   // (radius, enabled, magnify, refract) per control
-    float4 cstyle[MAX_CTL]; // (style, -, -, -) per control: 0=普通 1=分栏容器(磨砂) 2=分栏指示器(亮)
+    float4 cstyle[MAX_CTL]; // (style, alpha, -, -) per control: 0=普通 1=分栏容器(磨砂) 2=分栏指示器(亮)
     float4 look;            // x=blur, y=band, z=edge width, w=edge opacity
     float4 notch;           // x=flare, y=fh, z=isNotch, w=isDComp
     float4 lightcfg;        // x=follow strength
@@ -175,18 +175,20 @@ float3 gauss_blur(float2 px, float radius) {
 
 // Control hit test: later control overwrites earlier (volume overlay over lyrics).
 // Returns idx = MAX_CTL when nothing hit.
-struct CtlSel { float d; float2 hs; float r; int idx; float mag; float refr; };
+struct CtlSel { float d; float2 hs; float r; int idx; float mag; float refr; float alpha; };
 CtlSel pick_ctl(float2 p) {
-    CtlSel outc = { 0.0, float2(1,1), 0.0, MAX_CTL, 1.0, 1.0 };
+    CtlSel outc = { 0.0, float2(1,1), 0.0, MAX_CTL, 1.0, 1.0, 0.0 };
     for (int ci = 0; ci < MAX_CTL; ci++) {
-        if (cprm[ci].y < 0.5) continue;
+        if (cprm[ci].y < 0.5 || cstyle[ci].y <= 0.001) continue;
         float4 cr = crect[ci];
         float2 hs = max(cr.zw * 0.5 - float2(0.5,0.5), float2(1,1));
         float rr = max(min(cprm[ci].x - 0.5, min(hs.x, hs.y)), 0.0);
         float dd = rr_sdf(p - cr.xy - cr.zw * 0.5, hs, rr);
-        if (dd < 0.0) {
+        // 翻页时旧页与新页透镜会短暂重叠：取 alpha 更高的一侧，避免低 alpha 的
+        // 新页直接盖掉尚未淡出的旧页。alpha 相同（同页叠层）仍保留后发布者优先。
+        if (dd < 0.0 && (outc.idx == MAX_CTL || cstyle[ci].y >= outc.alpha - 0.001)) {
             outc.d = dd; outc.hs = hs; outc.r = rr;
-            outc.idx = ci; outc.mag = cprm[ci].z; outc.refr = cprm[ci].w;
+            outc.idx = ci; outc.mag = cprm[ci].z; outc.refr = cprm[ci].w; outc.alpha = cstyle[ci].y;
         }
     }
     return outc;
@@ -313,6 +315,7 @@ float4 fs(VSOut i) : SV_TARGET {
             float4 cr = crect[cs.idx];
             float4 ce = ctrl_glass(p, p - cr.xy - cr.zw*0.5, cs.hs, cs.r, cs.d,
                                    mat, Ld, edge_bg, cs.mag, cs.refr);
+            ce.a *= cs.alpha;
             flat_col = lerp(flat_col, ce.rgb, ce.a);
         }
         float a = (notch.w > 0.5) ? aa : 1.0;
@@ -426,6 +429,7 @@ float4 fs(VSOut i) : SV_TARGET {
             ce.rgb = lerp(ce.rgb, float3(1,1,1), saturate(tabRim * 0.75));
             ce.a = saturate(max(ce.a, tabRim * 0.9));
         }
+        ce.a *= cs.alpha;
         col = lerp(col, ce.rgb, ce.a);
     }
 
