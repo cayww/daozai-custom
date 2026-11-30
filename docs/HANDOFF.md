@@ -2849,3 +2849,16 @@ exe `94ed6f5fe60d8ca1`，bridge `dcd243eed0448f88`，halo `ea1db245840ea3b8`）�
 **dev-release 产物**：setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`、zip `77566e3c3ace361cfeb5e4998bc555366c8e1061a188dba139920440bca5e0f4`；exe `a31f7b57e8848a79`、bridge `cb977bb6e98573bc`、halo `80403ab4f4ace6b8`。未部署。
 
 **后续若仍有轻微差异**：只剩 shader 透镜自身的折射/高光与矢量淡底的差异，应该走真正的 temporal cross-fade（过渡窗内同时出两套结果并按透明度混合），而不是再改 `liquid_k` 或冻结时长。
+
+### 7.0zzzzz-an 稳定态样式快照共享（2026-11-30 15:47）
+
+在 §7.0zzzzz-am 的「矢量预览与 GPU 最终态同色」基础上，按用户要求进一步把材质样式做成显式快照：
+- 收起态每帧更新 `liquid_k_snapshot`；
+- 收起 → 展开沿锁定当前快照，展开动画和 GPU 接管都读同一个 `liquid_k`；
+- `go()` 翻页前快照翻页前材质，`in_turn` 期间新页沿用该值；
+- 手动深/浅主题不受快照限制，立即生效（`fed23fb`）。
+
+提交：`dd4a324 fix(glass): 展开与翻页共用稳定态材质快照`、`fed23fb fix(glass): 手动主题覆盖样式快照`。
+编译通过、本仓库 warning 0；dev-release lib 1690 passed / 0 failed / 142 ignored。最终 dev-release 包：
+setup `572da2bfbf719b0c18fad6f22b6f649f00c4eb0baa23d0cb4e05dacc5e73397a`、zip
+`83e673c11799febdd4ff84f1e1bba4732eb23a28d10bd77b4c4dc8794d21b75c`、exe `459f60135133b39e`。未部署。
