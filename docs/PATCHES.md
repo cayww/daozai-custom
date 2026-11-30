@@ -3024,3 +3024,51 @@ if hovered { row.fill(...); }
 - fxc 重编 `glass_ps.bin`，sha256 `6812ff347cdcfdf4405a190c7c550b9cc540e164979cfe8e877906a5258a3577`。
 
 **验证**：`SCCACHE_DISABLE=1` 下 dev-release 打包成功；setup `1c8de6bed15d9f626726f40f1459cbf1df2675ccdcde5105d9b9faa941524a06`，zip `f21e1192e013470cbc3285cdfe1c87edbe6194cd8c76b206c92be02c4e68155a`。未部署、未重启。
+
+## 设置项调整：取消鼠标跟随 / 删除白边宽度 / 弹簧默认 2.0（2026-11-30 23:01）
+
+**前置**：本轮之前的工作已提交 `cac1b08 fix(glass): 修复白边锯齿并加入可调磨砂模糊`。
+
+**改动**：
+
+- **高光模式**：`liquid_light_follow`（跟随强度滑块）改为 `liquid_light_mode`（0=左上角定向高光，1=整个边框均匀轮廓光，默认 0）。设置页用 `settings_segmented` 做「左上角 / 整个边框」切换按钮，不再有滑块和「恢复默认」；旧 `liquid_light_follow` 键被忽略。shader 删除指针方向求 Ld 的逻辑，光源固定左上；`lightcfg.x` 变为模式标志，两处 `dirw` 按模式向 1.0 插值（整圈均匀）。
+- **白边宽度**：删除设置页「白边宽度」行与提示；`Settings.liquid_edge_w_px` 字段保留以兼容旧 `settings.txt`，宽度仍固定 CSS 1px，亮度继续用「白边亮度」调。
+- **弹簧刚度**：默认 `liquid_spring` 1.0 → 2.0（default 初始化、载入兜底、UI「恢复默认」、提示文案同步）。
+
+**验证**：fxc 重编 `glass_ps.bin`，sha256 `9e1987e58f7a4303177309c1145ee2bad51aba9a9613378f8c49bbc8ec299610`；`SCCACHE_DISABLE=1` 下 dev-release 打包成功，setup `d7fd28f8b3f30690c71a9af7d440f416e3250d70b96b11421360dfb29633f96a`、zip `6cc428d6afda6f144236b9b21d318474acac49462da4a0326ad3ad95b4081860`。未部署、未重启；本轮改动尚未提交。
+
+## 收窄左上角定向高光范围（2026-11-30 23:07）
+
+**问题**：用户反馈「左上角范围有点大，覆盖到整个上边」。旧的 `dirw` 只按边法线方向与固定光源 `Ld=(-0.45,0.65)` 的点积衰减，整条上边法线都与光源同向，所以上边通亮。
+
+**改动**：控件与岛体两条 `dirw` 路径都叠加从左上角起算的距离衰减：`cornerRel = (局部坐标 - 左上角) / 半尺寸`，`cornerMask = exp(-dot(cornerRel,cornerRel)*0.49)`，定向模式权重变成 `lerp(0.38,1.0,cornerMask) * 原方向权重`；整个边框模式仍由 `lightcfg.x` 拉回全圈均匀。岛体路径补回被删掉的 `center = bounds.xy + bounds.zw*0.5`（fxc 首次编译报 X3004 已修）。
+
+**验证**：fxc 重编 `glass_ps.bin`，sha256 `2246c38a636a4b1395601f0027c62e7b56f33b26cc617e5af8cc867b728d222`；dev-release 打包成功，setup `5738a36275a4d45bb518d553f7eb1877470966e2def837334e034c39e0d20b47`、zip `d197ba4b0a16bd77e44dbc59b87876d10dfe31d600ff626db98cf64226f89936`。未部署、未重启；改动未提交。
+
+## 苹果式双高光：补右下角次高光（2026-11-30 23:16）
+
+**问题**：用户指出苹果的定向高光在右下角也有，当前单光源版本只有左上角。
+
+**改动**：控件与岛体两条 `dirw` 路径都改为双高光：
+- `relTL = (局部坐标 - 左上角)/半尺寸`、`relBR = (局部坐标 - 右下角)/半尺寸`，各自 `mask = exp(-|rel|²×0.49)`。
+- `primary = maskTL × pow(max(dot(g,Ld),0), 指数)`；`secondary = maskBR × pow(max(dot(g,-Ld),0), 指数) × 0.35`。
+- `dirw = lerp(0.38, 1.0, saturate(max(primary, secondary)))`，再按 `lightcfg.x` 插值到「整个边框」的全圈均匀。
+- 岛体路径复用 `fs()` 已有的 `local`，避免重复声明；删掉上一层遗留的未使用 `center`。
+
+**验证**：fxc 重编 `glass_ps.bin`，sha256 `f3eaacf82fb5fb71a0999e43d0130c23e5c75ee6f78dded020a16530da35a187`；dev-release 打包成功，setup `cc28eeaf63883347652d2ea7f87eecbe5510819393936a616ef21429a1e25303`、zip `3eff4eb7d35c799c60b46b134d62a0ea84e7f648b18808c3c9ddcf09e9f805fe`。未部署、未重启；改动未提交。
+
+## 高光范围收窄（2026-11-30 23:21）
+
+**规范检索**：苹果官方 Liquid Glass 页面/HIG 只给设计原则（清晰、深度、一致性、标准组件自动采用），**不公开高光宽度/角度的像素数值**。社区资料也只是描述「1px 细描边 + 柔和渐变高光 + 高光增强交互态」，没有可照抄的量化规范。所以只能按观感调。
+
+**改动**：角掩码衰减 `0.49 → 1.5`（`exp(-|rel|²×1.5)`），上/下边中点的 mask 从约 0.61 降到约 0.22；基础 rim `0.38 → 0.28`；右下次高光 `0.35 → 0.30`。左上/右下两角仍保留，整圈模式不变。
+
+**验证**：fxc 重编 `glass_ps.bin`，sha256 `936ddde6c30ac426b50af2ac14454854ba328a9527e4325b67b900196e040649`；dev-release 打包成功，setup `0b1ad2d85ba85eb08277a11a9bb1ddf5791de91fa065a088faf14d9a2d18f069`、zip `6e4405b5b2e05b895ab25a2fa13ae288e35ca86fae62d9145a6463e975bbbdea`。未部署、未重启；改动未提交。
+
+## 恢复棋盘诊断开关（2026-11-30 23:26）
+
+**问题**：用户想看棋盘模式，文档附录 B 的 `DAOZAI_LIQUID_FLAT=1/2` 在迁移后失效——`runtime.rs` 与 `winit_runner.rs` 都把 `misc.w`（flat mode）写死 0，shader 里的 `FLAT=2` 网格分支永远到不了。
+
+**改动**：两处都读 `DAOZAI_LIQUID_FLAT`（f32，clamp 0~2）写入 `misc.w`；shader 未改。用法：`DAOZAI_LIQUID_FLAT=1` 玻璃内原样输出背景查对齐，`=2` 20px 网格 + AA 细线查折射/色散；建议同时设 `DAOZAI_DATA_DIR` 用独立数据目录，避免污染正式设置。
+
+**验证**：`SCCACHE_DISABLE=1` 下 dev-release 打包成功，setup `ff7cfd458c414a48a2f9e1c481ab19ba7f42b4f702b956176644437f8250ee60`、zip `6fb2c25fbcb32dffdc8b79d20db92e778f72d91b74e5bc4b8ecc442e13d8b9c5`。未部署、未重启；改动未提交。

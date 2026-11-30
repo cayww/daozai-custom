@@ -3188,7 +3188,7 @@ impl App {
         crate::d3d11::wgc_capture::set_cursor_capture(self.settings.liquid_cursor_capture);
         // 高光跟随鼠标：迁移到 D3D11 时漏接的线——之前 shader 的 lightcfg.x 恒为 0，
         // 滑杆怎么拖都只出固定左上光。每帧同步，拖滑杆立即生效。
-        crate::gpu_glass::set_light_follow(self.settings.liquid_light_follow);
+        crate::gpu_glass::set_light_follow(self.settings.liquid_light_mode);
         // 岛体投影开关：投影已移到 HLSL 玻璃 pass 里画，egui 侧不再画。
         crate::gpu_glass::set_shadow(self.settings.liquid_shadow);
         if let Some(at_top)=env.browser_at_top {self.browser_at_top=at_top;}

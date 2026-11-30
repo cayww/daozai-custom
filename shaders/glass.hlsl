@@ -18,7 +18,7 @@ cbuffer U : register(b0) {
     float4 cstyle[MAX_CTL]; // (style, alpha, -, -) per control: 0=普通 1=分栏容器(磨砂) 2=分栏指示器(亮)
     float4 look;            // x=blur, y=band, z=edge width, w=edge opacity
     float4 notch;           // x=flare, y=fh, z=isNotch, w=isDComp
-    float4 lightcfg;        // x=follow strength
+    float4 lightcfg;        // x=高光模式(0=左上角定向,1=整个边框均匀), z=投影开关
     float4 meta;            // 融球水滴: xy=中心(capture px, 顶原点), zw=半宽半高
     float4 meta2;           // x=smooth-min 半径 k, y=锚点 y(capture px), z=开关(0=关), w=保留
 };
@@ -272,7 +272,16 @@ float4 ctrl_glass(float2 p, float2 local, float2 hs, float radius, float d,
     col += float3(0.62,0.86,0.96) * bleed * (lobe*0.15 + 0.055);
     float edge_on = smoothstep(0.01, 0.25, look.z);
     float rim = rim_aa(d, look.z, 0.75, ctl_fw);
-    float dirw = lerp(0.55,1.0,pow(max(dot(g,Ld),0.0),1.3));
+    // 苹果式双高光：左上主高光 + 右下次高光（环境反射，约 0.30 强度），
+    // 两个角各自按归一化距离衰减，整圈保留低基础 rim；整个边框模式拉回全圈均匀。
+    float2 relTL = (local + float2(hs.x, -hs.y)) / max(hs, float2(1.0, 1.0));
+    float2 relBR = (local - float2(hs.x, -hs.y)) / max(hs, float2(1.0, 1.0));
+    float maskTL = exp(-dot(relTL, relTL) * 1.5);
+    float maskBR = exp(-dot(relBR, relBR) * 1.5);
+    float primary = maskTL * pow(max(dot(g, Ld), 0.0), 1.3);
+    float secondary = maskBR * pow(max(dot(g, -Ld), 0.0), 1.3) * 0.30;
+    float dirw = lerp(lerp(0.28, 1.0, saturate(max(primary, secondary))),
+                      1.0, saturate(lightcfg.x));
     float line_v = rim * dirw;
     float edge_a = saturate(look.w) * edge_on;
     col = lerp(col, float3(1,1,1), saturate(line_v*edge_a));
@@ -334,16 +343,14 @@ float4 fs(VSOut i) : SV_TARGET {
 
     // 虚拟光源：y 符号修正（原 20834ff）。p/bounds/misc 都做了 h-y 翻转（底原点），
     // +y 是屏幕上方；Ld 是「从表面指向光源」的方向，y 为正才是光从上方来。
-    // wgpu→D3D11 迁移时漏翻这两个 y 符号，导致固定光实际落在左下。
-    float2 center = bounds.xy + bounds.zw * 0.5;
-    float2 to_ptr = misc.xy - center;
-    float plen = length(to_ptr);
-    float2 swung = to_ptr / max(plen, 1e-3);
-    float2 up_bias = float2(swung.x, max(swung.y, 0.18));
-    float follow = saturate(lightcfg.x);
-    float2 Ld = normalize(lerp(normalize(float2(-0.45, 0.65)), up_bias,
-                               smoothstep(3.0, 48.0, plen) * follow)
-                        + float2(1e-6, 1e-6));
+    // 鼠标跟随已取消：光源固定左上；lightcfg.x 仅切换「定向高光 / 整圈均匀高光」。
+    float2 Ld = normalize(float2(-0.45, 0.65) + float2(1e-6, 1e-6));
+    // 与控件一致：苹果式双高光（左上主、右下次），两个角各自做距离衰减。
+    float2 hs = bounds.zw * 0.5;
+    float2 relTL = (local + float2(hs.x, -hs.y)) / max(hs, float2(1.0, 1.0));
+    float2 relBR = (local - float2(hs.x, -hs.y)) / max(hs, float2(1.0, 1.0));
+    float maskTL = exp(-dot(relTL, relTL) * 1.5);
+    float maskBR = exp(-dot(relBR, relBR) * 1.5);
 
     float3 edge_bg = sample_px(p);
 
@@ -440,7 +447,10 @@ float4 fs(VSOut i) : SV_TARGET {
     float edge_on = smoothstep(0.01, 0.25, look.z);
     float rim = rim_aa(d, look.z, 0.55);
     float gq = (d + 1.0) / max(3.2 * look.z / 1.5, 0.8);
-    float dirw = lerp(0.40, 1.0, pow(max(dot(g, Ld), 0.0), 1.5));
+    float primary = maskTL * pow(max(dot(g, Ld), 0.0), 1.5);
+    float secondary = maskBR * pow(max(dot(g, -Ld), 0.0), 1.5) * 0.30;
+    float dirw = lerp(lerp(0.28, 1.0, saturate(max(primary, secondary))),
+                      1.0, saturate(lightcfg.x));
     float line_v = rim * dirw;
     float edge_a = saturate(look.w) * edge_on;
     float glow = exp(-gq * gq) * 0.04 * edge_a;

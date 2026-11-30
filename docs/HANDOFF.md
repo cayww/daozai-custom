@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-11-30 22:49
+> **最后更新**：2026-11-30 23:26
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`D:\code\daozai-custom\docs\HANDOFF.md`。
 
@@ -14,8 +14,8 @@
 | **源码与工作树** | `D:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
 | **打包** | 唯一入口 `installer/build-innosetup.ps1 -CargoProfile release|dev-release`，产物在 `dist\`。dev-release 不更新 `RELEASE-*.md` / `updates/latest.json`；是否部署由用户决定。 |
 | **现行正式版** | v1.4.8（2026-11-30 18:18 打包，main `c1786f4`，**本地产物，未上传 GitHub/Gitee**）：setup `fd89858c958b4005976f1a80aa75e8565be72e1345264a8fd425ba7ee6ebf69c`、zip `d8b0c0a310e31b3029353dde641a197c1edc0d4466d1d29a1985767d0f362915`（15,008,109 字节）。三处版本号 Cargo.toml/Cargo.lock/daozai.iss 均为 1.4.8，`updates/latest.json` 已指向 v1.4.8。见 §7.0zzzzz-av。 |
-| **白边 1px + 控件 AA + mipmap 磨砂（2026-11-30 22:49）** | 白边固定 CSS 1px；控件锯齿已修；磨砂走背景纹理 mip 链 + 浮点 LOD 三线性采样。档位判断修正：用设置值 `look.x/ppp` 而非叠了折射加成的 `r`，0~4 完全保留原 5 点小模糊与色散，4~6 平滑过渡到 mip，>6 纯 mip；`GenerateMips` 同阈值。fxc 重编 `glass_ps.bin` sha `6812ff347cdcfdf4405a190c7c550b9cc540e164979cfe8e877906a5258a3577`。未部署。 |
-| **现行自测包** | 2026-11-30 22:49 dev-release（含固定 1px 白边 + 控件抗锯齿 + mipmap 磨砂，小模糊档位已还原）：setup `1c8de6bed15d9f626726f40f1459cbf1df2675ccdcde5105d9b9faa941524a06`、zip `f21e1192e013470cbc3285cdfe1c87edbe6194cd8c76b206c92be02c4e68155a`。未部署。 |
+| **棋盘诊断开关恢复（2026-11-30 23:26）** | 已提交 `cac1b08`。文档附录 B 的 `DAOZAI_LIQUID_FLAT=1/2` 在迁移后失效（`misc.w` 两处写死 0），现已在 `runtime.rs` 和 `winit_runner.rs` 重新读取环境变量并写入 `misc.w`；shader 未改。用法见附录 B，建议配合 `DAOZAI_DATA_DIR` 用独立数据目录。未部署、未提交。 |
+| **现行自测包** | 2026-11-30 23:26 dev-release：setup `ff7cfd458c414a48a2f9e1c481ab19ba7f42b4f702b956176644437f8250ee60`、zip `6fb2c25fbcb32dffdc8b79d20db92e778f72d91b74e5bc4b8ecc442e13d8b9c5`。未部署。 |
 | **提交规范** | `<type>: <中文简述>`，见 §5。 |
 | **部署目录** | 定制版 `C:\Program Files (x86)\DaozaiCustom`；`D:\software\Daozai` 不要覆盖。 |
 | **用户数据** | `%APPDATA%\DaozaiCustom\`。 |

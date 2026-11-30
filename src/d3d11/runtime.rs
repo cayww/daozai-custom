@@ -83,7 +83,11 @@ fn refresh_glass_uniforms(u: &mut GlassParams) {
     u.bounds = [bx, h - by - bh, bw, bh];
     u.extra[0] = snap.radius * ppp;
     u.params = [snap.chroma * ppp, ppp, snap.morph, snap.material];
-    u.misc = [snap.pointer[0] * ppp, h - snap.pointer[1] * ppp, snap.refract * ppp, 0.0];
+    // FLAT 诊断：DAOZAI_LIQUID_FLAT=1 原样背景，=2 20px 棋盘网格（看折射/色散）。
+    // 文档附录 B 有这个开关，但迁移后 misc.w 被写死 0；这里接回来。
+    let flat_mode = std::env::var("DAOZAI_LIQUID_FLAT")
+        .ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0).clamp(0.0, 2.0);
+    u.misc = [snap.pointer[0] * ppp, h - snap.pointer[1] * ppp, snap.refract * ppp, flat_mode];
     // 白边宽度固定 1 px：look.z 是设备像素，按 ppp 换算。
     // 不再读 snap.edge_w；设置项保留只为兼容旧 settings.txt，不再影响渲染。
     u.look = [snap.blur * ppp, snap.band * ppp, 1.0 * ppp, snap.edge_op];

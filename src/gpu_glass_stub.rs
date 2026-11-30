@@ -116,10 +116,7 @@ pub fn set_liquid_look(blur: f32, band: f32, edge: f32, op: f32) {
 }
 /// 高光跟随鼠标强度（0~1）→ HLSL `lightcfg.x`。
 ///
-/// 迁移到 D3D11 时漏接了这条线：`GlassUniforms.light_follow` 一直是初始的 0，
-/// 于是 shader 里 `follow = saturate(lightcfg.x) = 0`，`Ld` 恒为固定左上光
-/// `normalize(-0.45,-0.65)`——设置里的「高光跟随鼠标」滑杆怎么拖都没反应。
-/// app 每帧从 `settings.liquid_light_follow` 同步到这里。
+/// app 每帧从 `settings.liquid_light_mode` 同步到这里（0=左上角，1=整个边框）。
 pub fn set_light_follow(v: f32) {
     if let Ok(mut u) = UNIFORMS.lock() { u.light_follow = v.clamp(0.0, 1.0); }
 }
