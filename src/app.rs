@@ -3179,7 +3179,8 @@ impl App {
         // 展开态与翻页过渡沿用稳定态快照，矢量预览和 shader 读同一个 liquid_k，
         // 不再出现「展开前白边、展开后换色」的两套样式。
         let in_turn = self.page_from != self.page && self.page_e() < PAGE_TURN_DURATION;
-        let hold_style = self.open || in_turn;
+        let hold_style = self.settings.liquid_theme == model::LiquidTheme::Auto
+            && (self.open || in_turn);
         if hold_style {
             self.liquid_k = self.liquid_k_snapshot;
         } else {
