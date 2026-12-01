@@ -49,11 +49,12 @@ float rr_sdf(float2 p, float2 b, float r) {
 // SDF 白边的解析抗锯齿。1px 细线必须保留 ≥1px 的覆盖带，否则亚像素采样会出台阶。
 // 控件透镜处于 if 分支里，导数结果未定义；走带 fw 形参的重载，由调用方在分支外算好。
 float rim_aa(float d, float width_px, float center_ratio, float fw) {
-    // 控件版：亮背景高对比下 1.2px 覆盖带仍会显齿，加宽到 1.8~3.2px。
-    float f = clamp(fw, 1.6, 3.2);
+    // 控件版：亮背景高对比下 1.2px 覆盖带仍会显齿，先加宽到 1.8~3.2px；
+    // 线宽收到 0.7px 后整条带子比线本身还宽、看着像「粗白边」，覆盖带同步收到 1.3~2.6px。
+    float f = clamp(fw, 1.3, 2.6);
     float center = -max(width_px, 0.0) * center_ratio;
     float halfw = max(width_px * 0.28, 0.25);
-    return 1.0 - smoothstep(halfw, halfw + f * 1.15, abs(d - center));
+    return 1.0 - smoothstep(halfw, halfw + f * 0.95, abs(d - center));
 }
 float rim_aa(float d, float width_px, float center_ratio) {
     // 岛体边缘维持原来的窄带，不跟着控件一起变糊。

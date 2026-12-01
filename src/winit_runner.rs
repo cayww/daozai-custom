@@ -649,8 +649,8 @@ fn build_glass_params(ppp: f32, liquid: bool, dock: daozai::model::Dock) -> Glas
     let flat_mode = std::env::var("DAOZAI_LIQUID_FLAT")
         .ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0).clamp(0.0, 2.0);
     p.misc = [u.pointer[0] * ppp, h - u.pointer[1] * ppp, u.refract * ppp, flat_mode];
-    // 白边宽度固定 1 px，不读 u.edge_w。
-    p.look = [u.blur * ppp, u.band * ppp, 1.0 * ppp, u.edge_op];
+    // 白边宽度固定 0.7 px（与 D3D11 路径一致），不读 u.edge_w。
+    p.look = [u.blur * ppp, u.band * ppp, 0.7 * ppp, u.edge_op];
     // x=高光跟随, z=岛体投影开关（shader 在玻璃 pass 里画外阴影）
     p.lightcfg = [u.light_follow, 0.0, u.shadow, 0.0];
     // 控件玻璃透镜在 D3d11Runtime::render 里、run_ui 之后填充——

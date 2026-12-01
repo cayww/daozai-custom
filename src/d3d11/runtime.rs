@@ -88,9 +88,11 @@ fn refresh_glass_uniforms(u: &mut GlassParams) {
     let flat_mode = std::env::var("DAOZAI_LIQUID_FLAT")
         .ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0).clamp(0.0, 2.0);
     u.misc = [snap.pointer[0] * ppp, h - snap.pointer[1] * ppp, snap.refract * ppp, flat_mode];
-    // 白边宽度固定 1 px：look.z 是设备像素，按 ppp 换算。
+    // 白边宽度固定 0.7 px：look.z 是设备像素，按 ppp 换算。
+    // 1 px 在 100% 缩放下实际占 2~2.4 个设备像素（rim 的 AA 覆盖带比线宽本身还宽），
+    // 用户反馈偏粗，收窄到 0.7 px；AA 覆盖带同步收窄见 glass.hlsl 的 rim_aa。
     // 不再读 snap.edge_w；设置项保留只为兼容旧 settings.txt，不再影响渲染。
-    u.look = [snap.blur * ppp, snap.band * ppp, 1.0 * ppp, snap.edge_op];
+    u.look = [snap.blur * ppp, snap.band * ppp, 0.7 * ppp, snap.edge_op];
     u.lightcfg = [snap.light_follow, 0.0, snap.shadow, 0.0];
     u.tint = if snap.material > 0.5 { [0.96, 0.97, 1.0, 0.10] } else { [0.55, 0.72, 0.90, 0.10] };
     let shape = crate::gpu_glass::shape_params();
