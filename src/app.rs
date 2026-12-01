@@ -287,7 +287,7 @@ mod status_layout_tests {
 /// 只有「像玻璃」的配色，没有真折射。现在全部走真折射，矢量玻璃片只在
 /// 没有 wgpu 设备（没开兼容渲染）时兜底。
 /// 控件玻璃的槽位数（= `Ctl::ALL` 的长度；**同时可见数** ≤ `gpu_glass::MAX_CTL`）。
-pub(crate) const CTL_N: usize = 38;
+pub(crate) const CTL_N: usize = 39;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Ctl {
@@ -342,6 +342,9 @@ pub(crate) enum Ctl {
     /// 待办页「加一个」「改一下」。
     TodoAdd,
     TodoEdit,
+    /// 天气页「日出 / 日落」入口卡（weather_ui::paint_forecast 的第四张 stat_tile）。
+    /// 已有悬停提亮与按下微缩，是最自然的一块小透镜：GPU 接管后矢量端只跳过暖色底填充。
+    WeatherSolar,
 }
 
 // 分栏容器/指示器的材质样式通过 Ctl.style 字段传给 shader（不依赖枚举序号）。
@@ -352,7 +355,7 @@ const _: () = {
 };
 
 impl Ctl {
-    pub(crate) const ALL: [Ctl; CTL_N] = [Ctl::Gear, Ctl::Lyric, Ctl::Prev, Ctl::Play, Ctl::Next, Ctl::Volume, Ctl::IslandLyrics, Ctl::NavL, Ctl::NavR, Ctl::Seek, Ctl::Focus, Ctl::Rest, Ctl::QuotaAdd, Ctl::CalAdd, Ctl::CalAllDay, Ctl::CalRem0, Ctl::CalRem1, Ctl::CalRem2, Ctl::CalRem3, Ctl::CalRem4, Ctl::CalDelete, Ctl::CalCancel, Ctl::CalSave, Ctl::MailTab, Ctl::MailAccount, Ctl::MailSetup, Ctl::ShelfTabBar, Ctl::ShelfTab, Ctl::FocusReset, Ctl::FocusMinus0, Ctl::FocusPlus0, Ctl::FocusMinus1, Ctl::FocusPlus1, Ctl::HealthSettings, Ctl::WaterDrink, Ctl::SitStand, Ctl::TodoAdd, Ctl::TodoEdit];
+    pub(crate) const ALL: [Ctl; CTL_N] = [Ctl::Gear, Ctl::Lyric, Ctl::Prev, Ctl::Play, Ctl::Next, Ctl::Volume, Ctl::IslandLyrics, Ctl::NavL, Ctl::NavR, Ctl::Seek, Ctl::Focus, Ctl::Rest, Ctl::QuotaAdd, Ctl::CalAdd, Ctl::CalAllDay, Ctl::CalRem0, Ctl::CalRem1, Ctl::CalRem2, Ctl::CalRem3, Ctl::CalRem4, Ctl::CalDelete, Ctl::CalCancel, Ctl::CalSave, Ctl::MailTab, Ctl::MailAccount, Ctl::MailSetup, Ctl::ShelfTabBar, Ctl::ShelfTab, Ctl::FocusReset, Ctl::FocusMinus0, Ctl::FocusPlus0, Ctl::FocusMinus1, Ctl::FocusPlus1, Ctl::HealthSettings, Ctl::WaterDrink, Ctl::SitStand, Ctl::TodoAdd, Ctl::TodoEdit, Ctl::WeatherSolar];
     pub(crate) fn idx(self) -> usize { self as usize }
     /// 日程编辑器提醒分段的槽位下标（CalRem0..4）。
     pub(crate) fn rem_index(self) -> usize { self as usize - Ctl::CalRem0 as usize }
@@ -4736,6 +4739,13 @@ impl App {
             }
             // 上游 v0.6.70：置物架/剪贴板分栏是静态选中填充，不做滑动透镜。
             Ctl::ShelfTabBar | Ctl::ShelfTab => return None,
+            // 天气页「日出 / 日落」入口卡：第四张 stat_tile，300,77 起 84×34 圆角 9
+            // （与 weather_ui::paint_forecast 的 tx[1] 同源）。展开日照视图后预报页
+            // 整块淡出，透镜也跟着撤掉，否则会有一块空玻璃压在日照视图上。
+            Ctl::WeatherSolar=>{
+                if page!=WEATHER_PAGE || self.subpage.is_some() || self.weather.solar_open {return None;}
+                (Rect::from_min_size(Pos2::new(300.0,77.0),Vec2::new(84.0,34.0)),9.0)
+            }
         })
     }
 

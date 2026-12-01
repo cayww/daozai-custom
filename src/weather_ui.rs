@@ -1,5 +1,5 @@
 //! 天气页与天气设置：实况、七日预报与日照时段，图标全部用面板矢量绘制。
-use crate::app::{App, Cmd, Env, WEATHER_PAGE, WEATHER_H};
+use crate::app::{App, Cmd, Ctl, Env, WEATHER_PAGE, WEATHER_H};
 use crate::paint::{self, Card, H};
 use crate::theme::{self, W};
 use crate::weather::{self, Kind};
@@ -536,8 +536,9 @@ fn paint_sun_times(c: &Card, snapshot: &weather::Snapshot, now: i64, t: f32, sli
 
 // ---------- 天气视图 ----------
 
-/// `lift` / `press`：指针停在、按在日照入口卡上的过渡量。
-fn paint_forecast(c: &Card, snapshot: &weather::Snapshot, t: f32, lift: f32, press: f32) {
+/// `lift`：指针停在日照入口卡上的过渡量。
+/// `gpu` / `scale`：这块卡是否已交给 GPU 透镜画（是则跳过矢量暖色实底），以及内容缩放。
+fn paint_forecast(c: &Card, snapshot: &weather::Snapshot, t: f32, lift: f32, gpu: bool, scale: f32) {
     // 上方实况：动态大图标 + 温度 + 描述，右侧四张小卡。
     let kind = weather::kind(snapshot.code, snapshot.day);
     c.glow(66.0, 72.0, 56.0, paint::alpha(tint(kind), 0.16));
@@ -560,9 +561,19 @@ fn paint_forecast(c: &Card, snapshot: &weather::Snapshot, t: f32, lift: f32, pre
     // 第四张是日照入口：暖色底，箭头轻轻摆动提示可点；悬停时小太阳从地平线升起，按下时卡片微缩。
     // 缩放只作用于这张卡片本身：用局部作用域承载 entry，避免遮蔽外层 c 而把下方七日预报一起缩小。
     {
-        let entry = c.scaled(tx[1] + tw / 2.0, 94.0, 1.0 - 0.05 * press);
+        let entry = c.scaled(tx[1] + tw / 2.0, 94.0, scale);
         let c = &entry;
-        c.fill(tx[1], 77.0, tw, 34.0, 9.0, paint::alpha(SUN, 0.13 + 0.07 * lift));
+        if gpu {
+            // GPU 透镜（Ctl::WeatherSolar）已经在着色器里做了真折射与白边，
+            // 这里不能再铺原来的暖色实底，否则整块玻璃被盖住、折射全看不见。
+            // 只留一层很淡的暖色高光，保住「这是日出卡」的身份，悬停时跟着提亮。
+            let from = paint::chrome_mark(c);
+            c.fill(tx[1], 77.0, tw, 34.0, 9.0, paint::alpha(SUN, 0.06 + 0.09 * lift));
+            // 暖色叠在玻璃上属于材质高光，不参与皮肤换色（浅材质下会被压成暗雾）。
+            paint::chrome_since(c, from);
+        } else {
+            c.fill(tx[1], 77.0, tw, 34.0, 9.0, paint::alpha(SUN, 0.13 + 0.07 * lift));
+        }
         sunrise_glyph(c, tx[1] + 14.0, 77.0 + 16.0, lift, SUN);
         c.text(tx[1] + 27.0, 77.0 + 14.5, &crate::tr!("日出 {}", "Sunrise {}"; snapshot.sunrise.as_deref().unwrap_or("--:--")), 9.5, W::Regular, theme::GRAY, H::Left);
         c.text(tx[1] + 27.0, 77.0 + 28.0, &crate::tr!("日落 {}", "Sunset {}"; snapshot.sunset.as_deref().unwrap_or("--:--")), 9.5, W::Semibold, theme::WHITE, H::Left);
@@ -1019,8 +1030,12 @@ impl App {
         let slide=((env.t-self.weather.solar_at) as f32/SUN_SLIDE).clamp(0.0,1.0);
         // 两个视图交叉淡入，同时轻微缩放，切换有景深感。
         if mix<1.0 {
+            // 日照入口卡的缩放：走 GPU 时用控件弹簧（按压/入场统一，透镜与内容同一个 s），
+            // 没上 GPU 时退回原来的手写按压微缩（非液态皮肤没有折射层，只是矢量玻璃片）。
+            let solar_gpu=self.glassy() && self.ctl_on_gpu(Ctl::WeatherSolar);
+            let solar_s=if solar_gpu {self.ctl_scale(Ctl::WeatherSolar)} else {1.0-0.05*press};
             let forecast=c.faded((1.0-mix).powi(2)).scaled(209.5,128.0,1.0-0.04*mix).ghost();
-            paint_forecast(&forecast,&snapshot,t,lift,press);
+            paint_forecast(&forecast,&snapshot,t,lift,solar_gpu,solar_s);
         }
         if mix>0.0 {
             let solar=c.faded(mix.powi(2)).scaled(209.5,128.0,0.96+0.04*mix).ghost();
