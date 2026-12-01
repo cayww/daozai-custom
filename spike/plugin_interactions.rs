@@ -419,7 +419,7 @@ impl LocalPlugins {
                 .get(id)
                 .and_then(|record| record.package.as_ref())
                 .is_some_and(|package| package.manifest.has_capability("action"));
-        plugin_status_ui::status_page_height(layout, status)
+        plugin_status_ui::status_page_height(layout, status, false)
             + if default_controls {
                 plugin_status_ui::DEFAULT_FORM_HEIGHT + status.map_or(0.0, plugin_status_ui::extra_fields_height)
             } else {

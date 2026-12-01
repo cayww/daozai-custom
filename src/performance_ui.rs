@@ -211,12 +211,14 @@ fn resident_value(m: Metric, r: &Reading) -> String {
         Metric::Upload => speed(r.network[1]),
         Metric::Read => speed(r.disk[0]),
         Metric::Write => speed(r.disk[1]),
+        Metric::CpuPower => r.cpu_watts.map_or_else(|| "—".into(), |w| format!("{w:.1} W")),
+        Metric::GpuPower => r.gpu_watts.map_or_else(|| "—".into(), |w| format!("{w:.1} W")),
     }
 }
 fn metric_color(m: Metric) -> Color32 {
     match m {
-        Metric::Cpu | Metric::CpuTemp => CPU_COLOR,
-        Metric::Gpu | Metric::Vram | Metric::GpuTemp => GPU,
+        Metric::Cpu | Metric::CpuTemp | Metric::CpuPower => CPU_COLOR,
+        Metric::Gpu | Metric::Vram | Metric::GpuTemp | Metric::GpuPower => GPU,
         Metric::Ram => RAM,
         Metric::Download => NET,
         Metric::Upload => secondary(NET),

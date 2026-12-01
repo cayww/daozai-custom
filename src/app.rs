@@ -3358,7 +3358,8 @@ impl App {
         // 性能采样：仅在性能页可见或常驻性能槽开启时 tick。
         let performance_visible=!env.fullscreen_hidden && !env.screen_locked &&
             (self.open&&self.page==PERFORMANCE_PAGE || self.settings.show_performance && self.notice.is_none());
-        self.performance.tick(self.module_on(PERFORMANCE_PAGE),performance_visible,self.open&&self.page==PERFORMANCE_PAGE,self.settings.performance_temperature,&ctx);
+        // 上游 v0.6.73 把 tick 改名 tick_requested，多一个「常驻功耗位」参数；定制常驻栏不显示功耗，传 0。
+        self.performance.tick_requested(self.module_on(PERFORMANCE_PAGE),performance_visible,self.open&&self.page==PERFORMANCE_PAGE,self.settings.performance_temperature,0,&ctx);
         if self.page!=PERFORMANCE_PAGE {self.performance.view=None;}
         self.resident.step(layout,dt,ctx.style_of(egui::Theme::Dark).animation_time>0.0&&bar::animations_enabled(),false);
         if self.opts.fetch_lyrics {

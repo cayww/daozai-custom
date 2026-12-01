@@ -57,6 +57,8 @@ pub mod skin_paint;
 pub mod icons;
 pub mod input;
 pub mod lyrics;
+// 上游 v0.6.73 歌词组合样式（插件提供）
+pub(crate) mod lyrics_style;
 pub mod mail;
 pub mod mail_format;
 mod mail_reader;

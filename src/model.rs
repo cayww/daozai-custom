@@ -50,6 +50,8 @@ impl WechatWakeShortcut {
         let key = parts.next_back()?.to_ascii_uppercase();
         let key = match key.as_bytes() {
             [key @ (b'A'..=b'Z' | b'0'..=b'9')] => u16::from(*key),
+            // 上游 v0.6.73：微信唤起组合键支持空格。
+            _ if matches!(key.as_str(), "SPACE" | "空格") => 0x20,
             _ => 0x6f + key.strip_prefix('F')?.parse::<u16>().ok().filter(|key| (1..=12).contains(key))?,
         };
         let mut modifiers = 0;
@@ -739,7 +741,7 @@ impl Settings {
                 "bluetooth_resident_custom" => s.bluetooth_resident_custom = v != "0",
                 "bluetooth_battery_notifications" => s.bluetooth_battery_notifications = v != "0",
                 "performance_bar" => s.performance_bar = crate::performance::BarStyle::parse(&v),
-                "performance_metrics" => s.performance_metrics = v.parse::<u16>().unwrap_or(s.performance_metrics) & 0x3ff,
+                "performance_metrics" => s.performance_metrics = v.parse::<u16>().unwrap_or(s.performance_metrics) & 0x0fff,
                 "show_performance" => s.show_performance = v != "0",
                 "performance_temperature" => performance_temperature = Some(v == "1"),
                 "performance_metric_order" => {

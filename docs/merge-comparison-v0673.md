@@ -1,0 +1,85 @@
+# 上游 v0.6.73 合并对照（2026-12-02）
+
+## 基线
+
+| 项 | 值 |
+|---|---|
+| 定制分支 | `main` @ `860afee4`（定制版 1.4.10，上游基线 v0.6.72） |
+| 上游目标 | `upstream/main` @ `5b9395fb` = tag `v0.6.73` |
+| 上游区间 | v0.6.72..v0.6.73 共 **121 提交 / 110 文件 / +6350 −896** |
+| 合并分支 | `merge-upstream-v0673` |
+| 合并提交 | `ff24d18f`（47 文件 / +5526 −2477） |
+| 编译适配提交 | 见本文末「验证」 |
+
+上游 0.6.73 的内容集中在四块：无线接收器电量（Python 侧 + Rust 侧）、LRC 自带时间校准、
+CPU/GPU 功耗采集、插件集市与歌词组合样式。
+
+## 冲突统计
+
+64 处冲突，分三类：
+
+| 类型 | 数量 | 处理 |
+|---|---|---|
+| 删除/修改（`DU`） | 32 | `vendor/halo-battery/**` 全部保留删除：定制版已用 `vendor/halo-rust`（126 文件）取代 Python 电量栈。上游在 0.6.73 新增的 2 个 python 测试文件也一并移除，避免「只删一半」留下孤立的半套 Python 树。 |
+| 内容（`UU`） | 32 | 定制版对这些文件重写幅度极大（忽略空白后差异仍达数千行），git 无法按行对齐，全部先取定制侧，再按需把上游功能移植回去。 |
+
+## 融合（双方都改，按优取舍）
+
+| 文件 | 最终结果 |
+|---|---|
+| `Cargo.toml` / `Cargo.lock` / `app.rc` | 保留定制版本号 `1.4.10` 与 `@DAOZAI_VERSION_COMMAS@` 版本模板，不取上游 0.6.73 |
+| `assets/builtin-usb-receivers.json` | 定制 452 条为基 + 上游新增 40 条 = **492 条**；补 `046D:C547` 的 `logitech-hidpp-2` 协议（缺了读不到电量） |
+| `CHANGELOG.md` | 定制全文（1034 行）保留，另补入上游 `## v0.6.73` 段（28 行） |
+| `docs/next-release-notes.txt` | 定制 2 条性能说明 + 上游 0.6.73 正文合并 |
+| `src/bt/receivers.rs` | 上游 8 个补丁块**全部套用**（+276/−11）：GANSS GS3104T Pro / Sonix / 维咖 NUT108 / Haute 4DS 识别、`receiver_snapshot_with_product` 重构、按产品名确认共用 ID。与上游仅差 1 行定制保留（`ui_message` 同步） |
+| `src/lib.rs` | 补 `pub(crate) mod lyrics_style;` |
+| `src/side_dock.rs` | `PINNED_HEIGHT` 改 `pub(crate)`（上游 spike 需要） |
+| `src/app.rs` | `performance.tick(...)` → `tick_requested(..., 0, &ctx)`（上游改名并多一个常驻功耗位参数；定制常驻栏不显示功耗，传 0） |
+| `src/performance_ui.rs` | 补 `Metric::CpuPower` / `GpuPower` 的显示与配色分支 |
+| `src/lyrics_style.rs` | 新增文件。两处按定制 egui pin 适配：`Glyph::section_index` 在定制 pin 里是私有的，改用字形出现顺序对齐映射（空白字形也占号）；`PlacedRow.row` 是 `Arc<Row>`，改字形顶点前用 `Arc::make_mut` |
+| `spike/plugin_interactions.rs` | `status_page_height` 补第 3 个参数 `false` |
+
+## 合入（上游新增直接纳入）
+
+- 电量栈：`src/bt/{bt,compat,halo_worker,state,usb_battery,usb_battery_protocols*,usb_hid,windows}.rs`、
+  `src/bt/state_tests.rs`（Rust 侧接收器协议与状态机）
+- 性能：`src/performance.rs`、`src/performance/windows.rs`、`cpu_temperature.rs`，
+  新增 `windows/cpu_native.rs`、`windows/gpu_power.rs`（CPU 封装功耗 / 显卡功耗采集）
+- 歌词：`src/lyrics.rs`（LRC 自带时间校准）、`src/rtl_text.rs`、新增 `src/lyrics_style.rs`
+- 插件：`src/plugin_status.rs`、`plugin_status_ui.rs`、`plugin_status_ui_tests.rs`、
+  `docs/plugins/sdk-v1-design.md`、`sdk-v1.schema.json`、`docs/plugins/examples/*.json`
+- 其他：`src/kuwo.rs`、`src/wechat.rs`、`src/bodian.rs`、`src/messenger/ui_tests.rs`
+- 工具：`tools/cpu-temperature-probe/`（C# 探针，独立工具，不参与 cargo 构建）
+- spike：`appearance_assets.rs`、`local_tests.rs`、`local_management_test.rs`、
+  `market_metrics.rs`、`plugin_interactions_tests.rs`、`market_publications.json`
+
+## 未融合（保留定制，逐项原因）
+
+| 文件 | 上游改动 | 未采纳原因 |
+|---|---|---|
+| `src/app.rs`、`src/pages.rs`、`src/model.rs`、`src/extras.rs` | 歌词组合样式与功耗指标的 UI 挂钩（约 +289 行） | 定制版歌词渲染是自研的岛内排版 + 滚动 + 液态玻璃透镜链路，上游挂钩直接套会与定制渲染打架。`lyrics_style` 模块已入库但**尚未接线**（编译出现 `job`/`ratio`/`gradient` 等 dead_code 告警），接线需单独一轮。 |
+| `src/tray.rs` | 插件集市上架提醒、托盘菜单重构（+191） | 定制托盘菜单结构与上游不同（去掉了部分上游项、加了 ZCode/避让入口）。 |
+| `src/updates.rs` | Gitee 镜像附件文件名大小写不敏感（+13） | 定制版 Gitee 镜像走自己的 `mirror_redirect`（仓库地址、raw 清单都换成定制仓库），上游补丁上下文不匹配。属可单独移植的小修。 |
+| `src/main.rs`、`src/native.rs`、`src/bt/halo_component.rs`、`src/layered.rs`、`src/quota_ui.rs` | 窗口/命中/组件层调整（约 +380） | 定制版外壳与 D3D11 自绘栈已重写（`wgc.rs`/`winit_runner.rs` 整体移除），上游这些改动依赖已被替换的调用链。 |
+| `src/ui_tests.rs`、`src/bluetooth_ui_tests.rs`、`src/lyrics_switch_ui_tests.rs` | 上游新增用例（约 +196） | 断言上游布局坐标与未移植的 UI 分支，直接合入必然失败；按项目约定需标记 `__upstream_tests_off__` 并逐条说明，留给接线那一轮。 |
+| `src/side_dock.rs` | `display.draw_side` / `pinned_name` / `navigation_icon`（+8） | 依赖插件画布 API，属 PR 分支（`pr/d3d11-037-*`）的接口，定制 main 没有。 |
+| `vendor/halo-battery/**` | Python 电量栈全部改动 | 定制版已用 `vendor/halo-rust` + `src/bt/*` 的 Rust 实现取代，Python 侧改动整体不适用。 |
+
+## 验证
+
+- `cargo check --locked --profile dev-release --lib`：**0 error**
+- `cargo check --locked --profile dev-release --lib --tests`：**0 error**
+- `cargo check --locked --profile dev-release --bins`：**0 error**
+- `cargo check --locked --profile dev-release --features sdk-js,sdk-material --lib`：**0 error**
+- 全量测试：`DAOZAI_DATA_DIR=merge-work/test-data cargo test --locked --release --lib -- --test-threads=1`
+- 遮蔽复核：`repaint_after` / `next_hit` / `file_drop_zone` 的定义处数与 `main` 完全一致
+  （app.rs 3/1/2，main.rs 2），自动合并文件无重复函数定义，无新增遮蔽。
+
+## 状态声明
+
+| 项 | 状态 |
+|---|---|
+| 是否打包 | 否 |
+| 是否部署 | 否 |
+| 是否推 origin | 否 |
+| 是否发 Release | 否 |

@@ -187,7 +187,8 @@ pub(crate) fn job(text:&str,font:egui::FontId,ink:Color32,max:f32,width:impl Fn(
     let mut mapping=Vec::new();
     for (c,offset,rtl) in crate::rtl_text::display_wrapped_mapped(text,max,width) {
         job.append(c.encode_utf8(&mut [0;4]),0.0,format.clone());
-        mapping.push((offset,rtl));
+        // 换行只负责断行、不产生字形，映射里跳过它，才能用字形序号对齐。
+        if c!='\n' { mapping.push((offset,rtl)); }
     }
     (job,mapping)
 }
@@ -207,11 +208,17 @@ pub(crate) fn draw(card:&Card,position:Pos2,galley:Arc<egui::Galley>,map:&[(usiz
     let base=surface.base.unwrap_or(fallback);
     let timings=if allow_motion {segment_positions(line,now)}else{Vec::new()};
     let mut styled=(*galley).clone();
-    for row in &mut styled.rows {
+    // 定制的 egui pin 里 Glyph::section_index 是私有的，改用字形出现顺序对齐映射：
+    // job 每个字符一段、顺序不变，空白字形也要占号，所以计数放在跳过判断之前。
+    let mut glyph_index=0usize;
+    for placed in &mut styled.rows {
+        // 定制 egui pin 里 PlacedRow.row 是 Arc<Row>，改字形顶点前先取到可变 Row。
+        let row=std::sync::Arc::make_mut(&mut placed.row);
         let mut vertex=row.visuals.glyph_vertex_range.start;
         for glyph in &row.glyphs {
+            let slot=glyph_index; glyph_index+=1;
             if glyph.uv_rect.is_nothing() {continue;}
-            let (byte,rtl)=map.get(glyph.section_index as usize).copied().unwrap_or((usize::MAX,false));
+            let (byte,rtl)=map.get(slot).copied().unwrap_or((usize::MAX,false));
             let seg=segment_position(&timings,byte,rtl);
             let opacity=surface.opacity.map_or(1.0,|t|t.sample(p,seg.map(|s|s.0),allow_motion));
             let dy=surface.offset_y.map_or(0.0,|t|t.sample(p,seg.map(|s|s.0),allow_motion))*card.s;
