@@ -272,7 +272,9 @@ float4 ctrl_glass(float2 p, float2 local, float2 hs, float radius, float d,
     float tq = (d + 1.7) / 0.80;
     float bevel = exp(-tq*tq);
     // 内倒角跟白边亮度走：0 时和白线一起消失，默认 0.90 保持原强度。
-    col *= (1.0 - bevel * 0.10 * saturate(look.w / 0.90));
+    // 浅材质：玻璃本体已经被 matfog / contrast_lift 推到接近白，白线 lerp 上去没有对比，
+    // 倒角暗带加深到 0.26 当衬底，定向高光才有「边」可读。
+    col *= (1.0 - bevel * lerp(0.10, 0.26, mat) * saturate(look.w / 0.90));
     float t_in = max(-d, 0.0);
     float bleed = exp(-t_in / clamp(short_side*0.45,5.0,22.0)) * (1.0 - bevel*0.5);
     float lobe = pow(max(dot(g,Ld),0.0),1.5);
@@ -281,12 +283,17 @@ float4 ctrl_glass(float2 p, float2 local, float2 hs, float radius, float d,
     float rim = rim_aa(d, look.z, 0.75, ctl_fw);
     // 苹果式双高光：左上主高光 + 右下次高光（环境反射，约 0.30 强度），
     // 两个角各自按归一化距离衰减，整圈保留低基础 rim；整个边框模式拉回全圈均匀。
+    //
+    // 旧写法是 primary = maskTL * pow(dot(g,Ld),1.3)：maskTL 按半宽归一化，
+    // 84×34 这类宽卡在顶边中点 relTL 就跑到 (1,-2)，exp(-7.5)≈0.0006 —— 只剩
+    // 左上角几个像素亮，整条受光边等于没亮，这就是「定向高光不明显」的根因。
+    // 现在让法线角度项（dot(g,Ld)）承担整条边，角部衰减只做 0.55→1.0 的轻度加权。
     float2 relTL = (local + float2(hs.x, -hs.y)) / max(hs, float2(1.0, 1.0));
     float2 relBR = (local - float2(hs.x, -hs.y)) / max(hs, float2(1.0, 1.0));
     float maskTL = exp(-dot(relTL, relTL) * 1.5);
     float maskBR = exp(-dot(relBR, relBR) * 1.5);
-    float primary = maskTL * pow(max(dot(g, Ld), 0.0), 1.3);
-    float secondary = maskBR * pow(max(dot(g, -Ld), 0.0), 1.3) * 0.30;
+    float primary = pow(max(dot(g, Ld), 0.0), 1.0) * (0.55 + 0.45 * maskTL);
+    float secondary = pow(max(dot(g, -Ld), 0.0), 1.0) * (0.55 + 0.45 * maskBR) * 0.34;
     float dirw = lerp(lerp(0.28, 1.0, saturate(max(primary, secondary))),
                       1.0, saturate(lightcfg.x));
     float line_v = rim * dirw;
@@ -440,8 +447,8 @@ float4 fs(VSOut i) : SV_TARGET {
     // Bevel dark band.
     float tq = (d + 2.2) / 0.9;
     float bevel = exp(-tq * tq);
-    // 同上：白边亮度 0 时不再留下内倒角暗带。
-    col *= (1.0 - bevel * 0.08 * saturate(look.w / 0.90));
+    // 同上：白边亮度 0 时不再留下内倒角暗带。浅材质加深，给白线做对比衬底。
+    col *= (1.0 - bevel * lerp(0.08, 0.20, mat) * saturate(look.w / 0.90));
 
     // Internal light bleed (suppressed by bevel) + Beer-Lambert edge absorption.
     float t_in = max(-d, 0.0);
@@ -457,8 +464,9 @@ float4 fs(VSOut i) : SV_TARGET {
     float edge_on = smoothstep(0.01, 0.25, look.z);
     float rim = rim_aa(d, look.z, 0.55);
     float gq = (d + 1.0) / max(3.2 * look.z / 1.5, 0.8);
-    float primary = maskTL * pow(max(dot(g, Ld), 0.0), 1.5);
-    float secondary = maskBR * pow(max(dot(g, -Ld), 0.0), 1.5) * 0.30;
+    // 与控件同一套：法线角度项承担整条受光边，角部衰减只做轻度加权（见 ctrl_glass 的说明）。
+    float primary = pow(max(dot(g, Ld), 0.0), 1.0) * (0.55 + 0.45 * maskTL);
+    float secondary = pow(max(dot(g, -Ld), 0.0), 1.0) * (0.55 + 0.45 * maskBR) * 0.30;
     float dirw = lerp(lerp(0.28, 1.0, saturate(max(primary, secondary))),
                       1.0, saturate(lightcfg.x));
     float line_v = rim * dirw;
