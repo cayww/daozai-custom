@@ -390,7 +390,8 @@ fn weather_now(env: &Env) -> i64 {
 /// 日照视图：左侧倒计时，右侧太阳沿弧线滑到当前位置，底部 24 小时昼夜条。
 /// `slide` 为入场进度（0..1），太阳、亮轨与「现在」指针都随它从日出点出发。
 /// `gpu` 为真表示「返回天气」胶囊已由 GPU 透镜接管，矢量端只留图标和文字。
-fn paint_sun_times(c: &Card, snapshot: &weather::Snapshot, now: i64, t: f32, slide: f32, gpu: bool) {
+/// `back_scale` 是这块胶囊的控件弹簧缩放，图标和文字要跟透镜一起弹。
+fn paint_sun_times(c: &Card, snapshot: &weather::Snapshot, now: i64, t: f32, slide: f32, gpu: bool, back_scale: f32) {
     let times = snapshot.sun_times.as_ref();
     let progress = times.and_then(|times| times.progress(now));
     let today = times.filter(|times| (times.day_start..times.day_end).contains(&now));
@@ -400,15 +401,23 @@ fn paint_sun_times(c: &Card, snapshot: &weather::Snapshot, now: i64, t: f32, sli
     // 顶部：返回胶囊 + 地点。
     // 胶囊固定 76 宽，原来文字从 x=51 左对齐：CJK 只有约 40pt，右边就空出近 20pt。
     // 现在把「箭头 + 文字」当一组整体居中，左右留白才一致。
+    //
+    // 整块胶囊套一层 scaled：图标、文字和 GPU 透镜共用同一个弹簧缩放。
+    // 文字显式用 Follow —— 控件按压缩放被 ctl_scale 压在 5.5%，落在 6% 的文字死区内，
+    // Auto 会把它当成弹簧尾振锁回基准字号，那就只剩玻璃在动、字不动。
     let back = crate::tr!("返回天气", "Back to weather");
-    let back_tw = c.text_w(&back, 10.0, W::Regular);
-    let back_left = 34.0 + (76.0 - (8.5 + back_tw)).max(0.0) / 2.0;
-    if !gpu {
-        // GPU 透镜接管时着色器自己画玻璃和白边，这里再铺一层会把折射盖住。
-        c.fill(34.0, 37.0, 76.0, 19.0, 9.5, Color32::from_white_alpha(14));
+    {
+        let back_c = c.scaled(72.0, 46.5, back_scale).text_scale(paint::TextScale::Follow);
+        let c = &back_c;
+        let back_tw = c.text_w(&back, 10.0, W::Regular);
+        let back_left = 34.0 + (76.0 - (8.5 + back_tw)).max(0.0) / 2.0;
+        if !gpu {
+            // GPU 透镜接管时着色器自己画玻璃和白边，这里再铺一层会把折射盖住。
+            c.fill(34.0, 37.0, 76.0, 19.0, 9.5, Color32::from_white_alpha(14));
+        }
+        c.path(&[(back_left + 3.5, 42.5), (back_left, 46.5), (back_left + 3.5, 50.5)], 1.4, theme::GRAY);
+        c.text(back_left + 8.5, 50.5, &back, 10.0, W::Regular, theme::GRAY, H::Left);
     }
-    c.path(&[(back_left + 3.5, 42.5), (back_left, 46.5), (back_left + 3.5, 50.5)], 1.4, theme::GRAY);
-    c.text(back_left + 8.5, 50.5, &back, 10.0, W::Regular, theme::GRAY, H::Left);
     let place = c.fit(&snapshot.place, 10.0, W::Regular, 150.0);
     let place_w = c.text(384.0, 50.5, &place, 10.0, W::Regular, theme::GRAY, H::Right);
     location_glyph(c, 384.0 - place_w - 7.0, 46.0, theme::GRAY, Color32::BLACK);
@@ -1053,7 +1062,8 @@ impl App {
         if mix>0.0 {
             let solar=c.faded(mix.powi(2)).scaled(209.5,128.0,0.96+0.04*mix).ghost();
             let back_gpu=self.glassy() && self.ctl_on_gpu(Ctl::WeatherBack);
-            paint_sun_times(&solar,&snapshot,weather_now(env),t,if self.weather.solar_open{slide}else{1.0},back_gpu);
+            let back_s=if back_gpu {self.ctl_scale(Ctl::WeatherBack)} else {1.0};
+            paint_sun_times(&solar,&snapshot,weather_now(env),t,if self.weather.solar_open{slide}else{1.0},back_gpu,back_s);
         }
         if let Some((x,y,at))=self.weather.tap {
             let k=(env.t-at) as f32/TAP_FX;
