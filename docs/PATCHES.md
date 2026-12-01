@@ -3148,4 +3148,6 @@ if hovered { row.fill(...); }
 
 同一函数服务收起常驻条、展开页、详情和侧边岛，四处一起生效；读数数字仍保持白色，优先保证可读性。
 
-**验证**：全量 1692 passed / 0 failed；release 重打包 setup `688f94e18b44ac0bc09ecf61248ecf713a53e0ad3ade840a5edcf0b66d40af51`、zip `6cf32d1de123ca6d3da305ee0f96729d636638f5ec865e6c181f8589dcc7419e`（15,025,660 字节）。`RELEASE-1.4.10.md` 与 `updates/latest.json` 已对齐。未部署、未上传、未打 tag。
+**布局修复**：用户截图里右侧卡片顶出窗口。`settings_card` 会把 `min_width` 撑到 `available_width`，在 horizontal 布局里不限制就会溢出；右列改为 `allocate_ui_with_layout(vec2(430,440))` + `set_width(430)`，卡片回到窗口内。
+
+**验证**：全量 1692 passed / 0 failed；release 重打包 setup `925df0856ab7edfd332af06025736985735a6203127d1337441abe555fcdbdc5`、zip `3a2fced599bedef746bc0bbf861cccd5ea6c1ffc7f17671f22d22e5aabac000f`（15,025,834 字节）。`RELEASE-1.4.10.md` 与 `updates/latest.json` 已对齐。未部署、未上传、未打 tag。

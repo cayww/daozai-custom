@@ -4513,9 +4513,16 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                     }
                 });
                 ui.separator();
-                egui::ScrollArea::vertical().max_height(440.0).show(ui, |ui| {
-                    ui.set_min_width(430.0);
-                    match app.liquid_cfg_tab {
+                // 右列必须固定宽度：settings_card 会把 min_width 撑到 available_width，
+                // 在 horizontal 布局里不限制就会顶出窗口（用户截图实测）。
+                ui.allocate_ui_with_layout(
+                    egui::vec2(430.0, 440.0),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        ui.set_width(430.0);
+                        egui::ScrollArea::vertical().max_height(440.0).show(ui, |ui| {
+                            ui.set_width(430.0);
+                            match app.liquid_cfg_tab {
                         0 => {
                             ui.label(egui::RichText::new("外观与主题").size(14.0).strong());
                             settings_hint(ui, "先选预览形态，再调材质；主题决定玻璃按深色还是浅色计算。");
@@ -4621,7 +4628,9 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                             });
                         }
                     }
-                });
+                        });
+                    },
+                );
             });
         });
     app.liquid_cfg_open = open;
