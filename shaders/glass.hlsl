@@ -270,7 +270,8 @@ float4 ctrl_glass(float2 p, float2 local, float2 hs, float radius, float d,
     col += float3(0.06,0.08,0.11) * topk * 0.16;
     float tq = (d + 1.7) / 0.80;
     float bevel = exp(-tq*tq);
-    col *= (1.0 - bevel * 0.10);
+    // 内倒角跟白边亮度走：0 时和白线一起消失，默认 0.90 保持原强度。
+    col *= (1.0 - bevel * 0.10 * saturate(look.w / 0.90));
     float t_in = max(-d, 0.0);
     float bleed = exp(-t_in / clamp(short_side*0.45,5.0,22.0)) * (1.0 - bevel*0.5);
     float lobe = pow(max(dot(g,Ld),0.0),1.5);
@@ -438,7 +439,8 @@ float4 fs(VSOut i) : SV_TARGET {
     // Bevel dark band.
     float tq = (d + 2.2) / 0.9;
     float bevel = exp(-tq * tq);
-    col *= (1.0 - bevel * 0.08);
+    // 同上：白边亮度 0 时不再留下内倒角暗带。
+    col *= (1.0 - bevel * 0.08 * saturate(look.w / 0.90));
 
     // Internal light bleed (suppressed by bevel) + Beer-Lambert edge absorption.
     float t_in = max(-d, 0.0);
