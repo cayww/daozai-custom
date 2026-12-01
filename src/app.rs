@@ -6075,8 +6075,10 @@ impl App {
                     (paint::mix(Color32::from_gray(174), theme::WHITE, hover),
                      Color32::from_white_alpha((hover * 25.0) as u8))
                 };
-                row.fill(center - 10.5, dot_y - 9.0, 21.0, 18.0, 5.0, bg);
                 let icon = row.scaled(center, dot_y, 1.0 - 0.08 * press);
+                // 底衬和图标必须用同一个缩放 Card；底衬留在 row 上会出现
+                // “底衬不动、图标缩”的局部错位。
+                icon.fill(center - 10.5, dot_y - 9.0, 21.0, 18.0, 5.0, bg);
                 let mut use_default = true;
                 #[cfg(feature="sdk-js")]
                 if page < PAGE_NAMES.len() {
