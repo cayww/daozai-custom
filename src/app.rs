@@ -1499,6 +1499,8 @@ pub struct App {
     pub(crate) history: std::collections::VecDeque<Alert>,
     pub(crate) pending: Vec<Cmd>,
     pub(crate) todo_first: usize,
+    /// 待办列表可滚动的最大起始位置（按实际行高动态计算，替代固定的 len-3）。
+    pub(crate) todo_scroll_max: usize,
     pub(crate) todo_choosing: bool,
     pub(crate) pet: crate::pet::Pet,
     pub(crate) last_drink: Option<(u32, usize)>,
@@ -1851,7 +1853,7 @@ impl App {
             island_status:Default::default(),
             listener_status: crate::tr!("尚未连接", "Not connected").into(),
             notification_bell_until: 0.0, notification_bell_at: -10.0, notice: None, hud_notice: None, hud_alpha: 0.0, notice_width:Spring::new(0.0,CLOSE.0,CLOSE.1), notice_details:false, pending_messengers:Vec::new(), messenger_scroll:0.0, alerts: Default::default(), history: Default::default(), pending: vec![],
-            todo_first: 0, todo_choosing: false, pet: Default::default(), last_drink: None,
+            todo_first: 0, todo_scroll_max: 0, todo_choosing: false, pet: Default::default(), last_drink: None,
             toast: None, toast_below: false, toast_align: false,
             last_input: 0.0, system_idle: None,
             last_cursor: None,
@@ -3641,7 +3643,7 @@ impl App {
                         let list=match self.page {
                             CALENDAR_PAGE=>self.calendar_scroll(cursor,env),
                             4 if Rect::from_min_max(Pos2::new(196.0,31.0),Pos2::new(377.0,124.0)).contains(cursor)
-                                =>Some((&mut self.todo_first,self.todos.items.len().saturating_sub(3))),
+                                =>Some((&mut self.todo_first,self.todo_scroll_max)),
                             3 if clipboard_body
                                 =>Some((&mut self.clip_first,self.clipboard.lock().items.len().saturating_sub(crate::pages::CLIP_ROWS))),
                             3 if !clipboard_tab && Rect::from_min_max(Pos2::new(36.0,28.0),Pos2::new(383.0,128.0)).contains(cursor)

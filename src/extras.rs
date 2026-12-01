@@ -2756,7 +2756,7 @@ impl App {
                                 self.todos.items[i].text == a.body
                                     && !self.todos.items[i].done_for(&self.today)
                             }) {
-                                self.todo_first = index.min(order.len().saturating_sub(3));
+                                self.todo_first = index;
                             }
                         }
                     } else {
