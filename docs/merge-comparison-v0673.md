@@ -62,7 +62,8 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 
 | 文件 | 上游改动 | 未采纳原因 |
 |---|---|---|
-| `src/tray.rs` | 插件集市上架提醒、托盘菜单重构（+191） | 定制托盘菜单结构与上游不同（去掉了部分上游项、加了 ZCode/避让入口）。 |
+| `src/tray.rs` | **开机启动三态**（+191）：新增 `AutostartState::{Off,On,DisabledByWindows}`，读 `StartupApproved\Run` 的前 4 字节（3 / 7）判断启动项是否被 Windows 禁用，菜单首项文案随之变成「开机启动（Windows 已禁用）」；`set_autostart` 改为返回带原因的 `Result`（路径过长、打不开启动项、登记/删除失败）；`autostart_enabled()` → `autostart_status()`。 | 定制版仍是布尔 `autostart: bool`，只看注册表项在不在，读不出「被 Windows 禁用」这第三种状态。移植要连带改 `main.rs`（取状态）、`app.rs`（`Cmd::ToggleAutostart` → `SetAutostart(bool)`）、`extras.rs`（设置行）、`model.rs`（类型），是独立一轮的小改造。托盘菜单的 6 个菜单项两边其实一致。 |
+| `src/extras.rs`、`spike/market_state.rs` | **插件集市上架提示**：设置侧栏「插件」项挂 `sidebar_market_listings`（有新上架插件时冒提示点），`poll_market_listings()` 决定轮询节奏。 | 定制版没有这两个接口（`spike/market_state.rs` 取的是定制侧版本，market 状态结构不同），要接得先移植市场状态那套结构，属独立一轮。 |
 | `src/main.rs`、`src/native.rs`、`src/bt/halo_component.rs`、`src/layered.rs`、`src/quota_ui.rs` | 窗口/命中/组件层调整（约 +380） | 定制版外壳与 D3D11 自绘栈已重写（`wgc.rs`/`winit_runner.rs` 整体移除），上游这些改动依赖已被替换的调用链。 |
 | `src/ui_tests.rs`、`src/bluetooth_ui_tests.rs`、`src/lyrics_switch_ui_tests.rs` | 上游新增用例（约 +196） | 断言上游布局坐标与定制版不同的 UI 分支，直接合入会失败；按项目约定需逐条标记 `__upstream_tests_off__` 并说明原因。 |
 | `src/side_dock.rs` | `display.draw_side` / `pinned_name` / `navigation_icon`（+8） | 依赖插件画布 API，属 PR 分支（`pr/d3d11-037-*`）的接口，定制 main 没有。 |
