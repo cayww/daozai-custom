@@ -287,7 +287,7 @@ mod status_layout_tests {
 /// 只有「像玻璃」的配色，没有真折射。现在全部走真折射，矢量玻璃片只在
 /// 没有 wgpu 设备（没开兼容渲染）时兜底。
 /// 控件玻璃的槽位数（= `Ctl::ALL` 的长度；**同时可见数** ≤ `gpu_glass::MAX_CTL`）。
-pub(crate) const CTL_N: usize = 39;
+pub(crate) const CTL_N: usize = 40;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Ctl {
@@ -345,6 +345,8 @@ pub(crate) enum Ctl {
     /// 天气页「日出 / 日落」入口卡（weather_ui::paint_forecast 的第四张 stat_tile）。
     /// 已有悬停提亮与按下微缩，是最自然的一块小透镜：GPU 接管后矢量端只跳过暖色底填充。
     WeatherSolar,
+    /// 日照视图顶部的「返回天气」胶囊（weather_ui::paint_sun_times）。
+    WeatherBack,
 }
 
 // 分栏容器/指示器的材质样式通过 Ctl.style 字段传给 shader（不依赖枚举序号）。
@@ -355,7 +357,7 @@ const _: () = {
 };
 
 impl Ctl {
-    pub(crate) const ALL: [Ctl; CTL_N] = [Ctl::Gear, Ctl::Lyric, Ctl::Prev, Ctl::Play, Ctl::Next, Ctl::Volume, Ctl::IslandLyrics, Ctl::NavL, Ctl::NavR, Ctl::Seek, Ctl::Focus, Ctl::Rest, Ctl::QuotaAdd, Ctl::CalAdd, Ctl::CalAllDay, Ctl::CalRem0, Ctl::CalRem1, Ctl::CalRem2, Ctl::CalRem3, Ctl::CalRem4, Ctl::CalDelete, Ctl::CalCancel, Ctl::CalSave, Ctl::MailTab, Ctl::MailAccount, Ctl::MailSetup, Ctl::ShelfTabBar, Ctl::ShelfTab, Ctl::FocusReset, Ctl::FocusMinus0, Ctl::FocusPlus0, Ctl::FocusMinus1, Ctl::FocusPlus1, Ctl::HealthSettings, Ctl::WaterDrink, Ctl::SitStand, Ctl::TodoAdd, Ctl::TodoEdit, Ctl::WeatherSolar];
+    pub(crate) const ALL: [Ctl; CTL_N] = [Ctl::Gear, Ctl::Lyric, Ctl::Prev, Ctl::Play, Ctl::Next, Ctl::Volume, Ctl::IslandLyrics, Ctl::NavL, Ctl::NavR, Ctl::Seek, Ctl::Focus, Ctl::Rest, Ctl::QuotaAdd, Ctl::CalAdd, Ctl::CalAllDay, Ctl::CalRem0, Ctl::CalRem1, Ctl::CalRem2, Ctl::CalRem3, Ctl::CalRem4, Ctl::CalDelete, Ctl::CalCancel, Ctl::CalSave, Ctl::MailTab, Ctl::MailAccount, Ctl::MailSetup, Ctl::ShelfTabBar, Ctl::ShelfTab, Ctl::FocusReset, Ctl::FocusMinus0, Ctl::FocusPlus0, Ctl::FocusMinus1, Ctl::FocusPlus1, Ctl::HealthSettings, Ctl::WaterDrink, Ctl::SitStand, Ctl::TodoAdd, Ctl::TodoEdit, Ctl::WeatherSolar, Ctl::WeatherBack];
     pub(crate) fn idx(self) -> usize { self as usize }
     /// 日程编辑器提醒分段的槽位下标（CalRem0..4）。
     pub(crate) fn rem_index(self) -> usize { self as usize - Ctl::CalRem0 as usize }
@@ -4745,6 +4747,12 @@ impl App {
             Ctl::WeatherSolar=>{
                 if page!=WEATHER_PAGE || self.subpage.is_some() || self.weather.solar_open {return None;}
                 (Rect::from_min_size(Pos2::new(300.0,77.0),Vec2::new(84.0,34.0)),9.0)
+            }
+            // 日照视图顶部的「返回天气」胶囊（weather_ui::paint_sun_times 同一套坐标）。
+            // 只在日照视图展开时存在，收起后不留空透镜。
+            Ctl::WeatherBack=>{
+                if page!=WEATHER_PAGE || self.subpage.is_some() || !self.weather.solar_open {return None;}
+                (Rect::from_min_size(Pos2::new(34.0,37.0),Vec2::new(76.0,19.0)),9.5)
             }
         })
     }
