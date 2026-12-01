@@ -4409,8 +4409,226 @@ fn liquid_cfg_chip(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::Resp
     )
 }
 
+/// 左侧分类导航：竖向胶囊，选中填强调色，和右侧参数区形成明确的「分类 → 内容」关系。
+fn liquid_cfg_nav(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::Response {
+    let accent = settings_color(ui.ctx(), Color32::from_rgb(140, 127, 208), Color32::from_rgb(91, 80, 140));
+    let card = settings_color(ui.ctx(), Color32::from_rgb(35, 35, 38), Color32::WHITE);
+    let line = settings_color(ui.ctx(), Color32::from_rgb(58, 58, 63), Color32::from_rgb(224, 227, 234));
+    let text = if selected {
+        settings_color(ui.ctx(), Color32::WHITE, Color32::from_rgb(30, 30, 34))
+    } else {
+        settings_color(ui.ctx(), Color32::from_gray(168), Color32::from_gray(88))
+    };
+    let fill = if selected { crate::paint::mix(card, accent, 0.22) } else { Color32::TRANSPARENT };
+    let border = if selected { crate::paint::mix(line, accent, 0.50) } else { Color32::TRANSPARENT };
+    ui.add(
+        egui::Button::new(egui::RichText::new(label).size(12.5).color(text))
+            .selected(selected)
+            .fill(fill)
+            .stroke(egui::Stroke::new(1.0, border))
+            .corner_radius(8.0)
+            .min_size(egui::vec2(110.0, 30.0)),
+    )
+}
+
+/// 配置页的滑杆行：标签 + 滑杆 + 恢复默认，下方跟一句说明。
+fn liquid_cfg_slider(
+    ui: &mut egui::Ui,
+    label: &str,
+    value: &mut f32,
+    range: std::ops::RangeInclusive<f32>,
+    default: f32,
+    decimals: usize,
+    eps: f32,
+    hint: &str,
+) {
+    settings_control_row(ui, label, 58.0, |ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().slider_width = 190.0;
+            ui.add(egui::Slider::new(value, range).fixed_decimals(decimals));
+            if ui.add_enabled((*value - default).abs() > eps, egui::Button::new("恢复默认")).clicked() {
+                *value = default;
+            }
+        }).response
+    });
+    settings_hint(ui, hint);
+}
+
+fn liquid_cfg_slider_u8(
+    ui: &mut egui::Ui,
+    label: &str,
+    value: &mut u8,
+    range: std::ops::RangeInclusive<u8>,
+    default: u8,
+    hint: &str,
+) {
+    settings_control_row(ui, label, 58.0, |ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().slider_width = 190.0;
+            ui.add(egui::Slider::new(value, range).fixed_decimals(0));
+            if ui.add_enabled(*value != default, egui::Button::new("恢复默认")).clicked() {
+                *value = default;
+            }
+        }).response
+    });
+    settings_hint(ui, hint);
+}
+
 /// （设置页开着 + 外观页 + 玻璃皮肤 + 弹窗开着）；离开外观页或关掉设置窗就自动收起弹窗。
 fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
+    // 液态玻璃参数与「兼容渲染（Direct3D 12）」无关：D3D11 自绘栈下也要能调。
+    // 只按入口按钮的显示条件收起弹窗（设置页 + 外观页 + 液态皮肤）。
+    if !(app.settings_open
+        && app.settings_tab == SETTINGS_TAB_APPEARANCE
+        && app.settings.skin == crate::model::Skin::Liquid)
+    {
+        app.liquid_cfg_open = false;
+    }
+    let mut open = app.liquid_cfg_open;
+    if !open {
+        return;
+    }
+    egui::Window::new(egui::RichText::new("液态玻璃配置").size(14.0).strong())
+        .open(&mut open)
+        .collapsible(false).resizable(false).default_width(650.0)
+        .show(ctx, |ui| {
+            ui.set_min_width(610.0);
+            settings_hint(ui, "左侧选分类，右侧只显示这一类参数；岛仔会保持预览形态，方便直接看效果");
+            ui.add_space(6.0);
+            ui.horizontal_top(|ui| {
+                ui.vertical(|ui| {
+                    ui.set_width(118.0);
+                    ui.spacing_mut().item_spacing.y = 4.0;
+                    let sections: [(u8, &str); 5] = [
+                        (0, "外观与主题"),
+                        (1, "光学与折射"),
+                        (2, "高光与边缘"),
+                        (3, "动效与性能"),
+                        (4, "系统与兼容"),
+                    ];
+                    for (tab, label) in sections {
+                        if liquid_cfg_nav(ui, label, app.liquid_cfg_tab == tab).clicked() {
+                            app.liquid_cfg_tab = tab;
+                        }
+                    }
+                });
+                ui.separator();
+                egui::ScrollArea::vertical().max_height(440.0).show(ui, |ui| {
+                    ui.set_min_width(430.0);
+                    match app.liquid_cfg_tab {
+                        0 => {
+                            ui.label(egui::RichText::new("外观与主题").size(14.0).strong());
+                            settings_hint(ui, "先选预览形态，再调材质；主题决定玻璃按深色还是浅色计算。");
+                            ui.add_space(4.0);
+                            settings_card(ui, |ui| {
+                                let forms: [(bool, &str); 2] = [(false, "展开态"), (true, "收起态")];
+                                settings_control_row_right(ui, "预览形态", |ui| {
+                                    settings_segmented(ui, &mut app.liquid_preview_collapsed, &forms, 62.0);
+                                });
+                                settings_hint(ui, "展开态看展开后的控件玻璃；收起态看胶囊常驻条的玻璃");
+                                ui.add_space(6.0);
+                                let themes: [(crate::model::LiquidTheme, &str); 3] = [
+                                    (crate::model::LiquidTheme::Auto, "自动"),
+                                    (crate::model::LiquidTheme::Dark, "深色"),
+                                    (crate::model::LiquidTheme::Light, "浅色"),
+                                ];
+                                let theme_before = app.settings.liquid_theme;
+                                settings_control_row_right(ui, "主题", |ui| {
+                                    settings_segmented(ui, &mut app.settings.liquid_theme, &themes, 52.0);
+                                });
+                                if theme_before != app.settings.liquid_theme { app.settings.save(); }
+                                settings_hint(ui, "自动跟随岛体背后的桌面亮度切换深/浅，带滞回不闪；也可固定深色或浅色");
+                                ui.add_space(6.0);
+                                let before = app.settings.liquid_shadow;
+                                setting_row(ui, "岛体投影", "胶囊外围的多层落影", &mut app.settings.liquid_shadow);
+                                if before != app.settings.liquid_shadow { app.settings.save(); }
+                                settings_hint(ui, "浅色壁纸上比较明显；关掉外围更干净");
+                            });
+                        }
+                        1 => {
+                            ui.label(egui::RichText::new("光学与折射").size(14.0).strong());
+                            settings_hint(ui, "这一页决定玻璃「厚不厚、弯多少、彩边多强、糊不糊」。");
+                            ui.add_space(4.0);
+                            settings_card(ui, |ui| {
+                                liquid_cfg_slider(ui, "形变强度", &mut app.settings.liquid_morph, 0.0..=3.0, 1.0, 2, 0.005, "展开/折叠瞬间边缘折射的增强倍数；0 = 关闭，默认 1.0");
+                                ui.add_space(6.0);
+                                liquid_cfg_slider(ui, "折射强度", &mut app.settings.liquid_refract_px, 0.0..=120.0, 48.0, 0, 0.05, "边缘处背景被弯折的像素数（默认 48）；调大像更厚的透镜，调小更平");
+                                ui.add_space(6.0);
+                                liquid_cfg_slider(ui, "色散强度", &mut app.settings.liquid_chroma_px, 0.0..=30.0, 8.0, 0, 0.05, "红蓝彩边的强度，实际分离是它的两倍（默认 8）；0 = 关掉色散");
+                                ui.add_space(6.0);
+                                liquid_cfg_slider(ui, "内部模糊", &mut app.settings.liquid_blur_px, 0.0..=20.0, 1.5, 1, 0.05, "0 = 透明；默认 1.5，4 以内是小模糊，4~6 过渡到磨砂，最大 20");
+                                ui.add_space(6.0);
+                                liquid_cfg_slider(ui, "折射带宽", &mut app.settings.liquid_band_px, 10.0..=140.0, 87.0, 0, 0.5, "折射从边缘往里延伸多深（默认 87）；小 = 只有边缘一圈在弯，大 = 大半块面板都在弯");
+                            });
+                        }
+                        2 => {
+                            ui.label(egui::RichText::new("高光与边缘").size(14.0).strong());
+                            settings_hint(ui, "控制白边亮度和光从哪来；亮背景锯齿也受这里影响。");
+                            ui.add_space(4.0);
+                            settings_card(ui, |ui| {
+                                liquid_cfg_slider(ui, "白边亮度", &mut app.settings.liquid_edge_op, 0.0..=1.0, 0.90, 2, 0.005, "边缘高光亮度（默认 0.90）；随背景明暗自动微调");
+                                ui.add_space(6.0);
+                                settings_control_row(ui, "高光模式", 58.0, |ui| {
+                                    let mut mode = app.settings.liquid_light_mode;
+                                    let mut changed = false;
+                                    let resp = ui.horizontal(|ui| {
+                                        changed = settings_segmented(ui, &mut mode, &[(0.0, "定向高光"), (1.0, "轮廓光")], 60.0);
+                                    }).response;
+                                    if changed { app.settings.liquid_light_mode = mode; ui.ctx().request_repaint(); }
+                                    resp
+                                });
+                                settings_hint(ui, "定向高光：左上主高光 + 右下次高光；轮廓光：四边均匀高光");
+                            });
+                        }
+                        3 => {
+                            ui.label(egui::RichText::new("动效与性能").size(14.0).strong());
+                            settings_hint(ui, "弹簧手感与静止功耗；调完可以直接长按按钮试。");
+                            ui.add_space(4.0);
+                            settings_card(ui, |ui| {
+                                liquid_cfg_slider(ui, "弹簧刚度", &mut app.settings.liquid_spring, 0.2..=3.0, 2.0, 2, 0.005, "控件回弹的快慢（默认 2.0）：调大更快，调小更柔");
+                                ui.add_space(6.0);
+                                liquid_cfg_slider(ui, "阻尼比", &mut app.settings.liquid_zeta, 0.1..=1.0, 0.5, 2, 0.005, "入场回弹的收劲（默认 0.5）：调小更 Q 弹，1.0 = 不弹跳直接到位");
+                                ui.add_space(6.0);
+                                liquid_cfg_slider_u8(ui, "静止刷新率", &mut app.settings.liquid_idle_fps, 1..=30, 15, "无悬停、无动画时的重绘帧率（默认 15）；调低更省电，30 = 不降档");
+                                ui.add_space(6.0);
+                                let before = app.settings.liquid_deep_sleep;
+                                setting_row(ui, "收起态深度休眠", "收起且完全静止 2 分钟后降到 1Hz，任何输入即时唤醒", &mut app.settings.liquid_deep_sleep);
+                                if before != app.settings.liquid_deep_sleep { app.settings.save(); }
+                                settings_hint(ui, "默认开；省电可保持开启");
+                            });
+                        }
+                        _ => {
+                            ui.label(egui::RichText::new("系统与兼容").size(14.0).strong());
+                            settings_hint(ui, "显卡选择与抓屏行为；一般保持默认即可。");
+                            ui.add_space(4.0);
+                            settings_card(ui, |ui| {
+                                let before = app.settings.liquid_prefer_dgpu;
+                                setting_row(ui, "优先独立显卡", "让液态玻璃尽量使用独显，重启生效", &mut app.settings.liquid_prefer_dgpu);
+                                if before != app.settings.liquid_prefer_dgpu { app.settings.save(); }
+                                settings_hint(ui, "混合显卡机器建议开启：优先使用独立显存更大的显卡；没有独显时自动回退");
+                                let dgpu_boot = app.opts.liquid_prefer_dgpu_boot;
+                                if app.settings.liquid_prefer_dgpu != dgpu_boot {
+                                    ui.horizontal(|ui| {
+                                        ui.label(egui::RichText::new("重启岛仔后生效").size(12.0).color(Color32::from_rgb(230, 150, 40)));
+                                        if ui.button("立即重启").clicked() { app.pending.push(crate::app::Cmd::RestartApp); }
+                                    });
+                                }
+                                ui.add_space(6.0);
+                                let before = app.settings.liquid_cursor_capture;
+                                setting_row(ui, "捕获鼠标指针", "让 WGC 把桌面光标画进玻璃背景", &mut app.settings.liquid_cursor_capture);
+                                if before != app.settings.liquid_cursor_capture { app.settings.save(); }
+                                settings_hint(ui, "默认关；开启后光标可能污染液态玻璃的主题取色与白边亮度");
+                            });
+                        }
+                    }
+                });
+            });
+        });
+    app.liquid_cfg_open = open;
+}
+
+/// 旧版单页配置窗口，保留作回退参照；新入口见上方 `liquid_glass_config_window`。
+fn liquid_glass_config_window_legacy(app: &mut crate::app::App, ctx: &egui::Context) {
     // 液态玻璃参数与「兼容渲染（Direct3D 12）」无关：D3D11 自绘栈下也要能调。
     // 只按入口按钮的显示条件收起弹窗（设置页 + 外观页 + 液态皮肤）。
     if !(app.settings_open
@@ -4520,7 +4738,7 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                                         if ui.add_enabled((app.settings.liquid_blur_px-1.5).abs()>0.05,egui::Button::new("恢复默认")).clicked(){app.settings.liquid_blur_px=1.5;}
                                     }).response
                                 });
-                                settings_hint(ui,"0=透明；默认 1.5，4 以内是原来的小模糊，4~6 渐变到磨砂玻璃（对齐网页 demo，最大 20）");
+                                settings_hint(ui,"0=透明；默认 1.5，小模糊；4~6 过渡到磨砂，最大 20");
                                 ui.separator();
                                 settings_control_row(ui,"折射带宽",56.0,|ui|{
                                     ui.horizontal(|ui|{

@@ -2995,7 +2995,7 @@ if hovered { row.fill(...); }
 
 - `shaders/glass.hlsl` 新增 `blur_tap(px, ca, radius)`：半径 ≤2px 沿用原 `tap5` 五点十字（保留默认 1.5px 的清晰度与色散）；>2px 改用 13 点双线性近似高斯（中心 + 两圈八向采样，权重和 1.0），磨砂态不叠色散，贴近网页 `feGaussianBlur`。岛体与控件两条 `tap5` 调用都换成 `blur_tap`。
 - `src/model.rs`：`liquid_blur_px` 载入 clamp 从 0~4 放到 0~20；设置项默认 1.5 不变，旧 settings.txt 兼容。
-- `src/extras.rs`：「内部模糊」滑块上限 4→20，提示改为「0=透明玻璃；默认 1.5，超过 3 变磨砂玻璃（对齐网页 demo 的最终模糊，最大 20）」。
+- `src/extras.rs`：「内部模糊」滑块上限 4→20，提示改为「0=透明玻璃；默认 1.5，超过 3 变磨砂玻璃」。
 - fxc 重编 `glass_ps.bin`，sha256 `75254f23a351fb9c449f8c1d559b3ea4e50709d45f462aee303eee5e6059df59`；旧 bin 备份 `glass_ps.bin.bak-before-blur`。
 
 **验证**：`SCCACHE_DISABLE=1` 下 `build-innosetup.ps1 -CargoProfile dev-release` 成功；setup `9cf62c3dc26e9f7b52a454b1a46e8b0ceb19f68106dc199e86308b13a5556ac3`，zip `0f9da8c40e8cc91faf9f535985085f2f1c6c8138f95df0c304dcf7855f426f6b`。未部署、未重启；实机效果待用户确认。若要像素级更接近高斯，下一步可给背景纹理加 mip 链用 `SampleLevel` 做连续 LOD 模糊，或上 Dual Kawase 多 pass。
@@ -3124,3 +3124,14 @@ if hovered { row.fill(...); }
 **改动**：新增 `liquid_cfg_chip()`，样式对齐插件市场分类筛选：12px 文字、圆角 7、选中填强调色 24% + 描边、未选中白/深卡片色 + 细边、min height 26；配置窗口里三页改成横向胶囊行，不再套「功能」标签。仍只改运行时 `liquid_cfg_tab`，不写 settings.txt。
 
 **验证**：全量 1692 passed / 0 failed；release 重打包 setup `890c911e25aa8689db5a852c93ffb804f0a076767dad2f18143380818445987d`、zip `1d70d190e1109705a88fb5a6c96d372b3007992884d793bd29122f34d05ba907`（15,024,960 字节）。`RELEASE-1.4.9.md` 与 `updates/latest.json` 已对齐。未部署、未上传、未打 tag。
+
+## v1.4.10：配置页重设计 + 白边 0 透明环修复（2026-12-01 11:23）
+
+**背景**：v1.4.9 已发布 GitHub/Gitee，本轮改动不再覆盖已上传包，版本升到 1.4.10 本地准备。
+
+**改动**：
+- 配置页从「一列参数 + 三页胶囊」重做成「左侧五类导航 + 右侧参数卡片」：外观与主题、光学与折射、高光与边缘、动效与性能、系统与兼容。每个分类只显示自己的参数，右侧用 `settings_card` 分组，滑杆统一成 `liquid_cfg_slider`（标签 + 滑杆 + 恢复默认 + 说明）。
+- 白边亮度=0 时，shader 的 3px 内缩带会露出桌面透明环。`inset` 改为 `3.0 * smoothstep(0.0, 0.12, look.w)`：亮度归零时玻璃铺到窗口边缘。
+- 顺手修了日期型测试 fixture：`kiro_pool_details_include_monthly_reset_and_overage_once` 的 `nextDateReset` 原本是 2026-12-01 00:00 UTC，已过期导致断言失败；改到 2100 年。
+
+**验证**：fxc bin sha `0a060de5091beab567ad8bcf29e6e5761d4c6fb0f14f6aa3e9acbd95886c0130`；全量 1692 passed / 0 failed；release 构建 setup `6c2bc8fd29235e9e1914644cc62556dd3b0d2ccfdbe5a60e1b9e116e38539fe2`、zip `f3218730a1b1c38eca3282fa5401f3b0e7ebabc9af703248cf16944747bab933`（15,025,668 字节）。未部署、未上传、未打 tag。

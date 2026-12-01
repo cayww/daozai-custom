@@ -311,7 +311,9 @@ float4 fs(VSOut i) : SV_TARGET {
     float2 tex = float2(extra.y, extra.z);
     float2 p = i.uv * tex;
 
-    float inset = (notch.w > 0.5) ? 0.0 : 3.0;
+    // 3px 内缩原本给硬裁/白边留缓冲；白边亮度=0 时这圈没有玻璃也没有白线，
+    // 会露出桌面的透明环。让内缩随亮度归零，亮度为 0 时玻璃直接铺到窗口边缘。
+    float inset = (notch.w > 0.5) ? 0.0 : 3.0 * smoothstep(0.0, 0.12, look.w);
     float2 half_size = max(bounds.zw * 0.5 - inset, float2(2,2));
     float2 local = p - bounds.xy - bounds.zw * 0.5;
     float radius = max(min(extra.x - inset, min(half_size.x, half_size.y)), 0.0);
