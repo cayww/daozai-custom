@@ -334,6 +334,10 @@ fn shortcut_icon_texture(ctx: &egui::Context, page: usize) -> Option<egui::Textu
         }
     }
     let tex = ctx.load_texture(format!("shortcut-icon:{page}"), image, egui::TextureOptions::LINEAR);
+    // 白图形 + alpha 的单色纹理，必须登记成单色，换肤/深浅主题才会重映射顶点色。
+    // 漏登记时皮肤调色板会把带纹理的 mesh 当成照片整块跳过，图标就停在固定的灰，
+    // 表现为「底栏图标只有一种颜色、跟主题不同步」——栅格化之前走矢量图元没这问题。
+    crate::skin_paint::mark_monochrome(tex.id());
     ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
     Some(tex)
 }
@@ -410,6 +414,8 @@ fn nav_icon_texture(
         }
     }
     let tex = ctx.load_texture(format!("nav-icon:{key}"), image, egui::TextureOptions::LINEAR);
+    // 同 shortcut-icon：单色 alpha 纹理要登记，否则换肤不跟着走。
+    crate::skin_paint::mark_monochrome(tex.id());
     ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
     Some(tex)
 }
