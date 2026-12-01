@@ -518,8 +518,11 @@ float4 fs(VSOut i) : SV_TARGET {
         cov = saturate(max(cov, mb.a));
     }
 
+    // DComp swapchain 是 premultiplied alpha：DWM 已经把桌面当 dst 合成，
+    // shader 不能再 lerp 一次 edge_bg，否则边缘有效 alpha 会变成 cov²，
+    // 白边亮度=0 时那圈 AA 就会显得更透。这里只输出预乘后的玻璃色。
     float dth = (hash21(p) - 0.5) * (1.7 / 255.0);
-    float3 outc = lerp(edge_bg, col, float3(cov,cov,cov)) + float3(dth,dth,dth);
+    float3 outc = col + float3(dth,dth,dth);
     if (notch.w > 0.5) return float4(outc * cov, cov);
     return float4(outc, 1.0);
 }
