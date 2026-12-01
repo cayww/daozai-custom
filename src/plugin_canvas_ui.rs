@@ -169,7 +169,9 @@ pub(crate) fn draw_navigation_icon(
     let Some(outlines) = path(commands, transform, painter.pixels_per_point(), None) else {
         return;
     };
-    let painter = painter.with_clip_rect(area);
+    // 长按缩放时 area 是连续分数坐标；按原 area 裁会把描边外沿切掉一点，
+    // 表现为图标线条忽粗忽细/错位。留半根描边余量，不改变图标布局。
+    let painter = painter.with_clip_rect(area.expand(scale * 0.75));
     let stroke = egui::Stroke::new(1.35 * scale, color);
     for Outline { points, closed } in outlines {
         if points.len() < 2 {
