@@ -18,11 +18,14 @@ use std::time::Duration;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{
     CloseHandle, GetLastError, HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM, ERROR_ALREADY_EXISTS,
+    ERROR_FILE_NOT_FOUND,
 };
+use crate::model::AutostartState;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Registry::{
-    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
-    HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ,
+    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegGetValueW, RegOpenKeyExW, RegQueryValueExW,
+    RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_OPTION_NON_VOLATILE,
+    REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ,
 };
 use windows::Win32::System::Threading::{CreateMutexW, ExitProcess};
 use windows::Win32::UI::Shell::{
@@ -55,13 +58,17 @@ const ADD_RETRY_MAX: u32 = 8;
 
 const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 const RUN_VALUE: PCWSTR = w!("DaozaiCustom");
+/// Windows 单独记录「启动应用」开关状态的键（任务管理器 → 启动应用里关掉后写这里）。
+const STARTUP_APPROVED_RUN: PCWSTR =
+    w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run");
+/// 启动项命令的最大长度（Unicode 字符数），与注册表对 Run 值的实际上限一致。
+const RUN_COMMAND_MAX: usize = 260;
 const MUTEX_NAME: PCWSTR = w!("Local\\Daozai.SingleInstance");
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct State {
     pub pet: bool,
     pub minimal: bool,
-    pub autostart: bool,
 }
 
 /// 菜单顺序由项 ID 确定，显示文案跟随界面语言。
@@ -192,8 +199,12 @@ fn remove_icon(hwnd: HWND) {
     }
 }
 
-fn popup_menu(state: State) -> windows::core::Result<HMENU> {
-    let text = labels();
+fn popup_menu(state: State, autostart: AutostartState) -> windows::core::Result<HMENU> {
+    let mut text = labels();
+    // 被 Windows 禁用时首项改文案，用户才知道要去系统设置里重新启用。
+    if autostart == AutostartState::DisabledByWindows {
+        text[0] = crate::tr!("开机启动（Windows 已禁用）", "Launch at startup (disabled in Windows)");
+    }
     let wide: Vec<Vec<u16>> = text.iter().map(|s| wide(s)).collect();
     unsafe {
         let menu = CreatePopupMenu()?;
@@ -207,7 +218,7 @@ fn popup_menu(state: State) -> windows::core::Result<HMENU> {
                 MF_STRING
             }
         };
-        append(check(state.autostart), CMD_START, PCWSTR(wide[0].as_ptr()));
+        append(check(autostart == AutostartState::On), CMD_START, PCWSTR(wide[0].as_ptr()));
         append(check(state.pet), CMD_MASCOT, PCWSTR(wide[1].as_ptr()));
         append(check(state.minimal), CMD_MINIMAL, PCWSTR(wide[2].as_ptr()));
         append(MF_SEPARATOR, 0, PCWSTR::null());
@@ -257,7 +268,7 @@ fn about() {
 }
 
 fn show_menu_at(hwnd: HWND, ctx: &Ctx, x: i32, y: i32) {
-    let Ok(menu) = popup_menu(ctx.state()) else { return };
+    let Ok(menu) = popup_menu(ctx.state(), autostart_status()) else { return };
     unsafe {
         // 不先给前台，菜单会因为焦点切换立刻消失
         let _ = SetForegroundWindow(hwnd);
@@ -537,16 +548,17 @@ pub fn single_instance() -> bool {
     }
 }
 
-fn run_key() -> Option<HKEY> {
+/// 打开 Run 键用于写入。读状态走 `RegGetValueW`，不需要 KEY_QUERY_VALUE。
+fn run_key(user: HKEY) -> Option<HKEY> {
     unsafe {
         let mut key = HKEY::default();
         let rc = RegCreateKeyExW(
-            HKEY_CURRENT_USER,
+            user,
             RUN_KEY,
             0,
             PCWSTR::null(),
             REG_OPTION_NON_VOLATILE,
-            KEY_QUERY_VALUE | KEY_SET_VALUE,
+            KEY_SET_VALUE,
             None,
             &mut key,
             None,
@@ -555,38 +567,88 @@ fn run_key() -> Option<HKEY> {
     }
 }
 
-pub fn autostart_enabled() -> bool {
+/// 从启动项命令里取出 exe 路径。我们自己写的是 `"<exe>" --boot`，先剥引号再截到下一个引号，
+/// 所以带 `--boot` 也能解析出同一个可执行文件。
+fn parse_run_command(command: &str) -> Option<std::path::PathBuf> {
+    let command = command.trim();
+    let path = match command.strip_prefix('"') {
+        Some(quoted) => quoted.split_once('"')?.0,
+        None => command,
+    };
+    let path = std::path::PathBuf::from(path);
+    path.is_absolute().then_some(path)
+}
+
+fn registered_autostart_path(user: HKEY) -> Option<std::path::PathBuf> {
+    let mut value = [0u16; RUN_COMMAND_MAX + 1];
+    let mut size = std::mem::size_of_val(&value) as u32;
     unsafe {
-        let mut key = HKEY::default();
-        if RegOpenKeyExW(HKEY_CURRENT_USER, RUN_KEY, 0, KEY_QUERY_VALUE, &mut key).0 != 0 {
-            return false;
-        }
-        let mut size = 0u32;
-        let rc = RegQueryValueExW(key, RUN_VALUE, None, None, None, Some(&mut size));
-        let _ = RegCloseKey(key);
-        rc.0 == 0 && size > 0
+        RegGetValueW(user, RUN_KEY, RUN_VALUE, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, None,
+            Some(value.as_mut_ptr().cast()), Some(&mut size)).ok().ok()?;
+    }
+    let length = value.iter().position(|&unit| unit == 0)?;
+    parse_run_command(&String::from_utf16(&value[..length]).ok()?)
+}
+
+/// 开机启动的真实状态。除了「Run 项在不在」，还要看两件事：
+/// 项里记的路径是否还是当前这个 exe（换版本/换目录后会失效），
+/// 以及 Windows 是否在「启动应用」里把它禁用了（那份状态单独存在 StartupApproved）。
+fn autostart_status_for(user: HKEY) -> AutostartState {
+    let Some(path) = registered_autostart_path(user) else { return AutostartState::Off };
+    let mut approval = [0u8; 12];
+    let mut size = approval.len() as u32;
+    // 只识别已知的禁用值（3 / 7），其他值交给系统设置去改。
+    let rc = unsafe {
+        RegGetValueW(user, STARTUP_APPROVED_RUN, RUN_VALUE, RRF_RT_REG_BINARY, None,
+            Some(approval.as_mut_ptr().cast()), Some(&mut size))
+    };
+    if rc.0 == 0 && size == 12 && matches!(approval[..4], [3 | 7, 0, 0, 0]) {
+        AutostartState::DisabledByWindows
+    } else if path.is_file() {
+        AutostartState::On
+    } else {
+        AutostartState::Off
     }
 }
 
+pub fn autostart_status() -> AutostartState {
+    autostart_status_for(HKEY_CURRENT_USER)
+}
+
 pub fn set_autostart(on: bool) -> Result<(), String> {
+    set_autostart_for(HKEY_CURRENT_USER, on)
+}
+
+fn set_autostart_for(user: HKEY, on: bool) -> Result<(), String> {
     unsafe {
         if on {
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-            // self 带 --boot：开机时由这条自启项拉起的第二个进程只唤醒岛体，不弹设置窗口。
+            // 已经登记成同一个 exe 就不重写：避免无谓地清掉 Windows 记的启用状态。
+            if registered_autostart_path(user).as_ref() == Some(&exe) {
+                return Ok(());
+            }
+            // 定制版保留 --boot：开机时由自启项拉起的第二个进程只唤醒岛体，不弹设置窗口。
             let value = format!("\"{}\" {}", exe.display(), BOOT_ARG);
             let utf16 = wide(&value);
+            if utf16.len() > RUN_COMMAND_MAX + 1 {
+                return Err(crate::tr!("程序路径过长，无法设为开机启动", "The app path is too long for Windows startup").into());
+            }
             let bytes = std::slice::from_raw_parts(utf16.as_ptr() as *const u8, utf16.len() * 2);
-            let key = run_key().ok_or_else(|| "打不开 HKCU\\Run".to_string())?;
+            let key = run_key(user).ok_or_else(|| crate::tr!("无法打开 Windows 启动项", "Could not access Windows startup entries").to_string())?;
             let rc = RegSetValueExW(key, RUN_VALUE, 0, REG_SZ, Some(bytes));
             let _ = RegCloseKey(key);
             if rc.0 != 0 {
-                return Err(format!("写 HKCU\\Run 失败：{}", rc.0));
+                return Err(crate::tr!("无法登记 Windows 启动项（{}）", "Could not register the Windows startup entry ({})"; rc.0));
             }
         } else {
             let mut key = HKEY::default();
-            if RegOpenKeyExW(HKEY_CURRENT_USER, RUN_KEY, 0, KEY_SET_VALUE, &mut key).0 == 0 {
-                let _ = RegDeleteValueW(key, RUN_VALUE);
+            let mut rc = RegOpenKeyExW(user, RUN_KEY, 0, KEY_SET_VALUE, &mut key);
+            if rc.0 == 0 {
+                rc = RegDeleteValueW(key, RUN_VALUE);
                 let _ = RegCloseKey(key);
+            }
+            if rc.0 != 0 && rc != ERROR_FILE_NOT_FOUND {
+                return Err(crate::tr!("无法移除 Windows 启动项（{}）", "Could not remove the Windows startup entry ({})"; rc.0));
             }
         }
     }
@@ -630,12 +692,12 @@ mod tests {
 
     #[test]
     fn menu_order_checks_and_separator() {
-        for (state, want) in [
-            (State { pet: false, minimal: false, autostart: false }, [false, false, false]),
-            (State { pet: true, minimal: false, autostart: true }, [true, true, false]),
-            (State { pet: false, minimal: true, autostart: false }, [false, false, true]),
+        for (state, autostart, want) in [
+            (State { pet: false, minimal: false }, AutostartState::Off, [false, false, false]),
+            (State { pet: true, minimal: false }, AutostartState::On, [true, true, false]),
+            (State { pet: false, minimal: true }, AutostartState::Off, [false, false, true]),
         ] {
-            let menu = popup_menu(state).expect("创建菜单");
+            let menu = popup_menu(state, autostart).expect("创建菜单");
             let items = menu_items(menu);
             assert_eq!(items.len(), 7, "6 项 + 1 分隔线");
             assert!(items[3].2, "第 4 项是分隔线");
@@ -646,6 +708,34 @@ mod tests {
                 let _ = DestroyMenu(menu);
             }
         }
+    }
+
+    /// 被 Windows 禁用时：首项改文案，且不显示勾选（注册表项在，但不是「开着」）。
+    #[test]
+    fn disabled_autostart_shows_windows_hint_without_check() {
+        let menu = popup_menu(State::default(), AutostartState::DisabledByWindows).expect("创建菜单");
+        let items = menu_items(menu);
+        assert_eq!(items[0].0, "开机启动（Windows 已禁用）");
+        assert!(!items[0].1, "被系统禁用时不应显示为已勾选");
+        unsafe {
+            let _ = DestroyMenu(menu);
+        }
+    }
+
+    /// 启动项命令解析：我们写的是带引号 + `--boot`，要能取回同一个 exe。
+    /// 这里用正斜杠写路径——Windows 同样视为绝对路径，测试只验证「剥引号 + 截掉参数」的逻辑。
+    #[test]
+    fn run_command_parses_quoted_path_with_boot_argument() {
+        assert_eq!(
+            parse_run_command("\"C:/apps/daozai.exe\" --boot"),
+            Some(std::path::PathBuf::from("C:/apps/daozai.exe"))
+        );
+        assert_eq!(
+            parse_run_command("C:/apps/daozai.exe"),
+            Some(std::path::PathBuf::from("C:/apps/daozai.exe"))
+        );
+        assert_eq!(parse_run_command(""), None, "空命令没有路径");
+        assert_eq!(parse_run_command("\"C:/apps/daozai.exe"), None, "引号不闭合视为无效");
     }
 
     #[test]

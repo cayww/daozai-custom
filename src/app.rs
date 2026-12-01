@@ -497,7 +497,8 @@ pub enum Cmd {
     RequestNotifications,
     RequestQqNotifications,
     DisconnectNotifications,
-    ToggleAutostart,
+    /// 开机启动开关的目标状态（三态里只有 On/Off 两种可写）。
+    SetAutostart(bool),
     AddFiles,
     DragFile(PathBuf),
     QuotaRefresh,

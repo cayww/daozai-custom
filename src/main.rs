@@ -81,7 +81,7 @@ struct Shell {
     #[cfg(windows)]
     tray: Option<daozai::tray::Tray>,
     #[cfg(windows)]
-    autostart: bool,
+    autostart: daozai::model::AutostartState,
     /// v0.5.4：蓝牙音频设备（后台线程推送）与音量回声的静默窗口。
     #[cfg(windows)]
     bt_rx: Option<daozai::bt::Service>,
@@ -175,12 +175,11 @@ impl Shell {
         let media_enabled=smtc::spawn_poller(media.clone(),egui_ctx.clone());
         media_enabled.store(app.settings.visible_pages[0],std::sync::atomic::Ordering::Relaxed);
         #[cfg(windows)]
-        let autostart = daozai::tray::autostart_enabled();
+        let autostart = daozai::tray::autostart_status();
         #[cfg(windows)]
         let tray = app.start_tray(daozai::tray::State {
             pet: app.settings.pet,
             minimal: app.settings.minimal,
-            autostart,
         });
         diagnostics::startup("初始化通知监听");
         #[cfg(windows)]
@@ -278,20 +277,43 @@ impl Shell {
                     self.app.say(if self.app.settings.minimal { "极简刘海已打开" } else { "极简刘海已关闭" });
                 }
                 Event::ToggleAutostart => {
-                    let want = !self.autostart;
-                    match tray::set_autostart(want) {
-                        Ok(()) => {
-                            self.autostart = want;
-                            self.app.say(if want { "已设为开机启动" } else { "已取消开机启动" });
-                        }
-                        Err(e) => self.app.say(e),
-                    }
+                    // 现读一次，避免用户中途在系统设置里改过、菜单缓存过期。
+                    let want = daozai::tray::autostart_status() != daozai::model::AutostartState::On;
+                    self.apply_autostart(want);
                 }
             }
         }
         if let Some(t) = &self.tray {
-            t.sync(tray::State { pet: self.app.settings.pet, minimal: self.app.settings.minimal, autostart: self.autostart });
+            t.sync(tray::State { pet: self.app.settings.pet, minimal: self.app.settings.minimal });
         }
+    }
+
+    /// 切换开机启动并给出可执行的结果提示。
+    /// 「设为开启但被 Windows 禁用」是最容易困惑的一种：注册表项写成功了，
+    /// 但系统「启动应用」里是关的，所以要把用户送去系统设置，而不是只说「已设为开机启动」。
+    #[cfg(windows)]
+    fn apply_autostart(&mut self, on: bool) {
+        use daozai::model::AutostartState;
+        let result = daozai::tray::set_autostart(on);
+        let status = daozai::tray::autostart_status();
+        self.autostart = status;
+        if let Err(error) = result {
+            self.app.say(error);
+            return;
+        }
+        let message = match (on, status) {
+            (true, AutostartState::DisabledByWindows) => {
+                if open_path(std::path::Path::new("ms-settings:startupapps")).is_ok() {
+                    "请在 Windows「启动应用」中启用岛仔"
+                } else {
+                    "请在任务管理器的「启动应用」中启用岛仔"
+                }
+            }
+            (true, AutostartState::On) => "已设为开机启动",
+            (false, AutostartState::Off) => "已取消开机启动",
+            _ => "无法确认开机启动状态",
+        };
+        self.app.say(message);
     }
 
     fn env(&mut self, ctx: &egui::Context) -> Env {
@@ -896,8 +918,8 @@ impl Shell {
                     }else{self.app.say("请稍后再刷新");}
                 },
                 Cmd::QuotaConnected=>{self.quota_sig=None;},
-                Cmd::ToggleAutostart=>{
-                    #[cfg(windows)] {let want=!self.autostart;match daozai::tray::set_autostart(want){Ok(())=>self.autostart=want,Err(e)=>self.app.say(e)}}
+                Cmd::SetAutostart(on)=>{
+                    #[cfg(windows)] self.apply_autostart(on);
                 },
                 Cmd::SetVolume(v)=>{
                     #[cfg(windows)] daozai::system::set_volume(v);

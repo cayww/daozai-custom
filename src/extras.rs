@@ -5776,7 +5776,8 @@ impl App {
         ui.add_space(row_gap);
     }
 
-    pub fn settings_ui(&mut self, ctx: &egui::Context, autostart: bool) {
+    pub fn settings_ui(&mut self, ctx: &egui::Context, autostart: impl Into<crate::model::AutostartState>) {
+        let autostart=autostart.into();
         if !self.settings_open {
             self.window_layout().close();
             self.weather_source.close();
@@ -6134,9 +6135,15 @@ impl App {
                         });
                         settings_label(ui,crate::tr!("启动", "Startup"));
                         settings_card(ui,|ui|{
-                            let mut a=autostart;
-                            setting_row(ui,crate::tr!("开机启动", "Start with Windows"),"",&mut a);
-                            if a!=autostart{self.pending.push(Cmd::ToggleAutostart);}
+                            use crate::model::AutostartState;
+                            let enabled=autostart==AutostartState::On;
+                            let mut a=enabled;
+                            // 被 Windows 禁用时开关显示为关，但要告诉用户去系统设置里重新启用。
+                            let hint=if autostart==AutostartState::DisabledByWindows {
+                                crate::tr!("Windows 已禁用此启动项。点击开关前往系统设置。", "Windows has disabled this startup entry. Use the switch to open Windows Settings.")
+                            }else{""};
+                            setting_row(ui,crate::tr!("开机启动", "Start with Windows"),hint,&mut a);
+                            if a!=enabled{self.pending.push(Cmd::SetAutostart(a));}
                             ui.separator();
                             setting_row(ui,"全屏时隐藏","全屏隐藏岛仔，健康提醒静默保留",&mut self.settings.hide_fullscreen);
                         });

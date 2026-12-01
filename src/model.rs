@@ -351,6 +351,22 @@ pub(crate) fn ordered_pages<'a>(
     )
 }
 
+/// 开机启动的真实状态。`DisabledByWindows` 是「注册表项还在、但被系统『启动应用』关掉」，
+/// 这种情况不能简单当成「关闭」，否则用户点了开关也看不出区别。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AutostartState {
+    #[default]
+    Off,
+    On,
+    DisabledByWindows,
+}
+
+impl From<bool> for AutostartState {
+    fn from(enabled: bool) -> Self {
+        if enabled { Self::On } else { Self::Off }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Settings {
     pub display_id: String,
