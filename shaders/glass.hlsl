@@ -333,7 +333,7 @@ float4 fs(VSOut i) : SV_TARGET {
     // 液态玻璃的投影就画在这里——D3D11 是「先玻璃、后 egui」，egui 侧阴影会盖住
     // 折射玻璃（迁移前 wgpu 顺序相反才没事）。shader 用岛体 SDF 的高斯衰减画外阴影，
     // 形状/位置/方向自动跟随刘海或胶囊、任意停靠方向都对，且只画在 d>0 的外围。
-    // 资料包 8 件套同款：shadow = 0.5*exp(-sd²/2σ²)，再用 SDF 把内部裁掉。
+    //  8 件套同款：shadow = 0.5*exp(-sd²/2σ²)，再用 SDF 把内部裁掉。
     float thresh = (notch.w > 0.5) ? 1.0 : (inset - 0.25);
     if (d > thresh) {
         if (notch.w > 0.5) {
@@ -482,7 +482,7 @@ float4 fs(VSOut i) : SV_TARGET {
         float4 cr = crect[cs.idx];
         float4 ce = ctrl_glass(p, p - cr.xy - cr.zw*0.5, cs.hs, cs.r, cs.d,
                                mat, Ld, edge_bg, cs.mag, cs.refr, ctl_fw);
-        // 分栏标签栏层次（资料包）：容器高斯模糊磨砂+细白边（不压暗），
+        // 分栏标签栏层次：容器高斯模糊磨砂+细白边（不压暗），
         // 指示器清晰折射的亮玻璃+强白边。样式由 cstyle[槽位].x 传入
         // （槽位是 pick_ctl 命中的紧凑索引，不是 Ctl 枚举 idx）。
         float style = cstyle[cs.idx].x;

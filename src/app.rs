@@ -324,9 +324,9 @@ pub(crate) enum Ctl {
     MailAccount,
     /// 邮件页无账号时的「去添加」引导按钮（pages.rs page_mail 空态，quota_ui 的 QuotaAdd 同款）。
     MailSetup,
-    /// 置物架页分栏的容器胶囊（资料包 containerScale：切换时容器也跟着放大）。
+    /// 置物架页分栏的容器胶囊（ containerScale：切换时容器也跟着放大）。
     ShelfTabBar,
-    /// 置物架页「置物架/剪贴板」分栏的滑动指示器（资料包标签栏：单透镜随弹簧滑动+拉伸）。
+    /// 置物架页「置物架/剪贴板」分栏的滑动指示器（标签栏：单透镜随弹簧滑动+拉伸）。
     ShelfTab,
     /// 专注页刷新时间圆钮。
     FocusReset,
@@ -1250,7 +1250,7 @@ pub struct App {
     /// 键盘选中的行（过滤后列表的下标）。
     pub(crate) clip_sel: usize,
 
-    // ---- 液态玻璃「水滴搜索框」交互状态（资料包 MetaballSearchRunner 移植）----
+    // ---- 液态玻璃「水滴搜索框」交互状态（ MetaballSearchRunner 移植）----
     // 状态：0=IDLE 1=DRAG 2=CAPSULE 3=RETRACT。
     pub(crate) liquid_search_state: u8,
     /// 拖拽指针在面板局部坐标的位置（cx/cy 弹簧的目标）。
@@ -1324,7 +1324,7 @@ pub struct App {
     /// GPU 圆钮的几何（`seek_geom`）必须用它 —— `music_seek_ui` 只在松手时写入，
     /// 拖动中圆钮会停在播放器旧位置，表现为「进度条动了圆钮延迟才到」。
     pub(crate) music_seek_drag:Option<f64>,
-    /// 圆钮拖动放大弹簧（资料包 LiquidGlass-Pack-v2：拖动时尺寸 ×(1+0.9·sp)、
+    /// 圆钮拖动放大弹簧（ LiquidGlass-Pack-v2：拖动时尺寸 ×(1+0.9·sp)、
     /// mag 1→1.9；press 档 k=1000 ζ=1 临界阻尼，干脆不过冲）。
     seek_drag:anim::Spring,
     /// 本帧哪些控件真的交给了 GPU（pages.rs / 共用 chrome 据此跳过矢量玻璃片）。
@@ -1697,7 +1697,7 @@ impl App {
             liquid_search_state: 0,
             liquid_search_ptr: Pos2::ZERO,
             liquid_search_last_ptr: Pos2::ZERO,
-            // ω=11 → k=121，ζ=0.72（资料包 DEFAULT_PARAMS）。初值收起态：半宽半高=1。
+            // ω=11 → k=121，ζ=0.72（ DEFAULT_PARAMS）。初值收起态：半宽半高=1。
             ls_cx: Spring::new(0.0, 121.0, 0.72),
             ls_cy: Spring::new(0.0, 121.0, 0.72),
             ls_bx: Spring::new(1.0, 121.0, 0.72),
@@ -4810,7 +4810,7 @@ impl App {
             // （music_seek_drag 有值 ⇔ 正在拖进度条）。不用自算的 pointer_down_on：
             // 它的热区只有 14 逻辑点高，鼠标略偏出（实测 y 差 2.7）就判成未按下，
             // 而 egui 的 drag 捕获指针后持续跟手 —— 实测拖动中自算 down=false，
-            // 放大镜出不来。press 档 k=1000 ζ=1（资料包），干脆不过冲。
+            // 放大镜出不来。press 档 k=1000 ζ=1（），干脆不过冲。
             if ctl==Ctl::Seek {
                 self.seek_drag.target=if self.music_seek_drag.is_some() {1.0}else{0.0};
                 self.seek_drag.step(dt);
@@ -4820,7 +4820,7 @@ impl App {
     }
 
     /// 液态玻璃水滴搜索框：每帧推进七个弹簧 + 状态机。
-    /// 资料包 MetaballSearchRunner 移植：ω=11(k=121) ζ=0.72，半隐式欧拉，
+    ///  MetaballSearchRunner 移植：ω=11(k=121) ζ=0.72，半隐式欧拉，
     /// 松手保留速度 → 带过冲冲向胶囊/缩回目标。指针目标由 pages.rs 的拖拽写入
     /// `liquid_search_ptr`，这里只做「按状态设目标 + 积分 + 缩回完成判定」。
     fn update_liquid_search(&mut self) {
@@ -4841,7 +4841,7 @@ impl App {
                 self.liquid_search_last_ptr = self.liquid_search_ptr;
             }
             2 => {
-                // CAPSULE 成形：资料包默认弹簧 ω=11(k=121) ζ=0.72，约 0.3s 快速成形。
+                // CAPSULE 成形：默认弹簧 ω=11(k=121) ζ=0.72，约 0.3s 快速成形。
                 // 保留两阶段"先球后摊"的形态变化，但阈值降低让它快速跨过。
                 self.ls_cx.tune(121.0, 0.72);
                 self.ls_cy.tune(121.0, 0.72);
@@ -4890,7 +4890,7 @@ impl App {
                     self.ls_k.target = 64.0;
                 }
                 self.ls_cont.target = 0.0;
-                // 半高弹簧降到 2.5 以下 → 回 IDLE（资料包 retract 判定）。
+                // 半高弹簧降到 2.5 以下 → 回 IDLE（ retract 判定）。
                 if self.ls_by.pos < 2.5 {
                     self.liquid_search_state = 0;
                 }
@@ -4972,7 +4972,7 @@ impl App {
             let s=self.ctl_scale(ctl);
             let short=rect.width().min(rect.height());
             // 圆钮的放大镜倍数跟拖动弹簧走：未拖 mag=1（浅玻璃胶囊）、拖动 1.9
-            //（资料包标准），与胶囊尺寸的 ×(1+0.9·sp) 同步。
+            //（标准），与胶囊尺寸的 ×(1+0.9·sp) 同步。
             let mag=if ctl==Ctl::Seek {1.0+0.9*self.seek_drag.pos.clamp(0.0,1.0)}else{ctl.mag()};
             // 「＋ 新增」画在 header 上，和其它全局 chrome 一样不跟正文滑。
             let rect=if shift!=0.0 && !matches!(ctl,Ctl::Gear|Ctl::NavL|Ctl::NavR|Ctl::CalAdd) {

@@ -2968,7 +2968,7 @@ if hovered { row.fill(...); }
 
 **改动**：
 
-- `src/d3d11/runtime.rs::refresh_glass_uniforms` 与 `src/winit_runner.rs::build_glass_params`：两处 `u/p.look.z` 从 `edge_w * ppp` 改成 `1.0 * ppp`。`look.z` 是设备像素，乘 `ppp` 才是资料包的 CSS 1px（125% 缩放下是 1.25 设备像素）。
+- `src/d3d11/runtime.rs::refresh_glass_uniforms` 与 `src/winit_runner.rs::build_glass_params`：两处 `u/p.look.z` 从 `edge_w * ppp` 改成 `1.0 * ppp`。`look.z` 是设备像素，乘 `ppp` 才是的 CSS 1px（125% 缩放下是 1.25 设备像素）。
 - `settings.txt` 的 `liquid_edge_w_px` 保留用于兼容旧配置，不再参与渲染；设置页「白边宽度」滑块改为「1 px（固定）」标签，提示改为用「白边亮度」调强度（0 可关掉）。
 - shader 未改，玻璃 bin 无需重编译。注意 `glass.hlsl` 的 `gq` 用 `look.z / 1.5` 算外围 glow 宽度，固定成 1 后 glow 范围会相应收窄，属于本次改动的连带效果。
 

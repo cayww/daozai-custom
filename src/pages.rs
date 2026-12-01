@@ -1034,7 +1034,7 @@ impl App {
         if glassy && icon.clicked() {
             match self.liquid_search_state {
                 0 | 3 => {
-                    // 从岛体顶部中间 snap 成一颗小融球水滴（资料包：从顶部黑边长出），
+                    // 从岛体顶部中间 snap 成一颗小融球水滴（：从顶部黑边长出），
                     // 随后交给弹簧向下展开到搜索框位置（state=2 的目标 209.5,42）。
                     self.ls_cx.snap(209.5);
                     self.ls_cy.snap(8.0);
