@@ -1180,6 +1180,10 @@ pub struct App {
     #[cfg(feature="sdk-js")]
     pub(crate) visible_plugin_pins: Vec<usize>,
     #[cfg(feature="sdk-js")]
+    pub(crate) pinned_entry_rects: Vec<(model::Dock, Rect)>,
+    #[cfg(feature="sdk-js")]
+    pinned_return_page: Option<usize>,
+    #[cfg(feature="sdk-js")]
     pub(crate) pinned_frame: PinnedFrame,
     #[cfg(feature="sdk-js")]
     pinned_was_animating: bool,
@@ -1660,6 +1664,10 @@ impl App {
             plugin_keyboard: None,
             #[cfg(feature="sdk-js")]
             visible_plugin_pins: Vec::new(),
+            #[cfg(feature="sdk-js")]
+            pinned_entry_rects: Vec::new(),
+            #[cfg(feature="sdk-js")]
+            pinned_return_page: None,
             #[cfg(feature="sdk-js")]
             pinned_frame: PinnedFrame::default(),
             #[cfg(feature="sdk-js")]
@@ -2570,7 +2578,12 @@ impl App {
         }
         self.notice=None;
         self.go(page,1.0);
-        self.open=true; self.forced_open_until=self.t+4.0;
+        self.expand_page();
+        self.forced_open_until=self.t+4.0;
+    }
+    /// 展开岛体并平滑调到目标尺寸；插件临时查看也走这里保证动画一致。
+    fn expand_page(&mut self) {
+        self.open=true;
         let target_h=self.expanded_height();
         self.tune_open(PW,target_h);
     }
@@ -2711,12 +2724,18 @@ impl App {
         let current=remap(self.page);
         let previous=remap(self.page_from);
         self.drag_saved=self.drag_saved.and_then(remap);
+        // 插件列表变化时，用原插件 ID 找回临时查看前的页码。
+        let saved=self.pinned_return_page.map(remap);
         self.status_pages=pages;
+        self.pinned_return_page=saved.map(|page|page.filter(|&page|self.module_on(page))
+            .unwrap_or_else(||self.navigation_pages().next().unwrap_or(0)));
         if let Some(page)=current {
             self.page=page;
             self.page_from=previous.unwrap_or(page);
         } else {
-            let fallback=self.navigation_pages().next().unwrap_or(0);
+            let fallback=self.pinned_return_page.take()
+                .unwrap_or_else(||self.navigation_pages().next().unwrap_or(0));
+            self.plugins.clear_pinned_entry();
             self.page=fallback;
             self.page_from=self.page;
             self.page_from_offset=0.0;
@@ -2739,6 +2758,40 @@ impl App {
         if let Some(index)=self.status_pages.iter().position(|(source,_)|source==id) {
             self.show_page(PAGE_NAMES.len()+index);
         }
+    }
+
+    /// 插件常驻胶囊点击：根据声明打开临时查看页或执行快捷动作。
+    #[cfg(feature="sdk-js")]
+    pub(crate) fn click_pinned(&mut self, ctx: &egui::Context, id: &str, primary: crate::sdk_spike::local::PinnedPrimary) {
+        use crate::sdk_spike::local::PinnedActionResult;
+        self.sync_status_pages();
+        let Some(index)=self.status_pages.iter().position(|(source,_)|source==id) else {return;};
+        let page=PAGE_NAMES.len()+index;
+        match primary {
+            crate::sdk_spike::local::PinnedPrimary::Page => { self.show_page(page); return; }
+            crate::sdk_spike::local::PinnedPrimary::View { view, item } => {
+                if !self.plugins.open_pinned_entry(id, &view, item.as_deref()) {return;}
+            }
+            crate::sdk_spike::local::PinnedPrimary::Action { action, label } => {
+                let feedback=match self.plugins.submit_pinned_action(ctx,id,&action,&label) {
+                    PinnedActionResult::Copied => Some(crate::tr!("已复制", "Copied")),
+                    PinnedActionResult::Opened => Some(crate::tr!("已打开链接", "Link opened")),
+                    PinnedActionResult::Queued => Some(crate::tr!("执行中…", "Running…")),
+                    PinnedActionResult::Unavailable => Some(crate::tr!("此操作暂不可用", "Action unavailable")),
+                    PinnedActionResult::NeedsPage => None,
+                };
+                if let Some(message)=feedback {
+                    self.say(message);
+                    self.toast_below=true;
+                    return;
+                }
+            }
+        }
+        self.pinned_return_page.get_or_insert(self.page);
+        self.turn_to_page(page,1.0);
+        self.hover_lock=false;
+        self.forced_open_until=0.0;
+        self.expand_page();
     }
 
     /// 上游插件画布用的岛体主题色；对接本地皮肤实现。
@@ -2848,9 +2901,17 @@ impl App {
 
     /// 带过渡地切到某页。`dir` > 0 表示内容从右侧进入。
     pub(crate) fn go(&mut self, page: usize, dir: f32) {
-        if page == self.page || !self.module_on(page) { return; }
+        if !self.module_on(page) { return; }
+        #[cfg(feature="sdk-js")]
+        if self.pinned_return_page.take().is_some() { self.plugins.clear_pinned_entry(); }
+        if page == self.page { return; }
         #[cfg(feature="sdk-js")]
         self.plugins.cancel_browser_link();
+        self.turn_to_page(page,dir);
+    }
+
+    fn turn_to_page(&mut self, page: usize, dir: f32) {
+        if page == self.page { return; }
         if self.drag_departing {
             self.drag_departing=false;
             self.drag_saved=None;
@@ -3584,6 +3645,12 @@ impl App {
             && !env.fullscreen_hidden && !env.screen_locked && env.cursor.is_some_and(|c|area.contains(c))
             && !ctx.input(|i|i.pointer.any_pressed() || i.key_pressed(egui::Key::Escape)));
         let page_hover=inside || self.page_scroll_area.is_some();
+        // 鼠标停在插件胶囊的快捷热区时也算悬停，避免误收起岛体。
+        #[cfg(feature="sdk-js")]
+        let page_hover=page_hover && (self.open || self.pinned_displays.is_empty()
+            || !env.cursor.is_some_and(|point|self.pinned_entry_rects.iter().any(|(_,rect)|rect.contains(point))));
+        #[cfg(feature="sdk-js")]
+        self.pinned_entry_rects.clear();
         // 展开时穿过面板到通知图标之间的空隙也算悬停；按钮仍只在图标本身响应点击。
         let on_notice=env.cursor.is_some_and(|c|badge.into_iter().chain(notice).any(|mut r|{
             if self.open {
@@ -5984,12 +6051,12 @@ impl App {
                         let (click, repaint_after, animating) =
                             display.draw(&c, x, 15.0, width, false, theme);
                         self.pinned_frame.include(repaint_after, animating);
-                        if click {
-                            clicked = Some(display.plugin.clone());
+                        if let Some(primary) = click {
+                            clicked = Some((display.plugin.clone(),primary));
                         }
                     }
                 }
-                if let Some(id)=clicked { self.show_status_page(&id); }
+                if let Some((id,primary))=clicked { self.click_pinned(c.ui.ctx(),&id,primary); }
             }
         }
         if self.pomo.running && compact_alpha>0.004 {
