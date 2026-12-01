@@ -215,6 +215,20 @@ fn resident_value(m: Metric, r: &Reading) -> String {
         Metric::GpuPower => r.gpu_watts.map_or_else(|| "—".into(), |w| format!("{w:.1} W")),
     }
 }
+/// 显卡功耗的标签按驱动给的量程说明是整卡 / 封装还是核心。
+fn resident_metric_label(m: Metric, r: &Reading) -> &'static str {
+    use crate::performance::GpuPowerKind::*;
+    if m == Metric::GpuPower {
+        return match r.gpu_power_kind {
+            Some(Board) => crate::tr!("GPU 整卡", "GPU board"),
+            Some(Package) => crate::tr!("GPU 封装", "GPU pkg"),
+            Some(Core) => crate::tr!("GPU 核心", "GPU core"),
+            None => m.label(),
+        };
+    }
+    m.label()
+}
+
 fn metric_color(m: Metric) -> Color32 {
     match m {
         Metric::Cpu | Metric::CpuTemp | Metric::CpuPower => CPU_COLOR,
@@ -729,7 +743,7 @@ impl App {
                     let CustomColumn(first, second) = column;
                     if let Some(second) = second {
                         for (m, y) in [(first, 9.5), (second, 21.)] {
-                            let label = m.rate_label().unwrap_or_else(|| m.label());
+                            let label = m.rate_label().unwrap_or_else(|| resident_metric_label(m, r));
                             let value = resident_value(m, r);
                             let value_width = width - 9. - c.text_w(label, 8., W::Semibold);
                             let size = 9. * (value_width / c.text_w(&value, 9., W::Bold)).min(1.);
@@ -740,7 +754,7 @@ impl App {
                         let cx = left + width / 2.;
                         let value = resident_value(first, r);
                         let size = 12. * ((width - 8.) / c.text_w(&value, 12., W::Bold)).min(1.);
-                        c.centered_text(cx, 8.5, first.label(), 8., W::Semibold, metric_color(first), H::Center);
+                        c.centered_text(cx, 8.5, resident_metric_label(first, r), 8., W::Semibold, metric_color(first), H::Center);
                         c.centered_text(cx, 20.5, &value, size, W::Bold, INK, H::Center);
                     }
                     left += width;
@@ -836,7 +850,7 @@ impl App {
                     } else {
                         let value = resident_value(first, &r).replace(' ', "");
                         let size = 10. * (30. / c.text_w(&value, 10., W::Bold)).min(1.);
-                        c.centered_text(x, top + 6., first.label(), 7.5, W::Semibold, metric_color(first), H::Center);
+                        c.centered_text(x, top + 6., resident_metric_label(first, &r), 7.5, W::Semibold, metric_color(first), H::Center);
                         c.centered_text(x, top + 16., &value, size, W::Bold, INK, H::Center);
                     }
                     top += 23.;
@@ -1251,7 +1265,8 @@ impl App {
             (crate::tr!("频率", "Clock"), r.cpu_mhz.map_or_else(|| "—".into(), |m| format!("{:.2} GHz", m / 1000.)), INK),
             (crate::tr!("用户态", "User"), percent(user), INK),
             (crate::tr!("内核态", "Kernel"), percent(r.cpu_kernel), INK),
-            (crate::tr!("一分钟峰值", "Peak (1 min)"), percent(self.peak(|s| s.cpu, 60.)), INK),
+            // 上游 v0.6.73：这一行换成封装功耗，一分钟峰值改由下面的小节标题承载。
+            (crate::tr!("封装功耗", "Package power"), resident_value(Metric::CpuPower, r), INK),
         ]));
         let user_peak = self.peak(|s| s.cpu, 60.).map(|p| crate::tr!("峰值 {p:.0}%", "Peak {p:.0}%";)).unwrap_or_default();
         self.section(c, VIZ_Y - 7., crate::tr!("最近一分钟", "Last minute"), &user_peak, FAINT);
@@ -1270,7 +1285,17 @@ impl App {
         self.hero(c, "gpu", r.gpu, &percent(r.gpu), crate::tr!("占用", "Usage"), color);
         let temperature_row = self.settings.performance_temperature
             .then(|| (crate::tr!("温度", "Temperature"), temperature(r.gpu_temp), temperature_color(r.gpu_temp)));
-        self.hero_rows(c, temperature_row.into_iter().chain([
+        let power_row = r.gpu_watts.map(|w| {
+            use crate::performance::GpuPowerKind::*;
+            let label = match r.gpu_power_kind {
+                Some(Board) => crate::tr!("整卡功耗", "Board power"),
+                Some(Package) => crate::tr!("显卡封装功耗", "GPU package power"),
+                Some(Core) => crate::tr!("图形核心功耗", "Graphics core power"),
+                None => crate::tr!("显卡功耗", "GPU power"),
+            };
+            (label, format!("{w:.1} W"), INK)
+        });
+        self.hero_rows(c, temperature_row.into_iter().chain(power_row).chain([
             (crate::tr!("专用显存", "Dedicated GPU memory"), r.video_memory.map_or_else(|| "—".into(), |(used, _)| bytes(used)), INK),
             (crate::tr!("共享显存", "Shared GPU memory"), r.shared_memory.map_or_else(|| "—".into(), |(used, _)| bytes(used)), INK),
             (crate::tr!("一分钟峰值", "Peak (1 min)"), percent(self.peak(|s| s.gpu, 60.)), INK),

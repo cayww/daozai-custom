@@ -618,9 +618,15 @@ fn mirror_redirect(first: &url::Url, from: &url::Url, next: &str, name: Option<&
             };
             let attachment = |u: &url::Url| https_host(u, "gitee.com")
                 && numbered_path(u.path(), &attach_prefix, &format!("/download/{name}"));
+            // 上游 v0.6.73：Gitee 对象存储回包里的文件名可能被改成小写，
+            // 逐个比对目录与文件名（大小写不敏感），而不是整段路径拼字符串。
             if from == first { attachment(&target) }
-            else { attachment(from) && https_host(&target, "foruda.gitee.com")
-                && numbered_path(target.path(), "/attach_file/", &format!("/{name}")) }
+            else {
+                attachment(from) && https_host(&target, "foruda.gitee.com")
+                    && target.path().rsplit_once('/').is_some_and(|(directory, filename)| {
+                        numbered_path(directory, "/attach_file/", "") && filename.eq_ignore_ascii_case(name)
+                    })
+            }
         }
     };
     allowed.then_some(target)
@@ -892,6 +898,9 @@ mod tests {
         let attachment = mirror_redirect(&first, &first, &link, Some(&name)).unwrap();
         let object = format!("https://foruda.gitee.com/attach_file/456/{name}?token=test");
         assert!(mirror_redirect(&first, &attachment, &object, Some(&name)).is_some());
+        // 对象存储把附件名改成小写时仍应放行（上游 v0.6.73 修复）。
+        let lowercase = object.replace(&name, &name.to_ascii_lowercase());
+        assert!(mirror_redirect(&first, &attachment, &lowercase, Some(&name)).is_some());
         for other in [object.replace("foruda.gitee.com", "foruda.gitee.com.evil.invalid"), object.replace(&name, "other.zip")] {
             assert!(mirror_redirect(&first, &attachment, &other, Some(&name)).is_none());
         }

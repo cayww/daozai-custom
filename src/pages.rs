@@ -395,6 +395,26 @@ impl App {
                 let ink=if active {active_ink.unwrap_or(theme::WHITE)}else{inactive_ink.unwrap_or(theme::GRAY)};
                 let row=col.faded((1.0-distance.abs()*0.35).clamp(0.0,1.0));
                 let font=row.font(if active {12.0}else{10.0},if active {W::Semibold}else{W::Regular});
+                // 上游 v0.6.73：插件提供歌词样式时，展开页当前句走组合样式渲染。
+                // 定制版 Card 的坐标是局部单位、由 paint_galley 统一缩放，
+                // 而样式层直接走 painter（不缩放），所以字号与宽度先乘上 c.s。
+                #[cfg(feature="sdk-js")]
+                if let Some(surface)=self.plugins.lyrics_surface(false)
+                    .filter(|_| active && self.settings.expanded_lyric_style && line.text.len()<=crate::lyrics_style::STYLED_TEXT_LIMIT) {
+                    let scale=row.s;
+                    let font=row.font(if active {12.0}else{10.0}*scale,if active {W::Semibold}else{W::Regular});
+                    let width=132.0*scale;
+                    let (mut job,map)=crate::lyrics_style::job(&line.text,font.clone(),ink,width,
+                        |s|row.painter.layout_no_wrap(s.to_owned(),font.clone(),ink).size().x);
+                    job.wrap.max_rows=3;
+                    job.wrap.break_anywhere=true;
+                    let galley=row.painter.layout_job(job);
+                    let y=64.0+distance*29.0-galley.size().y/(2.0*scale);
+                    crate::lyrics_style::draw(&row,row.pos(246.0,y),galley,&map,line,
+                        self.lyric_position(),lyrics.line_end(index,self.media.duration as f32),surface,ink,
+                        self.media.playing,lyrics.synced);
+                    continue;
+                }
                 // 音乐页歌词自动折行：先按阅读顺序分行再逐行 RTL 转换，避免先显示句尾。
                 let text=crate::rtl_text::display_wrapped(&line.text,132.0,
                     |s|row.painter.layout_no_wrap(s.to_owned(),font.clone(),ink).size().x).into_owned();

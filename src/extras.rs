@@ -6307,6 +6307,15 @@ impl App {
                                 self.show_lyrics=self.settings.lyrics_enabled;
                                 #[cfg(feature="sdk-js")]
                                 self.plugins.appearance_picker(ui,crate::sdk_spike::local::appearance_assets::Kind::Lyrics,None);
+                                // 上游 v0.6.73：插件提供歌词样式时，允许分别控制收起态与展开页。
+                                #[cfg(feature="sdk-js")]
+                                if self.plugins.lyrics_surface(true).is_some() {
+                                    setting_row(ui,crate::tr!("岛上歌词样式","Island lyric styling"),crate::tr!("收起时使用所选插件样式","Use the selected plugin style when collapsed"),&mut self.settings.island_lyric_style);
+                                }
+                                #[cfg(feature="sdk-js")]
+                                if self.plugins.lyrics_surface(false).is_some() {
+                                    setting_row(ui,crate::tr!("展开页歌词样式","Expanded lyric styling"),crate::tr!("展开时使用所选插件样式","Use the selected plugin style in the expanded view"),&mut self.settings.expanded_lyric_style);
+                                }
                                 ui.separator();
                                 let mut advance=-self.settings.lyric_delay_ms as f64/1000.0;
                                 if setting_number(ui,crate::tr!("时间偏移", "Timing Offset"),&mut advance,-5.0,5.0,crate::tr!(" 秒", " sec"),0.1){self.settings.lyric_delay_ms=(-advance*1000.0).round()as i32;}

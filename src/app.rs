@@ -1303,6 +1303,9 @@ pub struct App {
     pub(crate) ly_worker: Option<std::thread::JoinHandle<()>>,
     pub(crate) show_lyrics: bool,
     island_lyric_layout: Option<std::sync::Arc<egui::Galley>>,
+    /// 组合样式排版后的「字形序号 → 源字节偏移 + 是否 RTL」映射；空表示当前句没走样式。
+    #[cfg(feature="sdk-js")]
+    island_lyric_style_map: Vec<(usize,bool)>,
     island_lyric_cache: Option<LyricLayoutCache>,
     /// 长歌词滚动参数；Some 表示当前句放不下、正在横向滚动。
     island_lyric_scroll: Option<LyricScroll>,
@@ -1731,6 +1734,8 @@ impl App {
             ly_worker: None,
             show_lyrics: initial_lyrics,
             island_lyric_layout: None,
+            #[cfg(feature="sdk-js")]
+            island_lyric_style_map: Vec::new(),
             island_lyric_cache: None,
             island_lyric_scroll: None,
             island_lyric_scroll_key: (None,String::new()),
@@ -2889,6 +2894,8 @@ impl App {
     }
 
     fn update_island_lyric_layout(&mut self,ctx:&egui::Context) {
+        #[cfg(feature="sdk-js")]
+        self.island_lyric_style_map.clear();
         if !self.island_lyrics_active(){self.island_lyric_layout=None;self.island_lyric_scroll=None;return;}
         // 文本与时间窗先取成自有值：下面要写 self 的字段，不能还借着 self.ly。
         let current=self.island_lyric().map(|(index,line)|(index,line.to_owned()));
@@ -2942,7 +2949,29 @@ impl App {
             job.wrap.break_anywhere=false;
             ctx.fonts_mut(|fonts|fonts.layout_job(job))
         };
-        let (galley,overflow)=match cached {
+        // 上游 v0.6.73：插件提供歌词样式且开关打开时，用组合样式排版。
+        // 定制版是「固定字号 + 单行横向滚动」，所以这里给无限宽、不折行，
+        // 居中/滚动口径保持不变，只把颜色与位移交给样式层。
+        #[cfg(feature="sdk-js")]
+        let styled=current.as_ref()
+            .filter(|_| !title
+                && text.chars().count()<=crate::lyrics_style::STYLED_TEXT_LIMIT
+                && self.settings.island_lyric_style
+                && self.plugins.lyrics_surface(true).is_some())
+            .map(|_|{
+                let font=theme::font(LYRIC_BASE_SIZE,W::Semibold);
+                let (mut job,map)=crate::lyrics_style::job(&text,font.clone(),ink,wrap_width,|s|
+                    ctx.fonts_mut(|fonts|fonts.layout_no_wrap(s.to_owned(),font.clone(),ink).size().x));
+                job.wrap.max_width=f32::INFINITY;
+                job.wrap.break_anywhere=false;
+                job.halign=egui::Align::Min;
+                let galley=ctx.fonts_mut(|fonts|fonts.layout_job(job));
+                let overflow=(galley.size().x-wrap_width).max(0.0);
+                (galley,overflow,map)
+            });
+        #[cfg(not(feature="sdk-js"))]
+        let styled: Option<(std::sync::Arc<egui::Galley>,f32,Vec<(usize,bool)>)>=None;
+        let (mut galley,mut overflow)=match cached {
             Some(hit)=>hit,
             None=>{
                 // 歌词固定 11pt，不再缩字号：单行放不下就横向滚动，比缩小字体更易读。
@@ -2970,6 +2999,12 @@ impl App {
                 (galley,overflow)
             }
         };
+        #[cfg(feature="sdk-js")]
+        if let Some((styled,styled_overflow,map))=styled {
+            galley=styled;
+            overflow=styled_overflow;
+            self.island_lyric_style_map=map;
+        }
         // 滚动时间基准：换句（行号或文本变化）时重置；副歌同一句重复出现也要重置。
         let key=(current.as_ref().map(|(index,_)|*index),text.clone());
         if (key.0,key.1.to_owned())!=self.island_lyric_scroll_key {
@@ -3358,8 +3393,13 @@ impl App {
         // 性能采样：仅在性能页可见或常驻性能槽开启时 tick。
         let performance_visible=!env.fullscreen_hidden && !env.screen_locked &&
             (self.open&&self.page==PERFORMANCE_PAGE || self.settings.show_performance && self.notice.is_none());
-        // 上游 v0.6.73 把 tick 改名 tick_requested，多一个「常驻功耗位」参数；定制常驻栏不显示功耗，传 0。
-        self.performance.tick_requested(self.module_on(PERFORMANCE_PAGE),performance_visible,self.open&&self.page==PERFORMANCE_PAGE,self.settings.performance_temperature,0,&ctx);
+        // 上游 v0.6.73 把 tick 改名 tick_requested，多一个「常驻功耗位」参数：
+        // 收起态常驻栏若勾了 CPU/GPU 功耗，要继续采样，否则读数一直是「—」；
+        // 展开看性能详情时 detail 已涵盖，不必再额外要求。
+        let resident_power=if performance_visible && !self.open && self.settings.show_performance {
+            self.settings.performance_visible_metrics() & crate::performance::Metric::POWER_MASK
+        } else {0};
+        self.performance.tick_requested(self.module_on(PERFORMANCE_PAGE),performance_visible,self.open&&self.page==PERFORMANCE_PAGE,self.settings.performance_temperature,resident_power,&ctx);
         if self.page!=PERFORMANCE_PAGE {self.performance.view=None;}
         self.resident.step(layout,dt,ctx.style_of(egui::Theme::Dark).animation_time>0.0&&bar::animations_enabled(),false);
         if self.opts.fetch_lyrics {
@@ -5624,7 +5664,19 @@ impl App {
                 Some((_,text_left))=>c.clipped(left+text_left,0.0,(content_width-LANE_RIGHT_PAD-text_left).max(90.0),BAR_H),
                 None=>c.clone(),
             };
-            lyric_c.painter.galley(position,galley,if lyric.is_some(){theme::WHITE}else{theme::GRAY});
+            let ink=if lyric.is_some(){theme::WHITE}else{theme::GRAY};
+            #[cfg(feature="sdk-js")]
+            let styled=lyric.zip(self.ly.lyrics.as_ref()).zip(self.plugins.lyrics_surface(true))
+                .map(|((i,lyrics),surface)|(i,lyrics,surface))
+                .filter(|_| self.settings.island_lyric_style && !self.island_lyric_style_map.is_empty())
+                .map(|(i,lyrics,surface)|{
+                    crate::lyrics_style::draw(&lyric_c,position,galley.clone(),&self.island_lyric_style_map,
+                        &lyrics.lines[i],self.lyric_position(),lyrics.line_end(i,self.media.duration as f32),
+                        surface,ink,self.media.playing,true);
+                }).is_some();
+            #[cfg(not(feature="sdk-js"))]
+            let styled=false;
+            if !styled { lyric_c.painter.galley(position,galley,ink); }
             paint::playback_bars(&c,left+content_width-21.0,center_y,self.t,self.media.playing,theme::WHITE);
             if self.pomo.running {
                 let alpha=smoothstep(0.88,1.0,(width-content_width)/self.lyric_focus_space());
