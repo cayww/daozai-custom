@@ -652,7 +652,7 @@ fn build_glass_params(ppp: f32, liquid: bool, dock: daozai::model::Dock) -> Glas
     // 白边宽度固定 1 px，不读 u.edge_w。
     p.look = [u.blur * ppp, u.band * ppp, 1.0 * ppp, u.edge_op];
     // x=高光跟随, z=岛体投影开关（shader 在玻璃 pass 里画外阴影）
-    p.lightcfg = [u.light_follow, 0.0, u.shadow, daozai::gpu_glass::debug_refract()];
+    p.lightcfg = [u.light_follow, 0.0, u.shadow, 0.0];
     // 控件玻璃透镜在 D3d11Runtime::render 里、run_ui 之后填充——
     // app 的控件快照由 run_ui 当帧写入，在这里填会读到上一帧，展开/收起动画时差一帧
     // 会在宠物与时间之间留下一条残留透镜白边。见 refresh_control_uniforms。
