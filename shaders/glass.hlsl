@@ -346,9 +346,7 @@ float4 fs(VSOut i) : SV_TARGET {
     }
 
     float aa_w = (notch.w > 0.5) ? max(fwidth(d) * 1.1, 1.4) : 1.2;
-    // 诊断开关：DAOZAI_GLASS_AA=0 时走硬边，用来确认外圈是不是 AA 过渡。
-    if (lightcfg.y >= 0.0) { aa_w = lightcfg.y; }
-    float aa = (aa_w <= 0.001) ? step(d, 0.0) : (1.0 - smoothstep(-aa_w, aa_w, d));
+    float aa = 1.0 - smoothstep(-aa_w, aa_w, d);
 
     // 虚拟光源：y 符号修正（原 20834ff）。p/bounds/misc 都做了 h-y 翻转（底原点），
     // +y 是屏幕上方；Ld 是「从表面指向光源」的方向，y 为正才是光从上方来。
