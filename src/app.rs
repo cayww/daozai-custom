@@ -6084,11 +6084,13 @@ impl App {
                     use_default = false;
                 } else if let Some((id, _)) = self.status_pages.get(page - PAGE_NAMES.len()) {
                     if id == "daozai.days" {
-                        paint::days_calendar_icon(&icon.painter, icon.rect(center - 9.0, dot_y - 9.0, 18.0, 18.0), ink);
+                        // 矢量图标的 area 不能 snap：长按缩放时 s 连续变化，
+                        // rect() 会把 18×18 跳到 17/16px，图标中心和描边跟着抖。
+                        paint::days_calendar_icon(&icon.painter, icon.rect_unsnapped(center - 9.0, dot_y - 9.0, 18.0, 18.0), ink);
                         use_default = false;
                     } else if let Some(custom) = self.plugins.navigation_icon(id) {
                         crate::plugin_canvas_ui::draw_navigation_icon(
-                            &icon.painter, icon.rect(center - 9.0, dot_y - 9.0, 18.0, 18.0),
+                            &icon.painter, icon.rect_unsnapped(center - 9.0, dot_y - 9.0, 18.0, 18.0),
                             custom.commands(), ink,
                         );
                         use_default = false;
