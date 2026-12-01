@@ -210,11 +210,10 @@ fn shortcut_shape_hit(shape: &ShortcutShape, p: Pos2, scale: f32) -> bool {
 }
 
 /// 内置快捷图标统一矢量定义：局部坐标以 0,0 为中心，和 page_shortcut_icon 一致。
-fn shortcut_shapes(page: usize) -> Vec<ShortcutShape> {
+fn shortcut_shapes(page: usize, scale: f32) -> Vec<ShortcutShape> {
     use crate::app::{BLUETOOTH_PAGE, CALENDAR_PAGE, FOCUS_PAGE, MAIL_PAGE, MUSIC_PAGE,
                      PERFORMANCE_PAGE, QUOTA_PAGE, SHELF_PAGE, TODO_PAGE, WATER_PAGE, WEATHER_PAGE};
-    const S: f32 = 4.0;
-    let pt = |x: f32, y: f32| Pos2::new((x + 12.0) * S, (y + 12.0) * S);
+    let pt = |x: f32, y: f32| Pos2::new((x + 12.0) * scale, (y + 12.0) * scale);
     let line = |a: (f32, f32), b: (f32, f32), w: f32| {
         ShortcutShape::Stroke(vec![pt(a.0, a.1), pt(b.0, b.1)], false, w)
     };
@@ -303,13 +302,15 @@ fn shortcut_shapes(page: usize) -> Vec<ShortcutShape> {
 }
 
 fn shortcut_icon_texture(ctx: &egui::Context, page: usize) -> Option<egui::TextureHandle> {
-    const N: usize = 96;
+    // 48px ≈ 24 逻辑单位 ×2，已经足够给 18px 显示尺寸做 2 倍超采样；
+    // 原先 96px 再缩到 18px，LINEAR 采样会把 1.15px 细线的覆盖率平均掉。
+    const N: usize = 48;
     let id = egui::Id::unique(("shortcut-icon-tex", page));
     if let Some(tex) = ctx.data_mut(|d| d.get_temp::<egui::TextureHandle>(id).clone()) {
         return Some(tex);
     }
-    let shapes = shortcut_shapes(page);
     let scale = N as f32 / 24.0;
+    let shapes = shortcut_shapes(page, scale);
     let mut image = egui::ColorImage::new([N, N], vec![Color32::TRANSPARENT; N * N]);
     for y in 0..N {
         for x in 0..N {
