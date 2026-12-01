@@ -10,6 +10,8 @@
 | 合并分支 | `merge-upstream-v0673` |
 | 合并提交 | `ff24d18f`（47 文件 / +5526 −2477） |
 | 编译适配提交 | `ff0bb6e8`（11 文件） |
+| 功能移植提交 | `a376f277`（歌词组合样式接线 / 功耗显示 / Gitee 大小写，6 文件 +135 −12） |
+| 对照表提交 | `ad44a4b5` |
 
 上游 0.6.73 的内容集中在四块：无线接收器电量（Python 侧 + Rust 侧）、LRC 自带时间校准、
 CPU/GPU 功耗采集、插件集市与歌词组合样式。
@@ -35,12 +37,11 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 | `src/lib.rs` | 补 `pub(crate) mod lyrics_style;` |
 | `src/side_dock.rs` | `PINNED_HEIGHT` 改 `pub(crate)`（上游 spike 需要） |
 | `src/app.rs` | `performance.tick(...)` → `tick_requested(...)`；常驻功耗位按 `performance_visible_metrics() & Metric::POWER_MASK` 传入（收起态常驻栏才会持续采样功耗） |
-| `src/performance_ui.rs` | 补 `Metric::CpuPower` / `GpuPower` 的显示与配色分支 |
 | `src/lyrics_style.rs` | 新增文件。两处按定制 egui pin 适配：`Glyph::section_index` 在定制 pin 里是私有的，改用字形出现顺序对齐映射（空白字形也占号）；`PlacedRow.row` 是 `Arc<Row>`，改字形顶点前用 `Arc::make_mut` |
 | `spike/plugin_interactions.rs` | `status_page_height` 补第 3 个参数 `false` |
 | `src/model.rs` | 组合键支持 SPACE/空格；`performance_metrics` 掩码 `0x3ff`→`0x0fff`；新增 `island_lyric_style` / `expanded_lyric_style`（默认开，含 parse/serialize） |
-| `src/app.rs` + `src/pages.rs` + `src/extras.rs` | **歌词组合样式接线**：`app.rs` 增 `island_lyric_style_map`，`update_island_lyric_layout` 用 `lyrics_style::job` 排版（无限宽单行，沿用定制横向滚动/居中口径），`shared_header` 改走 `lyrics_style::draw`；`pages.rs` 展开页当前句走样式渲染（字号/宽度先乘 `c.s`，因为样式层直连 painter、不走 `paint_galley` 的统一缩放）；`extras.rs` 加两个开关，仅插件提供样式时出现 |
-| `src/performance_ui.rs` | **功耗显示**：`resident_metric_label`（GPU 整卡/封装/核心）、常驻横条与侧栏标签、CPU 详情「封装功耗」行（替换峰值行，峰值改由小节标题承载）、GPU 详情「功耗」行 |
+| `src/app.rs`、`src/pages.rs`、`src/extras.rs` | **歌词组合样式接线**：`app.rs` 增 `island_lyric_style_map`，`update_island_lyric_layout` 用 `lyrics_style::job` 排版（无限宽单行，沿用定制横向滚动/居中口径），`shared_header` 改走 `lyrics_style::draw`；`pages.rs` 展开页当前句走样式渲染（字号/宽度先乘 `c.s`，因为样式层直连 painter、不走 `paint_galley` 的统一缩放）；`extras.rs` 加两个开关，仅插件提供样式时出现 |
+| `src/performance_ui.rs` | **功耗显示**：`Metric::CpuPower` / `GpuPower` 的配色分支、`resident_metric_label`（GPU 整卡/封装/核心）、常驻横条与侧栏标签、CPU 详情「封装功耗」行（替换峰值行，峰值改由小节标题承载）、GPU 详情「功耗」行 |
 | `src/updates.rs` | **Gitee 附件名大小写**：`mirror_redirect` 改为按目录 + 文件名 `eq_ignore_ascii_case` 匹配，补小写用例 |
 
 ## 合入（上游新增直接纳入）
