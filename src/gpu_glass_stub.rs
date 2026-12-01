@@ -131,6 +131,19 @@ pub fn debug_aa() -> f32 {
     })
 }
 
+/// 诊断用：强制边缘折射强度（设备像素）。环境变量 `DAOZAI_GLASS_REFRACT`，
+/// 未设置返回 -1（沿用 `misc.z`）；设为 0 则关闭折射，用来排查边缘半透明带。
+pub fn debug_refract() -> f32 {
+    static REFRACT: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *REFRACT.get_or_init(|| {
+        std::env::var("DAOZAI_GLASS_REFRACT")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .map(|v| v.max(0.0))
+            .unwrap_or(-1.0)
+    })
+}
+
 pub fn set_light_follow(v: f32) {
     if let Ok(mut u) = UNIFORMS.lock() { u.light_follow = v.clamp(0.0, 1.0); }
 }

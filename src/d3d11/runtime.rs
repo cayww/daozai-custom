@@ -91,7 +91,7 @@ fn refresh_glass_uniforms(u: &mut GlassParams) {
     // 白边宽度固定 1 px：look.z 是设备像素，按 ppp 换算。
     // 不再读 snap.edge_w；设置项保留只为兼容旧 settings.txt，不再影响渲染。
     u.look = [snap.blur * ppp, snap.band * ppp, 1.0 * ppp, snap.edge_op];
-    u.lightcfg = [snap.light_follow, crate::gpu_glass::debug_aa(), snap.shadow, 0.0];
+    u.lightcfg = [snap.light_follow, crate::gpu_glass::debug_aa(), snap.shadow, crate::gpu_glass::debug_refract()];
     u.tint = if snap.material > 0.5 { [0.96, 0.97, 1.0, 0.10] } else { [0.55, 0.72, 0.90, 0.10] };
     let shape = crate::gpu_glass::shape_params();
     u.notch = [shape[0] * ppp, shape[1] * ppp, shape[2], 1.0];

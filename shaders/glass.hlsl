@@ -402,6 +402,8 @@ float4 fs(VSOut i) : SV_TARGET {
     float cyn = saturate((abs(edge_local.y) - (edge_half.y - radius)) / max(radius,1));
     float chroma = max(params.x, 0.0) * lerp(0.60, 1.0, cxn * cyn);
     float strength = max(misc.z, 0.0);
+    // 诊断开关：DAOZAI_GLASS_REFRACT=0 时关闭边缘折射，排查半透明边来源。
+    if (lightcfg.w >= 0.0) { strength = lightcfg.w; }
     float2 refr = -g * k * strength;
     float2 ca = -g * k * chroma;
     float2 bp = p + refr;
