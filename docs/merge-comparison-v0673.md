@@ -9,7 +9,7 @@
 | 上游区间 | v0.6.72..v0.6.73 共 **121 提交 / 110 文件 / +6350 −896** |
 | 合并分支 | `merge-upstream-v0673` |
 | 合并提交 | `ff24d18f`（47 文件 / +5526 −2477） |
-| 编译适配提交 | 见本文末「验证」 |
+| 编译适配提交 | `ff0bb6e8`（11 文件） |
 
 上游 0.6.73 的内容集中在四块：无线接收器电量（Python 侧 + Rust 侧）、LRC 自带时间校准、
 CPU/GPU 功耗采集、插件集市与歌词组合样式。
@@ -57,7 +57,7 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 
 | 文件 | 上游改动 | 未采纳原因 |
 |---|---|---|
-| `src/app.rs`、`src/pages.rs`、`src/model.rs`、`src/extras.rs` | 歌词组合样式与功耗指标的 UI 挂钩（约 +289 行） | 定制版歌词渲染是自研的岛内排版 + 滚动 + 液态玻璃透镜链路，上游挂钩直接套会与定制渲染打架。`lyrics_style` 模块已入库但**尚未接线**（编译出现 `job`/`ratio`/`gradient` 等 dead_code 告警），接线需单独一轮。 |
+| `src/app.rs`、`src/pages.rs`、`src/model.rs`、`src/extras.rs` | 歌词组合样式与功耗指标的 UI 挂钩（约 +289 行；`model.rs` 里组合键空格与 `performance_metrics` 位掩码已单独移植） | 定制版歌词渲染是自研的岛内排版 + 滚动 + 液态玻璃透镜链路，上游挂钩直接套会与定制渲染打架。`lyrics_style` 模块已入库但**尚未接线**（编译出现 `job`/`ratio`/`gradient` 等 dead_code 告警），接线需单独一轮。 |
 | `src/tray.rs` | 插件集市上架提醒、托盘菜单重构（+191） | 定制托盘菜单结构与上游不同（去掉了部分上游项、加了 ZCode/避让入口）。 |
 | `src/updates.rs` | Gitee 镜像附件文件名大小写不敏感（+13） | 定制版 Gitee 镜像走自己的 `mirror_redirect`（仓库地址、raw 清单都换成定制仓库），上游补丁上下文不匹配。属可单独移植的小修。 |
 | `src/main.rs`、`src/native.rs`、`src/bt/halo_component.rs`、`src/layered.rs`、`src/quota_ui.rs` | 窗口/命中/组件层调整（约 +380） | 定制版外壳与 D3D11 自绘栈已重写（`wgc.rs`/`winit_runner.rs` 整体移除），上游这些改动依赖已被替换的调用链。 |
@@ -71,7 +71,8 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 - `cargo check --locked --profile dev-release --lib --tests`：**0 error**
 - `cargo check --locked --profile dev-release --bins`：**0 error**
 - `cargo check --locked --profile dev-release --features sdk-js,sdk-material --lib`：**0 error**
-- 全量测试：`DAOZAI_DATA_DIR=merge-work/test-data cargo test --locked --release --lib -- --test-threads=1`
+- 全量测试（`DAOZAI_DATA_DIR=merge-work/test-data`，`--test-threads=1`）：**1721 passed / 0 failed / 144 ignored**
+  （合并前基线 1692；多出的 29 条是上游 0.6.73 自带用例）
 - 遮蔽复核：`repaint_after` / `next_hit` / `file_drop_zone` 的定义处数与 `main` 完全一致
   （app.rs 3/1/2，main.rs 2），自动合并文件无重复函数定义，无新增遮蔽。
 
