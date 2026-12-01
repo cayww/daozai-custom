@@ -16,6 +16,8 @@ mod winit_runner;
 struct Shell {
     app: App,
     t0: Instant,
+    /// 岛所在屏幕的交互动效帧间隔（跟随显示器刷新率）。
+    interaction_interval: Duration,
     #[cfg(windows)]
     frame_at: Instant,
     /// 兼容渲染上一次请求读回画面的时刻（无输入的持续动画按约 30 帧/秒读回）。
@@ -195,6 +197,7 @@ impl Shell {
         Self {
             app,
             t0: Instant::now(),
+            interaction_interval: daozai::display_layout::DEFAULT_INTERACTION_INTERVAL,
             #[cfg(windows)]
             frame_at: Instant::now(),
             #[cfg(windows)]
@@ -356,6 +359,7 @@ impl Shell {
         let (backdrop,glass_blur)=(None,false);
         Env {
             t: self.t0.elapsed().as_secs_f64(),
+            interaction_interval: self.interaction_interval,
             clock,
             today,
             date,
@@ -458,8 +462,10 @@ impl Shell {
         // 这里不再动全局 zoom——那会连设置页一起放大并让定位按错误的 ppp 计算。
         #[cfg(windows)]
         {
-            // 用帧间隔限制刷新，绕过部分 Intel 驱动在垂直同步中的忙等待。
-            let delay=Duration::from_secs_f64(1.0/60.0).saturating_sub(self.frame_at.elapsed());
+            // 跟随岛所在屏幕的刷新率限制帧间隔，绕过部分 Intel 驱动在垂直同步中的忙等待。
+            self.interaction_interval=daozai::display_layout::selected(&self.app.displays,&self.app.settings.display_id)
+                .map(|d|d.interaction_interval()).unwrap_or(daozai::display_layout::DEFAULT_INTERACTION_INTERVAL);
+            let delay=self.interaction_interval.saturating_sub(self.frame_at.elapsed());
             if !delay.is_zero(){std::thread::sleep(delay);}
             self.frame_at=Instant::now();
         }

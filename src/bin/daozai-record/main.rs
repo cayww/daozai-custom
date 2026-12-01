@@ -443,6 +443,7 @@ fn main() {
         let total = 14 * 3600 + 20 * 60 + t as u64;
         let env = Env {
             t,
+            interaction_interval: std::time::Duration::from_secs_f64(1.0 / FPS),
             window_origin: [0.0, 0.0],
             clock: format!("{:02}:{:02}", total / 3600, total / 60 % 60),
             today: "2026-10-28".into(),

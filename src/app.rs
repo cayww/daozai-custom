@@ -427,9 +427,11 @@ impl Default for Options {
 }
 
 /// 每帧由外壳提供的外部世界。
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct Env {
     pub t: f64,
+    /// 岛所在屏幕的短交互动效帧间隔（跟随显示器刷新率，默认 60fps）。
+    pub interaction_interval: std::time::Duration,
     /// `HH:MM:SS`
     pub clock: String,
     /// `YYYY-MM-DD`
@@ -475,6 +477,21 @@ pub struct Env {
     pub glass_blur: bool,
     /// 不支持逐像素透明的兼容后端需要按内容轮廓裁剪窗口。
     pub opaque_surface: bool,
+}
+
+impl Default for Env {
+    fn default() -> Self {
+        Self {
+            t: 0.0,
+            interaction_interval: crate::display_layout::DEFAULT_INTERACTION_INTERVAL,
+            clock: String::new(), today: String::new(), date: String::new(),
+            battery: None, charging: false, network: None, cursor: None, desktop_cursor: None,
+            cancel_position_drag: false, primary_down: None, idle_seconds: None, screen_locked: false,
+            recording: false, fullscreen_hidden: false, browser_at_top: None, media: NowPlaying::default(),
+            volume: None, bt: Vec::new(), bt_ready: false, receivers: Vec::new(),
+            screen: None, window_origin: [0.0; 2], backdrop: None, glass_blur: false, opaque_surface: false,
+        }
+    }
 }
 
 impl Env {
@@ -4125,7 +4142,8 @@ impl App {
             2 => 1.0/30.0,
             // 静止档帧率来自设置项（默认 15，30 = 静止不降档）。
             3 => 1.0/(self.settings.liquid_idle_fps.max(1) as f64),
-            _ => if transitioning{1.0/60.0}else if ambient||lyric_scrolling{1.0/30.0}else if pet_visible{if self.pet.state==PetState::Sleeping{0.1}else{0.05}}else{1.0},
+            // 交互形变跟随岛所在屏幕刷新率，其余档位保持各自节奏。
+            _ => if transitioning{env.interaction_interval.as_secs_f64()}else if ambient||lyric_scrolling{1.0/30.0}else if pet_visible{if self.pet.state==PetState::Sleeping{0.1}else{0.05}}else{1.0},
         }).min(canvas_repaint.unwrap_or(std::time::Duration::MAX)).min(pinned_repaint.unwrap_or(std::time::Duration::MAX));
         // 注意：上游 v0.6.72 的通用档位曾被合并到此处，和上面的 glass_tick 档位
         // 同名遮蔽——液态玻璃展开动画一结束就掉到 1fps。只保留上面那次计算。

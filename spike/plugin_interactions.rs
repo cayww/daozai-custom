@@ -449,6 +449,7 @@ impl LocalPlugins {
             let ctx = card.ui.ctx();
             let options = LiveOptions {
                 now: chrono::Utc::now(),
+                interaction_interval: std::time::Duration::from_nanos(16_666_667),
                 revision,
                 allow_action: enabled,
                 interactive: card.live,
