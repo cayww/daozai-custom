@@ -308,7 +308,7 @@ impl PinnedDisplay {
     ) -> (bool, Option<Duration>, bool) {
         use crate::{
             app,
-            paint::{self, H},
+            paint::H,
             theme::{self, W},
         };
         if width <= 0.0 { return (false, None, false); }
@@ -348,7 +348,12 @@ impl PinnedDisplay {
         });
         if vertical {
             if let Some(page) = icon {
-                paint::page_shortcut_icon(card, page, x, y - 13.0, theme::WHITE);
+                crate::plugin_canvas_ui::draw_shortcut_icon(
+                    &card.painter,
+                    card.rect_unsnapped(x - 9.0, y - 22.0, 18.0, 18.0),
+                    page,
+                    theme::WHITE,
+                );
             }
             let title = card.fit(&self.text, 9.0, W::Regular, width - 6.0);
             let split = self.value.is_some() || icon.is_some();
@@ -395,7 +400,12 @@ impl PinnedDisplay {
             };
             let left = x - (card.text_w(&label, size, W::Semibold) + inset) / 2.0;
             if let Some(page) = icon {
-                paint::page_shortcut_icon(&card, page, left + 5.0, y, theme::WHITE);
+                crate::plugin_canvas_ui::draw_shortcut_icon(
+                    &card.painter,
+                    card.rect_unsnapped(left - 4.0, y - 9.0, 18.0, 18.0),
+                    page,
+                    theme::WHITE,
+                );
             }
             card.centered_text(
                 left + inset,

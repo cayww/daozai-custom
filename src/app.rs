@@ -6081,7 +6081,14 @@ impl App {
                 let mut use_default = true;
                 #[cfg(feature="sdk-js")]
                 if page < PAGE_NAMES.len() {
-                    paint::page_shortcut_icon(&icon, page, center, dot_y, ink);
+                    // 内置快捷图标也统一预栅格化，避免天气/日程这类多图元图标
+                    // 在动画中各自的像素对齐不一致而抖动。
+                    crate::plugin_canvas_ui::draw_shortcut_icon(
+                        &icon.painter,
+                        icon.rect_unsnapped(center - 9.0, dot_y - 9.0, 18.0, 18.0),
+                        page,
+                        ink,
+                    );
                     use_default = false;
                 } else if let Some((id, _)) = self.status_pages.get(page - PAGE_NAMES.len()) {
                     if id == "daozai.days" {

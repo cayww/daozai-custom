@@ -156,6 +156,201 @@ enum Item {
     Pet(pet::Placement),
 }
 
+#[derive(Clone)]
+enum ShortcutShape {
+    Stroke(Vec<Pos2>, bool, f32),
+    CircleStroke(Pos2, f32, f32),
+    CircleFill(Pos2, f32),
+    PolyFill(Vec<Pos2>),
+}
+
+fn shortcut_dist2_seg(p: Pos2, a: Pos2, b: Pos2) -> f32 {
+    let ab = b - a;
+    let len2 = ab.length_sq();
+    let t = if len2 > 0.0 { ((p - a).dot(ab) / len2).clamp(0.0, 1.0) } else { 0.0 };
+    (p - (a + ab * t)).length_sq()
+}
+
+fn shortcut_point_in_poly(p: Pos2, points: &[Pos2]) -> bool {
+    let mut inside = false;
+    for i in 0..points.len() {
+        let a = points[i];
+        let b = points[(i + 1) % points.len()];
+        if (a.y > p.y) != (b.y > p.y) {
+            let x = a.x + (p.y - a.y) * (b.x - a.x) / (b.y - a.y);
+            if p.x < x { inside = !inside; }
+        }
+    }
+    inside
+}
+
+fn shortcut_shape_hit(shape: &ShortcutShape, p: Pos2, scale: f32) -> bool {
+    match shape {
+        ShortcutShape::Stroke(points, closed, width) => {
+            let half2 = (width * scale * 0.5).powi(2);
+            for pair in points.windows(2) {
+                if shortcut_dist2_seg(p, pair[0], pair[1]) <= half2 { return true; }
+            }
+            if *closed && points.len() > 2
+                && shortcut_dist2_seg(p, *points.last().unwrap(), points[0]) <= half2
+            {
+                return true;
+            }
+            false
+        }
+        ShortcutShape::CircleStroke(center, radius, width) => {
+            let d = (p - *center).length();
+            (d - radius * scale).abs() <= width * scale * 0.5
+        }
+        ShortcutShape::CircleFill(center, radius) => {
+            (p - *center).length() <= radius * scale
+        }
+        ShortcutShape::PolyFill(points) => shortcut_point_in_poly(p, points),
+    }
+}
+
+/// 内置快捷图标统一矢量定义：局部坐标以 0,0 为中心，和 page_shortcut_icon 一致。
+fn shortcut_shapes(page: usize) -> Vec<ShortcutShape> {
+    use crate::app::{BLUETOOTH_PAGE, CALENDAR_PAGE, FOCUS_PAGE, MAIL_PAGE, MUSIC_PAGE,
+                     PERFORMANCE_PAGE, QUOTA_PAGE, SHELF_PAGE, TODO_PAGE, WATER_PAGE, WEATHER_PAGE};
+    const S: f32 = 4.0;
+    let pt = |x: f32, y: f32| Pos2::new((x + 12.0) * S, (y + 12.0) * S);
+    let line = |a: (f32, f32), b: (f32, f32), w: f32| {
+        ShortcutShape::Stroke(vec![pt(a.0, a.1), pt(b.0, b.1)], false, w)
+    };
+    let poly = |pts: &[(f32, f32)], closed: bool, w: f32| {
+        ShortcutShape::Stroke(pts.iter().map(|&(x, y)| pt(x, y)).collect(), closed, w)
+    };
+    let rect = |x: f32, y: f32, w: f32, h: f32| {
+        poly(&[(x, y), (x + w, y), (x + w, y + h), (x, y + h)], true, 1.15)
+    };
+    let circle = |x: f32, y: f32, r: f32| ShortcutShape::CircleFill(pt(x, y), r);
+    let ring = |x: f32, y: f32, r: f32| ShortcutShape::CircleStroke(pt(x, y), r, 1.15);
+
+    match page {
+        MUSIC_PAGE => vec![
+            circle(-2.88, 3.36, 1.68),
+            circle(3.12, 2.16, 1.68),
+            line((-1.32, 3.36), (-1.32, -3.6), 1.6),
+            line((4.68, 2.16), (4.68, -5.04), 1.6),
+            ShortcutShape::PolyFill(vec![
+                pt(-2.12, -3.6), pt(5.48, -5.04), pt(5.48, -3.6), pt(-2.12, -2.16),
+            ]),
+        ],
+        FOCUS_PAGE => vec![
+            ring(0.0, 1.0, 4.6),
+            line((-1.8, -5.8), (1.8, -5.8), 1.15),
+            line((0.0, -5.8), (0.0, -3.8), 1.15),
+            poly(&[(0.0, -1.5), (0.0, 1.0), (1.7, 2.1)], false, 1.15),
+        ],
+        WATER_PAGE => {
+            let size = 11.0;
+            let r = size * 0.34;
+            let cy = size * 0.5 - r;
+            let d: f32 = cy + size * 0.5;
+            let phi = (r / d).clamp(-1.0f32, 1.0).acos();
+            let mut pts = vec![pt(0.0, -size * 0.5)];
+            for i in 0..=20 {
+                let b = phi + (std::f32::consts::TAU - 2.0 * phi) * i as f32 / 20.0;
+                pts.push(pt(r * b.sin(), cy - r * b.cos()));
+            }
+            vec![ShortcutShape::PolyFill(pts)]
+        }
+        SHELF_PAGE => vec![
+            rect(-5.2, -1.8, 10.4, 6.7),
+            rect(-6.0, -5.0, 12.0, 3.2),
+            line((-1.4, 0.5), (1.4, 0.5), 1.15),
+        ],
+        TODO_PAGE => vec![
+            rect(-4.4, -4.8, 8.8, 10.0),
+            line((-1.8, -5.4), (1.8, -5.4), 1.15),
+            poly(&[(-1.8, 0.28), (-0.48, 1.56), (1.92, -1.08)], false, 1.15),
+        ],
+        MAIL_PAGE => vec![
+            rect(-6.0, -4.2, 12.0, 8.4),
+            poly(&[(-5.6, -3.5), (0.0, 0.8), (5.6, -3.5)], false, 1.15),
+        ],
+        QUOTA_PAGE => vec![poly(&[
+            (0.0, -5.8), (1.6, -1.6), (5.8, 0.0), (1.6, 1.6),
+            (0.0, 5.8), (-1.6, 1.6), (-5.8, 0.0), (-1.6, -1.6), (0.0, -5.8),
+        ], false, 1.15)],
+        CALENDAR_PAGE => vec![
+            rect(-5.2, -4.2, 10.4, 9.7),
+            line((-5.2, -1.3), (5.2, -1.3), 1.15),
+            line((-2.5, -5.5), (-2.5, -3.0), 1.15),
+            line((2.5, -5.5), (2.5, -3.0), 1.15),
+            circle(-2.1, 1.6, 0.65), circle(0.0, 1.6, 0.65), circle(2.1, 1.6, 0.65),
+        ],
+        WEATHER_PAGE => {
+            let mut shapes = vec![ring(0.0, 0.0, 2.8)];
+            for i in 0..8 {
+                let a = std::f32::consts::TAU * i as f32 / 8.0;
+                let (sin, cos) = a.sin_cos();
+                shapes.push(line((cos * 4.4, sin * 4.4), (cos * 6.0, sin * 6.0), 1.15));
+            }
+            shapes
+        }
+        PERFORMANCE_PAGE => vec![
+            rect(-5.8, -4.6, 11.6, 9.2),
+            poly(&[(-4.1, 0.5), (-2.2, 0.5), (-1.0, -2.3), (1.0, 2.4), (2.0, 0.2), (4.1, 0.2)], false, 1.15),
+        ],
+        BLUETOOTH_PAGE => vec![
+            poly(&[(0.0, -6.0), (4.0, -2.9), (-3.8, 3.2)], false, 1.15),
+            poly(&[(0.0, -6.0), (0.0, 6.0), (4.0, 2.9), (-3.8, -3.2)], false, 1.15),
+        ],
+        _ => vec![rect(-5.5, -4.5, 11.0, 9.0)],
+    }
+}
+
+fn shortcut_icon_texture(ctx: &egui::Context, page: usize) -> Option<egui::TextureHandle> {
+    const N: usize = 96;
+    let id = egui::Id::unique(("shortcut-icon-tex", page));
+    if let Some(tex) = ctx.data_mut(|d| d.get_temp::<egui::TextureHandle>(id).clone()) {
+        return Some(tex);
+    }
+    let shapes = shortcut_shapes(page);
+    let scale = N as f32 / 24.0;
+    let mut image = egui::ColorImage::new([N, N], vec![Color32::TRANSPARENT; N * N]);
+    for y in 0..N {
+        for x in 0..N {
+            let mut hit = 0u32;
+            for sy in 0..2 {
+                for sx in 0..2 {
+                    let p = pos2(
+                        x as f32 + (sx as f32 + 0.5) * 0.5,
+                        y as f32 + (sy as f32 + 0.5) * 0.5,
+                    );
+                    if shapes.iter().any(|s| shortcut_shape_hit(s, p, scale)) {
+                        hit += 1;
+                    }
+                }
+            }
+            if hit > 0 {
+                image.pixels_mut()[y * N + x] =
+                    Color32::from_rgba_unmultiplied(255, 255, 255, (hit * 255 / 4) as u8);
+            }
+        }
+    }
+    let tex = ctx.load_texture(format!("shortcut-icon:{page}"), image, egui::TextureOptions::LINEAR);
+    ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
+    Some(tex)
+}
+
+pub(crate) fn draw_shortcut_icon(
+    painter: &egui::Painter,
+    area: Rect,
+    page: usize,
+    color: Color32,
+) {
+    let Some(tex) = shortcut_icon_texture(painter.ctx(), page) else { return; };
+    painter.image(
+        tex.id(),
+        area,
+        Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+        color,
+    );
+}
+
 fn nav_icon_dist2_seg(p: Pos2, a: Pos2, b: Pos2) -> f32 {
     let ab = b - a;
     let len2 = ab.length_sq();
