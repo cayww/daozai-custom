@@ -69,6 +69,11 @@ impl NavigationIcon {
         &self.commands
     }
 
+    /// 稳定的纹理缓存 key：直接复用 manifest 里的原始 path 字符串。
+    pub(crate) fn cache_key(&self) -> &str {
+        &self.path
+    }
+
     pub(crate) fn background(&self) -> [u8; 3] {
         self.background_rgb
     }

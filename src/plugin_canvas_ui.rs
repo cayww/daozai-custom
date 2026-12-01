@@ -178,10 +178,13 @@ fn nav_icon_outline_hit(points: &[Pos2], closed: bool, p: Pos2, half: f32) -> bo
 
 /// 插件导航图标预栅格化：路径只在首次/命令变化时画一次到白色 alpha 纹理，
 /// 长按弹簧期间的缩放由纹理采样完成，不再逐帧重建贝塞尔 mesh。
-fn nav_icon_texture(ctx: &egui::Context, commands: &[PathCommand]) -> Option<egui::TextureHandle> {
+fn nav_icon_texture(
+    ctx: &egui::Context,
+    commands: &[PathCommand],
+    key: &str,
+) -> Option<egui::TextureHandle> {
     const N: usize = 96;
-    let key = format!("{:?}", commands);
-    let id = egui::Id::new(("nav-icon-tex", key.as_str()));
+    let id = egui::Id::unique(("nav-icon-tex", key));
     if let Some(tex) = ctx.data_mut(|d| d.get_temp::<egui::TextureHandle>(id).clone()) {
         return Some(tex);
     }
@@ -220,8 +223,9 @@ pub(crate) fn draw_navigation_icon(
     area: Rect,
     commands: &[PathCommand],
     color: Color32,
+    cache_key: &str,
 ) {
-    let Some(tex) = nav_icon_texture(painter.ctx(), commands) else { return; };
+    let Some(tex) = nav_icon_texture(painter.ctx(), commands, cache_key) else { return; };
     painter.image(
         tex.id(),
         area,

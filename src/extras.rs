@@ -5577,7 +5577,7 @@ fn settings_plugin_icon(
     if let Some(icon) = navigation_icon {
         let [r, g, b] = icon.background();
         painter.rect_filled(rect, 6.0, Color32::from_rgb(r, g, b));
-        crate::plugin_canvas_ui::draw_navigation_icon(painter, rect, icon.commands(), Color32::WHITE);
+        crate::plugin_canvas_ui::draw_navigation_icon(painter, rect, icon.commands(), Color32::WHITE, icon.cache_key());
         return;
     }
     let bg = match id {
@@ -5882,7 +5882,7 @@ impl App {
                                         let used=if let Some(nav)=self.plugins.navigation_icon(id) {
                                             let [r,g,b]=nav.background();
                                             ui.painter().rect_filled(icon_bg,6.0,Color32::from_rgb(r,g,b));
-                                            crate::plugin_canvas_ui::draw_navigation_icon(ui.painter(),icon_bg,nav.commands(),Color32::WHITE);
+                                            crate::plugin_canvas_ui::draw_navigation_icon(ui.painter(),icon_bg,nav.commands(),Color32::WHITE,nav.cache_key());
                                             true
                                         }else{false};
                                         if !used {egui::Image::new(icon).paint_at(ui,icon_bg);}

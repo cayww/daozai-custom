@@ -6093,7 +6093,7 @@ impl App {
                     } else if let Some(custom) = self.plugins.navigation_icon(id) {
                         crate::plugin_canvas_ui::draw_navigation_icon(
                             &icon.painter, icon.rect_unsnapped(center - 9.0, dot_y - 9.0, 18.0, 18.0),
-                            custom.commands(), ink,
+                            custom.commands(), ink, custom.cache_key(),
                         );
                         use_default = false;
                     }
@@ -6111,11 +6111,13 @@ impl App {
         }
         for &i in pages {
             // 插件状态页若定义了导航图标，用图标替代默认横条豆。
+            // 快捷行模式下豆子不画插件图标，直接跳过查找与 Vec clone。
             #[cfg(feature="sdk-js")]
-            let nav_icon=i.checked_sub(PAGE_NAMES.len())
-                .and_then(|index|self.status_pages.get(index))
-                .and_then(|(id,_)|self.plugins.navigation_icon(id))
-                .map(|icon|icon.commands().to_vec());
+            let nav_icon = if shortcuts { None } else {
+                i.checked_sub(PAGE_NAMES.len())
+                    .and_then(|index|self.status_pages.get(index))
+                    .and_then(|(id,_)|self.plugins.navigation_icon(id).map(|icon| (id.as_str(), icon)))
+            };
             let w = dot_w(i).max(3.0) * dot_scale;
             let on = anim::remap(w, 4.0 * dot_scale, 16.0 * dot_scale);
             let col = paint::mix(Color32::from_rgb(92, 92, 96), theme::WHITE, on);
@@ -6124,12 +6126,14 @@ impl App {
             #[cfg(feature="sdk-js")]
             if shortcuts {
                 c.fill(x, dot_y - dot_size / 2.0, w, dot_size, dot_size / 2.0, col);
-            } else if let Some(commands)=&nav_icon {
+            } else if let Some((_id, icon)) = nav_icon {
                 let area=egui::Rect::from_min_size(
                     c.painter.clip_rect().min+egui::vec2(x,dot_y-7.0),
                     egui::vec2(16.0,16.0),
                 );
-                crate::plugin_canvas_ui::draw_navigation_icon(&c.painter,area,commands,col);
+                crate::plugin_canvas_ui::draw_navigation_icon(
+                    &c.painter, area, icon.commands(), col, icon.cache_key(),
+                );
             } else { c.fill(x, dot_y - dot_size / 2.0, w, dot_size, dot_size / 2.0, col); }
             #[cfg(not(feature="sdk-js"))]
             c.fill(x, dot_y - dot_size / 2.0, w, dot_size, dot_size / 2.0, col);
