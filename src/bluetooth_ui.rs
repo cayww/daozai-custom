@@ -97,7 +97,7 @@ fn bolt_scale(device:&Device,fx:Option<&WirelessFx>,t:f64,live:bool)->f32 {
 }
 
 /// linked：已连接但没有电量可看（2.4G 接收器，或确认不报电量的设备），画蓝色连接环。
-struct RingSpec {r:f32,w:f32,icon:f32,live:bool,enter:f32,hover:bool,linked:bool}
+struct RingSpec {r:f32,w:f32,icon:f32,live:bool,enter:f32,hover:bool,linked:bool,ink:Color32}
 
 /// 弧线从 12 点钟顺时针。展开时叠加：低电量呼吸、充电流光与弧端闪点、接电/充满波纹、充满扫光、跌档晃动。
 fn ring(c:&Card,cx:f32,cy:f32,spec:&RingSpec,device:&Device,fx:Option<&WirelessFx>,t:f64) {
@@ -164,16 +164,12 @@ fn ring(c:&Card,cx:f32,cy:f32,spec:&RingSpec,device:&Device,fx:Option<&WirelessF
     if let Some(at)=fx.and_then(|fx|fx.nudge).filter(|_|spec.live) {
         let e=(t-at) as f32;if (0.0..1.2).contains(&e) {dx=2.5*(e/0.6*TAU).sin()*(1.0-e/1.2);}
     }
-    // 社区常用的电量语义色：绿/黄/橙/红跟电量档位走，充电用亮绿，
-    // 已连接但无电量用蓝，失联/未连接用灰。这样收起态图标不再永远是一块白。
+    // 设备图标本身跟文字/其它图标一样用主题前景色：深色白、浅色墨。
+    // 环的颜色仍表示电量；失联/未连接时图标压暗，不再固定白色。
     let tint=if (stale(device)&&!spec.linked)||!device.connected {
-        theme::DIM
-    } else if device.battery.is_none() {
-        if spec.linked {theme::LINK} else {theme::DIM}
-    } else if chg {
-        theme::CHARGE
+        paint::alpha(spec.ink,0.55)
     } else {
-        color(device,fx)
+        spec.ink
     };
     // 2.4G 接收器在环底压一枚“2.4G”角标，图标略上移给角标让位；常驻小环里不画。
     // 图标沿用 device.icon_kind()，兼容 receiver_icon_kind 的型号识别。
@@ -269,6 +265,10 @@ impl App {
         self.wireless_enter_at.is_some_and(|at|self.t-at<ENTER as f64+0.5)
             || self.wireless_devices.iter().any(|d|{let fx=self.wireless_fx.get(&d.id);d.connected&&(charging(d,fx)||low(d,fx))})
             || self.wireless_fx.values().any(|fx|[fx.morph.map(|m|m.1),fx.plug,fx.unplug,fx.full,fx.nudge].into_iter().flatten().any(|at|self.t-at<2.0))
+    }
+    /// 设备图标的主题前景色：深色白、浅色墨，和文字/其它图标一致。
+    fn wireless_ink(&self)->Color32 {
+        self.skin_palette().map_or(theme::WHITE,|p|Color32::from_rgb(p.ink[0],p.ink[1],p.ink[2]))
     }
     /// 已连接但没有电量可看：接收器一插上就是；其他设备连上超过 READ_GRACE 仍没读数才算。
     fn wireless_linked(&self,device:&Device)->bool {
@@ -369,7 +369,7 @@ impl App {
         let mut left=cx+x-total/2.0;
         for device in &devices {
             let w=self.resident_slot(device);if left+w>cx+x+total/2.0+0.5 {break;}
-            let spec=RingSpec{r:9.0,w:2.0,icon:10.0,live:false,enter:1.0,hover:false,linked:self.wireless_linked(device)};
+            let spec=RingSpec{r:9.0,w:2.0,icon:10.0,live:false,enter:1.0,hover:false,linked:self.wireless_linked(device),ink:self.wireless_ink()};
             let fx=self.wireless_fx.get(&device.id);
             ring(c,left+9.0,15.0,&spec,device,fx,self.t);
             if self.resident_value(device) {reading(c,left+21.0+(w-21.0)/2.0,15.5,9.5,device,fx,self.t,false,1.0,true,false);}
@@ -381,7 +381,7 @@ impl App {
     }
     pub(crate) fn draw_wireless_side(&mut self,c:&Card,cx:f32,y:f32) {
         let Some(device)=self.wireless_resident().into_iter().next() else{return;};
-        let spec=RingSpec{r:11.0,w:2.2,icon:12.0,live:false,enter:1.0,hover:false,linked:self.wireless_linked(&device)};
+        let spec=RingSpec{r:11.0,w:2.2,icon:12.0,live:false,enter:1.0,hover:false,linked:self.wireless_linked(&device),ink:self.wireless_ink()};
         let value=self.resident_value(&device);
         let ring_y=if value {y-6.0} else {y};
         let fx=self.wireless_fx.get(&device.id);
@@ -439,7 +439,7 @@ impl App {
             let hover=hit.hovered();
             let enter=self.wireless_enter(index);let fx=self.wireless_fx.get(&device.id).cloned();
             let cc=if device.connected {c.clone()} else {c.faded(0.4)};
-            ring(&cc,cx,ring_y,&RingSpec{r,w,icon,live:true,enter,hover,linked},device,fx.as_ref(),self.t);
+            ring(&cc,cx,ring_y,&RingSpec{r,w,icon,live:true,enter,hover,linked,ink:self.wireless_ink()},device,fx.as_ref(),self.t);
             let rise=(1.0-anim::ease_out_cubic(anim::clamp01((enter-0.25)/0.55)))*6.0;
             let tc=cc.faded(anim::clamp01((enter-0.25)/0.55));
             reading(&tc,cx,pct_y+rise,pct,device,fx.as_ref(),self.t,true,enter,true,linked);
@@ -468,7 +468,7 @@ impl App {
         let fx=self.wireless_fx.get(&device.id).cloned();let enter=self.wireless_enter(0);
         let parts=device.airpods.as_ref().filter(|parts|device.connected&&parts.headset.is_none());
         let linked=self.wireless_linked(device)||(parts.is_some()&&device.battery.is_none());
-        ring(c,112.0,100.0,&RingSpec{r:50.0,w:6.0,icon:38.0,live:true,enter,hover:false,linked},device,fx.as_ref(),self.t);
+        ring(c,112.0,100.0,&RingSpec{r:50.0,w:6.0,icon:38.0,live:true,enter,hover:false,linked,ink:self.wireless_ink()},device,fx.as_ref(),self.t);
         let x=190.0;
         c.centered_text(x,66.0,&c.fit(&device.name,15.0,W::Bold,190.0),15.0,W::Bold,theme::WHITE,H::Left);
         if device.kind==DeviceKind::Receiver24G&&device.reading.is_none() {

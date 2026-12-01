@@ -215,6 +215,12 @@ fn bluetooth_notice_content(body: &str) -> (&str, &str, Option<u8>) {
 }
 
 pub(crate) fn device_icon(c: &Card, kind: crate::bt::DeviceKind, x: f32, y: f32, size: f32) {
+    device_icon_tinted(c, kind, x, y, size, theme::WHITE);
+}
+
+/// 设备图标纹理是白色单色 SVG，`painter.image` 的 tint 会直接乘到纹理上；
+/// 浅色主题传墨色、深色主题传白色，就能和文字/其它图标一起切换。
+pub(crate) fn device_icon_tinted(c: &Card, kind: crate::bt::DeviceKind, x: f32, y: f32, size: f32, tint: Color32) {
     let icon = match kind {
         crate::bt::DeviceKind::Bone
         | crate::bt::DeviceKind::Earbuds
@@ -264,7 +270,7 @@ pub(crate) fn device_icon(c: &Card, kind: crate::bt::DeviceKind, x: f32, y: f32,
             texture.id,
             rect,
             Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
-            Color32::WHITE,
+            tint,
         );
     }
 }
@@ -7175,11 +7181,6 @@ fn meeting_hit(plan: &[(i64, i64, String)], now: i64) -> Option<(i64, String)> {
         hit = Some(((*end).min(now + 7200), format!("{}|{}", uid, start)));
     }
     hit
-}
-
-/// 染色的设备图标（无线设备页用）。
-pub(crate) fn device_icon_tinted(c: &crate::paint::Card, kind: crate::bt::DeviceKind, x: f32, y: f32, size: f32, _tint: egui::Color32) {
-    device_icon(c, kind, x, y, size);
 }
 
 // ---- 手机连接（Phone Link）状态查询 ----

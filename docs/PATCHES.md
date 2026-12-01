@@ -3136,18 +3136,17 @@ if hovered { row.fill(...); }
 
 **验证**：fxc bin sha `0a060de5091beab567ad8bcf29e6e5761d4c6fb0f14f6aa3e9acbd95886c0130`；全量 1692 passed / 0 failed；release 构建 setup `6c2bc8fd29235e9e1914644cc62556dd3b0d2ccfdbe5a60e1b9e116e38539fe2`、zip `f3218730a1b1c38eca3282fa5401f3b0e7ebabc9af703248cf16944747bab933`（15,025,668 字节）。未部署、未上传、未打 tag。
 
-## 无线设备图标语义色（2026-12-01 11:33，v1.4.10 重打包）
+## 无线设备图标跟随主题前景色（2026-12-01 12:23，v1.4.10 重打包）
 
-**问题**：收起态无线设备的电量图标固定 `theme::WHITE`，不跟电量档位/主题走。
+**问题**：收起态/展开页中间的设备图标始终白色，浅色主题下看不清。前一轮把 `ring()` 的 tint 改成电量语义色，但用户要的是图标本身跟文字一样「深色白 / 浅色黑」，不是按电量染色。
 
-**改动**：`bluetooth_ui::ring()` 的图标 tint 改为：
-- 失联/未连接 → `theme::DIM`；
-- 已连接但无电量 → `theme::LINK`（蓝）；
-- 充电 → `theme::CHARGE`（亮绿）；
-- 有电量 → `color(device,fx)`，即现有档位色：≥50 绿、20–49 黄、10–19 橙、<10 红。
+**根因**：`extras::device_icon_tinted()` 是个空壳，`_tint` 被忽略，内部直接调用 `device_icon()` 用 `Color32::WHITE` 画 SVG。所以改 tint 完全没作用。
 
-同一函数服务收起常驻条、展开页、详情和侧边岛，四处一起生效；读数数字仍保持白色，优先保证可读性。
+**改动**：
+- `device_icon` 改为 `device_icon_tinted(..., theme::WHITE)` 的薄包装；真正实现接受 `tint`，并把它传给 `painter.image` 的 tint 参数。白色单色 SVG 会被乘成墨色/白色。
+- `RingSpec` 新增 `ink: Color32`；`App::wireless_ink()` 从 `skin_palette().ink` 取主题前景色（经典皮肤回退白）。`ring()` 用它染设备图标，失联/未连接时用 55% alpha 压暗。
+- 电量环本身仍用绿/黄/橙/红档位色，不受影响。收起常驻条、展开页、详情、侧边岛共用 `ring()`。
 
-**布局修复**：用户截图里右侧卡片顶出窗口。`settings_card` 会把 `min_width` 撑到 `available_width`，在 horizontal 布局里不限制就会溢出；右列改为 `allocate_ui_with_layout(vec2(430,440))` + `set_width(430)`，卡片回到窗口内。
+**布局修复**：配置页右侧卡片顶出窗口；`settings_card` 把 `min_width` 撑到 `available_width`，右列改为 `allocate_ui_with_layout(vec2(430,440))` + `set_width(430)`。
 
-**验证**：全量 1692 passed / 0 failed；release 重打包 setup `925df0856ab7edfd332af06025736985735a6203127d1337441abe555fcdbdc5`、zip `3a2fced599bedef746bc0bbf861cccd5ea6c1ffc7f17671f22d22e5aabac000f`（15,025,834 字节）。`RELEASE-1.4.10.md` 与 `updates/latest.json` 已对齐。未部署、未上传、未打 tag。
+**验证**：全量 1692 passed / 0 failed；release 重打包 setup `26d23cec7d24c6b9200e63816d503098529c8b6d86836893eb82f388742271ba`、zip `42ad9b751ed33c735f290eab50f94268a676de25a5fd5f4b0c2a546e0590044f`（15,026,347 字节）。`RELEASE-1.4.10.md` 与 `updates/latest.json` 已对齐。未部署、未上传、未打 tag。
