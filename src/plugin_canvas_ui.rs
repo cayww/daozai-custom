@@ -156,6 +156,64 @@ enum Item {
     Pet(pet::Placement),
 }
 
+fn nav_icon_dist2_seg(p: Pos2, a: Pos2, b: Pos2) -> f32 {
+    let ab = b - a;
+    let len2 = ab.length_sq();
+    let t = if len2 > 0.0 { ((p - a).dot(ab) / len2).clamp(0.0, 1.0) } else { 0.0 };
+    (p - (a + ab * t)).length_sq()
+}
+
+fn nav_icon_outline_hit(points: &[Pos2], closed: bool, p: Pos2, half: f32) -> bool {
+    let half2 = half * half;
+    for pair in points.windows(2) {
+        if nav_icon_dist2_seg(p, pair[0], pair[1]) <= half2 { return true; }
+    }
+    if closed && points.len() > 2
+        && nav_icon_dist2_seg(p, *points.last().unwrap(), points[0]) <= half2
+    {
+        return true;
+    }
+    false
+}
+
+/// 插件导航图标预栅格化：路径只在首次/命令变化时画一次到白色 alpha 纹理，
+/// 长按弹簧期间的缩放由纹理采样完成，不再逐帧重建贝塞尔 mesh。
+fn nav_icon_texture(ctx: &egui::Context, commands: &[PathCommand]) -> Option<egui::TextureHandle> {
+    const N: usize = 96;
+    let key = format!("{:?}", commands);
+    let id = egui::Id::new(("nav-icon-tex", key.as_str()));
+    if let Some(tex) = ctx.data_mut(|d| d.get_temp::<egui::TextureHandle>(id).clone()) {
+        return Some(tex);
+    }
+    let scale = N as f32 / 24.0;
+    let outlines = path(commands, Transform::at(scale, Pos2::ZERO), 1.0, None)?;
+    let half = 1.35 * scale * 0.5;
+    let mut image = egui::ColorImage::new([N, N], vec![Color32::TRANSPARENT; N * N]);
+    for y in 0..N {
+        for x in 0..N {
+            let mut hit = 0u32;
+            for sy in 0..2 {
+                for sx in 0..2 {
+                    let p = pos2(
+                        x as f32 + (sx as f32 + 0.5) * 0.5,
+                        y as f32 + (sy as f32 + 0.5) * 0.5,
+                    );
+                    if outlines.iter().any(|o| nav_icon_outline_hit(&o.points, o.closed, p, half)) {
+                        hit += 1;
+                    }
+                }
+            }
+            if hit > 0 {
+                image.pixels_mut()[y * N + x] =
+                    Color32::from_rgba_unmultiplied(255, 255, 255, (hit * 255 / 4) as u8);
+            }
+        }
+    }
+    let tex = ctx.load_texture(format!("nav-icon:{key}"), image, egui::TextureOptions::LINEAR);
+    ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
+    Some(tex)
+}
+
 /// 侧栏和快捷导航共用 24×24 的矢量路径，各自传入前景色。
 pub(crate) fn draw_navigation_icon(
     painter: &egui::Painter,
@@ -163,26 +221,13 @@ pub(crate) fn draw_navigation_icon(
     commands: &[PathCommand],
     color: Color32,
 ) {
-    let side = area.width().min(area.height());
-    let scale = side / 24.0;
-    let transform = Transform::at(scale, area.center() - Vec2::splat(side / 2.0));
-    let Some(outlines) = path(commands, transform, painter.pixels_per_point(), None) else {
-        return;
-    };
-    // 长按缩放时 area 是连续分数坐标；按原 area 裁会把描边外沿切掉一点，
-    // 表现为图标线条忽粗忽细/错位。留半根描边余量，不改变图标布局。
-    let painter = painter.with_clip_rect(area.expand(scale * 0.75));
-    let stroke = egui::Stroke::new(1.35 * scale, color);
-    for Outline { points, closed } in outlines {
-        if points.len() < 2 {
-            continue;
-        }
-        painter.add(if closed {
-            Shape::closed_line(points, stroke)
-        } else {
-            Shape::line(points, stroke)
-        });
-    }
+    let Some(tex) = nav_icon_texture(painter.ctx(), commands) else { return; };
+    painter.image(
+        tex.id(),
+        area,
+        Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+        color,
+    );
 }
 
 #[cfg(all(test, feature="__plugin_tests_disabled__"))]
