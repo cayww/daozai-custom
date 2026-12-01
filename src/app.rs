@@ -6065,7 +6065,7 @@ impl App {
                 let button = row.hit(x, dot_y - 11.0, shortcut_slot, 22.0, ("page-shortcut", page))
                     .on_hover_text(self.navigation_page_name(page))
                     .on_hover_cursor(egui::CursorIcon::PointingHand);
-                let (hover, press) = row.hover_t(&button);
+                let (hover, _) = row.hover_t(&button);
                 let (ink, bg) = if page == self.page {
                     let accent = self.active_page_shortcut_colors()
                         .and_then(|colors| PAGE_SHORTCUT_KEYS.get(page).and_then(|key| colors.get(*key)))
@@ -6075,9 +6075,8 @@ impl App {
                     (paint::mix(Color32::from_gray(174), theme::WHITE, hover),
                      Color32::from_white_alpha((hover * 25.0) as u8))
                 };
-                let icon = row.scaled(center, dot_y, 1.0 - 0.08 * press);
-                // 底衬和图标必须用同一个缩放 Card；底衬留在 row 上会出现
-                // “底衬不动、图标缩”的局部错位。
+                // 快捷行不做按压缩放：用户确认缩放会带来局部错位，保持稳定优先。
+                let icon = row.scaled(center, dot_y, 1.0);
                 icon.fill(center - 10.5, dot_y - 9.0, 21.0, 18.0, 5.0, bg);
                 let mut use_default = true;
                 #[cfg(feature="sdk-js")]
