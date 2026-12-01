@@ -34,10 +34,14 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 | `src/bt/receivers.rs` | 上游 8 个补丁块**全部套用**（+276/−11）：GANSS GS3104T Pro / Sonix / 维咖 NUT108 / Haute 4DS 识别、`receiver_snapshot_with_product` 重构、按产品名确认共用 ID。与上游仅差 1 行定制保留（`ui_message` 同步） |
 | `src/lib.rs` | 补 `pub(crate) mod lyrics_style;` |
 | `src/side_dock.rs` | `PINNED_HEIGHT` 改 `pub(crate)`（上游 spike 需要） |
-| `src/app.rs` | `performance.tick(...)` → `tick_requested(..., 0, &ctx)`（上游改名并多一个常驻功耗位参数；定制常驻栏不显示功耗，传 0） |
+| `src/app.rs` | `performance.tick(...)` → `tick_requested(...)`；常驻功耗位按 `performance_visible_metrics() & Metric::POWER_MASK` 传入（收起态常驻栏才会持续采样功耗） |
 | `src/performance_ui.rs` | 补 `Metric::CpuPower` / `GpuPower` 的显示与配色分支 |
 | `src/lyrics_style.rs` | 新增文件。两处按定制 egui pin 适配：`Glyph::section_index` 在定制 pin 里是私有的，改用字形出现顺序对齐映射（空白字形也占号）；`PlacedRow.row` 是 `Arc<Row>`，改字形顶点前用 `Arc::make_mut` |
 | `spike/plugin_interactions.rs` | `status_page_height` 补第 3 个参数 `false` |
+| `src/model.rs` | 组合键支持 SPACE/空格；`performance_metrics` 掩码 `0x3ff`→`0x0fff`；新增 `island_lyric_style` / `expanded_lyric_style`（默认开，含 parse/serialize） |
+| `src/app.rs` + `src/pages.rs` + `src/extras.rs` | **歌词组合样式接线**：`app.rs` 增 `island_lyric_style_map`，`update_island_lyric_layout` 用 `lyrics_style::job` 排版（无限宽单行，沿用定制横向滚动/居中口径），`shared_header` 改走 `lyrics_style::draw`；`pages.rs` 展开页当前句走样式渲染（字号/宽度先乘 `c.s`，因为样式层直连 painter、不走 `paint_galley` 的统一缩放）；`extras.rs` 加两个开关，仅插件提供样式时出现 |
+| `src/performance_ui.rs` | **功耗显示**：`resident_metric_label`（GPU 整卡/封装/核心）、常驻横条与侧栏标签、CPU 详情「封装功耗」行（替换峰值行，峰值改由小节标题承载）、GPU 详情「功耗」行 |
+| `src/updates.rs` | **Gitee 附件名大小写**：`mirror_redirect` 改为按目录 + 文件名 `eq_ignore_ascii_case` 匹配，补小写用例 |
 
 ## 合入（上游新增直接纳入）
 
@@ -57,11 +61,9 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 
 | 文件 | 上游改动 | 未采纳原因 |
 |---|---|---|
-| `src/app.rs`、`src/pages.rs`、`src/model.rs`、`src/extras.rs` | 歌词组合样式与功耗指标的 UI 挂钩（约 +289 行；`model.rs` 里组合键空格与 `performance_metrics` 位掩码已单独移植） | 定制版歌词渲染是自研的岛内排版 + 滚动 + 液态玻璃透镜链路，上游挂钩直接套会与定制渲染打架。`lyrics_style` 模块已入库但**尚未接线**（编译出现 `job`/`ratio`/`gradient` 等 dead_code 告警），接线需单独一轮。 |
 | `src/tray.rs` | 插件集市上架提醒、托盘菜单重构（+191） | 定制托盘菜单结构与上游不同（去掉了部分上游项、加了 ZCode/避让入口）。 |
-| `src/updates.rs` | Gitee 镜像附件文件名大小写不敏感（+13） | 定制版 Gitee 镜像走自己的 `mirror_redirect`（仓库地址、raw 清单都换成定制仓库），上游补丁上下文不匹配。属可单独移植的小修。 |
 | `src/main.rs`、`src/native.rs`、`src/bt/halo_component.rs`、`src/layered.rs`、`src/quota_ui.rs` | 窗口/命中/组件层调整（约 +380） | 定制版外壳与 D3D11 自绘栈已重写（`wgc.rs`/`winit_runner.rs` 整体移除），上游这些改动依赖已被替换的调用链。 |
-| `src/ui_tests.rs`、`src/bluetooth_ui_tests.rs`、`src/lyrics_switch_ui_tests.rs` | 上游新增用例（约 +196） | 断言上游布局坐标与未移植的 UI 分支，直接合入必然失败；按项目约定需标记 `__upstream_tests_off__` 并逐条说明，留给接线那一轮。 |
+| `src/ui_tests.rs`、`src/bluetooth_ui_tests.rs`、`src/lyrics_switch_ui_tests.rs` | 上游新增用例（约 +196） | 断言上游布局坐标与定制版不同的 UI 分支，直接合入会失败；按项目约定需逐条标记 `__upstream_tests_off__` 并说明原因。 |
 | `src/side_dock.rs` | `display.draw_side` / `pinned_name` / `navigation_icon`（+8） | 依赖插件画布 API，属 PR 分支（`pr/d3d11-037-*`）的接口，定制 main 没有。 |
 | `vendor/halo-battery/**` | Python 电量栈全部改动 | 定制版已用 `vendor/halo-rust` + `src/bt/*` 的 Rust 实现取代，Python 侧改动整体不适用。 |
 
@@ -71,7 +73,7 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 - `cargo check --locked --profile dev-release --lib --tests`：**0 error**
 - `cargo check --locked --profile dev-release --bins`：**0 error**
 - `cargo check --locked --profile dev-release --features sdk-js,sdk-material --lib`：**0 error**
-- 全量测试（`DAOZAI_DATA_DIR=merge-work/test-data`，`--test-threads=1`）：**1721 passed / 0 failed / 144 ignored**
+- 全量测试（`--profile dev-release`，`DAOZAI_DATA_DIR=merge-work/test-data`，`--test-threads=1`）：**1721 passed / 0 failed / 144 ignored**
   （合并前基线 1692；多出的 29 条是上游 0.6.73 自带用例）
 - 遮蔽复核：`repaint_after` / `next_hit` / `file_drop_zone` 的定义处数与 `main` 完全一致
   （app.rs 3/1/2，main.rs 2），自动合并文件无重复函数定义，无新增遮蔽。
