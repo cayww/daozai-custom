@@ -6117,8 +6117,12 @@ impl App {
             let w = dot_w(i).max(3.0) * dot_scale;
             let on = anim::remap(w, 4.0 * dot_scale, 16.0 * dot_scale);
             let col = paint::mix(Color32::from_rgb(92, 92, 96), theme::WHITE, on);
+            // 快捷行已经画过插件图标；页码豆这里不再重复画一份，
+            // 否则长按时只有快捷行那份缩放，豆子那份不动，看起来像图标局部错乱。
             #[cfg(feature="sdk-js")]
-            if let Some(commands)=&nav_icon {
+            if shortcuts {
+                c.fill(x, dot_y - dot_size / 2.0, w, dot_size, dot_size / 2.0, col);
+            } else if let Some(commands)=&nav_icon {
                 let area=egui::Rect::from_min_size(
                     c.painter.clip_rect().min+egui::vec2(x,dot_y-7.0),
                     egui::vec2(16.0,16.0),
