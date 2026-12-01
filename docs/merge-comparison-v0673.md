@@ -42,6 +42,7 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 | `src/model.rs` | 组合键支持 SPACE/空格；`performance_metrics` 掩码 `0x3ff`→`0x0fff`；新增 `island_lyric_style` / `expanded_lyric_style`（默认开，含 parse/serialize） |
 | `src/app.rs`、`src/pages.rs`、`src/extras.rs` | **歌词组合样式接线**：`app.rs` 增 `island_lyric_style_map`，`update_island_lyric_layout` 用 `lyrics_style::job` 排版（无限宽单行，沿用定制横向滚动/居中口径），`shared_header` 改走 `lyrics_style::draw`；`pages.rs` 展开页当前句走样式渲染（字号/宽度先乘 `c.s`，因为样式层直连 painter、不走 `paint_galley` 的统一缩放）；`extras.rs` 加两个开关，仅插件提供样式时出现 |
 | `src/performance_ui.rs` | **功耗显示**：`Metric::CpuPower` / `GpuPower` 的配色分支、`resident_metric_label`（GPU 整卡/封装/核心）、常驻横条与侧栏标签、CPU 详情「封装功耗」行（替换峰值行，峰值改由小节标题承载）、GPU 详情「功耗」行 |
+| `src/tray.rs`、`src/main.rs`、`src/app.rs`、`src/extras.rs`、`src/model.rs` | **开机启动三态**：新增 `AutostartState::{Off,On,DisabledByWindows}`；读 `StartupApproved\Run` 前 4 字节（3 / 7）判断被 Windows 禁用，菜单首项改「开机启动（Windows 已禁用）」且不勾选；`set_autostart` 返回带原因的 `Result`（路径过长 / 打不开启动项 / 登记删除失败）；`State` 不再携带 autostart，右键时现读；设置页按三态展示并在禁用时提示去系统设置。定制侧保留 `--boot` 自启参数 |
 | `src/updates.rs` | **Gitee 附件名大小写**：`mirror_redirect` 改为按目录 + 文件名 `eq_ignore_ascii_case` 匹配，补小写用例 |
 
 ## 合入（上游新增直接纳入）
@@ -62,7 +63,6 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 
 | 文件 | 上游改动 | 未采纳原因 |
 |---|---|---|
-| `src/tray.rs` | **开机启动三态**（+191）：新增 `AutostartState::{Off,On,DisabledByWindows}`，读 `StartupApproved\Run` 的前 4 字节（3 / 7）判断启动项是否被 Windows 禁用，菜单首项文案随之变成「开机启动（Windows 已禁用）」；`set_autostart` 改为返回带原因的 `Result`（路径过长、打不开启动项、登记/删除失败）；`autostart_enabled()` → `autostart_status()`。 | 定制版仍是布尔 `autostart: bool`，只看注册表项在不在，读不出「被 Windows 禁用」这第三种状态。移植要连带改 `main.rs`（取状态）、`app.rs`（`Cmd::ToggleAutostart` → `SetAutostart(bool)`）、`extras.rs`（设置行）、`model.rs`（类型），是独立一轮的小改造。托盘菜单的 6 个菜单项两边其实一致。 |
 | `src/extras.rs`、`spike/market_state.rs` | **插件集市上架提示**：设置侧栏「插件」项挂 `sidebar_market_listings`（有新上架插件时冒提示点），`poll_market_listings()` 决定轮询节奏。 | 定制版没有这两个接口（`spike/market_state.rs` 取的是定制侧版本，market 状态结构不同），要接得先移植市场状态那套结构，属独立一轮。 |
 | `src/main.rs`、`src/native.rs`、`src/bt/halo_component.rs`、`src/layered.rs`、`src/quota_ui.rs` | 窗口/命中/组件层调整（约 +380） | 定制版外壳与 D3D11 自绘栈已重写（`wgc.rs`/`winit_runner.rs` 整体移除），上游这些改动依赖已被替换的调用链。 |
 | `src/ui_tests.rs`、`src/bluetooth_ui_tests.rs`、`src/lyrics_switch_ui_tests.rs` | 上游新增用例（约 +196） | 断言上游布局坐标与定制版不同的 UI 分支，直接合入会失败；按项目约定需逐条标记 `__upstream_tests_off__` 并说明原因。 |
@@ -75,8 +75,8 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 - `cargo check --locked --profile dev-release --lib --tests`：**0 error**
 - `cargo check --locked --profile dev-release --bins`：**0 error**
 - `cargo check --locked --profile dev-release --features sdk-js,sdk-material --lib`：**0 error**
-- 全量测试（`--profile dev-release`，`DAOZAI_DATA_DIR=merge-work/test-data`，`--test-threads=1`）：**1721 passed / 0 failed / 144 ignored**
-  （合并前基线 1692；多出的 29 条是上游 0.6.73 自带用例）
+- 全量测试（`--profile dev-release`，`DAOZAI_DATA_DIR=merge-work/test-data`，`--test-threads=1`）：**1723 passed / 0 failed / 144 ignored**
+  （合并前基线 1692；多出的 31 条含上游 0.6.73 自带用例与本次新增的 2 条托盘用例）
 - 遮蔽复核：`repaint_after` / `next_hit` / `file_drop_zone` 的定义处数与 `main` 完全一致
   （app.rs 3/1/2，main.rs 2），自动合并文件无重复函数定义，无新增遮蔽。
 
