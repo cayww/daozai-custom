@@ -43,6 +43,7 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 | `src/app.rs`、`src/pages.rs`、`src/extras.rs` | **歌词组合样式接线**：`app.rs` 增 `island_lyric_style_map`，`update_island_lyric_layout` 用 `lyrics_style::job` 排版（无限宽单行，沿用定制横向滚动/居中口径），`shared_header` 改走 `lyrics_style::draw`；`pages.rs` 展开页当前句走样式渲染（字号/宽度先乘 `c.s`，因为样式层直连 painter、不走 `paint_galley` 的统一缩放）；`extras.rs` 加两个开关，仅插件提供样式时出现 |
 | `src/performance_ui.rs` | **功耗显示**：`Metric::CpuPower` / `GpuPower` 的配色分支、`resident_metric_label`（GPU 整卡/封装/核心）、常驻横条与侧栏标签、CPU 详情「封装功耗」行（替换峰值行，峰值改由小节标题承载）、GPU 详情「功耗」行 |
 | `src/tray.rs`、`src/main.rs`、`src/app.rs`、`src/extras.rs`、`src/model.rs` | **开机启动三态**：新增 `AutostartState::{Off,On,DisabledByWindows}`；读 `StartupApproved\Run` 前 4 字节（3 / 7）判断被 Windows 禁用，菜单首项改「开机启动（Windows 已禁用）」且不勾选；`set_autostart` 返回带原因的 `Result`（路径过长 / 打不开启动项 / 登记删除失败）；`State` 不再携带 autostart，右键时现读；设置页按三态展示并在禁用时提示去系统设置。定制侧保留 `--boot` 自启参数 |
+| `src/performance_ui.rs`、`src/app.rs`、`src/resident_settings.rs` | **常驻指标按本机可用性过滤**：新增 `live_performance_metrics()`（勾选掩码 ∩ 本机采得到），整条显示、横条/侧栏绘制与宽度、设置页缩略统一用它；没有显卡功耗读数时不再留一格永远「—」 |
 | `src/updates.rs` | **Gitee 附件名大小写**：`mirror_redirect` 改为按目录 + 文件名 `eq_ignore_ascii_case` 匹配，补小写用例 |
 
 ## 合入（上游新增直接纳入）
@@ -59,15 +60,18 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 - spike：`appearance_assets.rs`、`local_tests.rs`、`local_management_test.rs`、
   `market_metrics.rs`、`plugin_interactions_tests.rs`、`market_publications.json`
 
-## 未融合（保留定制，逐项原因）
+## 未融合（已逐项评估，结论写在这里）
 
-| 文件 | 上游改动 | 未采纳原因 |
+| 项 | 上游改动 | 结论与原因 |
 |---|---|---|
-| `src/extras.rs`、`spike/market_state.rs` | **插件集市上架提示**：设置侧栏「插件」项挂 `sidebar_market_listings`（有新上架插件时冒提示点），`poll_market_listings()` 决定轮询节奏。 | 定制版没有这两个接口（`spike/market_state.rs` 取的是定制侧版本，market 状态结构不同），要接得先移植市场状态那套结构，属独立一轮。 |
-| `src/main.rs`、`src/native.rs`、`src/bt/halo_component.rs`、`src/layered.rs`、`src/quota_ui.rs` | 窗口/命中/组件层调整（约 +380） | 定制版外壳与 D3D11 自绘栈已重写（`wgc.rs`/`winit_runner.rs` 整体移除），上游这些改动依赖已被替换的调用链。 |
-| `src/ui_tests.rs`、`src/bluetooth_ui_tests.rs`、`src/lyrics_switch_ui_tests.rs` | 上游新增用例（约 +196） | 断言上游布局坐标与定制版不同的 UI 分支，直接合入会失败；按项目约定需逐条标记 `__upstream_tests_off__` 并说明原因。 |
-| `src/side_dock.rs` | `display.draw_side` / `pinned_name` / `navigation_icon`（+8） | 依赖插件画布 API，属 PR 分支（`pr/d3d11-037-*`）的接口，定制 main 没有。 |
-| `vendor/halo-battery/**` | Python 电量栈全部改动 | 定制版已用 `vendor/halo-rust` + `src/bt/*` 的 Rust 实现取代，Python 侧改动整体不适用。 |
+| 插件集市上架提示（`src/extras.rs`、`spike/market_state.rs`） | 设置侧栏「插件」项挂 `sidebar_market_listings` 提示点，`poll_market_listings()` 控制轮询 | **成本超出「顺手带上」**：要整块移植上游的市场发布模型（`market_publications.json`、`open_stable_view`、发布/撤回状态），而定制版 `spike/market_state.rs` 里没有 listing 概念。属独立项目。 |
+| 分层窗口读回重试（`src/layered.rs`、`src/native.rs`、`src/main.rs`） | `present_readback` 改返回 `Option<bool>`（`None` = 这帧不可用，要重取），并用 `resident_pill` 校验读回是否真的覆盖岛体 | **不适用**：定制版 `native.rs` 的 `wants_frames()` 是恒 `false` 的桩（D3D11 + DComp 不走分层窗口读回），整条链路是死代码，`main.rs` 里对应分支根本不执行。 |
+| 电量组件元数据（`src/bt/halo_component.rs`） | Python 电量组件 1.19.2 → 1.19.7，缓存版本号、`verified_install` 记录 | **不适用**：定制版装的是 Rust 组件 `daozai-halo.exe`（自建 `gitee.com/ireinasuki/daozai-halo-plugins`），与上游的 Python 组件资产体系不同。 |
+| `src/quota_ui.rs` | 把测试里写死的过期时间戳换成 `now + 30 天` | **不需要**：定制版该用例用的是 `4102444800`（2100 年），本来就不会过期。 |
+| 上游新增测试（`src/ui_tests.rs` 等） | 4 条新用例 | 已移植 3 条并按定制设计适配（功耗可选/顺序/持久化、无线接收器读数到列表详情常驻、歌词组合样式岛内+展开页）。剩下 `performance_network_presents_upload_first` 未移植：定制版保留「下载优先」的显示顺序，属设计差异。 |
+| `src/bluetooth_ui_tests.rs` | 上游在该文件加了用例 | **该文件在定制仓库里是孤儿**：没有任何模块引用它（`lib.rs` 的 `mod bluetooth_ui` 指向 `bluetooth_ui.rs`），700+ 行测试根本不参与编译，往里加用例也不会运行。相关用例已改放到 `ui_tests.rs`。 |
+| `src/side_dock.rs` | `display.draw_side` / `pinned_name` / `navigation_icon` | **不适用**：依赖插件画布 API，属 `pr/d3d11-037-*` 分支的接口，定制 `main` 没有。 |
+| `vendor/halo-battery/**` | Python 电量栈全部改动 | **不适用**：定制版已用 `vendor/halo-rust` + `src/bt/*` 的 Rust 实现取代。 |
 
 ## 验证
 
@@ -75,8 +79,8 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 - `cargo check --locked --profile dev-release --lib --tests`：**0 error**
 - `cargo check --locked --profile dev-release --bins`：**0 error**
 - `cargo check --locked --profile dev-release --features sdk-js,sdk-material --lib`：**0 error**
-- 全量测试（`--profile dev-release`，`DAOZAI_DATA_DIR=merge-work/test-data`，`--test-threads=1`）：**1723 passed / 0 failed / 144 ignored**
-  （合并前基线 1692；多出的 31 条含上游 0.6.73 自带用例与本次新增的 2 条托盘用例）
+- 全量测试（`--profile dev-release`，`DAOZAI_DATA_DIR=merge-work/test-data`，`--test-threads=1`）：**1726 passed / 0 failed / 144 ignored**
+  （合并前基线 1692；多出的 34 条含上游 0.6.73 自带用例与本次新增的 5 条用例：2 条托盘 + 3 条功能回归）
 - 遮蔽复核：`repaint_after` / `next_hit` / `file_drop_zone` 的定义处数与 `main` 完全一致
   （app.rs 3/1/2，main.rs 2），自动合并文件无重复函数定义，无新增遮蔽。
 
