@@ -3333,7 +3333,7 @@ impl App {
         if self.t-self.quota_checked_at>30.0 {self.quota_checked_at=self.t;self.quota_threshold_alert();}
         let mut layout=Layout::new(self.battery_visible(),self.quota_bar_indices().len(),self.media.is_island_media()&&!bell,self.pomo.running,bell,self.pet_enabled(),self.weather_pill().is_some());
         let performance_bar=self.performance_on_bar();
-        if performance_bar { layout.add_performance(self.settings.performance_bar.width(self.settings.performance_visible_metrics(),&self.settings.performance_metric_order)); }
+        if performance_bar { layout.add_performance(self.settings.performance_bar.width(self.live_performance_metrics(),&self.settings.performance_metric_order)); }
         // 状态总线：有存活状态时在胶囊右侧留一块并排区域（最多 3 条）。
         let status_width=self.status_total_width();
         if status_width>0.0 {layout.add_status(status_width);}

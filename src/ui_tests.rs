@@ -4986,6 +4986,50 @@ fn device_icon_keeps_one_texture_across_animation_scales(){
     assert_eq!(count,1,"动画缩放不能为同一手机图标反复光栅化新纹理");
 }
 
+/// 上游 v0.6.73：功耗指标是「可选」的——本机采不到显卡功耗时那一格自动隐藏，
+/// 顺序按设置里的拖拽顺序，并且勾选与顺序要能持久化。
+#[test]
+fn resident_power_is_optional_sorted_and_persisted() {
+    use crate::performance::{BarStyle, GpuPowerKind, Metric};
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut h = H::new();
+    h.app.settings.visible_pages[crate::app::PERFORMANCE_PAGE] = true;
+    h.app.settings.show_performance = true;
+    h.app.settings.performance_bar = BarStyle::Custom;
+    let mask = Metric::CpuPower.bit() | Metric::GpuPower.bit();
+    h.app.settings.performance_metrics = mask;
+    h.app.settings.performance_metric_order = vec![Metric::GpuPower, Metric::CpuPower];
+    assert!(h.app.performance_on_bar());
+    // 还没有显卡功耗读数：只剩 CPU 功耗这一格。
+    assert_eq!(h.app.live_performance_metrics(), Metric::CpuPower.bit());
+    h.app.performance.latest.cpu_watts = Some(13.2);
+    h.app.performance.latest.gpu_watts = Some(54.3);
+    h.app.performance.latest.gpu_power_kind = Some(GpuPowerKind::Board);
+    assert!(h.app.performance_on_bar());
+    let raw = egui::RawInput{screen_rect:Some(Rect::from_min_size(Pos2::ZERO,egui::vec2(440.,80.))),..Default::default()};
+    let out = h.ctx.run_ui(raw, |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            let origin = egui::pos2(30., 20.);
+            let clip = Rect::from_min_size(origin, egui::vec2(380., 30.));
+            h.app.paint_performance_bar(&crate::paint::Card::new(ui, origin, clip), 190.);
+        });
+    });
+    let x = |value: &str| out.shapes.iter().find_map(|shape| match &shape.shape {
+        egui::Shape::Text(t) if t.galley.text() == value => Some(t.pos.x),
+        _ => None,
+    }).expect(value);
+    // 顺序按设置：显卡功耗在左，CPU 功耗在右。
+    assert!(x("54.3 W") < x("13.2 W"));
+    h.app.performance.latest.gpu_watts = None;
+    h.app.performance.latest.cpu_watts = None;
+    assert_eq!(h.app.live_performance_metrics(), Metric::CpuPower.bit());
+    assert!(h.app.performance_on_bar());
+    h.app.settings.save();
+    let loaded = crate::model::Settings::load();
+    assert_eq!(loaded.performance_metrics, mask);
+    assert_eq!(loaded.performance_metric_order, vec![Metric::GpuPower, Metric::CpuPower]);
+}
+
 #[test]
 fn phone_icon_stays_painted_while_performance_bar_widens(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
@@ -11101,6 +11145,47 @@ fn wireless_devices_include_plugin_receivers_regardless_of_connection_alerts() {
     h.frame(vec![]);
     assert!(h.app.wireless_devices.iter().any(|d|d.id=="usb:test"),
         "插件提供的 2.4G 接收器必须出现在 wireless_devices 中");
+}
+
+/// 上游 v0.6.73：内置接收器的原生读数要一路显示到列表、详情和常驻栏，
+/// 且不能退化成「2.4G」这种通用名字（共用 ID 的接收器尤其容易）。
+#[test]
+#[cfg(windows)]
+fn wireless_native_receiver_readings_reach_list_detail_and_resident() {
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    for (id, level, icon) in [
+        ("VID_258A&PID_01BB", 50, crate::bt::DeviceKind::Keyboard),
+        ("VID_373B&PID_11D9", 95, crate::bt::DeviceKind::Mouse),
+    ] {
+        let mut h=H::new();
+        h.app.settings.visible_pages[crate::app::BLUETOOTH_PAGE]=true;
+        h.app.settings.bluetooth_battery_notifications=false;
+        let receiver=crate::bt::native_receiver_fixture(id,level);
+        // 两台设备才走列表；只有一台时直接进详情。
+        let other=if id=="VID_258A&PID_01BB" {"VID_373B&PID_11D9"} else {"VID_258A&PID_01BB"};
+        h.receivers=vec![receiver.clone(),crate::bt::native_receiver_fixture(other,76)];
+        h.app.show_page(crate::app::BLUETOOTH_PAGE);
+        h.hover(Pos2::new(200.0,100.0),1.0);
+        let texts=|h:&H| -> Vec<String> {
+            h.shapes.iter().filter_map(|cl|if let egui::Shape::Text(t)=&cl.shape{Some(t.galley.text().to_string())}else{None}).collect()
+        };
+        let label=format!("{level}%");
+        // 定制版会在名字上方画一个「2.4G」类型徽标，所以这里不断言「没有 2.4G」，
+        // 而是断言列表里出现了 receivers 表解析出的具体型号（名字过长会被截断，只比前缀）。
+        let head=receiver.name.chars().take(8).collect::<String>();
+        assert!(texts(&h).contains(&label),"列表要显示原生读数");
+        assert!(texts(&h).iter().any(|s|s.starts_with(&head)),"列表要显示解析出的具体型号：{head}");
+        assert_eq!(h.app.wireless_devices[0].name,receiver.name,"设备名应来自 receivers 表");
+        assert_eq!(h.app.wireless_devices[0].icon_kind(),icon);
+        let tile=h.ctx.read_response(egui::Id::unique(("card",true,("wireless-device",receiver.id.as_str())))).unwrap();
+        h.click(tile.rect.center());
+        h.frame(vec![]);
+        assert_eq!(h.app.wireless_focus.as_deref(),Some(receiver.id.as_str()),"点卡片要进详情");
+        assert!(texts(&h).contains(&label),"详情页要显示原生读数");
+        assert!(texts(&h).iter().any(|s|s.starts_with(&head)),"详情页要显示具体型号");
+        assert_eq!(h.app.wireless_resident().iter().find(|d|d.id==receiver.id).unwrap().icon_kind(),icon,
+            "常驻栏图标也要跟随设备类型");
+    }
 }
 
 /// 上游 v0.6.70 回归：无线设备页标题是"无线设备"，不是兜底的"岛仔设置"。

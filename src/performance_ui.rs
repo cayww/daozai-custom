@@ -552,9 +552,15 @@ fn neon(c: &Card, pts: &[(f32, f32)], width: f32, color: Color32) {
 }
 
 impl App {
+    /// 常驻栏实际能显示的指标：勾了但本机采不到的（例如没有显卡功耗读数）自动隐藏，
+    /// 免得留一格永远是「—」。
+    pub(crate) fn live_performance_metrics(&self) -> u16 {
+        self.performance.latest.available_resident_metrics(self.settings.performance_visible_metrics())
+    }
+
     pub(crate) fn performance_on_bar(&self) -> bool {
         self.module_on(PERFORMANCE_PAGE) && self.settings.show_performance && !self.effective_minimal()
-            && (self.settings.performance_bar != BarStyle::Custom || self.settings.performance_visible_metrics() != 0)
+            && (self.settings.performance_bar != BarStyle::Custom || self.live_performance_metrics() != 0)
     }
     /// 岛内当前显示的页面：先看岛内的临时选择，没有就用设置里的。
     fn performance_view(&self) -> View {
@@ -736,7 +742,7 @@ impl App {
         let r = &self.performance.latest;
         match style {
             BarStyle::Custom => {
-                let mask = self.settings.performance_visible_metrics();
+                let mask = self.live_performance_metrics();
                 let mut left = x - style.width(mask, order) / 2.;
                 for column in BarStyle::custom_columns(mask, order) {
                     let width = column.width();
@@ -762,7 +768,7 @@ impl App {
             }
             BarStyle::Gauges | BarStyle::Dashboard => {
                 let dashboard = style == BarStyle::Dashboard;
-                let left_edge = x - style.width(self.settings.performance_visible_metrics(), order) / 2.;
+                let left_edge = x - style.width(self.live_performance_metrics(), order) / 2.;
                 if dashboard {
                     self.plot(c, |s| s.cpu, [left_edge, 8., 26., 14.], 16., 100., CPU_COLOR, 1.4, 0.35, false, false);
                     for (j, rates) in Metric::RATE_PAIRS.into_iter().enumerate() {
@@ -803,7 +809,7 @@ impl App {
     }
     pub(crate) fn performance_bar(&mut self, c: &Card, x: f32) {
         self.paint_performance_bar(c, x);
-        let width = self.settings.performance_bar.width(self.settings.performance_visible_metrics(), &self.settings.performance_metric_order);
+        let width = self.settings.performance_bar.width(self.live_performance_metrics(), &self.settings.performance_metric_order);
         if crate::quota_ui::bar_tooltip(c.hit(x - width / 2., 0., width, 30., "performance-open"), crate::tr!("打开系统性能", "Open Performance").into())
             .clicked()
         {
@@ -842,7 +848,7 @@ impl App {
         };
         match self.settings.performance_bar {
             BarStyle::Custom => {
-                let mask = self.settings.performance_visible_metrics();
+                let mask = self.live_performance_metrics();
                 let mut top = top;
                 for CustomColumn(first, second) in BarStyle::custom_side_rows(mask, &self.settings.performance_metric_order) {
                     if let Some(second) = second {
@@ -1497,7 +1503,7 @@ impl App {
 
     /// 设置里的样式缩略：一段岛身，里面直接画常驻样式本身，宽的样式整体缩小。
     fn performance_style_preview(&self, ui: &egui::Ui, style: BarStyle, rect: egui::Rect, order: &[Metric]) {
-        let mask = self.settings.performance_visible_metrics();
+        let mask = self.live_performance_metrics();
         let width = style.width(mask, order).max(40.);
         let body_w = width + 18.;
         let scale = (rect.width() / body_w).min(1.);
