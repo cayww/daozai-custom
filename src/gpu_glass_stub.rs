@@ -118,6 +118,19 @@ pub fn set_liquid_look(blur: f32, band: f32, edge: f32, op: f32) {
 /// 高光跟随鼠标强度（0~1）→ HLSL `lightcfg.x`。
 ///
 /// app 每帧从 `settings.liquid_light_mode` 同步到这里（0=左上角，1=整个边框）。
+/// 诊断用：强制岛体边缘 AA 宽度（像素）。环境变量 `DAOZAI_GLASS_AA`，
+/// 未设置返回 -1（沿用 shader 默认 1.4px）；设为 0 则完全硬边。
+pub fn debug_aa() -> f32 {
+    static AA: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *AA.get_or_init(|| {
+        std::env::var("DAOZAI_GLASS_AA")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .map(|v| v.clamp(0.0, 3.0))
+            .unwrap_or(-1.0)
+    })
+}
+
 pub fn set_light_follow(v: f32) {
     if let Ok(mut u) = UNIFORMS.lock() { u.light_follow = v.clamp(0.0, 1.0); }
 }

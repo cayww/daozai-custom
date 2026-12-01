@@ -3150,3 +3150,16 @@ if hovered { row.fill(...); }
 **布局修复**：配置页右侧卡片顶出窗口；`settings_card` 把 `min_width` 撑到 `available_width`，右列改为 `allocate_ui_with_layout(vec2(430,440))` + `set_width(430)`。
 
 **验证**：全量 1692 passed / 0 failed；release 重打包 setup `26d23cec7d24c6b9200e63816d503098529c8b6d86836893eb82f388742271ba`、zip `42ad9b751ed33c735f290eab50f94268a676de25a5fd5f4b0c2a546e0590044f`（15,026,347 字节）。`RELEASE-1.4.10.md` 与 `updates/latest.json` 已对齐。未部署、未上传、未打 tag。
+
+## AA 硬边诊断开关（2026-12-01 13:16，v1.4.10）
+
+**目的**：用户怀疑白边=0 后残留的半透明边来自 1.4px 边缘 AA，需要 A/B 验证。
+
+**改动**：
+- `gpu_glass::debug_aa()` 读环境变量 `DAOZAI_GLASS_AA`，缺失返回 -1（沿用默认），设置则 clamp 到 0..3。
+- D3D11 与 winit 两条 uniform 写入路径把值放进 `lightcfg.y`。
+- shader 里 `lightcfg.y >= 0` 覆盖 `aa_w`；为 0 时用 `step(d,0)` 硬切，否则原 `smoothstep`。
+
+**使用**：先退出岛仔，设 `DAOZAI_GLASS_AA=0` 再启动；对比外圈。删除环境变量并重启即恢复 1.4px AA。
+
+**验证**：fxc bin sha `34f4806858940e935dd17e34ea91ceee6edffdf07e3a0503ebb1c2ddb3307ea`；全量 1692 passed / 0 failed；release 重打包 setup `08f6d69fe846e088922d650efcd95377237afc57690a907d9b30062988b11f89`、zip `183ed126a83d0a6b3c0b8f5d8c8ed4bb5adb7be8ff0d538e0fa21efc9bfe042d`（15,026,629 字节）。未部署、未上传、未打 tag。
