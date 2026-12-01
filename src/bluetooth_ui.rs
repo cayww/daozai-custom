@@ -164,7 +164,17 @@ fn ring(c:&Card,cx:f32,cy:f32,spec:&RingSpec,device:&Device,fx:Option<&WirelessF
     if let Some(at)=fx.and_then(|fx|fx.nudge).filter(|_|spec.live) {
         let e=(t-at) as f32;if (0.0..1.2).contains(&e) {dx=2.5*(e/0.6*TAU).sin()*(1.0-e/1.2);}
     }
-    let tint=if (stale(device)&&!spec.linked)||!device.connected {theme::DIM} else {theme::WHITE};
+    // 社区常用的电量语义色：绿/黄/橙/红跟电量档位走，充电用亮绿，
+    // 已连接但无电量用蓝，失联/未连接用灰。这样收起态图标不再永远是一块白。
+    let tint=if (stale(device)&&!spec.linked)||!device.connected {
+        theme::DIM
+    } else if device.battery.is_none() {
+        if spec.linked {theme::LINK} else {theme::DIM}
+    } else if chg {
+        theme::CHARGE
+    } else {
+        color(device,fx)
+    };
     // 2.4G 接收器在环底压一枚“2.4G”角标，图标略上移给角标让位；常驻小环里不画。
     // 图标沿用 device.icon_kind()，兼容 receiver_icon_kind 的型号识别。
     let chip=device.kind==DeviceKind::Receiver24G&&spec.r>=15.0;

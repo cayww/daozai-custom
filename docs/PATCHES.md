@@ -3135,3 +3135,17 @@ if hovered { row.fill(...); }
 - 顺手修了日期型测试 fixture：`kiro_pool_details_include_monthly_reset_and_overage_once` 的 `nextDateReset` 原本是 2026-12-01 00:00 UTC，已过期导致断言失败；改到 2100 年。
 
 **验证**：fxc bin sha `0a060de5091beab567ad8bcf29e6e5761d4c6fb0f14f6aa3e9acbd95886c0130`；全量 1692 passed / 0 failed；release 构建 setup `6c2bc8fd29235e9e1914644cc62556dd3b0d2ccfdbe5a60e1b9e116e38539fe2`、zip `f3218730a1b1c38eca3282fa5401f3b0e7ebabc9af703248cf16944747bab933`（15,025,668 字节）。未部署、未上传、未打 tag。
+
+## 无线设备图标语义色（2026-12-01 11:33，v1.4.10 重打包）
+
+**问题**：收起态无线设备的电量图标固定 `theme::WHITE`，不跟电量档位/主题走。
+
+**改动**：`bluetooth_ui::ring()` 的图标 tint 改为：
+- 失联/未连接 → `theme::DIM`；
+- 已连接但无电量 → `theme::LINK`（蓝）；
+- 充电 → `theme::CHARGE`（亮绿）；
+- 有电量 → `color(device,fx)`，即现有档位色：≥50 绿、20–49 黄、10–19 橙、<10 红。
+
+同一函数服务收起常驻条、展开页、详情和侧边岛，四处一起生效；读数数字仍保持白色，优先保证可读性。
+
+**验证**：全量 1692 passed / 0 failed；release 重打包 setup `688f94e18b44ac0bc09ecf61248ecf713a53e0ad3ade840a5edcf0b66d40af51`、zip `6cf32d1de123ca6d3da305ee0f96729d636638f5ec865e6c181f8589dcc7419e`（15,025,660 字节）。`RELEASE-1.4.10.md` 与 `updates/latest.json` 已对齐。未部署、未上传、未打 tag。
