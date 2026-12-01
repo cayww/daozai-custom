@@ -64,13 +64,13 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 
 | 项 | 上游改动 | 结论与原因 |
 |---|---|---|
-| 插件集市上架提示（`src/extras.rs`、`spike/market_state.rs`） | 设置侧栏「插件」项挂 `sidebar_market_listings` 提示点，`poll_market_listings()` 控制轮询 | **成本超出「顺手带上」**：要整块移植上游的市场发布模型（`market_publications.json`、`open_stable_view`、发布/撤回状态），而定制版 `spike/market_state.rs` 里没有 listing 概念。属独立项目。 |
+| 插件集市上架提示（`src/extras.rs` + `spike/{local,local_ui,market,market_browse_list,market_browse_ui,market_metrics,market_state,market_tests}.rs`） | 设置侧栏「插件」项挂 `sidebar_market_listings` 提示点，`poll_market_listings()` 控制轮询；配套市场发布/排序模型 | **成本超出「顺手带上」**：要整块移植上游的市场发布模型（`market_publications.json`、`open_stable_view`、发布与撤回状态），而定制版 `spike/market_state.rs` 里没有 listing 概念。属独立项目。 |
 | 分层窗口读回重试（`src/layered.rs`、`src/native.rs`、`src/main.rs`） | `present_readback` 改返回 `Option<bool>`（`None` = 这帧不可用，要重取），并用 `resident_pill` 校验读回是否真的覆盖岛体 | **不适用**：定制版 `native.rs` 的 `wants_frames()` 是恒 `false` 的桩（D3D11 + DComp 不走分层窗口读回），整条链路是死代码，`main.rs` 里对应分支根本不执行。 |
 | 电量组件元数据（`src/bt/halo_component.rs`） | Python 电量组件 1.19.2 → 1.19.7，缓存版本号、`verified_install` 记录 | **不适用**：定制版装的是 Rust 组件 `daozai-halo.exe`（自建 `gitee.com/ireinasuki/daozai-halo-plugins`），与上游的 Python 组件资产体系不同。 |
 | `src/quota_ui.rs` | 把测试里写死的过期时间戳换成 `now + 30 天` | **不需要**：定制版该用例用的是 `4102444800`（2100 年），本来就不会过期。 |
 | 上游新增测试（`src/ui_tests.rs` 等） | 4 条新用例 | 已移植 3 条并按定制设计适配（功耗可选/顺序/持久化、无线接收器读数到列表详情常驻、歌词组合样式岛内+展开页）。剩下 `performance_network_presents_upload_first` 未移植：定制版保留「下载优先」的显示顺序，属设计差异。 |
 | `src/bluetooth_ui_tests.rs` | 上游在该文件加了用例 | **该文件在定制仓库里是孤儿**：没有任何模块引用它（`lib.rs` 的 `mod bluetooth_ui` 指向 `bluetooth_ui.rs`），700+ 行测试根本不参与编译，往里加用例也不会运行。相关用例已改放到 `ui_tests.rs`。 |
-| `src/side_dock.rs` | `display.draw_side` / `pinned_name` / `navigation_icon` | **不适用**：依赖插件画布 API，属 `pr/d3d11-037-*` 分支的接口，定制 `main` 没有。 |
+| `src/side_dock.rs`、`spike/pinned.rs` | `display.draw_side` / `pinned_name` / `navigation_icon` | **不适用**：依赖插件画布 API，属 `pr/d3d11-037-*` 分支的接口，定制 `main` 没有。 |
 | `vendor/halo-battery/**` | Python 电量栈全部改动 | **不适用**：定制版已用 `vendor/halo-rust` + `src/bt/*` 的 Rust 实现取代。 |
 
 ## 验证
