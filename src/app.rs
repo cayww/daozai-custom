@@ -6455,7 +6455,10 @@ impl App {
             };
             let visible=self.open && !env.fullscreen_hidden && !env.screen_locked;
             let page_card=if visible {c.clone()} else {c.ghost()};
-            let interaction=self.plugins.draw_status_controls(&page_card,id,backdrop,!self.open);            #[cfg(windows)]
+            // 敏感值与按钮分别判断：截图/录屏隐藏敏感值时，按钮仍可点击。
+            let hide_sensitive=!self.open || self.status_values_blocked(env);
+            let block_actions=!self.open || crate::plugin_status_ui::plugin_actions_blocked(env);
+            let interaction=self.plugins.draw_status_controls(&page_card,id,backdrop,hide_sensitive,block_actions);            #[cfg(windows)]
             if let Some((label,url,time))=self.plugins.source_attribution(id) {
                 let top=self.plugins.status_height(id);
                 crate::plugin_status_ui::draw_attribution(&page_card,id,top,label,url,time);

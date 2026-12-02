@@ -432,7 +432,8 @@ impl LocalPlugins {
         c: &Card,
         id: &str,
         backdrop: plugin_status_ui::StatusBackdrop,
-        privacy_blocked: bool,
+        hide_sensitive: bool,
+        block_actions: bool,
     ) -> InteractionResponse {
         let Some((_, status, health)) = self.status_page(id) else {
             return InteractionResponse::default();
@@ -489,13 +490,13 @@ impl LocalPlugins {
             apply_multiline_draft(&mut status, form);
             let mut interaction = Interaction::new(id, revision, form, enabled);
             plugin_status_ui::draw_interactive_status_page(
-                c, id, &status, layout.as_ref(), backdrop, privacy_blocked, &mut interaction,
+                c, id, &status, layout.as_ref(), backdrop, hide_sensitive, &mut interaction,
                 Some(&mut paint_canvas),
             );
             interaction.finish()
         } else {
             plugin_status_ui::draw_status_page(
-                c, id, status, health, layout, backdrop, privacy_blocked, Some(&mut paint_canvas),
+                c, id, status, health, layout, backdrop, hide_sensitive, Some(&mut paint_canvas),
             );
             (InteractionResponse::default(), None)
         };
@@ -505,7 +506,7 @@ impl LocalPlugins {
         if c.live {
             let ctx = c.ui.ctx();
             let waiting = self.interactions.browser_link.is_some();
-            self.draw_browser_link_confirmation(ctx, id, revision, privacy_blocked);
+            self.draw_browser_link_confirmation(ctx, id, revision, block_actions);
             if !waiting {
                 if let Some(action) = action.or_else(|| live.hit.map(ClickTarget::Canvas)) {
                     self.submit_action(ctx, id, revision, action);
@@ -520,10 +521,10 @@ impl LocalPlugins {
     }
 
     fn draw_browser_link_confirmation(
-        &mut self, ctx: &egui::Context, id: &str, revision: u64, privacy_blocked: bool,
+        &mut self, ctx: &egui::Context, id: &str, revision: u64, block_actions: bool,
     ) {
         let Some(request) = self.interactions.browser_link.as_ref() else { return };
-        if privacy_blocked || request.plugin_id != id || request.revision != revision
+        if block_actions || request.plugin_id != id || request.revision != revision
             || request.created.elapsed() >= std::time::Duration::from_secs(30)
         {
             self.interactions.browser_link = None;
