@@ -43,6 +43,12 @@ struct CheckHeaders {
     retry_after: Option<Duration>,
 }
 
+/// 自动更新的触发条件：开关开、是新版本、当前没在下载、且有可下载的安装包。
+/// 抽成纯函数便于单测；notified_version 去重由调用方保证（下载期间不重复触发）。
+fn should_auto_download(auto_update: bool, new_notice: bool, busy: bool, has_package: bool) -> bool {
+    auto_update && new_notice && !busy && has_package
+}
+
 #[derive(Default)]
 pub(crate) struct State {
     rx: Option<Receiver<Event>>,
@@ -64,6 +70,9 @@ pub(crate) struct State {
     last_modified: Option<String>,
     pending_retry_after: Option<Duration>,
     history_path: Option<PathBuf>,
+    /// 自动更新开关：开启后检测到新版自动下载并立即安装重启，关闭时仅弹窗提醒。
+    /// 由 Settings 在启动时和开关变化时注入，权威源在 Settings。
+    auto_update: bool,
     /// 安装脚本已就绪，等外壳摘托盘并退出（本地自绘栈不处理 ViewportCommand::Close）。
     exit_requested: bool,
     /// 弹窗里的链接改走 Cmd::OpenUrl（自绘栈不转发 egui 的 OpenUrl 平台命令）。
@@ -75,8 +84,32 @@ impl Drop for State {
 }
 
 impl State {
-    pub(crate) fn load(path: PathBuf) -> Self {
+    /// 注入自动更新开关（Settings 是权威源）。关闭时不影响正在进行的下载。
+    pub(crate) fn set_auto_update(&mut self, enabled: bool) { self.auto_update = enabled; }
+
+    /// 后台启动下载；自动更新与弹窗按钮共用同一条 Event::Ready → 安装重启路径。
+    fn start_download(&mut self, ctx: &egui::Context, release: &Release) {
+        let (tx, rx) = mpsc::channel();
+        self.rx = Some(rx);
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.cancel = Some(cancel.clone());
+        self.progress = 0.0;
+        self.message.clear();
+        let ctx = ctx.clone();
+        let release = release.clone();
+        std::thread::spawn(move || {
+            let event = match download(&release, &tx, &cancel) {
+                Ok(work) => Event::Ready(work),
+                Err(error) => Event::Failed(error),
+            };
+            let _ = tx.send(event);
+            ctx.request_repaint();
+        });
+    }
+
+    pub(crate) fn load(path: PathBuf, auto_update: bool) -> Self {
         let mut state = Self::default();
+        state.auto_update = auto_update;
         // 兼容旧的 [next, notified_version] 两元素格式；新格式追加 etag / last-modified。
         let history: serde_json::Value = std::fs::read(&path).ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
@@ -175,7 +208,21 @@ impl State {
                     let now = Instant::now();
                     self.manual_check_after = Some(now + MANUAL_INTERVAL);
                     let new_notice = matches!(&result, Ok(Some(release)) if self.notified_version.as_deref() != Some(release.version.as_str()));
-                    self.dialog_open = matches!(&result, Ok(Some(_))) && automatic_until.is_none_or(|until| now < until && new_notice);
+                    // 自动更新：发现新版且不在下载中 → 直接后台下载，下载完自动安装重启，不弹窗。
+                    // 不写 notified_version：它持久化在 check.json，写了会导致下载失败后
+                    // 重启也不再重试同一版本。去重只靠 rx（下载期间的忙标志）。
+                    let auto_download = should_auto_download(
+                        self.auto_update, new_notice, self.rx.is_some(),
+                        matches!(&result, Ok(Some(release)) if release.package.is_some()),
+                    );
+                    if auto_download {
+                        if let Ok(Some(release)) = &result {
+                            self.message = crate::tr!("自动更新：正在下载新版本…", "Automatic update: downloading the new version…").into();
+                            self.start_download(ctx, release);
+                        }
+                    }
+                    self.dialog_open = !auto_download && matches!(&result, Ok(Some(_)))
+                        && automatic_until.is_none_or(|until| now < until && new_notice);
                     self.focus_requested = self.dialog_open;
                     if self.dialog_open { if let Ok(Some(release)) = &result { self.notified_version = Some(release.version.clone()); } }
                     // 错过启动时段的新版留在设置里，下次启动时可以再提醒。
@@ -184,7 +231,9 @@ impl State {
                         else if new_notice && !self.dialog_open { Duration::ZERO }
                         else { CHECK_INTERVAL };
                     self.remember_check(delay);
-                    self.result = Some(result); self.rx = None;
+                    // 自动下载已占用 rx，别被 Checked 里的 `self.rx = None` 清掉。
+                    if !auto_download { self.rx = None; }
+                    self.result = Some(result);
                 }
                 Event::Progress(value) => self.progress = value,
                 Event::Failed(message) => { self.message = message; self.rx = None; self.cancel = None; }
@@ -890,6 +939,32 @@ mod install_size_tests {
     }
 }
 
+#[cfg(test)]
+mod auto_update_tests {
+    #[test]
+    fn auto_update_downloads_only_on_new_version_when_idle() {
+        use super::should_auto_download;
+        // 开关关闭：任何情况都不自动下载。
+        assert!(!should_auto_download(false, true, false, true));
+        // 已是最新版 / 正在下载 / 无安装包：都不触发。
+        assert!(!should_auto_download(true, false, false, true));
+        assert!(!should_auto_download(true, true, true, true));
+        assert!(!should_auto_download(true, true, false, false));
+        // 开关开、新版本、空闲、有包：才自动下载。
+        assert!(should_auto_download(true, true, false, true));
+    }
+
+    #[test]
+    fn auto_update_setting_is_injected_and_toggleable() {
+        let mut state = super::State::default();
+        assert!(!state.auto_update, "默认关闭，用户需显式开启");
+        state.set_auto_update(true);
+        assert!(state.auto_update, "开启后 Checks 事件会走自动下载");
+        state.set_auto_update(false);
+        assert!(!state.auto_update, "关闭后回到弹窗提醒");
+    }
+}
+
 #[cfg(all(test, feature="__upstream_tests_off__"))]
 mod tests {
     #[test]
@@ -972,11 +1047,11 @@ mod tests {
         let path = std::env::temp_dir().join(format!("daozai-update-cooldown-{}.json", std::process::id()));
         let next = chrono::Utc::now().timestamp() + 60;
         std::fs::write(&path, serde_json::to_vec(&(next, Some("v0.6.66"))).unwrap()).unwrap();
-        let mut state = State::load(path.clone());
+        let mut state = State::load(path.clone(), false);
         assert!(state.startup_check_until.is_none());
         assert!(state.take_startup_check(Instant::now() + Duration::from_secs(60)).is_none());
         std::fs::write(&path, b"[0,null]").unwrap();
-        let state = State::load(path.clone());
+        let state = State::load(path.clone(), false);
         std::fs::remove_file(path).unwrap();
         assert_eq!(state.startup_check_until.is_some(), option_env!("DAOZAI_TEST_BUILD").is_none());
     }
@@ -1039,7 +1114,7 @@ mod tests {
         let _=std::fs::remove_file(&path);
         for (automatic, version, expected) in [(true, "v0.6.65", true), (true, "v0.6.65", false),
             (true, "v0.6.66", true), (false, "v0.6.66", true)] {
-            let mut state=State::load(path.clone());
+            let mut state=State::load(path.clone(), false);
             if path.exists() { assert!(state.startup_check_until.is_none()); }
             state.automatic_check_until = automatic.then(|| Instant::now() + STARTUP_WINDOW);
             let (tx, rx) = mpsc::channel(); state.rx = Some(rx);
@@ -1397,18 +1472,18 @@ mod update_schedule_tests {
         state.etag = Some("\"v142\"".into());
         state.last_modified = Some("Sat, 28 Nov 2026 02:00:00 GMT".into());
         state.remember_check(Duration::from_secs(3600));
-        let loaded = State::load(path.clone());
+        let loaded = State::load(path.clone(), false);
         assert_eq!(loaded.etag.as_deref(), Some("\"v142\""));
         assert_eq!(loaded.last_modified.as_deref(), Some("Sat, 28 Nov 2026 02:00:00 GMT"));
         assert!(loaded.next_check_at.is_some());
         // 旧格式（两元素 / v1.4.3 的四元素）必须立即到期并清掉已通知标记。
         std::fs::write(&path, b"[0,null]").unwrap();
-        let legacy = State::load(path.clone());
+        let legacy = State::load(path.clone(), false);
         assert!(legacy.etag.is_none() && legacy.notified_version.is_none());
         assert!(legacy.startup_check_until.is_some() == option_env!("DAOZAI_TEST_BUILD").is_none());
         let future = chrono::Utc::now().timestamp() + 3600;
         std::fs::write(&path, format!(r#"[{future},"v1.4.4",null,null]"#)).unwrap();
-        let migrated = State::load(path.clone());
+        let migrated = State::load(path.clone(), false);
         assert!(migrated.notified_version.is_none());
         assert!(migrated.startup_check_until.is_some() == option_env!("DAOZAI_TEST_BUILD").is_none());
         std::fs::remove_file(path).unwrap();

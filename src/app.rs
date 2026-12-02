@@ -1638,6 +1638,8 @@ impl App {
             }
         });
         let settings = model::Settings::load();
+        // settings 稍后 move 进结构体，先取出自动更新开关供 updates::State::load 使用。
+        let auto_update_at_start = settings.auto_update;
         crate::locale::set(settings.language);
         // 专注统计只在启动和每分钟更新，构造前先取一次。
         let (focus_today, focus_streak)=crate::extras::focus_summary();
@@ -1919,7 +1921,7 @@ impl App {
             wireless_devices: Vec::new(), wireless_offset: 0, wireless_focus: None, wireless_enter_at: None,
             wireless_fx: Default::default(), wireless_alerted: Default::default(), wireless_seen_at: Default::default(),
             weather_source,
-            updates: crate::updates::State::load(model::config_dir().join("update-check.json")),
+            updates: crate::updates::State::load(model::config_dir().join("update-check.json"), auto_update_at_start),
             resident: Default::default(), resident_power:(None,false), phone_resident:(None,false), 
         }
     }
@@ -2603,11 +2605,7 @@ impl App {
     pub fn open_settings(&mut self){
         self.settings_open=true;
         self.settings_focus_requested=true;
-        // 用户要求：开着「自动检查更新」时，每次打开设置页都主动查一次 releases，
-        // 有新版本就弹窗提醒（绕过 24h 间隔与同版本去重）。
-        if self.settings.update_check {
-            
-        }
+        // 更新检测现在由 updates.poll 常驻执行（不再受开关控制），此处无需额外触发。
     }
     pub fn open_settings_category(&mut self,category:usize){
         self.settings_category=category.min(3);

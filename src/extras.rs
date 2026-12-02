@@ -7187,10 +7187,13 @@ impl App {
                                 ui.vertical(|ui|self.updates.ui(ui));
                             });
                             ui.separator();
-                            // 开关放这里：旧配置里 update_check=0 的用户也能自己打开。
-                            let before=self.settings.update_check;
-                            setting_row(ui,"自动检查更新","启动时自动检查本仓库 releases；关闭后仍可用上方按钮手动检查", &mut self.settings.update_check);
-                            if before!=self.settings.update_check{self.settings.save();}
+                            // 检测始终开启（不可关）；这个开关只控制是否自动下载并安装新版本。
+                            let before=self.settings.auto_update;
+                            setting_row(ui,"自动更新","发现新版本后自动下载并立即安装重启；关闭时仅弹窗提醒，检测始终开启", &mut self.settings.auto_update);
+                            if before!=self.settings.auto_update{
+                                self.settings.save();
+                                self.updates.set_auto_update(self.settings.auto_update);
+                            }
                             ui.label(egui::RichText::new("桌面顶部的音乐、专注、提醒与日程小助手。").size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
                             ui.horizontal_wrapped(|ui|{
                                 if ui.button(crate::tr!("打开本地数据目录", "Open Data Folder")).clicked(){self.pending.push(Cmd::Open(crate::model::config_dir()));}
