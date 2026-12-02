@@ -408,6 +408,10 @@ impl Record {
             "tasks" => tasks_on && !package.manifest.is_retired_lunar_preview(),
             "calendar" => calendar_on,
             "quota" => quota_on,
+            // 页面管理的常驻组件（如输入状态灯）：无数据源或已授权时即活跃，
+            // 否则 owner_on 返回 false 会让插件永不刷新、收起岛上无常驻输出。
+            "pages" => package.manifest.is_pinned_component()
+                && (self.source_kind().is_none() || self.source_grant().is_some()),
             "status" => {
                 !self.status_page_disabled
                     && (self.source_kind().is_none() || self.source_grant().is_some())
