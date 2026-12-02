@@ -3453,9 +3453,6 @@ impl App {
         let mut layout=Layout::new(self.battery_visible(),self.quota_bar_indices().len(),self.media.is_island_media()&&!bell,self.pomo.running,bell,self.pet_enabled(),self.weather_pill().is_some());
         let performance_bar=self.performance_on_bar();
         if performance_bar { layout.add_performance(self.settings.performance_bar.width(self.live_performance_metrics(),&self.settings.performance_metric_order)); }
-        // 状态总线：有存活状态时在胶囊右侧留一块并排区域（最多 3 条）。
-        let status_width=self.status_total_width();
-        if status_width>0.0 {layout.add_status(status_width);}
         // 两个电量环并排：电池槽加宽 20px，其余槽位自动让开。
         #[cfg(feature="sdk-js")]
         {
@@ -3500,6 +3497,10 @@ impl App {
         if self.settings.clock_seconds { layout.widen_clock(24.0); }
         if let Some(extra)=self.weather_pill_extra(&ctx){ layout.widen(bar::WEATHER,extra); }
         if !self.settings.show_clock {layout.hide_clock();}
+        // [daozai-custom] 状态总线末位槽：所有上游布局（含 pinned/wireless/reorder/widen）完成后，
+        // 状态区只吃剩余空间；不够一个圆环就隐藏。上游布局一行不改，合并时无需处理。
+        let status_width=self.status_total_width();
+        if status_width>0.0 { layout.add_status(status_width,self.resident_limit()); }
         if self.pet_enabled() {
             if let Some(a)=self.notice.as_ref().filter(|_|!self.compact_notices()&&!self.open){layout.x[bar::PET]=Some(22.0-(self.notice_size(a).0+self.pet_space())/2.0);}
             else if self.island_lyrics_active() {
@@ -5729,8 +5730,10 @@ impl App {
         Self::status_preferred_width(status)
     }
 
-    /// 收起态状态区可用的宽度预算：岛整体预算的一部分，给固定槽位和 pinned 留空间。
-    /// 用保守比例而非精确计算——固定槽位在 Layout 创建后才知道，且状态区最多占岛宽四成。
+    /// [daozai-custom] 状态区「想要」的宽度预算（不是最终宽度）：
+    /// 这里按保守比例估算形态（胶囊/圆环），实际宽度由 Layout::add_status 在末位槽
+    /// clamp 到剩余空间；绘制时用 clamp 后的 layout.widths[slot] 重新判定形态。
+    /// 故这里不必精确扣除 pinned，比例估算即可，避免侵入上游布局计算。
     fn status_width_budget(&self) -> f32 {
         // 性能栏、额度环等固定槽位会吃掉岛宽，先扣掉再分给状态区。
         let mut taken = 0.0;

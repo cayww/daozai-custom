@@ -128,26 +128,28 @@ impl Layout {
         for value in x.iter_mut().flatten() {*value-=width/2.0;}
         Self {width:width.max(96.0),x,widths,quotas,status:None}
     }
-    /// 在胶囊最右侧追加一条状态区：不影响 resident_order 的既有槽位，
-    /// 只是把整体左移半个宽度，让常驻组件保持相对位置。
-    pub fn add_status(&mut self, width: f32) -> usize {
-        // 状态区前留 6px 即可分隔前面的性能/设备内容；右侧 end_pad 仍保留 16px，
-        // 避免状态环贴着岛体圆角。这里只影响状态区，不改其它槽位的 12px 间距。
+    /// [daozai-custom] 状态总线优先级最低：排在 pinned 之后，只吃剩余空间。
+    /// 剩余不足一个圆环宽度则整体隐藏（返回 None），永不挤压上游常驻槽位。
+    /// 这样上游布局（含插件常驻灯）先拿满预算，状态区自适应降级/让位，合并时上游代码不动。
+    pub fn add_status(&mut self, width: f32, limit: f32) -> Option<usize> {
+        // 状态区前留 6px 分隔前面的常驻内容；右侧 end_pad 16px 避免贴圆角。
         let gap = 6.0;
-        // 状态区是胶囊最右的槽位，右侧留与左侧一致的 16px 边距，避免胶囊贴边、左右不对称。
         let end_pad = 16.0;
+        // 剩余空间 = 岛宽上限 - 已被固定槽+pinned 占掉的宽度 - 两侧留白。
+        let available = limit - self.width - gap - end_pad;
+        // 至少放得下一个 24px 状态环才显示，否则隐藏。
+        if available < 24.0 { return None; }
+        let width = width.min(available);
         let slot = self.x.len();
         self.x.push(None);
         self.widths.push(width);
         let old_w = self.width;
-        // 状态区中心相对旧胶囊右边界的偏移：gap（左间距）+ width/2；
-        // 右侧再让出 end_pad，所以整体多占 end_pad，各槽位左移 shift 保证相对位置不变。
         let shift = (width + gap + end_pad) / 2.0;
         for value in self.x.iter_mut().flatten() { *value -= shift; }
         self.x[slot] = Some(old_w / 2.0 + gap / 2.0 - end_pad / 2.0);
         self.width = old_w + width + gap + end_pad;
         self.status = Some(slot);
-        slot
+        Some(slot)
     }
     pub fn add_performance(&mut self,width:f32) {
         let extra=width+12.0;
@@ -181,11 +183,10 @@ impl Layout {
     }
     pub(crate) fn pinned_slots(&self) -> std::ops::Range<usize> {
         let start = WIDTHS.len() + self.quotas.saturating_sub(3);
-        // 状态区在 pinned 之前 append，会占用区间的第一个槽位。
-        // 绘制时 pinned_slots().zip(&pinned_displays) 会把第一个常驻插件画到状态区坐标上，
-        // 造成状态总线与常驻灯重叠。状态区存在时把下界后移一位。
-        let start = if self.status.is_some_and(|slot| slot == start) { start + 1 } else { start };
-        start..self.x.len()
+        // [daozai-custom] 状态区在 pinned 之后 append（末位槽），不参与 pinned 绘制。
+        // pinned_slots().zip(&pinned_displays) 只应遍历真正的常驻插件，故上界截到状态槽之前。
+        let end = self.status.filter(|slot| *slot >= start).unwrap_or(self.x.len());
+        start..end
     }
     pub fn quota_slots(&self)->impl Iterator<Item=usize> { (0..self.quotas).map(quota_slot) }
     /// 把某个槽加宽 extra：其余槽对称让位并记入总宽。点数文字、时段时钟、天气温度共用。
@@ -312,17 +313,32 @@ mod tests {
 
     #[cfg(feature = "sdk-js")]
     #[test]
-    fn status_slot_is_excluded_from_pinned_slots(){
-        // 状态区先 append、pinned 后 append；pinned_slots 不能把状态槽当常驻槽，
-        // 否则第一个常驻插件（如输入状态灯）会被画到状态总线坐标上发生重叠。
+    fn status_is_last_slot_and_only_takes_remaining_space(){
+        // 方案 C：pinned 先拿满预算，状态区末位追加只吃剩余；
+        // pinned_slots 不能把末尾的状态槽当常驻槽，否则常驻灯与状态总线重叠。
         let mut layout = Layout::new(true, 4, false, false, false, false, false);
-        layout.add_status(60.0);
-        let status_slot = layout.status.unwrap();
-        layout.append_pinned(&[40.0, 36.0], layout.width + 300.0);
+        let limit = layout.width + 300.0;
+        layout.append_pinned(&[40.0, 36.0], limit);
+        let pinned_width_before = layout.width;
+        let status_slot = layout.add_status(60.0, limit).unwrap();
         let slots: Vec<_> = layout.pinned_slots().collect();
-        assert!(!slots.contains(&status_slot), "状态槽不应出现在 pinned_slots 中");
         assert_eq!(slots.len(), 2, "两个常驻槽都要在 pinned_slots 中");
-        assert!(slots.iter().all(|&slot| slot > status_slot), "常驻槽应在状态槽之后");
+        assert!(!slots.contains(&status_slot), "状态槽不应出现在 pinned_slots 中");
+        assert!(status_slot > *slots.last().unwrap(), "状态槽应排在 pinned 之后");
+        assert!(layout.width <= limit + 0.01, "总宽不超岛宽上限");
+        assert!(layout.width > pinned_width_before, "状态区确实占了一部分剩余空间");
+    }
+
+    #[cfg(feature = "sdk-js")]
+    #[test]
+    fn status_hides_when_remaining_space_is_too_small(){
+        // 剩余不足一个圆环时状态区整体隐藏，且不挤压 pinned。
+        let mut layout = Layout::new(true, 4, false, false, false, false, false);
+        layout.append_pinned(&[40.0, 36.0], layout.width + 100.0);
+        let before = layout.width;
+        assert_eq!(layout.add_status(60.0, before + 10.0), None, "剩余太小应隐藏状态区");
+        assert_eq!(layout.width, before, "隐藏状态区不应改变布局");
+        assert!(layout.status.is_none());
     }
 
     #[test]
@@ -538,7 +554,8 @@ mod tests {
     fn status_area_uses_compact_gap_but_keeps_right_padding(){
         let mut layout=Layout::new(true,0,false,false,false,false,false);
         let old_w=layout.width;
-        let slot=layout.add_status(24.0);
+        let limit=old_w+200.0;
+        let slot=layout.add_status(24.0,limit).unwrap();
         // gap 6px，end_pad 仍为 16px：中心相对旧右边界 = 6/2 - 16/2 = -5。
         let expected=old_w/2.0+6.0/2.0-16.0/2.0;
         assert!((layout.x[slot].unwrap()-expected).abs()<0.01,"状态区前空隙应缩到 6px");
