@@ -75,7 +75,9 @@ pub fn observe(ctx:eframe::egui::Context,initial:Snapshot,input:Option<crate::in
                 current.input_switch = switch;
                 input_at=crate::poll_clock::PollClock::now();
             }
-            if sampled.ready(std::time::Duration::from_millis(500)){
+            // [daozai-custom] 锁定键（Caps/Num/Scroll）按下时立即重采系统状态，
+            // 让大写锁定 HUD 即时弹出；平时仍走 500ms 定时，避免高频 COM 采样。
+            if sampled.ready(std::time::Duration::from_millis(500)) || crate::input::lock_key_recent(){
                 current.system=Snapshot::read();current.fullscreen=fullscreen();sampled=crate::poll_clock::PollClock::now();
             }
             #[cfg(feature="sdk-js")]

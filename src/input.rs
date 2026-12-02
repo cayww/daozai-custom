@@ -141,6 +141,16 @@ pub(crate) fn switch_recent()->bool {
     at!=0 && unsafe{windows::Win32::System::SystemInformation::GetTickCount64()}.saturating_sub(at)<=500
 }
 
+/// [daozai-custom] 锁定键（Caps/Num/Scroll）最近按下的时刻。
+/// system 线程据此立即重采 Snapshot，避免大写锁定弹窗等 500ms 定时采样。
+#[cfg(windows)]
+static LOCK_AT:std::sync::atomic::AtomicU64=std::sync::atomic::AtomicU64::new(0);
+#[cfg(windows)]
+pub(crate) fn lock_key_recent()->bool {
+    let at=LOCK_AT.load(std::sync::atomic::Ordering::Relaxed);
+    at!=0 && unsafe{windows::Win32::System::SystemInformation::GetTickCount64()}.saturating_sub(at)<=500
+}
+
 #[derive(Default)]
 struct SwitchKeys {
     held:u8,
@@ -194,6 +204,11 @@ mod shortcuts {
         if code==0 {
             let event=&*(lp.0 as *const KBDLLHOOKSTRUCT);
             if !event.flags.contains(LLKHF_INJECTED){
+                // [daozai-custom] Caps/Num/Scroll Lock 按下即打时间戳，
+                // 让 system 线程立即重采锁定键状态，弹窗不再等 500ms 定时采样。
+                if matches!(event.vkCode,0x14|0x90|0x91) && matches!(wp.0 as u32,WM_KEYDOWN|WM_SYSKEYDOWN){
+                    LOCK_AT.store(windows::Win32::System::SystemInformation::GetTickCount64(),std::sync::atomic::Ordering::Relaxed);
+                }
                 let foreground=GetForegroundWindow();
                 let thread=GetWindowThreadProcessId(foreground,None);
                 let mut info=GUITHREADINFO{cbSize:std::mem::size_of::<GUITHREADINFO>()as u32,..Default::default()};
