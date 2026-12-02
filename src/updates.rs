@@ -686,14 +686,67 @@ fn installer_script() -> Vec<u8> {
     bytes
 }
 
+// GitHub Release 下载镜像。国内直连可能很慢，用 Range 预请求并发探测直连+镜像，
+// 选最快的那个下载；sha256 校验不变，镜像篡改过不了。Token 不传给镜像。
+// 只有 github.com 的直链才走镜像；Gitee 直链直接下载。
+const MIRRORS: [&str; 3] = ["https://ghfast.top", "https://gh-proxy.com", "https://ghproxy.net"];
+const DIRECT_PREFER_MS: u128 = 600;
+const PROBE_DEADLINE_MS: u128 = 4000;
+
+/// Range 探测一个下载源：取前 4 字节验 zip 魔数（PK\x03\x04）。
+/// 206=支持 Range；200=镜像忽略 Range 返回整包（只读 4 字节就断流）。
+/// 返回耗时（毫秒）；失败返回 None。
+fn probe_source(url: &str) -> Option<u128> {
+    let started = Instant::now();
+    let response = http_agent_builder().ok()?.timeout(Duration::from_secs(5)).build()
+        .get(url).set("Range", "bytes=0-3").call().ok()?;
+    let status = response.status();
+    if status != 200 && status != 206 { return None; }
+    let mut head = [0u8; 4];
+    let got = response.into_reader().read(&mut head).ok()?;
+    if got < 4 || head[0] != b'P' || head[1] != b'K' { return None; }
+    Some(started.elapsed().as_millis())
+}
+
+/// 选最快的下载源。直连在 DIRECT_PREFER_MS 内响应就直接用（避免每次都白等镜像）；
+/// 否则等最多 PROBE_DEADLINE_MS 收集并发探测结果，取最快。全失败回退直链。
+fn pick_download_url(original: &str) -> String {
+    if !original.starts_with("https://github.com/") { return original.to_owned(); }
+    let mut candidates: Vec<String> = MIRRORS.iter().map(|m| format!("{m}/{original}")).collect();
+    candidates.push(original.to_owned());
+    let (tx, rx) = mpsc::channel::<(String, u128)>();
+    for url in candidates {
+        let tx = tx.clone();
+        std::thread::spawn(move || { if let Some(ms) = probe_source(&url) { let _ = tx.send((url, ms)); } });
+    }
+    drop(tx);
+    let deadline = Instant::now() + Duration::from_millis(PROBE_DEADLINE_MS as u64);
+    let mut best: Option<(String, u128)> = None;
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() { break; }
+        match rx.recv_timeout(remaining) {
+            Ok((url, ms)) => {
+                let direct = url == original;
+                if direct && ms <= DIRECT_PREFER_MS { return url; } // 直连够快，立即定
+                if best.as_ref().is_none_or(|(_, best_ms)| ms < *best_ms) { best = Some((url, ms)); }
+            }
+            Err(_) => break,
+        }
+    }
+    best.map(|(url, _)| url).unwrap_or_else(|| original.to_owned())
+}
+
 fn download(release: &Release, tx: &mpsc::Sender<Event>, cancel: &AtomicBool) -> Result<PathBuf, String> {
     let package = release.package.as_ref().ok_or(crate::tr!("请通过浏览器下载此版本", "Download this version in your browser"))?;
     let root = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).ok_or(crate::tr!("无法找到更新缓存目录", "Could not find the update cache folder"))?.join("Daozai/Updates");
     let work = root.join(format!("{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos()));
     std::fs::create_dir_all(&work).map_err(|_| crate::tr!("无法创建更新缓存", "Could not create the update cache"))?;
     let result = (|| {
+        // 并发探测直连+镜像，选最快；镜像只加速 github.com，Gitee 直链原样下载。
+        let url = pick_download_url(&package.url);
         let response = http_agent_builder()?.build()
-            .get(&package.url).call().map_err(|_| "连接下载服务器失败，请检查网络或代理，请重试")?;
+            .get(&url).call().map_err(|_| "连接下载服务器失败，请检查网络或代理，请重试")?;
         if !response.get_url().starts_with("https://") { return Err("更新下载未使用安全连接".into()); }
         let mut input = response.into_reader();
         let mut output = std::fs::File::create(work.join("update.zip")).map_err(|_| "无法保存更新包")?;
@@ -839,6 +892,12 @@ mod install_size_tests {
 
 #[cfg(all(test, feature="__upstream_tests_off__"))]
 mod tests {
+    #[test]
+    fn mirror_probe_only_applies_to_github_urls() {
+        let gitee = "https://gitee.com/ireinasuki/daozai-custom/releases/download/v1.4.11/x.zip";
+        assert_eq!(super::pick_download_url(gitee), gitee);
+    }
+
     #[test]
     fn falls_back_for_check_failure_but_not_for_a_valid_no_update() {
         assert!(super::check_sources(|| Ok(None), || panic!("valid GitHub result must not query Gitee")).unwrap().is_none());
