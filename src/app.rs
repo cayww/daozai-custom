@@ -276,6 +276,27 @@ mod status_layout_tests {
         let text=App::status_item_width(&status("x","短",0,None));
         assert!(text>App::STATUS_RING_W && text<=160.0);
     }
+
+    #[test]
+    fn width_budget_decides_shape(){
+        let list=[status("dl","下载 · 很长的文件名",3,Some(0.5)), status("agent-x","Codex 运行中 · 短",1,None)];
+        // 预算充足：都走胶囊，有进度的也是胶囊（进度画底部条）。
+        let (w,rings)=App::status_render_modes(&list,1000.0);
+        assert_eq!(rings,vec![false,false]);
+        assert!(w[0]>App::STATUS_RING_W);
+        // 预算只够一条：低优先级（agent-x）降级为圆环，高优先级保持胶囊。
+        let (w,rings)=App::status_render_modes(&list,200.0);
+        assert_eq!(rings,vec![false,true]);
+        assert_eq!(w[1],App::STATUS_RING_W);
+        assert!(w[0]>App::STATUS_RING_W);
+    }
+
+    #[test]
+    fn maa_always_ring_even_with_room(){
+        let list=[status("maa","MAA · 长任务名",5,None)];
+        let (_w,rings)=App::status_render_modes(&list,1000.0);
+        assert_eq!(rings,vec![true]);
+    }
 }
 
 // ---------- 控件玻璃 ----------
@@ -5583,9 +5604,8 @@ impl App {
         // 它没有队列比例时也统一走 24px 圆环，文字与详情仍进 tooltip。
         status.id == "maa" || status.progress.is_some()
     }
-    /// 单条状态的估算宽度：中文按 11px/字，夹在 48~160 之间；进度环固定 28px。
-    fn status_item_width(status: &crate::island_status::Status) -> f32 {
-        if Self::status_ring_mode(status) { return Self::STATUS_RING_W; }
+    /// 状态胶囊的"理想宽度"（内容全展开）。中文按 11px/字，夹在 48~上限之间。
+    fn status_preferred_width(status: &crate::island_status::Status) -> f32 {
         // AI 会话胶囊带简略标题：按 text + detail 估宽，上限放宽到 200px。
         let label = if status.id.starts_with("agent-") && !status.detail.is_empty() {
             format!("{} · {}", status.text, status.detail)
@@ -5595,6 +5615,50 @@ impl App {
         let icon_pad = if status.icon.is_empty() { 0.0 } else { 15.0 };
         let max = if status.id.starts_with("agent-") { 200.0 } else { 160.0 };
         (chars * 11.0 + 24.0 + icon_pad).clamp(48.0, max)
+    }
+
+    /// 旧静态宽度：带进度或 MAA 仍返回环宽。仅保留给既有测试与静态调用；
+    /// 实际布局/渲染走 `status_render_modes()` 的宽度驱动判定。
+    fn status_item_width(status: &crate::island_status::Status) -> f32 {
+        if Self::status_ring_mode(status) { return Self::STATUS_RING_W; }
+        Self::status_preferred_width(status)
+    }
+
+    /// 收起态状态区可用的宽度预算：岛整体预算的一部分，给固定槽位和 pinned 留空间。
+    /// 用保守比例而非精确计算——固定槽位在 Layout 创建后才知道，且状态区最多占岛宽四成。
+    fn status_width_budget(&self) -> f32 {
+        // 性能栏、额度环等固定槽位会吃掉岛宽，先扣掉再分给状态区。
+        let mut taken = 0.0;
+        if self.performance_on_bar() {
+            taken += self.settings.performance_bar.width(self.live_performance_metrics(),&self.settings.performance_metric_order);
+        }
+        let base = (self.resident_limit() - taken - 16.0).max(0.0);
+        (base * 0.42).max(Self::STATUS_RING_W * 3.0)
+    }
+
+    /// 每条状态的最终渲染宽度（宽度驱动形态的核心）：
+    /// 默认用胶囊理想宽度；总宽超预算时，按 priority 从低到高把条目降级为 24px 圆环，
+    /// 直到放得下。有进度的条目宽度够时也保持胶囊（进度画底部条），窄屏才降级圆环。
+    /// 返回与列表等宽的数组，true 表示该条降级为圆环。
+    fn status_render_modes(list: &[crate::island_status::Status], budget: f32) -> (Vec<f32>, Vec<bool>) {
+        let shown = list.len().min(3);
+        let list = &list[..shown];
+        let mut widths: Vec<f32> = list.iter().map(Self::status_preferred_width).collect();
+        // MAA 特例：名字最长可达 160px，超宽常驻条叠加性能列会越界，恒用紧凑圆环。
+        let mut rings: Vec<bool> = list.iter().map(|s| s.id == "maa").collect();
+        for (i, &ring) in rings.iter().enumerate() {
+            if ring { widths[i] = Self::STATUS_RING_W; }
+        }
+        let gaps = (shown.saturating_sub(1)) as f32 * 6.0;
+        // 降级顺序：priority 小的先让位；同优先级从后往前。
+        let mut order: Vec<usize> = (0..shown).collect();
+        order.sort_by_key(|&i| (list[i].priority, std::cmp::Reverse(i)));
+        for i in order {
+            if widths.iter().sum::<f32>() + gaps <= budget { break; }
+            widths[i] = Self::STATUS_RING_W;
+            rings[i] = true;
+        }
+        (widths, rings)
     }
     /// 渲染用的状态列表：状态总线的条目按 priority 排好后，把 MAA 插到
     /// 同优先级之后 / 低优先级之前，避免它被无条件追加到末尾后被「只取前 3 条」截掉。
@@ -5649,13 +5713,13 @@ impl App {
         self.agent_status_live=out;
     }
 
-    /// 状态区总宽：最多 3 条，条间 6px。
+    /// 状态区总宽：最多 3 条，条间 6px。按预算降级后的实际宽度求和。
     pub(crate) fn status_total_width(&self) -> f32 {
         let list = self.statuses_for_render();
         let shown = list.len().min(3);
         if shown == 0 { return 0.0; }
-        let items: f32 = list.iter().take(shown).map(|s| Self::status_item_width(s)).sum();
-        items + (shown.saturating_sub(1)) as f32 * 6.0
+        let (widths, _) = Self::status_render_modes(&list, self.status_width_budget());
+        widths.iter().sum::<f32>() + (shown.saturating_sub(1)) as f32 * 6.0
     }
 
     fn shared_header(&mut self, base: &Card, cx: f32, p: f32, reveal: f32, env: &Env) {
@@ -5908,8 +5972,10 @@ impl App {
                     let c=base.faded(compact_alpha);
                     let total=layout.widths[slot];
                     let mut x=local_cx+center-total/2.0;
-                    for status in statuses.iter().take(3) {
-                        let w=Self::status_item_width(status);
+                    // 形态与宽度都由预算决定：宽度够→胶囊，不够→降级圆环。
+                    let (render_widths,render_rings)=Self::status_render_modes(&statuses,total);
+                    for (idx,status) in statuses.iter().take(3).enumerate() {
+                        let w=render_widths[idx];
                         let tone=crate::extras::status_color(&status.color);
                         // 暂停只改变进度环颜色；中心下载图标/数字保持原来的蓝色调。
                         let ring_tone=if status.paused {crate::extras::status_color("amber")}else{tone};
@@ -5920,7 +5986,7 @@ impl App {
                                 .get(c.ui.ctx(),std::path::Path::new(&status.icon))
                                 .and_then(|p|p.image)
                         };
-                        if Self::status_ring_mode(status) {
+                        if render_rings[idx] {
                             let cx=x+w/2.0;
                             let (cy,r,stroke)=(15.0,7.0,2.0);
                             c.ring(cx,cy,r,stroke,ring_tone);
