@@ -4,16 +4,22 @@
 //! - WorkBuddy：`~/.workbuddy/projects/<folder>/<session>.jsonl`（Responses 风格）
 //! - CodeBuddy：`~/.codebuddy/projects/<folder>/<session>.jsonl`（同格式）
 //! - Kimi Code：`~/.kimi/sessions/<hash>/<id>/wire.jsonl`（TurnBegin/TurnEnd）
+//! - DSH：`~/.dsh` / `~/.dsh-beta` 下 `storages/session_projcache/sessions/*.json`（checkpoint）
+//! - Cursor / Hermes / Antigravity：SQLite 只读（见 agent_sqlite.rs）
 
 use std::{fs, io::{Read, Seek, SeekFrom}, path::{Path, PathBuf}};
 use serde_json::Value;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ReadonlyAgent { WorkBuddy, CodeBuddy, KimiCode }
+pub(crate) enum ReadonlyAgent { WorkBuddy, CodeBuddy, KimiCode, Dsh, Cursor, Hermes, Antigravity }
 
 impl ReadonlyAgent {
     pub(crate) fn label(self) -> &'static str {
-        match self { Self::WorkBuddy => "WorkBuddy", Self::CodeBuddy => "CodeBuddy", Self::KimiCode => "Kimi Code" }
+        match self {
+            Self::WorkBuddy => "WorkBuddy", Self::CodeBuddy => "CodeBuddy",
+            Self::KimiCode => "Kimi Code", Self::Dsh => "DeepSeek",
+            Self::Cursor => "Cursor", Self::Hermes => "Hermes", Self::Antigravity => "Antigravity",
+        }
     }
 }
 
@@ -127,6 +133,37 @@ fn scan_kimi(root: PathBuf) -> ReadonlyStatus {
     ReadonlyStatus { agent: ReadonlyAgent::KimiCode, active, recent: files.len(), title: String::new() }
 }
 
+/// DSH checkpoint：`{version, record:{identity, rows}}`，rows 里 turnBoundary.openTurnStartSeq
+/// 存在表示回合还在跑。只读，不打开压缩日志、不激活会话。
+fn dsh_working(value: &Value) -> bool {
+    if !value["version"].as_u64().is_some_and(|v| v >= 3)
+        || !value["record"]["rows"].is_object() { return false; }
+    let Some(boundary) = value["record"]["rows"]["turnBoundary"].get("val") else { return false };
+    boundary["openTurnStartSeq"].as_u64().is_some()
+}
+
+fn dsh_roots(home: &Path) -> Vec<PathBuf> {
+    vec![home.join(".dsh"), home.join(".dsh-beta")]
+}
+
+fn scan_dsh(home: &Path) -> ReadonlyStatus {
+    let mut active = 0;
+    let mut recent = 0;
+    for root in dsh_roots(home) {
+        let dir = root.join("storages/session_projcache/sessions");
+        let Ok(entries) = fs::read_dir(dir) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.extension().is_some_and(|e| e == "json") { continue; }
+            let Ok(text) = fs::read_to_string(&path) else { continue };
+            let Ok(value) = serde_json::from_str::<Value>(&text) else { continue };
+            recent += 1;
+            if dsh_working(&value) { active += 1; }
+        }
+    }
+    ReadonlyStatus { agent: ReadonlyAgent::Dsh, active, recent, title: String::new() }
+}
+
 /// 扫描结果缓存 30 秒：设置页每帧都会问，但读磁盘不能每帧做。
 static CACHE: std::sync::Mutex<Option<(std::time::Instant, Vec<ReadonlyStatus>)>> = std::sync::Mutex::new(None);
 
@@ -144,6 +181,9 @@ pub(crate) fn statuses() -> Vec<ReadonlyStatus> {
     if cb.recent > 0 { out.push(cb); }
     let kimi = scan_kimi(home.join(".kimi/sessions"));
     if kimi.recent > 0 { out.push(kimi); }
+    let dsh = scan_dsh(&home);
+    if dsh.recent > 0 { out.push(dsh); }
+    out.extend(crate::agent_sqlite::statuses());
     if let Ok(mut guard) = CACHE.lock() { *guard = Some((std::time::Instant::now(), out.clone())); }
     out
 }
@@ -182,5 +222,20 @@ mod tests {
     fn labels() {
         assert_eq!(ReadonlyAgent::WorkBuddy.label(), "WorkBuddy");
         assert_eq!(ReadonlyAgent::KimiCode.label(), "Kimi Code");
+        assert_eq!(ReadonlyAgent::Dsh.label(), "DeepSeek");
+    }
+
+    #[test]
+    fn dsh_checkpoint_states() {
+        let running = serde_json::json!({
+            "version": 3,
+            "record": { "rows": { "turnBoundary": { "ver": 2, "val": { "lastTurn": 1, "openTurnStartSeq": 2 } } } }
+        });
+        assert!(dsh_working(&running));
+        let done = serde_json::json!({
+            "version": 3,
+            "record": { "rows": { "turnBoundary": { "ver": 2, "val": { "lastTurn": 1 } } } }
+        });
+        assert!(!dsh_working(&done));
     }
 }

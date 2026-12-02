@@ -128,6 +128,8 @@ pub mod agent_readonly;
 #[cfg(windows)]
 pub mod agent_session;
 #[cfg(windows)]
+pub mod agent_sqlite;
+#[cfg(windows)]
 pub mod media_plugin;
 #[cfg(windows)]
 pub mod native;
