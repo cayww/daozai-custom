@@ -650,6 +650,9 @@ impl Manifest {
         if (m.has_capability("codex.tasks") || m.has_capability("file.drop")) && (!cfg!(windows) || m.owner != "status") {
             return Err(fail("Codex 任务与文件拖放需要 Windows 独立状态页"));
         }
+        if m.has_capability("input.state") && (!cfg!(windows) || m.owner != "status") {
+            return Err(fail("输入状态需要 Windows 独立状态页"));
+        }
         #[cfg(windows)]
         {
             if m.has_capability("file.drop") != m.file_drop.is_some() {
@@ -1128,7 +1131,7 @@ impl Package {
         mock: Option<&devtools::MockInput>,
         logs: &mut Vec<String>,
     ) -> Result<(Output, String)> {
-        self.render_input_with_context(values, storage, today, source, call, mock, None, logs)
+        self.render_input_with_context(values, storage, today, source, call, mock, None, None, logs)
     }
 
     fn render_input_with_context(
@@ -1140,6 +1143,7 @@ impl Package {
         call: Call,
         mock: Option<&devtools::MockInput>,
         codex: Option<&Value>,
+        input_state: Option<&crate::input::PluginInputState>,
         logs: &mut Vec<String>,
     ) -> Result<(Output, String)> {
         let mut input = json!({"settings":values,"storage":storage,"today":today});
@@ -1148,6 +1152,9 @@ impl Package {
         }
         if let Some(codex) = codex.filter(|_| self.manifest.has_capability("codex.tasks")) {
             input["codexTasks"] = codex.clone();
+        }
+        if self.manifest.has_capability("input.state") {
+            input["inputState"] = serde_json::to_value(mock.and_then(|input| input.input_state.as_ref()).or(input_state))?;
         }
         #[cfg(windows)]
         let is_action = matches!(&call, Call::Action { .. });
@@ -1417,6 +1424,7 @@ pub struct LocalPlugins {
     status: BTreeMap<String, std::result::Result<(u64, PluginStatus), StatusHealth>>,
     interactions: InteractionState,
     keyboard_jump: Option<(String, usize)>,
+    input_state: Option<crate::input::PluginInputState>,
     #[cfg(windows)]
     device_use: device_use::Monitor,
     #[cfg(windows)]
@@ -1477,6 +1485,7 @@ impl LocalPlugins {
             status: BTreeMap::new(),
             interactions: InteractionState::default(),
             keyboard_jump: None,
+            input_state: None,
             #[cfg(windows)]
             device_use: Default::default(),
             #[cfg(windows)]
@@ -1964,6 +1973,17 @@ impl LocalPlugins {
         Ok(())
     }
 
+    pub(crate) fn set_input_state(&mut self, state: crate::input::PluginInputState) {
+        if self.input_state.as_ref() == Some(&state) {
+            return;
+        }
+        self.input_state = Some(state);
+        self.next.retain(|id, _| !self.records.get(id).is_some_and(|record| {
+            record.enabled && record.source_kind().is_none()
+                && record.package.as_ref().is_some_and(|pkg| pkg.manifest.has_capability("input.state"))
+        }));
+    }
+
     #[cfg(windows)]
     fn poll_codex_tasks(&mut self) {
         let active = |record: &Record| {
@@ -2380,6 +2400,8 @@ impl LocalPlugins {
             let script_logs = self.devtools.logs.clone();
             #[cfg(windows)]
             let codex = self.codex_tasks_granted(&id).then(|| self.codex_snapshot.clone());
+            let input_state = r.package.as_ref().filter(|pkg| pkg.manifest.has_capability("input.state"))
+                .and(self.input_state.as_ref()).cloned();
             let plugin_id = id.clone();
             let result = std::thread::Builder::new().name("daozai-plugin-read".into()).spawn(move || {
                 let source = match (cached_source, r.source_grant()) {
@@ -2427,7 +2449,7 @@ impl LocalPlugins {
                 #[cfg(not(windows))]
                 let codex_input: Option<Value> = None;
                 let output = package.render_input_with_context(
-                    &r.values, &r.storage, &today, source, call, None, codex_input.as_ref(), &mut logs,
+                    &r.values, &r.storage, &today, source, call, None, codex_input.as_ref(), input_state.as_ref(), &mut logs,
                 );
                 if worker_cancelled.load(Ordering::Acquire) {
                     return Err("读取已取消".into());

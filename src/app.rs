@@ -2500,6 +2500,12 @@ impl App {
     }
 
     /// 无线设备兼容包提供的接收器数据源；未安装插件时用默认空存储。
+    /// 把采样到的前台输入状态（大写锁定/输入法/语言等）转给插件只读接口。
+    #[cfg(all(windows, feature="sdk-js"))]
+    pub fn set_plugin_input_state(&mut self, state: crate::input::PluginInputState) {
+        self.plugins.set_input_state(state);
+    }
+
     #[cfg(windows)]
     pub fn wireless_compat_store(&self) -> crate::bt::compat::Store {
         #[cfg(feature="sdk-js")]

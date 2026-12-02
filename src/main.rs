@@ -544,6 +544,8 @@ impl Shell {
                 if let Some(label)=self.input_state.observe(next,manual){
                     if self.app.settings.system_hud{self.app.alert("键盘输入语言",label,5,false);}
                 }
+                #[cfg(feature="sdk-js")]
+                self.app.set_plugin_input_state(observation.plugin_input_state);
                 let new=observation.system;
                 // 切换输出设备时，系统会恢复该设备的音量；等待它稳定后再提示调节。
                 if new.audio_endpoint!=self.system_state.audio_endpoint {self.volume_quiet=PollClock::now();}
