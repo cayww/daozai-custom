@@ -1398,6 +1398,8 @@ pub struct App {
     pub(crate) liquid_cfg_open:bool,
     /// 液态玻璃配置窗口的功能分页（0=材质光学 1=高光 2=动效性能）。
     pub(crate) liquid_cfg_tab:u8,
+    /// 「自定义与集成」页的分类分页（0=网易云 1=手机 2=浏览器 3=MAA），不写 settings.txt。
+    pub(crate) custom_cfg_tab:u8,
     /// 液态玻璃配置弹窗里的「预览形态」：false=展开态（默认，弹窗开着时强制展开），
     /// true=收起态（强制收回胶囊）。只影响调参时的取景，不写入 settings.txt。
     pub(crate) liquid_preview_collapsed:bool,
@@ -1789,6 +1791,7 @@ impl App {
             phone_apps:model::PhoneApps::load(),
             liquid_cfg_open:false,
             liquid_cfg_tab:0,
+            custom_cfg_tab:0,
             liquid_preview_collapsed:false,
             browser_prefs:model::BridgePrefs::load(),
             maa_watch:Default::default(),

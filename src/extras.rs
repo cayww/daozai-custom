@@ -6859,9 +6859,14 @@ impl App {
 
                     SETTINGS_TAB_CUSTOM=>{
                         // ===== 本地定制的第三方集成：网易云 / 手机 / 浏览器 / MAA =====
-                        // 按「跟谁集成」分组，相关的卡片挨在一起；液态玻璃与交互已移到
-                        // 「外观」页（SETTINGS_TAB_APPEARANCE），便于整块并入上游。
-
+                        // 上面选分类、下面只显示该分类的配置项（与液态玻璃配置页同一套交互）。
+                        // 液态玻璃与交互已移到「外观」页（SETTINGS_TAB_APPEARANCE）。
+                        settings_segmented(ui,&mut self.custom_cfg_tab,&[
+                            (0u8,"网易云音乐"),(1u8,"手机"),(2u8,"浏览器"),(3u8,"MAA")
+                        ],84.0);
+                        ui.add_space(6.0);
+                        match self.custom_cfg_tab {
+                        0 => {
                         // ---- 网易云音乐 ----
                         settings_label(ui,"网易云音乐");
                         settings_card(ui,|ui|{
@@ -6890,6 +6895,8 @@ impl App {
                             });
                         });
 
+                        }
+                        1 => {
                         // ---- 手机（连接状态 + 手机功能）----
                         settings_label(ui,"手机");
                         settings_hint(ui,"先在「连接状态」里配对手机，再到「手机功能」里开关通知转发；手机电量在「无线设备」页查看。");
@@ -6935,6 +6942,8 @@ impl App {
                             }
                             if before_phone_apps!=self.phone_apps.items{self.phone_apps.save();}
                         });
+                        }
+                        2 => {
                         // ---- 浏览器（安装 + 下载提示 + 工作原理）----
                         settings_label(ui,"浏览器");
                         settings_label(ui,"安装");
@@ -6953,6 +6962,8 @@ impl App {
                         settings_card(ui,|ui|{
                             ui.label(egui::RichText::new("浏览器扩展把下载事件发给本机桥进程，桥写入状态总线后由岛仔显示。Chrome/Edge 出于安全不允许软件静默安装本地扩展，所以首次使用需要按上方指引手动加载一次。").size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
                         });
+                        }
+                        3 => {
                         // ---- MAA（状态 + 上岛提醒 + 路径）----
                         settings_label(ui,"MAA");
                         // 对接前提：通知名单里开启 MAA，本页配置才可操作（与状态跟随同步）。
@@ -7031,6 +7042,9 @@ impl App {
                                 if before!=self.maa_prefs{self.maa_prefs.save();}
                             }
                         });
+                        }
+                        _ => {}
+                        }
                     }
                     _=>{
                         settings_label(ui,crate::tr!("岛仔 Daozai", "Daozai"));
