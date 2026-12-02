@@ -5586,10 +5586,15 @@ impl App {
     /// 单条状态的估算宽度：中文按 11px/字，夹在 48~160 之间；进度环固定 28px。
     fn status_item_width(status: &crate::island_status::Status) -> f32 {
         if Self::status_ring_mode(status) { return Self::STATUS_RING_W; }
-        let chars = status.text.chars().count() as f32;
+        // AI 会话胶囊带简略标题：按 text + detail 估宽，上限放宽到 200px。
+        let label = if status.id.starts_with("agent-") && !status.detail.is_empty() {
+            format!("{} · {}", status.text, status.detail)
+        } else { status.text.clone() };
+        let chars = label.chars().count() as f32;
         // 有图标时左侧要留出图标位置。
         let icon_pad = if status.icon.is_empty() { 0.0 } else { 15.0 };
-        (chars * 11.0 + 24.0 + icon_pad).clamp(48.0, 160.0)
+        let max = if status.id.starts_with("agent-") { 200.0 } else { 160.0 };
+        (chars * 11.0 + 24.0 + icon_pad).clamp(48.0, max)
     }
     /// 渲染用的状态列表：状态总线的条目按 priority 排好后，把 MAA 插到
     /// 同优先级之后 / 低优先级之前，避免它被无条件追加到末尾后被「只取前 3 条」截掉。
@@ -5624,7 +5629,7 @@ impl App {
             out.push(Status{
                 id:format!("agent-{}",st.provider),
                 text:if st.waiting{format!("{name} 等待审批")}else{format!("{name} 运行中")},
-                detail:String::new(), seconds:0.0, progress:None,
+                detail:st.task_id.clone(), seconds:0.0, progress:None,
                 color:if st.waiting{"amber".into()}else{"blue".into()},
                 click:String::new(), priority:2, ttl:0.0, icon:String::new(), badge:None,
                 banner_only:false, paused:false,
@@ -5636,7 +5641,7 @@ impl App {
             out.push(Status{
                 id:format!("agent-ro-{}",st.agent.label()),
                 text:format!("{} {} 个会话",st.agent.label(),st.active),
-                detail:String::new(), seconds:0.0, progress:None,
+                detail:st.title.clone(), seconds:0.0, progress:None,
                 color:"green".into(), click:String::new(), priority:1, ttl:0.0,
                 icon:String::new(), badge:None, banner_only:false, paused:false,
             });
@@ -5939,22 +5944,45 @@ impl App {
                             let hit=c.hit(x,5.0,w,20.0,("status-ring",status.key()));
                             let _=crate::quota_ui::bar_tooltip(hit,tip);
                         } else {
-                            c.fill(x,5.0,w,20.0,10.0,Color32::from_gray(36));
-                            if let Some(p)=progress.filter(|p|*p>0.0) {
-                                let fillc=c.clipped(x,5.0,(w*p).max(1.0),20.0);
-                                fillc.fill(x,5.0,w,20.0,10.0,tone);
-                            }
-                            if let Some(tex)=icon_tex {
-                                let fitted=c.fit(&status.text,10.5,W::Regular,(w-28.0).max(20.0));
-                                let text_w=c.text_w(&fitted,10.5,W::Regular);
-                                let start=x+((w-20.0-text_w).max(0.0))/2.0;
-                                let uv=Rect::from_min_max(Pos2::ZERO,Pos2::new(1.0,1.0));
-                                c.painter.add(egui::epaint::RectShape::filled(
-                                    c.rect(start,7.0,16.0,16.0),4.0*c.s,Color32::WHITE).with_texture(tex.id(),uv));
-                                c.centered_text(start+20.0,15.0,&fitted,10.5,W::Regular,theme::WHITE,H::Left);
+                            // AI 会话状态：按皮肤差异化，并带会话简略（detail）。
+                            let ai=status.id.starts_with("agent-");
+                            if ai {
+                                if self.glassy() {
+                                    // 液态玻璃：用岛仔现成的玻璃片，状态色只落在小圆点与细描边上。
+                                    crate::paint::glass_chip(&c,x,4.0,w,22.0,11.0,0.14);
+                                } else {
+                                    // 非玻璃皮肤：状态色淡底 + 同色细边，比通用深灰更贴合主题。
+                                    let bg=Color32::from_rgba_unmultiplied(tone.r(),tone.g(),tone.b(),34);
+                                    c.fill(x,4.0,w,22.0,11.0,bg);
+                                    c.stroke(x,4.0,w,22.0,11.0,1.0,Color32::from_rgba_unmultiplied(tone.r(),tone.g(),tone.b(),110));
+                                }
+                                c.circle(x+9.0,15.0,2.6,tone);
+                                let label=if status.detail.is_empty(){status.text.clone()}
+                                    else{format!("{} · {}",status.text,status.detail)};
+                                let ink=if self.glassy()&&self.liquid_k>0.5{Color32::from_rgb(32,36,44)}else{theme::WHITE};
+                                c.centered_text(x+15.0,15.0,&c.fit(&label,10.5,W::Semibold,w-21.0),10.5,W::Semibold,ink,H::Left);
+                                let tip=if status.detail.is_empty(){status.text.clone()}
+                                    else{format!("{}\n{}",status.text,status.detail)};
+                                let hit=c.hit(x,4.0,w,22.0,("status-agent",status.key()));
+                                let _=crate::quota_ui::bar_tooltip(hit,tip);
                             } else {
-                                c.circle(x+8.0,15.0,2.5,tone);
-                                c.centered_text(x+14.0,15.0,&c.fit(&status.text,10.5,W::Regular,w-20.0),10.5,W::Regular,theme::WHITE,H::Left);
+                                c.fill(x,5.0,w,20.0,10.0,Color32::from_gray(36));
+                                if let Some(p)=progress.filter(|p|*p>0.0) {
+                                    let fillc=c.clipped(x,5.0,(w*p).max(1.0),20.0);
+                                    fillc.fill(x,5.0,w,20.0,10.0,tone);
+                                }
+                                if let Some(tex)=icon_tex {
+                                    let fitted=c.fit(&status.text,10.5,W::Regular,(w-28.0).max(20.0));
+                                    let text_w=c.text_w(&fitted,10.5,W::Regular);
+                                    let start=x+((w-20.0-text_w).max(0.0))/2.0;
+                                    let uv=Rect::from_min_max(Pos2::ZERO,Pos2::new(1.0,1.0));
+                                    c.painter.add(egui::epaint::RectShape::filled(
+                                        c.rect(start,7.0,16.0,16.0),4.0*c.s,Color32::WHITE).with_texture(tex.id(),uv));
+                                    c.centered_text(start+20.0,15.0,&fitted,10.5,W::Regular,theme::WHITE,H::Left);
+                                } else {
+                                    c.circle(x+8.0,15.0,2.5,tone);
+                                    c.centered_text(x+14.0,15.0,&c.fit(&status.text,10.5,W::Regular,w-20.0),10.5,W::Regular,theme::WHITE,H::Left);
+                                }
                             }
                         }
                         x+=w+6.0;

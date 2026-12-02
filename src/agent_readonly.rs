@@ -109,6 +109,21 @@ fn collect_jsonl(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// 会话标题在 jsonl 头部（aiTitle），尾部 256KB 常常读不到。
+fn head_title(path: &Path) -> String {
+    let Ok(mut file) = fs::File::open(path) else { return String::new() };
+    let mut buf = vec![0u8; 32 * 1024];
+    let n = file.read(&mut buf).unwrap_or(0);
+    for line in String::from_utf8_lossy(&buf[..n]).lines() {
+        if let Ok(value) = serde_json::from_str::<Value>(line) {
+            if let Some(title) = value["aiTitle"].as_str().filter(|s| !s.is_empty()) {
+                return title.chars().take(40).collect();
+            }
+        }
+    }
+    String::new()
+}
+
 fn scan_responses(agent: ReadonlyAgent, root: PathBuf) -> ReadonlyStatus {
     let mut files = Vec::new();
     collect_jsonl(&root, &mut files);
@@ -124,8 +139,11 @@ fn scan_responses(agent: ReadonlyAgent, root: PathBuf) -> ReadonlyStatus {
         let fresh = fs::metadata(path).and_then(|m| m.modified()).ok()
             .is_some_and(|at| now.duration_since(at).unwrap_or(stale) < stale);
         let (working, t) = responses_working(&tail_lines(path, 256 * 1024));
-        if working && fresh { active += 1; }
-        if title.is_empty() { title = t; }
+        if working && fresh {
+            active += 1;
+            if title.is_empty() { title = head_title(path); }
+            if title.is_empty() { title = t; }
+        }
     }
     ReadonlyStatus { agent, active, recent: files.len(), title }
 }
