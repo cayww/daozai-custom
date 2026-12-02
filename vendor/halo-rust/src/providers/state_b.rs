@@ -2538,6 +2538,97 @@ mod steam {
     }
 }
 
+    /// 上游 v1.19.7 的雷柏 VT9 Air（24AE:1200）：主动写 32 字节查询，
+    /// 在 00 / A5 / 02 三个连接里轮转；回包首字节可能是 0xBA 报告 ID，先剥掉。
+    /// 与同模块其他雷柏设备的被动监听路径不同，这里必须写设备。
+    pub struct RapooVt9Air {
+        connection: Mutex<usize>,
+    }
+
+    impl RapooVt9Air {
+        pub fn new() -> Self {
+            Self { connection: Mutex::new(0) }
+        }
+    }
+
+    const AIR_VID: u16 = 0x24AE;
+    const AIR_PID: u16 = 0x1200;
+    const AIR_CONNECTIONS: [u8; 3] = [0x00, 0xA5, 0x02];
+    const AIR_REPORT_ID: u8 = 0xBA;
+    const AIR_LEN: usize = 32;
+
+    /// 回包解析：剥掉可选的报告 ID，01 <状态> <电量>，状态 1 放电 / 2 充电。
+    fn parse_vt9_air(report: &[u8]) -> Option<(u8, bool)> {
+        let data = report.strip_prefix(&[AIR_REPORT_ID]).unwrap_or(report);
+        if data.len() < 3 || data[0] != 1 || !matches!(data[1], 1 | 2) || data[2] > 100 {
+            return None;
+        }
+        Some((data[2], data[1] == 2))
+    }
+
+    impl Provider for RapooVt9Air {
+        fn name(&self) -> &'static str {
+            "rapoo_vt9_air"
+        }
+
+        fn poll(&self, instance: &str, collections: &[Collection]) -> Vec<Status> {
+            let Some((vid, pid)) = parse_instance_vid_pid(instance) else {
+                return Vec::new();
+            };
+            if (vid, pid) != (AIR_VID, AIR_PID) {
+                return Vec::new();
+            }
+            for collection in collections {
+                if collection.vid != AIR_VID || collection.pid != AIR_PID
+                    || collection.interface != Some(1)
+                    || collection.usage_page != 0xFF00 || collection.usage != 0x000E
+                {
+                    continue;
+                }
+                let Ok(mut guard) = self.connection.lock() else { continue };
+                let start = *guard % AIR_CONNECTIONS.len();
+                let mut order = (0..AIR_CONNECTIONS.len())
+                    .map(|offset| AIR_CONNECTIONS[(start + offset) % AIR_CONNECTIONS.len()])
+                    .collect::<Vec<_>>();
+                let mut attempts = 0;
+                while attempts < 6 {
+                    let connection = order[attempts % order.len()];
+                    *guard = (AIR_CONNECTIONS.iter().position(|&c| c == connection).unwrap_or(0) + 1)
+                        % AIR_CONNECTIONS.len();
+                    let Some(mut handle) = collection.open() else { return Vec::new() };
+                    let mut query = [0u8; AIR_LEN];
+                    query[..4].copy_from_slice(&[AIR_REPORT_ID, connection, 0xAA, 0]);
+                    let deadline = dl(600);
+                    if !handle.write(&query, deadline) {
+                        return Vec::new();
+                    }
+                    handle.prepare_input_report(AIR_REPORT_ID);
+                    let mut idle = true;
+                    for _ in 0..4 {
+                        let Some(report) = handle.read(deadline) else { continue };
+                        if let Some((level, charging)) = parse_vt9_air(&report) {
+                            let mut status = Status::new("rapoo_vt9_air", "雷柏 VT9 Air");
+                            status.kind = "mouse".into();
+                            status.level = Some(level);
+                            status.charging = Some(charging);
+                            status.source = "rapoo_vt9_air".into();
+                            return vec![status];
+                        }
+                        // 未选中的连接返回 00 00：换下一个连接再试。
+                        if report.len() >= 2 && report[..2] != [0, 0] {
+                            idle = false;
+                        }
+                    }
+                    attempts += 1;
+                    if idle {
+                        order.rotate_left(1);
+                    }
+                }
+            }
+            Vec::new()
+        }
+    }
+
 pub fn all_providers() -> Vec<Box<dyn Provider>> {
     vec![
         Box::new(fractal::Fractal),
@@ -2549,8 +2640,24 @@ pub fn all_providers() -> Vec<Box<dyn Provider>> {
         Box::new(gwolves::Gwolves::new()),
         Box::new(inphic::Inphic::new()),
         Box::new(rapoo::Rapoo::new()),
+        Box::new(RapooVt9Air::new()),
         Box::new(steam::Steam::new()),
     ]
+}
+
+#[cfg(test)]
+mod vt9_air_tests {
+    use super::parse_vt9_air;
+
+    #[test]
+    fn vt9_air_reply_with_and_without_report_id() {
+        assert_eq!(parse_vt9_air(&[0xBA, 1, 2, 86]), Some((86, true)));
+        assert_eq!(parse_vt9_air(&[1, 1, 42]), Some((42, false)));
+        assert_eq!(parse_vt9_air(&[0xBA, 1, 1, 0]), Some((0, false)));
+        assert_eq!(parse_vt9_air(&[0xBA, 0, 2, 86]), None);
+        assert_eq!(parse_vt9_air(&[0xBA, 1, 3, 86]), None);
+        assert_eq!(parse_vt9_air(&[0xBA, 1, 2, 101]), None);
+    }
 }
 
 // ===========================================================================
@@ -2579,9 +2686,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn registers_all_ten_providers() {
+    fn registers_all_providers() {
         let providers = all_providers();
-        assert_eq!(providers.len(), 10);
+        assert_eq!(providers.len(), 11);
         let mut names: Vec<&str> = providers.iter().map(|p| p.name()).collect();
         names.sort_unstable();
         let mut expected = vec![
@@ -2593,6 +2700,7 @@ mod tests {
             "jabra",
             "plantronics",
             "rapoo",
+            "rapoo_vt9_air",
             "steam",
             "wraith",
         ];

@@ -19,6 +19,9 @@ pub mod state_b;
 pub mod product_string;
 pub mod longtail;
 pub mod vgn;
+pub mod peripherals_c;
+pub mod peripherals_a;
+pub mod peripherals_b;
 
 /// 统一注册入口：所有协议族在这里汇总。
 pub fn all_providers() -> Vec<Box<dyn Provider>> {
@@ -35,6 +38,9 @@ pub fn all_providers() -> Vec<Box<dyn Provider>> {
     all.extend(product_string::all_providers());
     all.extend(longtail::all_providers());
     all.extend(vgn::all_providers());
+    all.extend(peripherals_a::all_providers());
+    all.extend(peripherals_b::all_providers());
+    all.extend(peripherals_c::all_providers());
     all
 }
 

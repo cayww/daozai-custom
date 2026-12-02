@@ -2,7 +2,7 @@
 use serde::{Deserialize, Serialize};
 
 pub const VERSION: u16 = 1;
-pub const UPSTREAM: &str = "1.18.0";
+pub const UPSTREAM: &str = "1.19.7";
 pub const MAX_LINE: usize = 1024 * 1024;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -119,6 +119,6 @@ mod tests {
     fn wire_roundtrip() {
         let r = Ready { version: 1, event: "ready", upstream: UPSTREAM };
         let s = serde_json::to_string(&r).unwrap();
-        assert_eq!(s, r#"{"version":1,"event":"ready","upstream":"1.18.0"}"#);
+        assert_eq!(s, r#"{"version":1,"event":"ready","upstream":"1.19.7"}"#);
     }
 }

@@ -438,6 +438,23 @@ fn am_infinity_parse(f: &[u8], _pid: u16) -> Option<Status> {
     ))
 }
 
+/// 上游 v1.19.7：AM Infinity.100 的基座状态走 feature 0，
+/// 65 字节回包前三字节是 00 00 00，电量在第 3 字节（原 AJAZZ 方案是 feature 5）。
+fn infinity_100_parse(f: &[u8], _pid: u16) -> Option<Status> {
+    if f.len() != 65 || f[..3] != [0, 0, 0] || !(1..=100).contains(&f[3]) {
+        return None;
+    }
+    Some(status(
+        "am_infinity",
+        "AM Infinity 8K Mouse",
+        "mouse",
+        "am_infinity",
+        Some(f[3]),
+        None,
+        false,
+    ))
+}
+
 fn attackshark_r5_parse(f: &[u8], _pid: u16) -> Option<Status> {
     if f.len() < 9 {
         return None;
@@ -697,6 +714,9 @@ static SPECS: &[Spec] = &[
             Transport::FeatureRead { id: 0x05 }, &AM_INFINITY_REQUEST_65, am_infinity_parse },
     spec! { "am_infinity", &[0x3151], &[0x5007], 0xffff, 0x0002, None,
             Transport::FeatureRead { id: 0x05 }, &AM_INFINITY_REQUEST_67, am_infinity_parse },
+    // v1.19.7：Infinity.100 在 feature 0 上回 00 00 00 <电量>。
+    spec! { "am_infinity", &[0x3151], &[0x5007], 0xffff, 0x0002, None,
+            Transport::FeatureRead { id: 0x00 }, &AM_INFINITY_REQUEST_65, infinity_100_parse },
 
     // attackshark_r5.py：源码遍历该 PID 的全部 vendor 集合。
     spec! { "attackshark_r5", &[0x373e], &[0x0047], 0x0000, 0xffff, None,
@@ -890,6 +910,11 @@ mod tests {
         assert_eq!(s.charging_known, false);
         let g = [0x00, 0x00, 64, 0];
         assert_eq!(st(am_infinity_parse, &g, 0x5007).level, Some(64));
+        let mut hundred = [0u8; 65];
+        hundred[3] = 77;
+        assert_eq!(st(infinity_100_parse, &hundred, 0x5007).level, Some(77));
+        hundred[2] = 1;
+        assert!(infinity_100_parse(&hundred, 0x5007).is_none());
         let bad = [0x05, 0x01, 0x00, 64]; // 前缀非 0：重连垃圾帧
         assert!(am_infinity_parse(&bad, 0x5007).is_none());
         assert_eq!(AM_INFINITY_REQUEST_65[..2], [0x00, 0xf7]);
