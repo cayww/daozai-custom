@@ -293,6 +293,46 @@ fn dlog(msg: &str) {
     crate::wgc::log(&format!("d3d11: {}", msg));
 }
 
+/// WGC 重建失败后的退避重试状态。抽出来是为了让「退避递增/封顶、失败不 latch、
+/// 成功清零」这些自愈规则能脱离 Win32 会话做单测——生产代码与测试共用同一份逻辑。
+const WGC_RETRY_BASE_MS: u64 = 200;
+const WGC_RETRY_MAX_MS: u64 = 2000;
+
+#[derive(Debug)]
+struct WgcRetry {
+    at: Option<std::time::Instant>,
+    backoff_ms: u64,
+}
+
+impl WgcRetry {
+    fn new() -> Self {
+        Self { at: None, backoff_ms: WGC_RETRY_BASE_MS }
+    }
+
+    /// 是否挂着一次待执行的重试。size_mismatch 用它避免每帧重复排期（重建风暴）。
+    fn pending(&self) -> bool { self.at.is_some() }
+
+    /// 重试时刻是否已到。
+    fn due(&self, now: std::time::Instant) -> bool {
+        self.at.is_some_and(|t| now >= t)
+    }
+
+    /// 记一次失败：返回本次等待毫秒数并把下次退避翻倍（封顶 WGC_RETRY_MAX_MS）。
+    /// 多屏切换中间态常连续失败，退避避免忙等；成功后由 clear() 复位。
+    fn schedule(&mut self, now: std::time::Instant) -> u64 {
+        let wait = self.backoff_ms.min(WGC_RETRY_MAX_MS);
+        self.at = Some(now + std::time::Duration::from_millis(wait));
+        self.backoff_ms = (wait.saturating_mul(2)).min(WGC_RETRY_MAX_MS);
+        wait
+    }
+
+    /// 重建成功后清除待重试时刻并复位退避，下次失败从 200ms 重新起。
+    fn clear(&mut self) {
+        self.at = None;
+        self.backoff_ms = WGC_RETRY_BASE_MS;
+    }
+}
+
 /// 渲染运行时。持有窗口生命周期内不能重建的 D3D/DComp 状态。
 pub struct D3d11Runtime {
     device: ID3D11Device,
@@ -314,10 +354,9 @@ pub struct D3d11Runtime {
     /// 换过分辨率/显示模式：会话绑定的主屏/帧尺寸已失效，必须重建（社区标准做法：
     /// item size 变化时对 frame pool 做 Recreate；这里整个会话重建，等价且更简单）。
     wgc_epoch: u64,
-    /// 重建失败后的退避重试时刻。多屏切换中间态 WgcCapture::new 常失败，
+    /// 重建失败后的退避重试。多屏切换中间态 WgcCapture::new 常失败，
     /// 不能一次失败就永久放弃（否则玻璃定格不自愈）；按 0.2/0.4/0.8...s 退避重试。
-    wgc_retry_at: Option<std::time::Instant>,
-    wgc_retry_backoff_ms: u64,
+    wgc_retry: WgcRetry,
     /// 最近一次成功抓到帧的时刻。会话可能在稳定期中间建立、之后因 DWM 重组
     /// 永久不送帧；此时拿不到帧 → 尺寸校验也无从触发 → 必须靠 watchdog 重建。
     /// 社区 streaming 项目「重建后 confirm 新帧到达」同款。
@@ -395,7 +434,7 @@ impl D3d11Runtime {
             #[cfg(feature="sdk-js")]
             material_gen: 0,
             wgc_ever_frame: false, wgc_epoch: crate::wgc::topo_epoch(),
-            wgc_retry_at: None, wgc_retry_backoff_ms: 200, wgc_last_frame_at: None,
+            wgc_retry: WgcRetry::new(), wgc_last_frame_at: None,
             egui_ctx, egui_renderer, egui_winit: Some(egui_winit),
             frames: 0, last_report: std::time::Instant::now(), fps: 0.0,
             repaint_delay: std::time::Duration::ZERO,
@@ -631,11 +670,9 @@ impl D3d11Runtime {
         let fresh = match WgcCapture::new(&self.device, hwnd) {
             Ok(c) => c,
             Err(e) => {
-                let backoff = self.wgc_retry_backoff_ms.min(2000);
-                self.wgc_retry_at = Some(std::time::Instant::now() + std::time::Duration::from_millis(backoff));
-                self.wgc_retry_backoff_ms = (backoff * 2).min(2000);
+                let wait = self.wgc_retry.schedule(std::time::Instant::now());
                 dlog(&format!("topology epoch={} rebuild WGC failed ({:?}), retry in {}ms",
-                              epoch, e, backoff));
+                              epoch, e, wait));
                 return;
             }
         };
@@ -647,8 +684,7 @@ impl D3d11Runtime {
         self.wgc = Some(fresh);
         self.wgc_ever_frame = false;
         self.wgc_epoch = epoch;
-        self.wgc_retry_at = None;
-        self.wgc_retry_backoff_ms = 200;
+        self.wgc_retry.clear();
         // watchdog 从重建时刻起算：若 1.5s 内没有新帧到达，说明这个会话是「活的但不送帧」，
         // 需要再重建（稳定期中间建立的会话常这样）。
         self.wgc_last_frame_at = Some(std::time::Instant::now());
@@ -701,7 +737,7 @@ impl D3d11Runtime {
         };
         let monitor_changed = current_origin.is_some() && current_origin != self.wgc_monitor_origin;
         let epoch_changed = self.wgc_epoch != crate::wgc::topo_epoch() || monitor_changed;
-        let retry_due = self.wgc_retry_at.is_some_and(|t| std::time::Instant::now() >= t);
+        let retry_due = self.wgc_retry.due(std::time::Instant::now());
         // watchdog：稳定期外、会话已建立，但超过 1.5s 没抓到任何新帧 → 会话是
         // 「活着但不送帧」（稳定期中间建立的会话常这样），尺寸校验也无从触发，
         // 必须主动重建。社区 streaming 项目「重建后 confirm 新帧到达」同款。
@@ -774,10 +810,8 @@ impl D3d11Runtime {
         }
         // 帧尺寸不匹配 → 重建（不等拓扑事件，社区 streaming 项目每帧校验同款）。
         // 走 retry_at 退避：中间态反复变尺寸时不会每帧重建（避免重建风暴）。
-        if size_mismatch && self.wgc_retry_at.is_none() {
-            let backoff = self.wgc_retry_backoff_ms.min(2000);
-            self.wgc_retry_at = Some(std::time::Instant::now() + std::time::Duration::from_millis(backoff));
-            self.wgc_retry_backoff_ms = (backoff * 2).min(2000);
+        if size_mismatch && !self.wgc_retry.pending() {
+            self.wgc_retry.schedule(std::time::Instant::now());
         }
         // 主题亮度：从刚抓到的全屏帧里取「玻璃背后那块桌面」的实时亮度，
         // 500ms 节流读回。旧 wgpu 栈每帧抓屏时算，迁移后 D3D11 栈需在这里接上，
@@ -1134,5 +1168,60 @@ mod readback_tests {
         intel_arc.VendorId = 0x8086;
         intel_arc.DedicatedVideoMemory = 8 * 1024 * 1024 * 1024;
         assert!(D3d11Runtime::adapter_score(&intel_arc) > D3d11Runtime::adapter_score(&igpu));
+    }
+}
+
+#[cfg(test)]
+mod wgc_retry_tests {
+    use super::{WgcRetry, WGC_RETRY_BASE_MS, WGC_RETRY_MAX_MS};
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn backoff_doubles_until_capped() {
+        let mut retry = WgcRetry::new();
+        let t = Instant::now();
+        // 失败不 latch：每次失败都能重新排期，等待时长 200/400/800/1600/2000 封顶。
+        assert_eq!(retry.schedule(t), 200);
+        assert_eq!(retry.schedule(t), 400);
+        assert_eq!(retry.schedule(t), 800);
+        assert_eq!(retry.schedule(t), 1600);
+        for _ in 0..4 { assert_eq!(retry.schedule(t), WGC_RETRY_MAX_MS); }
+        assert_eq!(WGC_RETRY_BASE_MS, 200);
+    }
+
+    #[test]
+    fn retry_is_not_due_until_wait_elapses() {
+        let mut retry = WgcRetry::new();
+        let t = Instant::now();
+        assert!(!retry.pending());
+        assert!(!retry.due(t), "无待重试时刻不应到期");
+        assert_eq!(retry.schedule(t), 200);
+        assert!(retry.pending());
+        assert!(!retry.due(t + Duration::from_millis(199)), "未到时间不重建");
+        assert!(retry.due(t + Duration::from_millis(200)), "到点触发重建");
+    }
+
+    #[test]
+    fn success_clears_pending_and_resets_backoff() {
+        let mut retry = WgcRetry::new();
+        let t = Instant::now();
+        retry.schedule(t);          // 200
+        retry.schedule(t);          // 400
+        assert!(retry.pending());
+        retry.clear();
+        assert!(!retry.pending(), "重建成功后不再挂着重试");
+        assert!(!retry.due(t + Duration::from_secs(10)));
+        assert_eq!(retry.schedule(t), WGC_RETRY_BASE_MS, "下次失败从 200ms 重新起");
+    }
+
+    #[test]
+    fn pending_guard_prevents_rebuild_storm() {
+        let mut retry = WgcRetry::new();
+        let t = Instant::now();
+        // size_mismatch 每帧都会来；只要已有待重试就不能重复排期，否则退避永远停在 200ms。
+        let first = retry.schedule(t);
+        assert!(!retry.due(t + Duration::from_millis(199)));
+        if !retry.pending() { retry.schedule(t); }
+        assert_eq!(retry.backoff_ms, first * 2, "重复排期不得再推进退避");
     }
 }
