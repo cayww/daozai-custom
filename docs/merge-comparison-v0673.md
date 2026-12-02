@@ -44,6 +44,7 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 | `src/performance_ui.rs` | **功耗显示**：`Metric::CpuPower` / `GpuPower` 的配色分支、`resident_metric_label`（GPU 整卡/封装/核心）、常驻横条与侧栏标签、CPU 详情「封装功耗」行（替换峰值行，峰值改由小节标题承载）、GPU 详情「功耗」行 |
 | `src/tray.rs`、`src/main.rs`、`src/app.rs`、`src/extras.rs`、`src/model.rs` | **开机启动三态**：新增 `AutostartState::{Off,On,DisabledByWindows}`；读 `StartupApproved\Run` 前 4 字节（3 / 7）判断被 Windows 禁用，菜单首项改「开机启动（Windows 已禁用）」且不勾选；`set_autostart` 返回带原因的 `Result`（路径过长 / 打不开启动项 / 登记删除失败）；`State` 不再携带 autostart，右键时现读；设置页按三态展示并在禁用时提示去系统设置。定制侧保留 `--boot` 自启参数 |
 | `src/performance_ui.rs`、`src/app.rs`、`src/resident_settings.rs` | **常驻指标按本机可用性过滤**：新增 `live_performance_metrics()`（勾选掩码 ∩ 本机采得到），整条显示、横条/侧栏绘制与宽度、设置页缩略统一用它；没有显卡功耗读数时不再留一格永远「—」 |
+| `src/extras.rs`、`spike/{market_state,market_browse_ui,local_ui}.rs` | **插件集市上架提示**：新增 `market-listings.json`（known/unread id 集合）+ 15 分钟轮询；首次加载只建基线，之后新 id 才标未读；版本升级/已撤回不提示。侧栏「插件」项画「上新」点、hover 列最多 5 个、点击直达正式集市并把新插件排到最前、清未读。定制版没有 Published 排序，用「最近更新」替代 |
 | `src/updates.rs` | **Gitee 附件名大小写**：`mirror_redirect` 改为按目录 + 文件名 `eq_ignore_ascii_case` 匹配，补小写用例 |
 
 ## 合入（上游新增直接纳入）
@@ -64,7 +65,6 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 
 | 项 | 上游改动 | 结论与原因 |
 |---|---|---|
-| 插件集市上架提示（`src/extras.rs` + `spike/{local,local_ui,market,market_browse_list,market_browse_ui,market_metrics,market_state,market_tests}.rs`） | 设置侧栏「插件」项挂 `sidebar_market_listings` 提示点，`poll_market_listings()` 控制轮询；配套市场发布/排序模型 | **成本超出「顺手带上」**：要整块移植上游的市场发布模型（`market_publications.json`、`open_stable_view`、发布与撤回状态），而定制版 `spike/market_state.rs` 里没有 listing 概念。属独立项目。 |
 | 分层窗口读回重试（`src/layered.rs`、`src/native.rs`、`src/main.rs`） | `present_readback` 改返回 `Option<bool>`（`None` = 这帧不可用，要重取），并用 `resident_pill` 校验读回是否真的覆盖岛体 | **不适用**：定制版 `native.rs` 的 `wants_frames()` 是恒 `false` 的桩（D3D11 + DComp 不走分层窗口读回），整条链路是死代码，`main.rs` 里对应分支根本不执行。 |
 | 电量组件元数据（`src/bt/halo_component.rs`） | Python 电量组件 1.19.2 → 1.19.7，缓存版本号、`verified_install` 记录 | **不适用**：定制版装的是 Rust 组件 `daozai-halo.exe`（自建 `gitee.com/ireinasuki/daozai-halo-plugins`），与上游的 Python 组件资产体系不同。 |
 | `src/quota_ui.rs` | 把测试里写死的过期时间戳换成 `now + 30 天` | **不需要**：定制版该用例用的是 `4102444800`（2100 年），本来就不会过期。 |
@@ -79,8 +79,8 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 - `cargo check --locked --profile dev-release --lib --tests`：**0 error**
 - `cargo check --locked --profile dev-release --bins`：**0 error**
 - `cargo check --locked --profile dev-release --features sdk-js,sdk-material --lib`：**0 error**
-- 全量测试（`--profile dev-release`，`DAOZAI_DATA_DIR=merge-work/test-data`，`--test-threads=1`）：**1726 passed / 0 failed / 144 ignored**
-  （合并前基线 1692；多出的 34 条含上游 0.6.73 自带用例与本次新增的 5 条用例：2 条托盘 + 3 条功能回归）
+- 全量测试（`--profile dev-release`，`DAOZAI_DATA_DIR=merge-work/test-data`，`--test-threads=1`）：**1727 passed / 0 failed / 144 ignored**
+  （合并前基线 1692；多出的 35 条含上游 0.6.73 自带用例与本次新增的 6 条用例）
 - 遮蔽复核：`repaint_after` / `next_hit` / `file_drop_zone` 的定义处数与 `main` 完全一致
   （app.rs 3/1/2，main.rs 2），自动合并文件无重复函数定义，无新增遮蔽。
 
