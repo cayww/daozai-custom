@@ -1,0 +1,894 @@
+_version: 2
+# 岛仔翻译表（按功能域拆分，rust-i18n 自动合并 locales/*.yml）
+
+hourly.00h:
+  zh-CN: "明0时"
+  en: "00h⁺"
+
+hourly.02_h:
+  zh-CN: "%{arg0}时"
+  en: "%{arg0}h"
+
+hourly.7_day_forecast:
+  zh-CN: "七日预报 ›"
+  en: "7-day forecast ›"
+
+hourly.arrow_n:
+  zh-CN: "%{arrow} %{n}级"
+  en: "%{arrow} %{n}"
+
+hourly.next_12_hours:
+  zh-CN: "未来 12 小时"
+  en: "Next 12 hours"
+
+hourly.now:
+  zh-CN: "现在"
+  en: "Now"
+
+hourly.precip_p:
+  zh-CN: "降水 %{p}%"
+  en: "Precip. %{p}%"
+
+hourly.rain:
+  zh-CN: "降水"
+  en: "Rain"
+
+hourly.waiting_for_hourly_forecast:
+  zh-CN: "逐小时预报待更新"
+  en: "Waiting for hourly forecast"
+
+hourly.wind:
+  zh-CN: "风力 %{arg0}"
+  en: "Wind %{arg0}"
+
+hourly.wind_2:
+  zh-CN: "风力"
+  en: "Wind"
+
+qweather.could_not_save_settings_or_the_request_count_sec:
+  zh-CN: "无法安全保存配置或请求计数，已停止请求。"
+  en: "Could not save settings or the request count securely. Requests have stopped."
+
+qweather.credentials_rejected_check_the_host_key_and_both:
+  zh-CN: "凭据被拒绝，请检查 Host、Key 和两类 API 权限。"
+  en: "Credentials rejected. Check the host, key, and both API permissions."
+
+qweather.enable_weather_in_modules_to_continue:
+  zh-CN: "天气模块已关闭，请先在页面模块中开启。"
+  en: "Enable Weather in Modules to continue."
+
+qweather.enter_a_valid_qweather_api_host_and_key:
+  zh-CN: "请填写有效的官方 API Host 和 API Key。"
+  en: "Enter a valid QWeather API host and key."
+
+qweather.enter_the_api_host_assigned_in_the_console:
+  zh-CN: "请填写控制台分配的 API Host。"
+  en: "Enter the API host assigned in the console."
+
+qweather.enter_your_assigned_qweatherapi_com_domain_witho:
+  zh-CN: "请填写官方 qweatherapi.com 专属域名，不含路径、端口或其他参数。"
+  en: "Enter your assigned qweatherapi.com domain without a path, port, or other parameters."
+
+qweather.qweather:
+  zh-CN: "和风天气"
+  en: "QWeather"
+
+qweather.qweather_rate_limit_reached_auto_retry_is_paused:
+  zh-CN: "和风请求过于频繁，已暂停自动重试，请稍后手动刷新。"
+  en: "QWeather rate limit reached. Auto-retry is paused. Refresh manually later."
+
+qweather.qweather_returned_invalid_data_or_is_temporarily:
+  zh-CN: "和风返回的数据无效或暂不可用。"
+  en: "QWeather returned invalid data or is temporarily unavailable."
+
+qweather.this_device_has_reached_the_monthly_limit_of_5_0:
+  zh-CN: "本机本月已达 5,000 次上限，已停止和风请求；可切回 Open-Meteo。"
+  en: "This device has reached the monthly limit of 5,000 requests. Switch to Open-Meteo to continue."
+
+qweather.unable_to_reach_qweather_check_your_connection_a:
+  zh-CN: "无法连接和风天气，请检查网络后重试。"
+  en: "Unable to reach QWeather. Check your connection and try again."
+
+weather.clear:
+  zh-CN: "晴"
+  en: "Clear"
+
+weather.downpour:
+  zh-CN: "暴雨"
+  en: "Downpour"
+
+weather.drizzle:
+  zh-CN: "毛毛雨"
+  en: "Drizzle"
+
+weather.fog:
+  zh-CN: "雾"
+  en: "Fog"
+
+weather.freezing_rain:
+  zh-CN: "冻雨"
+  en: "Freezing rain"
+
+weather.fri:
+  zh-CN: "周五"
+  en: "Fri"
+
+weather.heavy_drizzle:
+  zh-CN: "强毛毛雨"
+  en: "Heavy drizzle"
+
+weather.heavy_rain:
+  zh-CN: "大雨"
+  en: "Heavy rain"
+
+weather.heavy_showers:
+  zh-CN: "强阵雨"
+  en: "Heavy showers"
+
+weather.heavy_snow:
+  zh-CN: "大雪"
+  en: "Heavy snow"
+
+weather.heavy_snow_showers:
+  zh-CN: "强阵雪"
+  en: "Heavy snow showers"
+
+weather.light_rain:
+  zh-CN: "小雨"
+  en: "Light rain"
+
+weather.light_snow:
+  zh-CN: "小雪"
+  en: "Light snow"
+
+weather.moderate_rain:
+  zh-CN: "中雨"
+  en: "Moderate rain"
+
+weather.moderate_snow:
+  zh-CN: "中雪"
+  en: "Moderate snow"
+
+weather.mon:
+  zh-CN: "周一"
+  en: "Mon"
+
+weather.mostly_clear:
+  zh-CN: "晴间多云"
+  en: "Mostly clear"
+
+weather.overcast:
+  zh-CN: "阴"
+  en: "Overcast"
+
+weather.partly_cloudy:
+  zh-CN: "多云"
+  en: "Partly cloudy"
+
+weather.sat:
+  zh-CN: "周六"
+  en: "Sat"
+
+weather.severe_thunderstorms:
+  zh-CN: "强雷阵雨"
+  en: "Severe thunderstorms"
+
+weather.showers:
+  zh-CN: "阵雨"
+  en: "Showers"
+
+weather.snow_grains:
+  zh-CN: "米雪"
+  en: "Snow grains"
+
+weather.snow_showers:
+  zh-CN: "阵雪"
+  en: "Snow showers"
+
+weather.sun:
+  zh-CN: "周日"
+  en: "Sun"
+
+weather.thu:
+  zh-CN: "周四"
+  en: "Thu"
+
+weather.thunderstorms:
+  zh-CN: "雷阵雨"
+  en: "Thunderstorms"
+
+weather.thunderstorms_with_hail:
+  zh-CN: "雷暴伴冰雹"
+  en: "Thunderstorms with hail"
+
+weather.tue:
+  zh-CN: "周二"
+  en: "Tue"
+
+weather.wed:
+  zh-CN: "周三"
+  en: "Wed"
+
+weather_source_ui.10_finish_setup_in_daozai:
+  zh-CN: "10  回岛仔配置并启用"
+  en: "10  Finish setup in Daozai"
+
+weather_source_ui.active_source:
+  zh-CN: "当前生效：%{arg0}%{arg1}"
+  en: "Active source: %{arg0}%{arg1}"
+
+weather_source_ui.add_city:
+  zh-CN: "添加城市"
+  en: "Add city"
+
+weather_source_ui.any_province:
+  zh-CN: "不限省份"
+  en: "Any province"
+
+weather_source_ui.apply_city:
+  zh-CN: "应用城市"
+  en: "Apply city"
+
+weather_source_ui.apply_open_meteo:
+  zh-CN: "应用 Open-Meteo"
+  en: "Apply Open-Meteo"
+
+weather_source_ui.checking_city_search_current_conditions_and_the:
+  zh-CN: "正在检查城市搜索、实况和七日预报…"
+  en: "Checking city search, current conditions, and the seven-day forecast…"
+
+weather_source_ui.china:
+  zh-CN: "国内"
+  en: "China"
+
+weather_source_ui.choose_a_city_and_enable:
+  zh-CN: "选择城市并启用"
+  en: "Choose a city and enable"
+
+weather_source_ui.choose_a_city_manually_for_qweather:
+  zh-CN: "和风暂不支持自动定位，请手动选择城市。"
+  en: "Choose a city manually for QWeather."
+
+weather_source_ui.choose_a_saved_city_then_click_save_and_enable:
+  zh-CN: "选择一个已保存城市，再点「保存并启用」。"
+  en: "Choose a saved city, then click Save and enable."
+
+weather_source_ui.city_search_current_conditions_and_the_seven_day:
+  zh-CN: "城市搜索、实况和七日预报可用。接下来选择城市，保存并启用。"
+  en: "City search, current conditions, and the seven-day forecast are available. Choose a city, then save and enable."
+
+weather_source_ui.clear_local_key:
+  zh-CN: "清除本机 Key"
+  en: "Clear local key"
+
+weather_source_ui.click_a_city_to_switch_only_the_active_city_upda:
+  zh-CN: "点击城市即可切换；只自动更新当前城市。"
+  en: "Click a city to switch. Only the active city updates automatically."
+
+weather_source_ui.collapse:
+  zh-CN: "收起"
+  en: "Collapse"
+
+weather_source_ui.connection_test_failed:
+  zh-CN: "连接测试失败"
+  en: "Connection test failed"
+
+weather_source_ui.connection_test_passed:
+  zh-CN: "连接测试通过"
+  en: "Connection test passed"
+
+weather_source_ui.console:
+  zh-CN: "配置网站 ↗"
+  en: "Console ↗"
+
+weather_source_ui.create_a_project_and_api_key:
+  zh-CN: "创建项目和 API Key"
+  en: "Create a project and API key"
+
+weather_source_ui.credentials_are_saved_securely_you_can_add_or_sw:
+  zh-CN: "凭据已安全保存，可直接添加或切换城市。"
+  en: "Credentials are saved securely. You can add or switch cities now."
+
+weather_source_ui.current_conditions_refresh_about_hourly_and_the:
+  zh-CN: "实况约每小时刷新，七日预报约每 6 小时刷新。逐小时预报在查看时获取，当前城市的预报缓存 1 小时。"
+  en: "Current conditions refresh about hourly and the seven-day forecast about every six hours. Hourly forecasts are fetched when viewed and cached for one hour for the current city."
+
+weather_source_ui.current_update_forecast_update:
+  zh-CN: "实况更新：%{arg0} · 预报更新：%{arg1}"
+  en: "Current update: %{arg0} · Forecast update: %{arg1}"
+
+weather_source_ui.daozai_limits_this_device_to_5_000_requests_per:
+  zh-CN: "岛仔限制本机每自然月最多 5,000 次请求，包含搜索、测试、刷新和失败尝试；不能限制同账号其他设备、应用或项目的用量。"
+  en: "Daozai limits this device to 5,000 requests per calendar month, including searches, tests, refreshes, and failed attempts. Usage elsewhere is unaffected."
+
+weather_source_ui.enter_a_city_county_or_district:
+  zh-CN: "输入城市、县或区名称"
+  en: "Enter a city, county, or district"
+
+weather_source_ui.enter_a_name_or_pinyin_to_search_cities_counties:
+  zh-CN: "输入名称或拼音，自动匹配城市、县和区。"
+  en: "Enter a name or pinyin to search cities, counties, and districts."
+
+weather_source_ui.enter_and_test_your_host_and_key_then_select_a_c:
+  zh-CN: "自动定位不可用：先填写 Host / Key 并通过连接测试，再选择城市。"
+  en: "Enter and test your host and key, then select a city manually."
+
+weather_source_ui.enter_at_least_two_letters:
+  zh-CN: "继续输入至少两个字母。"
+  en: "Enter at least two letters."
+
+weather_source_ui.enter_credentials_and_test_the_connection:
+  zh-CN: "填写并测试连接"
+  en: "Enter credentials and test the connection"
+
+weather_source_ui.enter_the_api_host_and_key_and_click_test_connec:
+  zh-CN: "填写 API Host 和 API Key，点「测试连接」。通过后搜索并选择城市，点「保存并启用」。"
+  en: "Enter the API host and key and click Test connection. When it passes, find and choose a city, then click Save and enable."
+
+weather_source_ui.expand:
+  zh-CN: "展开"
+  en: "Expand"
+
+weather_source_ui.find_and_add_a_city_under_qweather_cities_then_c:
+  zh-CN: "在下方「和风城市」搜索并添加城市，然后点「保存并启用」。和风暂不支持自动定位。"
+  en: "Find and add a city under QWeather cities, then click Save and enable. Choose your location manually."
+
+weather_source_ui.finding_cities:
+  zh-CN: "正在匹配城市…"
+  en: "Finding cities…"
+
+weather_source_ui.first_50_000_requests_per_calendar_month_are_fre:
+  zh-CN: "每自然月前 50,000 次免费"
+  en: "First 50,000 requests per calendar month are free"
+
+weather_source_ui.fit_width:
+  zh-CN: "适应宽度"
+  en: "Fit width"
+
+weather_source_ui.five_cities_saved_remove_one_before_adding_anoth:
+  zh-CN: "已保存 5 个城市，请先移除一个再添加。"
+  en: "Five cities saved. Remove one before adding another."
+
+weather_source_ui.five_cities_saved_remove_one_to_add_another:
+  zh-CN: "已保存 5 个城市，移除一个后可继续添加。"
+  en: "Five cities saved. Remove one to add another."
+
+weather_source_ui.five_qweather_cities_saved_remove_one_first:
+  zh-CN: "已保存五个和风城市，请先删除一个。"
+  en: "Five QWeather cities saved. Remove one first."
+
+weather_source_ui.free:
+  zh-CN: "免费"
+  en: "Free"
+
+weather_source_ui.free_tier:
+  zh-CN: "免费额度"
+  en: "Free tier"
+
+weather_source_ui.free_tier_details:
+  zh-CN: "免费额度详情"
+  en: "Free tier details"
+
+weather_source_ui.geoapi_and_weather_forecast_permissions_cover_se:
+  zh-CN: "仅需 GeoAPI + 天气预报两类权限，已涵盖搜索、实况、七日预报和日出日落。无需控制台 API。"
+  en: "GeoAPI and Weather Forecast permissions cover search, current conditions, seven-day forecasts, and sunrise and sunset times."
+
+weather_source_ui.geoapi_and_weather_forecast_share_the_developer:
+  zh-CN: "同一和风开发者账号合计，GeoAPI 与天气预报共享，并非每个 Key 各享一份。超额继续按量计费，不会自动停止。"
+  en: "GeoAPI and Weather Forecast share the developer account's free tier across all keys. Excess requests are billed as you go."
+
+weather_source_ui.global:
+  zh-CN: "海外"
+  en: "Global"
+
+weather_source_ui.global_source_free_by_default_with_no_api_key_re:
+  zh-CN: "海外源，默认免费使用，无需 Key。"
+  en: "Global source. Free by default, with no API key required."
+
+weather_source_ui.local_key_cleared_enter_and_test_new_credentials:
+  zh-CN: "本机 Key 已清除。填写并测试新凭据后可重新启用。"
+  en: "Local key cleared. Enter and test new credentials to re-enable."
+
+weather_source_ui.no_api_key_needed_apply_to_use_the_city_and_loca:
+  zh-CN: "无需 Key。点击应用后使用 Open-Meteo 自己的城市与定位设置。"
+  en: "No API key needed. Apply to use the city and location settings for Open-Meteo."
+
+weather_source_ui.no_matches_try_a_shorter_name_select_a_province:
+  zh-CN: "没有匹配的城市，试试简称或选择省份；乡镇可改搜所属县区。"
+  en: "No matches. Try a shorter name, select a province, or search for the surrounding district."
+
+weather_source_ui.no_saved_cities_search_and_click_add_city_you_ca:
+  zh-CN: "还没有保存城市，搜索后点「添加城市」，最多保存 5 个。"
+  en: "No saved cities. Search and click Add city. You can save up to five."
+
+weather_source_ui.official_pricing:
+  zh-CN: "官方计费说明"
+  en: "Official pricing"
+
+weather_source_ui.only_the_active_city_updates_searches_tests_refr:
+  zh-CN: "仅更新当前城市；搜索、测试、刷新和失败尝试都计入本机用量。"
+  en: "Only the active city updates. Searches, tests, refreshes, and failed attempts all count toward this device's usage."
+
+weather_source_ui.open_the_qweather_console_and_follow_the_ten_ste:
+  zh-CN: "在和风控制台创建项目和凭据：点上方「配置网站 ↗」打开控制台，照「配置教程 ↗」的 10 步图文操作。只需 GeoAPI 和天气预报两类权限。"
+  en: "Open the QWeather Console and follow the ten steps in the setup guide. Grant GeoAPI and Weather Forecast permissions."
+
+weather_source_ui.paste_the_api_key_created_for_daozai:
+  zh-CN: "粘贴专门为岛仔创建的 API Key"
+  en: "Paste the API key created for Daozai"
+
+weather_source_ui.qweather_cities:
+  zh-CN: "和风城市"
+  en: "QWeather cities"
+
+weather_source_ui.qweather_is_enabled:
+  zh-CN: "QWeather 已启用"
+  en: "QWeather is enabled"
+
+weather_source_ui.qweather_offers_precise_data_for_china_enter_you:
+  zh-CN: "和风天气：国内源·精准。自备 API Host 与 Key；有免费额度，超额可能收费。"
+  en: "QWeather offers precise data for China. Enter your API host and key. Usage beyond the free tier may be billed."
+
+weather_source_ui.qweather_setup:
+  zh-CN: "和风配置"
+  en: "QWeather setup"
+
+weather_source_ui.qweather_setup_guide_daozai:
+  zh-CN: "和风天气配置教程 · 岛仔"
+  en: "QWeather setup guide · Daozai"
+
+weather_source_ui.requests_on_this_device_this_month:
+  zh-CN: "本机本月已请求"
+  en: "Requests on this device this month"
+
+weather_source_ui.save_and_enable:
+  zh-CN: "保存并启用"
+  en: "Save and enable"
+
+weather_source_ui.saved_cities:
+  zh-CN: "已保存城市"
+  en: "Saved cities"
+
+weather_source_ui.saved_securely_enter_a_new_key_to_replace_it:
+  zh-CN: "已安全保存；填写新 Key 可更换"
+  en: "Saved securely. Enter a new key to replace it."
+
+weather_source_ui.scroll_through_the_offline_guide_choose_fit_widt:
+  zh-CN: "教程可离线连续滚动查看，支持适应宽度与放大。"
+  en: "Scroll through the offline guide. Choose Fit width or zoom in."
+
+weather_source_ui.search_again:
+  zh-CN: "重新搜索"
+  en: "Search again"
+
+weather_source_ui.search_and_select_an_area_from_the_dropdown:
+  zh-CN: "输入关键词后，从下拉列表选择具体地区。"
+  en: "Search and select an area from the dropdown."
+
+weather_source_ui.selected:
+  zh-CN: "已选择：%{arg0} · %{arg1}"
+  en: "Selected: %{arg0} · %{arg1}"
+
+weather_source_ui.selection_not_applied:
+  zh-CN: " · 所选来源尚未应用"
+  en: " · selection not applied"
+
+weather_source_ui.setup_guide:
+  zh-CN: "配置教程 ↗"
+  en: "Setup guide ↗"
+
+weather_source_ui.setup_guide_steps_01_10:
+  zh-CN: "配置教程 · 步骤 01–10"
+  en: "Setup guide · Steps 01–10"
+
+weather_source_ui.setup_is_complete_when_qweather_is_the_active_so:
+  zh-CN: "当前生效变为「和风天气」后，切换完成。配置可收起；城市选择与应用按钮保持可用。"
+  en: "Setup is complete when QWeather is the active source. Collapse setup to keep the city controls in view."
+
+weather_source_ui.show_matching_cities:
+  zh-CN: "展开城市候选"
+  en: "Show matching cities"
+
+weather_source_ui.switch_to_saved_cities_from_the_list_above:
+  zh-CN: "添加后可随时在上方列表切换。"
+  en: "Switch to saved cities from the list above."
+
+weather_source_ui.test_connection:
+  zh-CN: "测试连接"
+  en: "Test connection"
+
+weather_source_ui.testing:
+  zh-CN: "测试中…"
+  en: "Testing…"
+
+weather_source_ui.testing_connection:
+  zh-CN: "正在测试连接"
+  en: "Testing connection"
+
+weather_source_ui.the_qweather_account_includes_50_000_free_monthl:
+  zh-CN: "和风账号每月免费额度 50,000 次，多设备与所有 Key 共享；超额继续按量计费，不会自动停止。"
+  en: "The QWeather account includes 50,000 free monthly requests shared across devices and keys. Excess requests are billed as you go."
+
+weather_source_ui.this_city_is_already_saved:
+  zh-CN: "这个城市已保存"
+  en: "This city is already saved"
+
+weather_source_ui.unavailable:
+  zh-CN: "未取得"
+  en: "Unavailable"
+
+weather_source_ui.updates_and_data:
+  zh-CN: "更新与数据"
+  en: "Updates and data"
+
+weather_source_ui.use_own_key:
+  zh-CN: "自备 Key"
+  en: "Use own key"
+
+weather_source_ui.used_requests:
+  zh-CN: "%{used} 次"
+  en: "%{used} requests"
+
+weather_source_ui.weather_and_cities_now_use_the_selected_source:
+  zh-CN: "已应用，天气与城市列表已切换到所选来源。"
+  en: "Weather and cities now use the selected source."
+
+weather_source_ui.weather_data_by_qweather:
+  zh-CN: "天气数据来自 QWeather"
+  en: "Weather data by QWeather"
+
+weather_source_ui.weather_source:
+  zh-CN: "天气来源"
+  en: "Weather source"
+
+weather_source_ui.your_host_qweatherapi_com:
+  zh-CN: "专属域名.qweatherapi.com"
+  en: "your-host.qweatherapi.com"
+
+weather_source_ui.your_key_is_stored_securely_in_windows_credentia:
+  zh-CN: "Key 安全保存在 Windows 凭据管理器。"
+  en: "Your key is stored securely in Windows Credential Manager."
+
+weather_ui.0_of_daylight_elapsed:
+  zh-CN: "日照已过 %{arg0}%"
+  en: "%{arg0}% of daylight elapsed"
+
+weather_ui.add_a_city:
+  zh-CN: "添加城市"
+  en: "Add a city"
+
+weather_ui.add_or_manage_cities:
+  zh-CN: "添加或管理城市"
+  en: "Add or manage cities"
+
+weather_ui.auto_detect:
+  zh-CN: "自动定位"
+  en: "Auto-detect"
+
+weather_ui.auto_update:
+  zh-CN: "自动更新"
+  en: "Auto-update"
+
+weather_ui.back_to_weather:
+  zh-CN: "返回天气"
+  en: "Back to weather"
+
+weather_ui.based_on_your_network_currently:
+  zh-CN: "按网络出口识别 · 当前为 %{arg0}"
+  en: "Based on your network · Currently %{arg0}"
+
+weather_ui.by_network_location:
+  zh-CN: "按网络出口"
+  en: "By network location"
+
+weather_ui.choose_a_qweather_city:
+  zh-CN: "选择和风城市"
+  en: "Choose a QWeather city"
+
+weather_ui.choose_a_qweather_city_manually_auto_detect_is_u:
+  zh-CN: "请先选择和风城市，和风暂不支持自动定位。"
+  en: "Choose a QWeather city manually. Auto-detect is unavailable."
+
+weather_ui.choose_an_area:
+  zh-CN: "选择具体地区"
+  en: "Choose an area"
+
+weather_ui.choose_an_area_from_the_list_first:
+  zh-CN: "先从下拉列表确认具体地区"
+  en: "Choose an area from the list first"
+
+weather_ui.choose_and_apply_a_location_to_see_current_weath:
+  zh-CN: "选择定位方式并应用位置后，这里会显示当前天气。"
+  en: "Choose and apply a location to see current weather here."
+
+weather_ui.cities:
+  zh-CN: "城市"
+  en: "Cities"
+
+weather_ui.cities_saved_remove_one_to_add_another:
+  zh-CN: "已保存 %{arg0} 个城市，删除一个后再添加。"
+  en: "%{arg0} cities saved. Remove one to add another."
+
+weather_ui.city_name:
+  zh-CN: "城市名称"
+  en: "City name"
+
+weather_ui.click_refresh_to_try_again:
+  zh-CN: "点右上「刷新」重试"
+  en: "Click Refresh to try again"
+
+weather_ui.credits:
+  zh-CN: "数据归因 ⓘ"
+  en: "Credits ⓘ"
+
+weather_ui.current_conditions_every_60_min_forecast_every_6:
+  zh-CN: "实况约 60 分钟 · 预报约 6 小时"
+  en: "Current conditions every ~60 min · Forecast every ~6 hr"
+
+weather_ui.current_stamp:
+  zh-CN: "实况 %{stamp}"
+  en: "Current %{stamp}"
+
+weather_ui.data_source:
+  zh-CN: "数据来源"
+  en: "Data source"
+
+weather_ui.daylight_h_02_m:
+  zh-CN: "白昼 %{arg0}小时%{arg1}分"
+  en: "Daylight %{arg0}h %{arg1}m"
+
+weather_ui.daylight_has_ended:
+  zh-CN: "白昼已经结束"
+  en: "Daylight has ended"
+
+weather_ui.detect_the_city_from_your_network_if_you_use_a_p:
+  zh-CN: "按网络出口识别所在城市；使用代理时可能是代理所在地"
+  en: "Detect the city from your network. If you use a proxy, its location may appear instead."
+
+weather_ui.enter_a_city_name_in_chinese_or_english_choose_a:
+  zh-CN: "输入中英文城市名，从下拉列表选择具体地区，再点「添加」。"
+  en: "Enter a city name in Chinese or English, choose an area, then click Add."
+
+weather_ui.enter_and_test_your_qweather_credentials_in_weat:
+  zh-CN: "尚未配置和风凭据，请到天气设置填写并测试。"
+  en: "Enter and test your QWeather credentials in Weather settings."
+
+weather_ui.every_15_min:
+  zh-CN: "每 15 分钟"
+  en: "Every 15 min"
+
+weather_ui.feels_like:
+  zh-CN: "体感"
+  en: "Feels like"
+
+weather_ui.feels_like_v_0:
+  zh-CN: "体感 %{v}°"
+  en: "Feels like %{v}°"
+
+weather_ui.fetching_local_weather:
+  zh-CN: "正在获取当地天气…"
+  en: "Fetching local weather…"
+
+weather_ui.fetching_weather:
+  zh-CN: "正在获取天气…"
+  en: "Fetching weather…"
+
+weather_ui.finding_your_location_may_take_a_few_seconds:
+  zh-CN: "首次定位需要几秒钟"
+  en: "Finding your location may take a few seconds"
+
+weather_ui.forecast:
+  zh-CN: "预报 %{arg0}"
+  en: "Forecast %{arg0}"
+
+weather_ui.forecast_unavailable:
+  zh-CN: "预报未取得"
+  en: "Forecast unavailable"
+
+weather_ui.high_high_0_low_low_0:
+  zh-CN: "最高 %{high}°  最低 %{low}°"
+  en: "High %{high}°  Low %{low}°"
+
+weather_ui.hourly:
+  zh-CN: "看逐小时 ›"
+  en: "Hourly ›"
+
+weather_ui.hours_minutes:
+  zh-CN: "小时 : 分钟"
+  en: "Hours : minutes"
+
+weather_ui.humidity:
+  zh-CN: "湿度"
+  en: "Humidity"
+
+weather_ui.humidity_v:
+  zh-CN: "湿度 %{v}%"
+  en: "Humidity %{v}%"
+
+weather_ui.just_refreshed_try_again_shortly:
+  zh-CN: "刚刚刷新过，请稍后再试"
+  en: "Just refreshed. Try again shortly."
+
+weather_ui.keep_the_last_reading_and_dim_the_temperature:
+  zh-CN: "保留上次天气，温度转灰提示"
+  en: "Keep the last reading and dim the temperature"
+
+weather_ui.last_forecast_update:
+  zh-CN: "预报上次获取：%{arg0}"
+  en: "Last forecast update: %{arg0}"
+
+weather_ui.last_updated:
+  zh-CN: "上次更新 %{arg0}%{arg1}"
+  en: "Last updated %{arg0}%{arg1}"
+
+weather_ui.manage_cities:
+  zh-CN: "管理城市"
+  en: "Manage cities"
+
+weather_ui.night_h_02_m:
+  zh-CN: "夜晚 %{arg0}小时%{arg1}分"
+  en: "Night %{arg0}h %{arg1}m"
+
+weather_ui.no_cities_found_try_a_shorter_name_or_the_englis:
+  zh-CN: "未找到城市，试试去掉「市」「县」或用英文名"
+  en: "No cities found. Try a shorter name or the English name."
+
+weather_ui.no_weather_data_yet:
+  zh-CN: "还没有天气数据"
+  en: "No weather data yet"
+
+weather_ui.no_weather_data_yet_2:
+  zh-CN: "尚无天气数据"
+  en: "No weather data yet"
+
+weather_ui.now:
+  zh-CN: "现在 %{arg0}"
+  en: "Now %{arg0}"
+
+weather_ui.nupdated:
+  zh-CN: "%{arg0} · %{arg1}\\n更新于 %{arg2} · %{arg3}"
+  en: "%{arg0} · %{arg1}\\nUpdated %{arg2} · %{arg3}"
+
+weather_ui.offline_keeps_the_last_reading_and_dims_the_temp:
+  zh-CN: "· 离线时保留上次天气，温度转灰提示"
+  en: "· Offline: keeps the last reading and dims the temperature"
+
+weather_ui.refresh:
+  zh-CN: "刷新"
+  en: "Refresh"
+
+weather_ui.refresh_weather_and_recheck_your_location_in_aut:
+  zh-CN: "重新获取天气；自动模式会重新定位。请求间隔至少 30 秒，失败后至少 2 分钟"
+  en: "Refresh weather and recheck your location in Auto mode. Wait 30 seconds between requests, or two minutes after an error."
+
+weather_ui.refresh_weather_and_recheck_your_location_in_aut_2:
+  zh-CN: "刷新天气；自动模式会重新定位"
+  en: "Refresh weather and recheck your location in Auto mode"
+
+weather_ui.remove_this_city:
+  zh-CN: "删除这个城市"
+  en: "Remove this city"
+
+weather_ui.save_up_to_cities_switch_from_this_list_or_the_i:
+  zh-CN: "最多保存 %{arg0} 个城市。点上方列表或岛上天气页的地点就能切换；只有当前城市会在后台定时更新。"
+  en: "Save up to %{arg0} cities. Switch from this list or the island weather page. Only the active city updates in the background."
+
+weather_ui.search_by_city_name:
+  zh-CN: "输入城市名称搜索"
+  en: "Search by city name"
+
+weather_ui.searching_for_cities:
+  zh-CN: "正在搜索城市…"
+  en: "Searching for cities…"
+
+weather_ui.showing_cached_data:
+  zh-CN: "，当前显示的是缓存"
+  en: " · showing cached data"
+
+weather_ui.solar_noon:
+  zh-CN: "白昼中点"
+  en: "Solar noon"
+
+weather_ui.source_details:
+  zh-CN: "来源说明"
+  en: "Source details"
+
+weather_ui.sun_has_set:
+  zh-CN: "今日已日落"
+  en: "Sun has set"
+
+weather_ui.sunrise:
+  zh-CN: "日出"
+  en: "Sunrise"
+
+weather_ui.sunrise_2:
+  zh-CN: "日出 %{arg0}"
+  en: "Sunrise %{arg0}"
+
+weather_ui.sunrise_a_sunset_b:
+  zh-CN: "日出 %{a} · 日落 %{b}"
+  en: "Sunrise %{a} · Sunset %{b}"
+
+weather_ui.sunrise_time:
+  zh-CN: "日出时间"
+  en: "Sunrise time"
+
+weather_ui.sunset:
+  zh-CN: "日落"
+  en: "Sunset"
+
+weather_ui.sunset_2:
+  zh-CN: "日落 %{arg0}"
+  en: "Sunset %{arg0}"
+
+weather_ui.switch_city:
+  zh-CN: "切换城市"
+  en: "Switch city"
+
+weather_ui.this_city_is_already_in_the_list:
+  zh-CN: "这个城市已经在列表里"
+  en: "This city is already in the list"
+
+weather_ui.try_later:
+  zh-CN: "稍后刷新"
+  en: "Try later"
+
+weather_ui.type_at_least_two_characters_to_search_for_a_cit:
+  zh-CN: "输入至少两个字，搜索城市或地区"
+  en: "Type at least two characters to search for a city or area"
+
+weather_ui.until_sunrise:
+  zh-CN: "距离日出"
+  en: "Until sunrise"
+
+weather_ui.until_sunset:
+  zh-CN: "距离日落"
+  en: "Until sunset"
+
+weather_ui.updated:
+  zh-CN: "更新于 %{arg0}"
+  en: "Updated %{arg0}"
+
+weather_ui.updating:
+  zh-CN: "更新中"
+  en: "Updating"
+
+weather_ui.view_next_12_hours:
+  zh-CN: "查看未来 12 小时预报"
+  en: "View next 12 hours"
+
+weather_ui.waiting_for_daylight_data:
+  zh-CN: "日照进度待更新"
+  en: "Waiting for daylight data"
+
+weather_ui.weather_data_by:
+  zh-CN: "天气数据来自"
+  en: "Weather data by"
+
+weather_ui.weather_data_by_click_to_open_the_website:
+  zh-CN: "天气数据来自%{arg0}，点击打开官网"
+  en: "Weather data by %{arg0}. Click to open the website."
+
+weather_ui.weather_is_currently_unavailable:
+  zh-CN: "天气暂时取不到"
+  en: "Weather is currently unavailable"
+
+weather_ui.weather_powered_by_qweather_n_sources_n7_day_pre:
+  zh-CN: "天气服务由和风天气驱动\\n%{sources}\\n七日预报降水概率：日夜较高值"
+  en: "Weather powered by QWeather\\n%{sources}\\n7-day precipitation chance: higher of day and night"
+
+weather_ui.weather_source_switched:
+  zh-CN: "天气来源已切换"
+  en: "Weather source switched"
+
+weather_ui.when_offline:
+  zh-CN: "离线时"
+  en: "When offline"
+
+weather_ui.wind:
+  zh-CN: "风速"
+  en: "Wind"
+
+weather_ui.wind_v_0_km_h:
+  zh-CN: "风速 %{v} km/h"
+  en: "Wind %{v} km/h"

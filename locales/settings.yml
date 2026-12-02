@@ -1,0 +1,1386 @@
+_version: 2
+# 岛仔翻译表（按功能域拆分，rust-i18n 自动合并 locales/*.yml）
+
+display_layout.display_number_name_width_height_primary:
+  zh-CN: "显示器 %{number}%{name} · %{width} × %{height}%{primary}"
+  en: "Display %{number}%{name} · %{width} × %{height}%{primary}"
+
+display_layout.primary:
+  zh-CN: " · 主屏"
+  en: " · Primary"
+
+extras.00:
+  zh-CN: " 时"
+  en: ":00"
+
+extras.12_hour:
+  zh-CN: "12 小时"
+  en: "12-hour"
+
+extras.24_hour:
+  zh-CN: "24 小时"
+  en: "24-hour"
+
+extras.a_desktop_companion_for_music_focus_reminder:
+  zh-CN: "桌面顶部的音乐、专注、提醒与日程小助手。"
+  en: "A desktop companion for music, focus, reminders and schedules."
+
+extras.above_top_bar:
+  zh-CN: "岛仔置顶"
+  en: "Above Top Bar"
+
+extras.accounts_with_push_get_mail_in_real_time_this_in:
+  zh-CN: "支持推送的邮箱实时收信；间隔只用于不支持推送的邮箱。"
+  en: "Accounts with push get mail in real time. This interval applies to the other accounts."
+
+extras.add_account:
+  zh-CN: "＋ 添加邮箱"
+  en: "＋ Add Account"
+
+extras.add_calendar:
+  zh-CN: "＋ 添加日历"
+  en: "＋ Add Calendar"
+
+extras.add_mail_account:
+  zh-CN: "添加邮箱"
+  en: "Add Mail Account"
+
+extras.add_windows:
+  zh-CN: "加系统通知"
+  en: "Add Windows"
+
+extras.after_a_successful_connection_the_password_is_sa:
+  zh-CN: "连接成功后保存，密码存储在 Windows 凭据管理器中。"
+  en: "After a successful connection, the password is saved in Windows Credential Manager."
+
+extras.ai_usage:
+  zh-CN: "AI 额度"
+  en: "AI usage"
+
+extras.alert_hours:
+  zh-CN: "提醒时段"
+  en: "Alert Hours"
+
+extras.alert_hours_and_lunch_breaks_apply_to_both_hydra:
+  zh-CN: "提醒时段和午休对喝水、久坐都生效；专注计时进行中不打扰，结束后再提醒。"
+  en: "Alert hours and lunch breaks apply to both hydration and stand-up alerts. Alerts pause during focus sessions."
+
+extras.alert_lead:
+  zh-CN: "会议提前"
+  en: "Alert Lead"
+
+extras.alerts:
+  zh-CN: "提醒"
+  en: "Alerts"
+
+extras.also_send_silent_alerts_to_windows_notification:
+  zh-CN: "同时在 Windows 通知中心留下记录，不响铃"
+  en: "Also send silent alerts to Windows Notification Center"
+
+extras.also_send_windows_notifications_and_play_a_sound:
+  zh-CN: "同时发送 Windows 系统通知并播放提示音"
+  en: "Also send Windows notifications and play a sound"
+
+extras.always_on_the_island:
+  zh-CN: "岛上常驻"
+  en: "Always on the Island"
+
+extras.am_pm:
+  zh-CN: "上午 / 下午"
+  en: "AM / PM"
+
+extras.animation_performance:
+  zh-CN: "动效与性能"
+  en: "Animation & performance"
+
+extras.any_caldav_calendar_including_nextcloud_synology:
+  zh-CN: "任意 CalDAV 日历：Nextcloud、群晖、Fastmail 等"
+  en: "Any CalDAV calendar, including Nextcloud, Synology, and Fastmail"
+
+extras.app_passwords_are_stored_in_windows_credential_m:
+  zh-CN: "授权码存储在 Windows 凭据管理器中。"
+  en: "App passwords are stored in Windows Credential Manager."
+
+extras.appearance_theme:
+  zh-CN: "外观与主题"
+  en: "Appearance & theme"
+
+extras.apple_calendar_use_your_apple_id_and_an_app_spec:
+  zh-CN: "苹果日历：Apple ID + App 专用密码"
+  en: "Apple Calendar: Use your Apple ID and an app-specific password"
+
+extras.applies_to_all_accounts_other_mail_still_appears:
+  zh-CN: "所有邮箱共用。其他邮件静默收进列表，可随时查看。"
+  en: "Applies to all accounts. Other mail still appears in the inbox."
+
+extras.applies_to_qq_windows_notifications_and_local_in:
+  zh-CN: "适用于 QQ、Windows 通知和本机接入；屏幕共享时建议关闭"
+  en: "Applies to QQ, Windows notifications, and local integrations. Turn off when sharing your screen."
+
+extras.applies_to_the_settings_window:
+  zh-CN: "仅影响设置页，岛的外观保持不变。"
+  en: "Applies to the settings window."
+
+extras.apps_on_count_of_total_enabled:
+  zh-CN: "按应用接收（已开 %{on_count} / 共 %{total}）"
+  en: "Apps (%{on_count} of %{total} enabled)"
+
+extras.auto_download_and_install_new_versions_on_de_desc:
+  zh-CN: "发现新版本后自动下载并立即安装重启；关闭时仅弹窗提醒，检测始终开启"
+  en: "Auto-download and install new versions on detection; when off, only a popup reminder is shown. Update checks are always on"
+
+extras.auto_sync:
+  zh-CN: "自动同步"
+  en: "Auto Sync"
+
+extras.auto_update:
+  zh-CN: "自动更新"
+  en: "Auto update"
+
+extras.awaiting_approval:
+  zh-CN: "等待审批"
+  en: "Awaiting approval"
+
+extras.background_blur:
+  zh-CN: "背景模糊"
+  en: "Background Blur"
+
+extras.battery_alerts:
+  zh-CN: "电量提醒"
+  en: "Battery Alerts"
+
+extras.battery_critical_charge_now:
+  zh-CN: "电量即将耗尽，请尽快充电"
+  en: "Battery Critical · Charge Now"
+
+extras.below_top_bar:
+  zh-CN: "避开顶栏"
+  en: "Below Top Bar"
+
+extras.bluetooth_connections:
+  zh-CN: "蓝牙设备连接"
+  en: "Bluetooth Connections"
+
+extras.bluetooth_device:
+  zh-CN: "蓝牙设备"
+  en: "Bluetooth Device"
+
+extras.briefly_show_new_codes_even_when_the_island_hide:
+  zh-CN: "自动避让时短暂显示新收到的验证码，点击即可复制"
+  en: "Briefly show new codes even when the island hides automatically. Click to copy."
+
+extras.browser_downloads_are_supported_on_windows_o:
+  zh-CN: "浏览器下载对接仅支持 Windows。"
+  en: "Browser downloads are supported on Windows only."
+
+extras.calendar_and_email_invitations_share_one_alert_p:
+  zh-CN: "与邮件中的会议邀请共用提醒，同一场会议只提醒一次。"
+  en: "Calendar and email invitations share one alert per meeting."
+
+extras.calendar_email_invitations_and_work_events:
+  zh-CN: "月历、邮件邀请与工作日程"
+  en: "Calendar, email invitations, and work events"
+
+extras.caps_lock:
+  zh-CN: "大写锁定"
+  en: "Caps Lock"
+
+extras.capture_mouse_cursor:
+  zh-CN: "捕获鼠标指针"
+  en: "Capture mouse cursor"
+
+extras.center:
+  zh-CN: "恢复居中"
+  en: "Center"
+
+extras.centered:
+  zh-CN: "居中"
+  en: "Centered"
+
+extras.change_calendar:
+  zh-CN: "更换日历"
+  en: "Change Calendar"
+
+extras.changes_apply_to_the_next_phase:
+  zh-CN: "调整后从下一阶段开始生效。"
+  en: "Changes apply to the next phase."
+
+extras.charging:
+  zh-CN: "开始充电"
+  en: "Charging"
+
+extras.chat_apps:
+  zh-CN: "聊天软件"
+  en: "Chat Apps"
+
+extras.check_interval:
+  zh-CN: "检查间隔"
+  en: "Check Interval"
+
+extras.choose_which_pages_and_status_items_to_show:
+  zh-CN: "选择需要的页面和状态组件。"
+  en: "Choose which pages and status items to show."
+
+extras.click_an_app_to_toggle_its_notifications_green_m:
+  zh-CN: "点选切换；绿色为接收，灰框为不接收。应用会在收到通知后出现在这里。"
+  en: "Click an app to toggle its notifications. Green means enabled. Apps appear here after sending a notification."
+
+extras.clipboard_history:
+  zh-CN: "记录剪贴板"
+  en: "Clipboard History"
+
+extras.codes_with_a_shorter_expiration_hide_sooner_reve:
+  zh-CN: "明确有效时长更短时提前隐藏；隐藏不代表失效，主动查看后 15 秒再次隐藏。"
+  en: "Codes with a shorter expiration hide sooner. Revealed codes hide again after 15 seconds."
+
+extras.collect_diagnostics:
+  zh-CN: "收集诊断"
+  en: "Collect Diagnostics"
+
+extras.compatibility_rendering_direct3d_12:
+  zh-CN: "兼容渲染（Direct3D 12）"
+  en: "Compatibility Rendering (Direct3D 12)"
+
+extras.computer_battery:
+  zh-CN: "电脑电量"
+  en: "Computer Battery"
+
+extras.connect:
+  zh-CN: "连接…"
+  en: "Connect…"
+
+extras.connect_a_calendar_such_as_feishu_or_dingtalk_or:
+  zh-CN: "还没有连接日历。添加飞书、钉钉等日历，或导入 .ics 文件。"
+  en: "Connect a calendar such as Feishu or DingTalk, or import an .ics file."
+
+extras.connect_a_microsoft_account:
+  zh-CN: "连接微软邮箱"
+  en: "Connect a Microsoft Account"
+
+extras.connect_account:
+  zh-CN: "连接账号"
+  en: "Connect Account"
+
+extras.connect_all_app_notifications:
+  zh-CN: "连接所有应用通知"
+  en: "Connect All App Notifications"
+
+extras.connect_only_qq:
+  zh-CN: "只连接 QQ"
+  en: "Connect Only QQ"
+
+extras.connect_qq_and_other_apps:
+  zh-CN: "连接 QQ 与其他应用"
+  en: "Connect QQ and Other Apps"
+
+extras.connected:
+  zh-CN: "网络已连接"
+  en: "Connected"
+
+extras.connecting_to_calendar:
+  zh-CN: "正在连接日历…"
+  en: "Connecting to calendar…"
+
+extras.copy:
+  zh-CN: "复制"
+  en: "Copy"
+
+extras.could_not_open_diagnostics_launch_daozai_diagnos:
+  zh-CN: "无法启动诊断收集，请从开始菜单打开「收集岛仔诊断」"
+  en: "Could not open diagnostics. Launch Daozai Diagnostics from the Start menu."
+
+extras.couldn_t_identify_the_account:
+  zh-CN: "消息账号暂无法确认"
+  en: "Couldn't identify the account"
+
+extras.couldn_t_load_material:
+  zh-CN: "材质加载失败"
+  en: "Couldn't Load Material"
+
+extras.couldn_t_open_the_window:
+  zh-CN: "暂时无法打开对应窗口"
+  en: "Couldn't open the window"
+
+extras.daily_goal:
+  zh-CN: "每日目标"
+  en: "Daily Goal"
+
+extras.daozai:
+  zh-CN: "岛仔 Daozai"
+  en: "Daozai"
+
+extras.daozai_custom_edition:
+  zh-CN: "岛仔 Daozai · 自定义版"
+  en: "Daozai · Custom Edition"
+
+extras.daozai_mascot:
+  zh-CN: "岛仔吉祥物"
+  en: "Daozai Mascot"
+
+extras.daozai_paused_music_controls:
+  zh-CN: "岛仔已暂停音乐功能"
+  en: "Daozai Paused Music Controls"
+
+extras.dark:
+  zh-CN: "深色"
+  en: "Dark"
+
+extras.date_time:
+  zh-CN: "时间日期格式"
+  en: "Date & Time"
+
+extras.deep_sleep_when_collapsed:
+  zh-CN: "收起态深度休眠"
+  en: "Deep sleep when collapsed"
+
+extras.delivery:
+  zh-CN: "提醒方式"
+  en: "Delivery"
+
+extras.detailed:
+  zh-CN: "详细时段"
+  en: "Detailed"
+
+extras.detailed_labels_include_early_morning_morning_no:
+  zh-CN: "详细时段：凌晨、上午、中午、下午、傍晚、晚上"
+  en: "Detailed labels include early morning, morning, noon, afternoon, evening, and night."
+
+extras.detects_taskbar_flashes_without_reading_contacts:
+  zh-CN: "根据任务栏闪动提醒，不读取联系人或聊天正文"
+  en: "Detects taskbar flashes without reading contacts or messages"
+
+extras.device_icons_solar_icons_480_design:
+  zh-CN: "设备图标：Solar Icons · 480 Design"
+  en: "Device icons: Solar Icons · 480 Design"
+
+extras.dingtalk:
+  zh-CN: "钉钉"
+  en: "DingTalk"
+
+extras.disable_the_separate_notice_when_pinned_desc:
+  zh-CN: "关掉常驻时的单独提示"
+  en: "Disable the separate notice when pinned"
+
+extras.disconnect:
+  zh-CN: "断开"
+  en: "Disconnect"
+
+extras.disconnect_qq:
+  zh-CN: "断开 QQ 通知"
+  en: "Disconnect QQ"
+
+extras.disconnect_windows_notifications:
+  zh-CN: "断开系统通知"
+  en: "Disconnect Windows Notifications"
+
+extras.disconnected:
+  zh-CN: "网络已断开"
+  en: "Disconnected"
+
+extras.disconnected_2:
+  zh-CN: "已断开"
+  en: "Disconnected"
+
+extras.discrete_gpu_preference_takes_effect_after_r:
+  zh-CN: "优先独显重启岛仔后生效"
+  en: "Discrete GPU preference takes effect after restarting Daozai"
+
+extras.dismiss_or_log_a_drink_to_reset_the_timer_alerts:
+  zh-CN: "确认或喝水后重新计时；达标后停止提醒"
+  en: "Dismiss or log a drink to reset the timer. Alerts stop once you reach your goal."
+
+extras.dismiss_the_alert_or_select_stood_up_to_reset_th:
+  zh-CN: "确认提醒或点「起身了」后重新计时"
+  en: "Dismiss the alert or select Stood Up to reset the timer"
+
+extras.dismiss_this_reminder_the_event_is_kept:
+  zh-CN: "关闭本次提醒，日程仍保留"
+  en: "Dismiss this reminder; the event is kept"
+
+extras.display:
+  zh-CN: "显示屏"
+  en: "Display"
+
+extras.display_disconnected:
+  zh-CN: "所选屏幕未连接"
+  en: "Display disconnected"
+
+extras.dock:
+  zh-CN: "停靠"
+  en: "Dock"
+
+extras.down:
+  zh-CN: "偏下"
+  en: "Down"
+
+extras.drag_the_handle_on_the_left_to_reorder_disab:
+  zh-CN: "拖动左侧手柄调整顺序；关闭的功能不在后台运行，不同步也不提醒，已有数据保留。"
+  en: "Drag the handle on the left to reorder. Disabled features do not run in the background, sync, or notify; existing data is kept."
+
+extras.drink_water:
+  zh-CN: "待喝水"
+  en: "Drink Water"
+
+extras.drops_to_1_hz_after_2_minutes_of_full_rest_w_desc:
+  zh-CN: "收起且完全静止 2 分钟后降到 1Hz，任何输入即时唤醒"
+  en: "Drops to 1 Hz after 2 minutes of full rest while collapsed; any input wakes it instantly"
+
+extras.email_account_and_stored_credentials_removed:
+  zh-CN: "%{email}：已移除，凭据已从系统凭据管理器删除"
+  en: "%{email}: Account and stored credentials removed"
+
+extras.email_saved_connecting:
+  zh-CN: "%{email}：已保存，正在连接…"
+  en: "%{email}: Saved. Connecting…"
+
+extras.enable_agent_hooks:
+  zh-CN: "启用 Agent hooks"
+  en: "Enable Agent hooks"
+
+extras.enable_alerts:
+  zh-CN: "提醒总开关"
+  en: "Enable Alerts"
+
+extras.enable_cdp:
+  zh-CN: "启用 CDP"
+  en: "Enable CDP"
+
+extras.enable_if_you_see_black_borders_flicker_or_crash:
+  zh-CN: "出现黑框、闪烁或打开设置后崩溃时开启；切换后重启岛仔生效"
+  en: "Enable if you see black borders, flicker, or crashes when opening settings. Restart Daozai to apply."
+
+extras.enable_taskbar_flashing_in_wecom_feishu_or_dingt:
+  zh-CN: "企业微信、飞书、钉钉需在客户端开启任务栏闪动；点击提醒打开对应窗口。"
+  en: "Enable taskbar flashing in WeCom, Feishu, or DingTalk. Click an alert to open its window."
+
+extras.enable_windows_notifications_in_qq_new_alerts_ap:
+  zh-CN: "QQ 需开启系统通知；新通知在岛上显示约 4.5 秒，默认隐藏正文。"
+  en: "Enable Windows notifications in QQ. New alerts appear on the island for about 4.5 seconds, with message text hidden by default."
+
+extras.enabled:
+  zh-CN: "启用"
+  en: "Enabled"
+
+extras.enter_a_caldav_server_url_starting_with_https:
+  zh-CN: "请填写以 https:// 开头的 CalDAV 服务器地址"
+  en: "Enter a CalDAV server URL starting with https://."
+
+extras.enter_a_password:
+  zh-CN: "请先填密码"
+  en: "Enter a password."
+
+extras.enter_a_username:
+  zh-CN: "请先填用户名"
+  en: "Enter a username."
+
+extras.enter_a_username_or_paste_account_details:
+  zh-CN: "输入用户名或粘贴账号信息"
+  en: "Enter a username or paste account details"
+
+extras.enter_the_password_generated_by_the_platform:
+  zh-CN: "输入平台生成的密码"
+  en: "Enter the password generated by the platform"
+
+extras.ethernet:
+  zh-CN: "以太网"
+  en: "Ethernet"
+
+extras.events:
+  zh-CN: "%{arg0} %{arg1} %{arg2} 个日程"
+  en: "%{arg0} · %{arg1} · Events: %{arg2}"
+
+extras.expanded_lyric_styling:
+  zh-CN: "展开页歌词样式"
+  en: "Expanded lyric styling"
+
+extras.feature_pages:
+  zh-CN: "功能页面"
+  en: "Feature Pages"
+
+extras.feishu:
+  zh-CN: "飞书"
+  en: "Feishu"
+
+extras.filled_in_the_username_and_password_from_the_pas:
+  zh-CN: "已从粘贴内容中填入用户名和密码"
+  en: "Filled in the username and password from the pasted text"
+
+extras.focus:
+  zh-CN: "专注"
+  en: "Focus"
+
+extras.focus_paused:
+  zh-CN: "已暂停专注"
+  en: "Focus paused"
+
+extras.focus_started:
+  zh-CN: "已开始专注"
+  en: "Focus started"
+
+extras.focus_timer:
+  zh-CN: "专注计时"
+  en: "Focus Timer"
+
+extras.fully_charged_unplug_anytime:
+  zh-CN: "已充满，可以拔掉了"
+  en: "Fully Charged · Unplug Anytime"
+
+extras.get_an_app_password_or_authorization_code:
+  zh-CN: "获取授权码或专用密码"
+  en: "Get an app password or authorization code"
+
+extras.good_work:
+  zh-CN: "做得不错，继续保持"
+  en: "Good work!"
+
+extras.hidden:
+  zh-CN: "不显示"
+  en: "Hidden"
+
+extras.hide:
+  zh-CN: "隐藏入口"
+  en: "Hide"
+
+extras.hide_codes:
+  zh-CN: "验证码隐藏"
+  en: "Hide Codes"
+
+extras.hide_in_fullscreen:
+  zh-CN: "全屏时隐藏"
+  en: "Hide in fullscreen"
+
+extras.hide_the_island_in_fullscreen_health_reminde_desc:
+  zh-CN: "全屏隐藏岛仔，健康提醒静默保留"
+  en: "Hide the island in fullscreen; health reminders stay silent"
+
+extras.highlight_verification_codes:
+  zh-CN: "验证码高亮"
+  en: "Highlight Verification Codes"
+
+extras.highlights_edges:
+  zh-CN: "高光与边缘"
+  en: "Highlights & edges"
+
+extras.horizontal:
+  zh-CN: "水平位置"
+  en: "Horizontal"
+
+extras.hydration_alerts:
+  zh-CN: "喝水提醒"
+  en: "Hydration Alerts"
+
+extras.hydration_and_stand_up_alerts:
+  zh-CN: "喝水与久坐提醒"
+  en: "Hydration and stand-up alerts"
+
+extras.hydration_goal_reached:
+  zh-CN: "今日饮水目标达成"
+  en: "Hydration Goal Reached"
+
+extras.import_ics:
+  zh-CN: "导入 .ics 文件"
+  en: "Import .ics"
+
+extras.input_language:
+  zh-CN: "键盘输入语言"
+  en: "Input Language"
+
+extras.input_language_alerts:
+  zh-CN: "输入法切换提示"
+  en: "Input Language Alerts"
+
+extras.install_a_hook_into_claude_code_codex_config_desc:
+  zh-CN: "装 hook 到 Claude Code / Codex 配置，上报会话状态；工具要执行操作时在岛上审批"
+  en: "Install a hook into Claude Code / Codex config to report session state; approve tool actions from the island"
+
+extras.interval:
+  zh-CN: "提醒间隔"
+  en: "Interval"
+
+extras.island_alerts:
+  zh-CN: "岛上提示"
+  en: "Island Alerts"
+
+extras.island_appearance:
+  zh-CN: "岛体外观"
+  en: "Island Appearance"
+
+extras.island_display:
+  zh-CN: "岛上显示"
+  en: "Island Display"
+
+extras.island_display_2:
+  zh-CN: "岛体显示"
+  en: "Island Display"
+
+extras.island_lyric_styling:
+  zh-CN: "岛上歌词样式"
+  en: "Island lyric styling"
+
+extras.island_only:
+  zh-CN: "仅岛上"
+  en: "Island Only"
+
+extras.island_shadow:
+  zh-CN: "岛体投影"
+  en: "Island shadow"
+
+extras.items_removing_an_item_keeps_the_original_file:
+  zh-CN: "当前 %{arg0} 项 · 移除条目不会删除原文件"
+  en: "Items: %{arg0} · Removing an item keeps the original file"
+
+extras.keep_at_least_one_page:
+  zh-CN: "至少保留一个页面"
+  en: "Keep at least one page"
+
+extras.keep_at_least_one_page_2:
+  zh-CN: "至少保留一个页面。"
+  en: "Keep at least one page."
+
+extras.keep_the_last_entries_on_this_pc_items_marked_as:
+  zh-CN: "本机保存最近 %{arg0} 条；密码管理器标记为敏感的内容不会记录。"
+  en: "Keep the last %{arg0} entries on this PC. Items marked as sensitive by password managers are skipped."
+
+extras.language:
+  zh-CN: "界面语言"
+  en: "Language"
+
+extras.layered_shadows_around_the_capsule_desc:
+  zh-CN: "胶囊外围的多层落影"
+  en: "Layered shadows around the capsule"
+
+extras.left:
+  zh-CN: "偏左"
+  en: "Left"
+
+extras.let_wgc_draw_the_desktop_cursor_into_the_gla_desc:
+  zh-CN: "让 WGC 把桌面光标画进玻璃背景"
+  en: "Let WGC draw the desktop cursor into the glass background"
+
+extras.light:
+  zh-CN: "浅色"
+  en: "Light"
+
+extras.liquid_glass_settings:
+  zh-CN: "液态玻璃配置"
+  en: "Liquid glass settings"
+
+extras.loaded:
+  zh-CN: "已读取"
+  en: "Loaded"
+
+extras.local_weather_and_a_seven_day_forecast:
+  zh-CN: "当地天气与七日预报"
+  en: "Local weather and a seven-day forecast"
+
+extras.logged_amount_ml:
+  zh-CN: "已记录 %{amount} ml"
+  en: "Logged %{amount} mL"
+
+extras.low_battery:
+  zh-CN: "电量偏低"
+  en: "Low Battery"
+
+extras.lunch_break:
+  zh-CN: "午休时间"
+  en: "Lunch Break"
+
+extras.lyrics:
+  zh-CN: "歌词"
+  en: "Lyrics"
+
+extras.lyrics_in_expanded_view:
+  zh-CN: "展开时显示歌词"
+  en: "Lyrics in Expanded View"
+
+extras.lyrics_on_the_island:
+  zh-CN: "岛上歌词"
+  en: "Lyrics on the Island"
+
+extras.mail_accounts:
+  zh-CN: "邮箱账号"
+  en: "Mail Accounts"
+
+extras.mail_and_verification_code_alerts_with_an_icon_n:
+  zh-CN: "新邮件提醒与验证码；岛上歌词模式显示右侧图标"
+  en: "Mail and verification code alerts, with an icon next to island lyrics"
+
+extras.meeting_alert_lead_time:
+  zh-CN: "会议提前"
+  en: "Meeting Alert Lead Time"
+
+extras.meeting_reminder:
+  zh-CN: "会议提醒"
+  en: "Meeting Reminder"
+
+extras.meeting_started_do_not_disturb_until_it_ends:
+  zh-CN: "会议开始，自动勿扰到散会"
+  en: "Meeting started. Do Not Disturb until it ends"
+
+extras.min:
+  zh-CN: " 分钟"
+  en: " min"
+
+extras.min_2:
+  zh-CN: "分钟"
+  en: " min"
+
+extras.min_shared_with_calendar:
+  zh-CN: "%{arg0} 分钟 · 与日程共用"
+  en: "%{arg0} min · Shared with Calendar"
+
+extras.minimal_mode:
+  zh-CN: "极简刘海"
+  en: "Minimal Mode"
+
+extras.monthly_sync_failed:
+  zh-CN: "本月同步失败：%{arg0}"
+  en: "Monthly sync failed: %{arg0}"
+
+extras.move_down:
+  zh-CN: "向下微调"
+  en: "Move Down"
+
+extras.move_left:
+  zh-CN: "向左微调"
+  en: "Move Left"
+
+extras.move_right:
+  zh-CN: "向右微调"
+  en: "Move Right"
+
+extras.move_the_collapsed_island_a_few_pixels_to_reduce:
+  zh-CN: "防止 OLED 屏幕烧屏：收起静止时让岛体缓慢移动几个像素，不改动你保存的位置"
+  en: "Move the collapsed island a few pixels to reduce OLED burn-in. Your saved position is preserved."
+
+extras.move_up:
+  zh-CN: "向上微调"
+  en: "Move Up"
+
+extras.netease_cloud_music_closed:
+  zh-CN: "已关闭网易云"
+  en: "NetEase Cloud Music closed"
+
+extras.netease_cloud_music_started:
+  zh-CN: "已启动网易云"
+  en: "NetEase Cloud Music started"
+
+extras.network:
+  zh-CN: "网络"
+  en: "Network"
+
+extras.network_2:
+  zh-CN: "网络连接"
+  en: "Network"
+
+extras.new_email:
+  zh-CN: "新邮件"
+  en: "New Email"
+
+extras.new_message_open_name_to_view:
+  zh-CN: "有新消息 · 请到%{name}查看"
+  en: "New message · Open %{name} to view"
+
+extras.new_notification_preview_hidden:
+  zh-CN: "收到新通知 · 内容已隐藏"
+  en: "New notification · Preview hidden"
+
+extras.no_file_selected:
+  zh-CN: "未选择文件"
+  en: "No file selected"
+
+extras.no_mail_account_yet_click_add_account_it_con:
+  zh-CN: "还没有邮箱。点「＋ 添加邮箱」，保存后自动连接。"
+  en: "No mail account yet. Click \"+ Add account\"; it connects automatically after saving."
+
+extras.no_netease_cloud_music_shortcut_to_modify_wa:
+  zh-CN: "没找到需要修改的网易云快捷方式，可以在下方手动选择"
+  en: "No NetEase Cloud Music shortcut to modify was found. You can select one manually below"
+
+extras.no_pending_approval_requests:
+  zh-CN: "暂无待审批请求"
+  en: "No pending approval requests"
+
+extras.no_sessions:
+  zh-CN: "暂无会话"
+  en: "No sessions"
+
+extras.no_top_bar_detected_choose_above_top_bar_for_bar:
+  zh-CN: "未检测到顶栏；没有向系统登记的顶栏可尝试“岛仔置顶”。"
+  en: "No top bar detected. Choose Above Top Bar for bars Windows does not detect."
+
+extras.notify_when_a_task_fails_or_is_interrupted_desc:
+  zh-CN: "任务失败或中断时提示"
+  en: "Notify when a task fails or is interrupted"
+
+extras.notify_when_auto_recruit_rolls_a_4_star_or_h_desc:
+  zh-CN: "自动公招刷出 4 星以上 tag 时提示"
+  en: "Notify when auto-recruit rolls a 4-star-or-higher tag"
+
+extras.off_by_default_jump_via_smtc_and_volume_via_desc:
+  zh-CN: "默认关闭：跳转走 SMTC、音量走系统音量；开启后自动修快捷方式，提供跳转兜底与应用内音量"
+  en: "Off by default: jump via SMTC and volume via the system. When on, shortcuts are fixed automatically, with fallback jump and in-app volume"
+
+extras.off_hide:
+  zh-CN: "关闭并隐藏"
+  en: "Off & Hide"
+
+extras.oled_pixel_shift:
+  zh-CN: "OLED 像素偏移"
+  en: "OLED Pixel Shift"
+
+extras.on_battery:
+  zh-CN: "已切换电池供电"
+  en: "On Battery"
+
+extras.only_alert_for_verification_codes:
+  zh-CN: "仅提醒验证码邮件"
+  en: "Only Alert for Verification Codes"
+
+extras.only_receives_notifications_shown_in_windows_not:
+  zh-CN: "只接收 Windows 通知中心可见的内容；应用会在收到通知后出现在列表里。"
+  en: "Only receives notifications shown in Windows Notification Center. Apps appear in the list after sending a notification."
+
+extras.open_calendar_settings:
+  zh-CN: "在日程中设置 ›"
+  en: "Open Calendar Settings ›"
+
+extras.open_clipboard:
+  zh-CN: "打开剪贴板"
+  en: "Open Clipboard"
+
+extras.open_data_folder:
+  zh-CN: "打开本地数据目录"
+  en: "Open Data Folder"
+
+extras.open_page:
+  zh-CN: "打开功能页"
+  en: "Open Page"
+
+extras.optics_refraction:
+  zh-CN: "光学与折射"
+  en: "Optics & refraction"
+
+extras.password:
+  zh-CN: "密码"
+  en: "Password"
+
+extras.pause_at_lunch:
+  zh-CN: "午休不提醒"
+  en: "Pause at Lunch"
+
+extras.pause_hydration_and_stand_up_alerts_during_lunch:
+  zh-CN: "午休时间内喝水和久坐都不弹提醒"
+  en: "Pause hydration and stand-up alerts during lunch"
+
+extras.persistent_progress:
+  zh-CN: "常驻进度"
+  en: "Persistent progress"
+
+extras.phone_app_list_newly_detected_apps_are_added:
+  zh-CN: "手机 App 名单：检测到新 App 通知时自动加入并默认开启，这里只需取消勾选即可静音。也可直接改 %APPDATA%\\\\DaozaiCustom\\\\phone-apps.json。"
+  en: "Phone app list: newly detected apps are added and enabled by default. Uncheck to mute. You can also edit %APPDATA%\\DaozaiCustom\\phone-apps.json directly."
+
+extras.phone_notifications_appear_as_regular_notice:
+  zh-CN: "手机连接的通知按普通通知上岛；含验证码的短信会自动转成验证码卡片。"
+  en: "Phone notifications appear as regular notices; SMS with verification codes become code cards automatically."
+
+extras.pinned_accounts_workbuddy_credits_first_deep_desc:
+  zh-CN: "常驻账号；WorkBuddy 积分在前，DeepSeek 余额在最后"
+  en: "Pinned accounts; WorkBuddy credits first, DeepSeek balance last"
+
+extras.pinned_at_runtime_fills_up_as_tasks_complete_desc:
+  zh-CN: "运行时常驻，随任务完成填满"
+  en: "Pinned at runtime, fills up as tasks complete"
+
+extras.placement:
+  zh-CN: "显示方式"
+  en: "Placement"
+
+extras.playback_controls_and_synced_lyrics:
+  zh-CN: "播放控制与同步歌词"
+  en: "Playback controls and synced lyrics"
+
+extras.pomodoro_and_break_timers:
+  zh-CN: "番茄钟与休息计时"
+  en: "Pomodoro and break timers"
+
+extras.position_position_drag_the_date_and_time_in_the:
+  zh-CN: "当前：%{position}。也可以展开后按住日期时间直接拖动。"
+  en: "Position: %{position}. Drag the date and time in the expanded view to move the island."
+
+extras.power_connected:
+  zh-CN: "电源已连接"
+  en: "Power Connected"
+
+extras.prefer_discrete_gpu:
+  zh-CN: "优先独立显卡"
+  en: "Prefer discrete GPU"
+
+extras.prefer_the_discrete_gpu_for_liquid_glass_tak_desc:
+  zh-CN: "让液态玻璃尽量使用独显，重启生效"
+  en: "Prefer the discrete GPU for liquid glass; takes effect after restart"
+
+extras.primary_display:
+  zh-CN: "跟随主屏"
+  en: "Primary Display"
+
+extras.provider:
+  zh-CN: "邮箱服务"
+  en: "Provider"
+
+extras.qq_and_other_apps:
+  zh-CN: "QQ 与其他应用"
+  en: "QQ and Other Apps"
+
+extras.read_only_sync_for_company_or_third_party_exchan:
+  zh-CN: "公司自建或第三方 Exchange 日历（ActiveSync），只读同步"
+  en: "Read-only sync for company or third-party Exchange calendars (ActiveSync)"
+
+extras.recruit_high_rarity:
+  zh-CN: "公招高星"
+  en: "Recruit high rarity"
+
+extras.refresh_events_every_5_minutes_you_can_also_sync:
+  zh-CN: "每 5 分钟更新日程；关闭后可点「立即同步」"
+  en: "Refresh events every 5 minutes. You can also sync manually."
+
+extras.refresh_remaining_usage_every_3_minutes:
+  zh-CN: "每 3 分钟自动更新剩余额度"
+  en: "Refresh remaining usage every 3 minutes"
+
+extras.remove:
+  zh-CN: "删除"
+  en: "Remove"
+
+extras.requires_windows_transparency_effects_when_off_t:
+  zh-CN: "需开启系统“透明效果”；关闭后改为烟熏半透明"
+  en: "Requires Windows transparency effects. When off, the background is translucent."
+
+extras.reset:
+  zh-CN: "恢复默认"
+  en: "Reset"
+
+extras.resize_the_island_while_keeping_its_text_and_ico:
+  zh-CN: "只影响岛体，放大后文字和图标依旧清晰。"
+  en: "Resize the island while keeping its text and icons sharp."
+
+extras.restart_daozai_to_apply_compatibility_rendering:
+  zh-CN: "兼容渲染重启岛仔后生效"
+  en: "Restart Daozai to apply compatibility rendering."
+
+extras.restart_now:
+  zh-CN: "立即重启"
+  en: "Restart Now"
+
+extras.right:
+  zh-CN: "偏右"
+  en: "Right"
+
+extras.s:
+  zh-CN: "秒"
+  en: "s"
+
+extras.scroll_synced_lyrics_beside_playback_controls:
+  zh-CN: "在播放器右侧同步滚动"
+  en: "Scroll synced lyrics beside playback controls"
+
+extras.sec:
+  zh-CN: " 秒"
+  en: " sec"
+
+extras.server:
+  zh-CN: "服务器"
+  en: "Server"
+
+extras.serving_size:
+  zh-CN: "每次记录"
+  en: "Serving Size"
+
+extras.settings:
+  zh-CN: "设置"
+  en: "Settings"
+
+extras.settings_appearance:
+  zh-CN: "设置页外观"
+  en: "Settings Appearance"
+
+extras.settings_arrow:
+  zh-CN: "设置 ›"
+  en: "Settings ›"
+
+extras.shape:
+  zh-CN: "形状"
+  en: "Shape"
+
+extras.show:
+  zh-CN: "显示入口"
+  en: "Show"
+
+extras.show_a_brief_alert_on_the_island_when_switching:
+  zh-CN: "切换中英文或输入语言时，在岛上显示短提示"
+  en: "Show a brief alert on the island when switching input languages"
+
+extras.show_a_large_code_on_the_island_click_to_copy:
+  zh-CN: "识别到验证码时在岛上放大显示，点击即复制"
+  en: "Show a large code on the island. Click to copy."
+
+extras.show_a_thin_line_when_collapsed:
+  zh-CN: "收起时显示一条细线"
+  en: "Show a thin line when collapsed"
+
+extras.show_alerts_for_hydration_focus_tasks_and_chat_a:
+  zh-CN: "关闭后饮水、专注、待办及聊天软件提醒都不显示"
+  en: "Show alerts for hydration, focus, tasks, and chat apps"
+
+extras.show_alerts_on_the_island_only:
+  zh-CN: "只在岛上提醒，不发送 Windows 系统通知"
+  en: "Show alerts on the island only"
+
+extras.show_alerts_when_devices_connect_or_disconnect:
+  zh-CN: "连接与断开时提醒"
+  en: "Show alerts when devices connect or disconnect"
+
+extras.show_alerts_when_plugged_in_fully_charged_or_low:
+  zh-CN: "接上电源、充满或电量偏低时提醒"
+  en: "Show alerts when plugged in, fully charged, or low"
+
+extras.show_codes_while_hidden:
+  zh-CN: "避让时弹出验证码"
+  en: "Show Codes While Hidden"
+
+extras.show_notification_text:
+  zh-CN: "显示通知正文"
+  en: "Show Notification Text"
+
+extras.show_seconds:
+  zh-CN: "显示秒数"
+  en: "Show seconds"
+
+extras.show_the_current_lyric_while_collapsed_or_show_a:
+  zh-CN: "播放时收起的岛显示当前句，其他常驻图标暂时隐藏；无同步歌词时显示封面和歌名"
+  en: "Show the current lyric while collapsed, or show artwork and the track title when synced lyrics are unavailable."
+
+extras.show_the_mascot_when_collapsed_and_animate_it_du:
+  zh-CN: "收起时常驻，播放音乐时一起唱歌"
+  en: "Show the mascot when collapsed and animate it during music playback"
+
+extras.show_this_computer_s_battery_level_hidden_if_it:
+  zh-CN: "显示电脑自带电池的电量，无电池时自动隐藏"
+  en: "Show this computer’s battery level. Hidden if it has no battery."
+
+extras.show_time_as_14_32_08_desc:
+  zh-CN: "时间显示为 14:32:08"
+  en: "Show time as 14:32:08"
+
+extras.show_when_collapsed_up_to_two_devices_desc:
+  zh-CN: "收起时显示，最多两台"
+  en: "Show when collapsed, up to two devices"
+
+extras.side_docking_uses_a_vertical_layout_dock_at_the:
+  zh-CN: "左右停靠时竖向排列；吉祥物和岛上歌词在顶部或底部停靠时显示。"
+  en: "Side docking uses a vertical layout. Dock at the top or bottom for the mascot and lyrics."
+
+extras.sitting_limit:
+  zh-CN: "久坐时长"
+  en: "Sitting Limit"
+
+extras.sitting_timer_reset:
+  zh-CN: "久坐计时已重新开始"
+  en: "Sitting timer reset"
+
+extras.size:
+  zh-CN: "大小"
+  en: "Size"
+
+extras.skin:
+  zh-CN: "皮肤"
+  en: "Skin"
+
+extras.specify_manually_if_not_found:
+  zh-CN: "找不到时手动指定："
+  en: "Specify manually if not found:"
+
+extras.stand_up:
+  zh-CN: "待活动"
+  en: "Stand Up"
+
+extras.stand_up_alerts:
+  zh-CN: "久坐提醒"
+  en: "Stand-up Alerts"
+
+extras.start_with_windows:
+  zh-CN: "开机启动"
+  en: "Start with Windows"
+
+extras.startup:
+  zh-CN: "启动"
+  en: "Startup"
+
+extras.sync_mail_changes:
+  zh-CN: "同步邮件操作到邮箱"
+  en: "Sync Mail Changes"
+
+extras.sync_now:
+  zh-CN: "立即同步"
+  en: "Sync Now"
+
+extras.sync_read_delete_and_restore_actions_to_your_mai:
+  zh-CN: "已读、删除和恢复同步到邮箱；关闭时只整理岛仔里的记录，切换不会补交之前的操作"
+  en: "Sync read, delete, and restore actions to your mail server. Changes made while this setting is off stay in Daozai."
+
+extras.synced:
+  zh-CN: "已同步"
+  en: "Synced"
+
+extras.syncing:
+  zh-CN: "正在同步…"
+  en: "Syncing…"
+
+extras.syncing_this_month_s_events:
+  zh-CN: "正在同步本月日程…"
+  en: "Syncing this month's events…"
+
+extras.system:
+  zh-CN: "跟随系统"
+  en: "System"
+
+extras.system_alerts:
+  zh-CN: "系统提示"
+  en: "System Alerts"
+
+extras.system_compatibility:
+  zh-CN: "系统与兼容"
+  en: "System & compatibility"
+
+extras.system_status:
+  zh-CN: "系统状态"
+  en: "System Status"
+
+extras.takes_effect_after_restarting_daozai:
+  zh-CN: "重启岛仔后生效"
+  en: "Takes effect after restarting Daozai"
+
+extras.task_due:
+  zh-CN: "待办到时间了"
+  en: "Task Due"
+
+extras.task_error:
+  zh-CN: "任务出错"
+  en: "Task error"
+
+extras.task_progress:
+  zh-CN: "任务进度"
+  en: "Task progress"
+
+extras.task_saved:
+  zh-CN: "待办已保存"
+  en: "Task saved"
+
+extras.temporary_file_shelf_and_clipboard:
+  zh-CN: "临时收纳文件与剪贴板"
+  en: "Temporary file shelf and clipboard"
+
+extras.test:
+  zh-CN: "测试"
+  en: "Test"
+
+extras.test_and_save:
+  zh-CN: "测试并保存"
+  en: "Test and Save"
+
+extras.testing_connection:
+  zh-CN: "%{arg0}：正在测试连接…"
+  en: "%{arg0}: Testing connection…"
+
+extras.testing_connection_2:
+  zh-CN: "正在测试连接…"
+  en: "Testing connection…"
+
+extras.the_browser_extension_sends_download_events:
+  zh-CN: "浏览器扩展把下载事件发给本机桥进程，桥写入状态总线后由岛仔显示。Chrome/Edge 出于安全不允许软件静默安装本地扩展，所以首次使用需要按上方指引手动加载一次。"
+  en: "The browser extension sends download events to the local bridge, which writes them to the status bus for Daozai. Chrome/Edge do not allow silent extension installation, so load it manually once using the steps above."
+
+extras.the_island_appears_above_the_top_bar:
+  zh-CN: "岛体显示在顶栏上方。"
+  en: "The island appears above the top bar."
+
+extras.theme:
+  zh-CN: "主题"
+  en: "Theme"
+
+extras.this_project_is_a_deep_custom_build_by_cayww:
+  zh-CN: "本项目由 cayww 基于小唐维护的岛仔深度定制而来，保留并扩展了本地功能。项目地址："
+  en: "This project is a deep custom build by cayww based on Daozai maintained by Xiaotang, keeping and extending local features. Project URL:"
+
+extras.time:
+  zh-CN: "时间"
+  en: "Time"
+
+extras.time_format:
+  zh-CN: "时间制式"
+  en: "Time Format"
+
+extras.time_of_day:
+  zh-CN: "时段文字"
+  en: "Time of Day"
+
+extras.time_stays_visible_in_the_expanded_header:
+  zh-CN: "关闭后仍可在展开顶栏查看"
+  en: "Time stays visible in the expanded header"
+
+extras.time_to_hydrate:
+  zh-CN: "喝水时间到了"
+  en: "Time to Hydrate"
+
+extras.time_to_stand_up:
+  zh-CN: "该起来活动了"
+  en: "Time to Stand Up"
+
+extras.timing_offset:
+  zh-CN: "时间偏移"
+  en: "Timing Offset"
+
+extras.to:
+  zh-CN: "至"
+  en: "to"
+
+extras.top_bar:
+  zh-CN: "顶栏适配"
+  en: "Top Bar"
+
+extras.top_bar_detected_the_island_moved_down_reserved:
+  zh-CN: "已检测到顶栏，岛体下移 %{reserved} 像素。"
+  en: "Top bar detected. The island moved down %{reserved} pixels."
+
+extras.turn_on_alerts_to_receive_notifications_from_the:
+  zh-CN: "提醒总开关已关闭，打开后下面的提醒才会生效"
+  en: "Turn on alerts to receive notifications from the apps below."
+
+extras.up:
+  zh-CN: "偏上"
+  en: "Up"
+
+extras.update_checks_and_release_packages_come_from:
+  zh-CN: "检查更新与发布包来自本项目仓库的 releases；原上游地址仅供查看。"
+  en: "Update checks and release packages come from this project's releases; the upstream link is for reference only."
+
+extras.use_positive_values_to_show_lyrics_sooner_and_ne:
+  zh-CN: "歌词和歌声对不上时调整：正数提前，负数延后；默认提前 0.35 秒。"
+  en: "Use positive values to show lyrics sooner and negative values to delay them. Default: 0.35 seconds sooner."
+
+extras.use_the_selected_plugin_style_in_the_expanded_vi:
+  zh-CN: "展开时使用所选插件样式"
+  en: "Use the selected plugin style in the expanded view"
+
+extras.use_the_selected_plugin_style_when_collapsed:
+  zh-CN: "收起时使用所选插件样式"
+  en: "Use the selected plugin style when collapsed"
+
+extras.use_when_a_menu_bar_or_taskbar_is_docked_at_the:
+  zh-CN: "顶部有菜单栏或任务栏时使用"
+  en: "Use when a menu bar or taskbar is docked at the top"
+
+extras.username:
+  zh-CN: "用户名"
+  en: "Username"
+
+extras.using_the_primary_display_until_the_selected_dis:
+  zh-CN: "暂时显示在主屏，重新连接所选屏幕后自动恢复。"
+  en: "Using the primary display until the selected display reconnects."
+
+extras.version:
+  zh-CN: "版本 %{arg0}"
+  en: "Version %{arg0}"
+
+extras.vertical:
+  zh-CN: "上下位置"
+  en: "Vertical"
+
+extras.view_and_re_copy_recent_text_in_the_shelf_s_clip:
+  zh-CN: "在置物架的「剪贴板」里查看最近复制的文字，点一下再次复制"
+  en: "View and re-copy recent text in the Shelf's Clipboard tab"
+
+extras.volume:
+  zh-CN: "系统音量"
+  en: "Volume"
+
+extras.volume_charging_network_and_keyboard_status:
+  zh-CN: "音量、充电、网络和键盘状态"
+  en: "Volume, charging, network, and keyboard status"
+
+extras.weather:
+  zh-CN: "天气"
+  en: "Weather"
+
+extras.weather_icon_and_temperature_click_to_open_t_desc:
+  zh-CN: "天气图标和温度，点击打开天气页"
+  en: "Weather icon and temperature; click to open the weather page"
+
+extras.wechat:
+  zh-CN: "微信"
+  en: "WeChat"
+
+extras.wecom:
+  zh-CN: "企业微信"
+  en: "WeCom"
+
+extras.windows_has_disabled_this_startup_entry_use_the:
+  zh-CN: "Windows 已禁用此启动项。点击开关前往系统设置。"
+  en: "Windows has disabled this startup entry. Use the switch to open Windows Settings."
+
+extras.windows_sound:
+  zh-CN: "系统通知 + 声音"
+  en: "Windows + Sound"
+
+extras.wireless_device_battery:
+  zh-CN: "无线设备电量"
+  en: "Wireless device battery"
+
+extras.zh:
+  zh-CN: "中"
+  en: "ZH"
+
+resident_settings.ai_usage:
+  zh-CN: "AI 额度"
+  en: "AI usage"
+
+resident_settings.date:
+  zh-CN: "日期"
+  en: "Date"
+
+resident_settings.drag_items_left_or_right:
+  zh-CN: "按住组件左右拖动"
+  en: "Drag items left or right"
+
+resident_settings.hidden_items_appear_gray_and_retain_their_positi:
+  zh-CN: "灰色图标为暂未显示的组件；位置会保留。"
+  en: "Hidden items appear gray and retain their position."
+
+resident_settings.mascot:
+  zh-CN: "吉祥物"
+  en: "Mascot"
+
+resident_settings.music:
+  zh-CN: "音乐"
+  en: "Music"
+
+resident_settings.status_item_order:
+  zh-CN: "常驻顺序"
+  en: "Status item order"
+
+resident_settings.system_performance:
+  zh-CN: "系统性能"
+  en: "System performance"
+
+resident_settings.time_and_date:
+  zh-CN: "时间和日期"
+  en: "Time and date"
+
+resident_settings.weather:
+  zh-CN: "天气"
+  en: "Weather"
+
+resident_settings.wireless_battery_levels:
+  zh-CN: "无线设备电量"
+  en: "Wireless Battery Levels"

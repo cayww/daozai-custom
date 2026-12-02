@@ -725,7 +725,7 @@ fn saved_browser_links_require_an_explicit_confirmation() -> Result<()> {
         assert!(has_text(&dialog, "example.org"));
         assert!(has_text(&dialog, "https://example.org/a?x=1#section"));
         assert!(opened(&dialog).is_empty());
-        click(&ctx, crate::tr!("取消", "Cancel"), draw);
+        click(&ctx, crate::t!("local_ui.cancel"), draw);
     }
     assert!(host.interactions.browser_link.is_none());
     for min in [egui::pos2(68., 8.), egui::pos2(70., 350.), egui::pos2(3., 145.)] {
@@ -739,7 +739,7 @@ fn saved_browser_links_require_an_explicit_confirmation() -> Result<()> {
         let out = frame(&ctx, vec![], &mut draw);
         assert!(opened(&out).is_empty());
         let position = out.shapes.iter().find_map(|shape| match &shape.shape {
-            egui::Shape::Text(text) if text.galley.text() == crate::tr!("打开链接", "Open link") => {
+            egui::Shape::Text(text) if text.galley.text() == crate::t!("plugin_interactions.open_link") => {
                 let center = text.visual_bounding_rect().center();
                 assert!(bounds.contains(center) && shape.clip_rect.contains(center));
                 Some(center)

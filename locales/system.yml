@@ -1,0 +1,918 @@
+_version: 2
+# 岛仔翻译表（按功能域拆分，rust-i18n 自动合并 locales/*.yml）
+
+app.a_leftover_netease_cloud_music_process_is_st:
+  zh-CN: "网易云有残留进程未退出，可能导致再次启动时失败。请在任务管理器结束所有「NetEase Cloud Music」进程后重新打开。"
+  en: "A leftover NetEase Cloud Music process is still running and may prevent restart. End all NetEase Cloud Music processes in Task Manager, then reopen Daozai"
+
+app.account_n:
+  zh-CN: "%{arg0} · 账号 %{n}"
+  en: "%{arg0} · Account %{n}"
+
+app.account_unconfirmed:
+  zh-CN: "%{arg0} · 账号未确认"
+  en: "%{arg0} · Account unconfirmed"
+
+app.action_unavailable:
+  zh-CN: "此操作暂不可用"
+  en: "Action unavailable"
+
+app.add_a_task_and_press_enter:
+  zh-CN: "要做点什么？回车保存"
+  en: "Add a task and press Enter"
+
+app.already_on_shelf_duplicate:
+  zh-CN: "%{duplicate} 个已存在"
+  en: "Already on shelf: %{duplicate}"
+
+app.break:
+  zh-CN: "休息"
+  en: "Break"
+
+app.click_to_acknowledge_and_reset:
+  zh-CN: "%{arg0} · 点击确认，重新计时"
+  en: "%{arg0} · Click to acknowledge and reset"
+
+app.code_copied:
+  zh-CN: "验证码已复制"
+  en: "Code copied"
+
+app.connected:
+  zh-CN: "连接成功"
+  en: "Connected"
+
+app.connected_events_in_the_next_24_hours_count:
+  zh-CN: "已连接 · 未来 24 小时 %{count} 个日程"
+  en: "Connected · Events in the next 24 hours: %{count}"
+
+app.connected_message:
+  zh-CN: "已连接 · %{message}"
+  en: "Connected · %{message}"
+
+app.connected_to_account:
+  zh-CN: "%{account} 连接成功"
+  en: "Connected to %{account}"
+
+app.copied:
+  zh-CN: "已复制"
+  en: "Copied"
+
+app.could_not_add_failed:
+  zh-CN: "%{failed} 个无法添加"
+  en: "Could not add: %{failed}"
+
+app.could_not_connect_to_account:
+  zh-CN: "%{account} 连接失败"
+  en: "Could not connect to %{account}"
+
+app.drag_to_move:
+  zh-CN: "按住拖动位置"
+  en: "Drag to move"
+
+app.file_missing_or_inaccessible:
+  zh-CN: "文件不存在或无法访问"
+  en: "File missing or inaccessible"
+
+app.files_added_added:
+  zh-CN: "已添加 %{added} 个文件"
+  en: "Files added: %{added}"
+
+app.focus_time:
+  zh-CN: "专注时间"
+  en: "Focus time"
+
+app.get_up_and_take_a_short_walk:
+  zh-CN: "起来走走，休息一下"
+  en: "Get up and take a short walk"
+
+app.interlude:
+  zh-CN: "间奏"
+  en: "Interlude"
+
+app.intro:
+  zh-CN: "前奏"
+  en: "Intro"
+
+app.keep_open:
+  zh-CN: "保持展开"
+  en: "Keep open"
+
+app.link_opened:
+  zh-CN: "已打开链接"
+  en: "Link opened"
+
+app.not_connected:
+  zh-CN: "尚未连接"
+  en: "Not connected"
+
+app.open:
+  zh-CN: "查看%{arg0}"
+  en: "Open %{arg0}"
+
+app.open_name:
+  zh-CN: "查看%{name}"
+  en: "Open %{name}"
+
+app.pages:
+  zh-CN: "页面管理"
+  en: "Pages"
+
+app.running:
+  zh-CN: "执行中…"
+  en: "Running…"
+
+app.take_a_break_and_drink_ml_of_water:
+  zh-CN: "休息一下，喝 %{arg0} ml 水吧"
+  en: "Take a break and drink %{arg0} mL of water"
+
+app.the_server_did_not_return_a_calendar_url:
+  zh-CN: "服务器没有返回日历地址"
+  en: "The server did not return a calendar URL"
+
+app.these_files_are_already_on_the_shelf:
+  zh-CN: "这些文件已在置物架中"
+  en: "These files are already on the shelf"
+
+app.this_file_is_already_on_the_shelf:
+  zh-CN: "该文件已在置物架中"
+  en: "This file is already on the shelf"
+
+app.time_for_a_break:
+  zh-CN: "该休息了"
+  en: "Time for a break"
+
+app.time_to_focus:
+  zh-CN: "该专注时间了"
+  en: "Time to focus"
+
+app.unpin_open:
+  zh-CN: "取消保持展开"
+  en: "Unpin open"
+
+app.unread_count_expand_to_choose:
+  zh-CN: "%{count} 条未读 · 展开挑选"
+  en: "Unread: %{count} · Expand to choose"
+
+appearance_assets.built_in:
+  zh-CN: "内置"
+  en: "Built-in"
+
+appearance_assets.lyrics_style:
+  zh-CN: "歌词样式"
+  en: "Lyrics Style"
+
+appearance_assets.mascot_character:
+  zh-CN: "吉祥物角色"
+  en: "Mascot Character"
+
+avoidance.add:
+  zh-CN: "添加"
+  en: "Add"
+
+avoidance.add_all:
+  zh-CN: "全部添加"
+  en: "Add all"
+
+avoidance.add_all_addable_listed_apps_to_auto_avoid:
+  zh-CN: "将把当前列表中 %{addable} 个应用全部加入自动避让，确定吗？"
+  en: "Add all %{addable} listed apps to auto-avoid?"
+
+avoidance.add_all_available_apps_in_this_list:
+  zh-CN: "添加当前列表中所有可添加的应用"
+  en: "Add all available apps in this list"
+
+avoidance.add_app:
+  zh-CN: "＋ 添加应用"
+  en: "+ Add app"
+
+avoidance.add_app_2:
+  zh-CN: "添加应用"
+  en: "Add app"
+
+avoidance.add_other_apps_to_avoid:
+  zh-CN: "添加需要自动避让的其他应用"
+  en: "Add other apps to avoid"
+
+avoidance.added:
+  zh-CN: "已添加"
+  en: "Added"
+
+avoidance.app_selection_is_available_on_windows:
+  zh-CN: "应用选择仅支持 Windows"
+  en: "App selection is available on Windows"
+
+avoidance.auto_avoid_apps:
+  zh-CN: "自动避让"
+  en: "Auto-avoid apps"
+
+avoidance.cancel:
+  zh-CN: "取消"
+  en: "Cancel"
+
+avoidance.choose_a_running_app_to_remember_it:
+  zh-CN: "选择正在运行的应用，添加后自动记住。"
+  en: "Choose a running app to remember it."
+
+avoidance.confirm:
+  zh-CN: "确定添加"
+  en: "Confirm"
+
+avoidance.could_not_read_the_app_list_refresh_to_try_again:
+  zh-CN: "无法读取应用列表，请刷新重试"
+  en: "Could not read the app list. Refresh to try again."
+
+avoidance.covered_by_the_browser_rule:
+  zh-CN: "浏览器规则已覆盖"
+  en: "Covered by the browser rule"
+
+avoidance.custom_apps:
+  zh-CN: "自定义应用"
+  en: "Custom apps"
+
+avoidance.go_back:
+  zh-CN: "再想想"
+  en: "Go back"
+
+avoidance.if_a_floating_tool_is_open_the_island_stays_hidd:
+  zh-CN: "切到插件浮窗时，宿主窗口仍遮住岛就会继续避让。"
+  en: "If a floating tool is open, the island stays hidden while the main app covers it."
+
+avoidance.loading_apps:
+  zh-CN: "正在读取应用…"
+  en: "Loading apps…"
+
+avoidance.missing_an_app_open_it_then:
+  zh-CN: "没有找到？先打开应用，再"
+  en: "Missing an app? Open it, then"
+
+avoidance.name_nall_windows_n_path:
+  zh-CN: "%{name}\\n所有窗口\\n%{path}"
+  en: "%{name}\\nAll windows\\n%{path}"
+
+avoidance.no_matches_open_the_app_then_refresh:
+  zh-CN: "未找到匹配的应用，请先打开应用后刷新。"
+  en: "No matches. Open the app, then refresh."
+
+avoidance.popular_browsers:
+  zh-CN: "常用浏览器"
+  en: "Popular browsers"
+
+avoidance.refresh:
+  zh-CN: "刷新列表"
+  en: "Refresh"
+
+avoidance.remove_name:
+  zh-CN: "移除 %{name}"
+  en: "Remove %{name}"
+
+avoidance.search_apps_or_window_titles:
+  zh-CN: "搜索应用或窗口标题"
+  en: "Search apps or window titles"
+
+avoidance.shrink_to_a_thin_line_when_an_app_listed_below_c:
+  zh-CN: "下列应用遮住岛时，岛会收成细线"
+  en: "Shrink to a thin line when an app listed below covers the island"
+
+avoidance.shrink_when_the_active_browser_window_covers_the:
+  zh-CN: "前台浏览器窗口遮住岛时避让"
+  en: "Shrink when the active browser window covers the island"
+
+bluetooth_ui.2_4_ghz_receiver_battery_unknown:
+  zh-CN: "2.4G 接收器 · 电量未知"
+  en: "2.4 GHz receiver · Battery unknown"
+
+bluetooth_ui.auto:
+  zh-CN: "自动"
+  en: "Auto"
+
+bluetooth_ui.automatically_show_devices_with_the_lowest_batte:
+  zh-CN: "自动挑电量最低的设备常驻"
+  en: "Automatically show devices with the lowest battery"
+
+bluetooth_ui.battery_critical_charge_soon:
+  zh-CN: "电量即将耗尽，请尽快充电"
+  en: "Battery critical. Charge soon."
+
+bluetooth_ui.battery_unknown:
+  zh-CN: "未上报电量"
+  en: "Battery unknown"
+
+bluetooth_ui.battery_unknown_2:
+  zh-CN: "电量未知"
+  en: "Battery unknown"
+
+bluetooth_ui.charge_status_unknown:
+  zh-CN: "充电状态未知"
+  en: "Charge status unknown"
+
+bluetooth_ui.charging:
+  zh-CN: "充电中"
+  en: "Charging"
+
+bluetooth_ui.charging_case:
+  zh-CN: "充电盒"
+  en: "Charging case"
+
+bluetooth_ui.connect_a_bluetooth_device_or_a_supported_2_4_gh:
+  zh-CN: "连接蓝牙设备或插入支持的 2.4G 接收器"
+  en: "Connect a Bluetooth device or a supported 2.4 GHz receiver"
+
+bluetooth_ui.connect_an_eligible_wireless_device_to_select_it:
+  zh-CN: "连接可常驻的无线设备后可以在这里勾选"
+  en: "Connect an eligible wireless device to select it here"
+
+bluetooth_ui.connected:
+  zh-CN: "已连接"
+  en: "Connected"
+
+bluetooth_ui.custom:
+  zh-CN: "自定义"
+  en: "Custom"
+
+bluetooth_ui.days_d:
+  zh-CN: "%{days} 天"
+  en: "%{days}d"
+
+bluetooth_ui.device:
+  zh-CN: "设备"
+  en: "Device"
+
+bluetooth_ui.device_does_not_report_battery_level:
+  zh-CN: "设备没有提供电量"
+  en: "Device does not report battery level"
+
+bluetooth_ui.display_style:
+  zh-CN: "常驻样式"
+  en: "Display style"
+
+bluetooth_ui.fully_charged:
+  zh-CN: "已充满，可以拔掉了"
+  en: "Fully charged"
+
+bluetooth_ui.hours_h:
+  zh-CN: "%{hours} 小时"
+  en: "%{hours}h"
+
+bluetooth_ui.hours_h_m:
+  zh-CN: "%{hours} 小时 %{arg0} 分钟"
+  en: "%{hours}h %{arg0}m"
+
+bluetooth_ui.just_read:
+  zh-CN: "刚读到"
+  en: "Just read"
+
+bluetooth_ui.left:
+  zh-CN: "左耳"
+  en: "Left"
+
+bluetooth_ui.low_battery:
+  zh-CN: "电量偏低"
+  en: "Low battery"
+
+bluetooth_ui.minutes_m:
+  zh-CN: "%{minutes} 分钟"
+  en: "%{minutes}m"
+
+bluetooth_ui.no_connected_devices:
+  zh-CN: "还没有连接的设备"
+  en: "No connected devices"
+
+bluetooth_ui.nreading_battery_level:
+  zh-CN: "%{arg0}\\n正在读取电量"
+  en: "%{arg0}\\nReading battery level"
+
+bluetooth_ui.pin_on_island:
+  zh-CN: "常驻显示"
+  en: "Pin on island"
+
+bluetooth_ui.pin_this_device_on_the_collapsed_island:
+  zh-CN: "在收起的岛上常驻显示这台设备"
+  en: "Pin this device on the collapsed island"
+
+bluetooth_ui.pinned_devices:
+  zh-CN: "常驻设备"
+  en: "Pinned devices"
+
+bluetooth_ui.prioritize_selected_devices_with_the_lowest_batt:
+  zh-CN: "优先显示所选设备中电量较低的设备"
+  en: "Prioritize selected devices with the lowest battery"
+
+bluetooth_ui.read_age_ago:
+  zh-CN: "%{age}前读取"
+  en: "Read %{age} ago"
+
+bluetooth_ui.reading_battery_level:
+  zh-CN: "正在读取电量"
+  en: "Reading battery level"
+
+bluetooth_ui.reading_unchanged_for_age:
+  zh-CN: "读数已保持 %{age}"
+  en: "Reading unchanged for %{age}"
+
+bluetooth_ui.reading_wireless_devices:
+  zh-CN: "正在读取无线设备"
+  en: "Reading wireless devices"
+
+bluetooth_ui.right:
+  zh-CN: "右耳"
+  en: "Right"
+
+bluetooth_ui.ring_number:
+  zh-CN: "环 + 数字"
+  en: "Ring + number"
+
+bluetooth_ui.ring_only:
+  zh-CN: "只显示环"
+  en: "Ring only"
+
+bluetooth_ui.secs_s:
+  zh-CN: "%{secs} 秒"
+  en: "%{secs}s"
+
+bluetooth_ui.show_the_battery_ring_and_percentage:
+  zh-CN: "显示电量环和百分比"
+  en: "Show the battery ring and percentage"
+
+bluetooth_ui.show_the_percentage_when_low_or_charging:
+  zh-CN: "电量偏低或充电时显示百分比"
+  en: "Show the percentage when low or charging"
+
+bluetooth_ui.started_charging:
+  zh-CN: "开始充电"
+  en: "Started charging"
+
+bluetooth_ui.unknown:
+  zh-CN: "未知"
+  en: "Unknown"
+
+bluetooth_ui.unpin_this_device:
+  zh-CN: "取消这台设备的常驻"
+  en: "Unpin this device"
+
+bluetooth_ui.unpin_this_device_and_keep_the_other_pinned_devi:
+  zh-CN: "取消这台设备的常驻，保留其他常驻设备"
+  en: "Unpin this device and keep the other pinned devices"
+
+bluetooth_ui.wireless:
+  zh-CN: "‹ 无线"
+  en: "‹ Wireless"
+
+codex_live_ui.check_the_original_session_before_approving:
+  zh-CN: "请回原会话核对后同意"
+  en: "Check the original session before approving"
+
+codex_live_ui.next:
+  zh-CN: "下一条"
+  en: "Next"
+
+codex_live_ui.previous:
+  zh-CN: "上一条"
+  en: "Previous"
+
+codex_live_ui.send_answer:
+  zh-CN: "发送答案"
+  en: "Send answer"
+
+codex_live_ui.waiting_for_codex_approval:
+  zh-CN: "等待 Codex 确认"
+  en: "Waiting for Codex approval"
+
+main.copied:
+  zh-CN: "已复制"
+  en: "Copied"
+
+main.could_not_open_the_browser_check_your_window:
+  zh-CN: "无法打开默认浏览器，请检查 Windows 默认应用设置"
+  en: "Could not open the browser. Check your Windows default apps settings"
+
+main.could_not_restart_daozai_quit_from_the_tray:
+  zh-CN: "无法重新启动岛仔，请从托盘退出后手动打开"
+  en: "Could not restart Daozai. Quit from the tray and open it manually"
+
+main.could_not_select_the_sign_in_file:
+  zh-CN: "无法选择登录文件"
+  en: "Could not select the sign-in file"
+
+main.music_app_volume_is_unavailable_right_now_tr:
+  zh-CN: "音乐应用音量暂不可调，请稍后重试"
+  en: "Music app volume is unavailable right now. Try again later"
+
+main.refresh_again_later:
+  zh-CN: "请稍后再刷新"
+  en: "Refresh again later"
+
+main.the_player_is_responding_try_again_later:
+  zh-CN: "播放器正在响应，请稍后重试"
+  en: "The player is responding. Try again later"
+
+model.a_black_island_that_blends_into_the_screen_edge:
+  zh-CN: "纯黑岛体，与屏幕刘海融为一体，资源占用最低。"
+  en: "A black island that blends into the screen edge and uses the fewest resources."
+
+model.a_notch_with_curved_shoulders_that_sit_flush_wit:
+  zh-CN: "贴着屏幕顶边，顶部两侧向外柔和过渡，像屏幕刘海。"
+  en: "A notch with curved shoulders that sit flush with the screen edge."
+
+model.a_rounded_pill_that_floats_just_inside_the_scree:
+  zh-CN: "悬浮在屏幕顶边下方，四角圆润，收起时是完整的胶囊。"
+  en: "A rounded pill that floats just inside the screen edge."
+
+model.a_translucent_skin_tinted_by_album_art_with_a_cu:
+  zh-CN: "半透明灰底随音乐封面换色，光晕跟随鼠标，播放进度带有渐隐光尾。皮肤作者：啵（@hanhb123）。"
+  en: "A translucent skin tinted by album art, with a cursor glow and a fading progress trail. By @hanhb123."
+
+model.bottom:
+  zh-CN: "底部"
+  en: "Bottom"
+
+model.classic:
+  zh-CN: "经典"
+  en: "Classic"
+
+model.cream:
+  zh-CN: "奶油"
+  en: "Cream"
+
+model.daily:
+  zh-CN: "每天"
+  en: "Daily"
+
+model.dark_frosted_glass_with_light_text_that_adapts_t:
+  zh-CN: "深色磨砂玻璃，透出身后桌面的颜色，文字为白色；按背景明暗自动调整，保证清晰。"
+  en: "Dark frosted glass with light text that adapts to the background."
+
+model.does_not_repeat:
+  zh-CN: "不重复"
+  en: "Does not repeat"
+
+model.every:
+  zh-CN: "每周%{arg0}"
+  en: "Every %{arg0}"
+
+model.floating_cloud:
+  zh-CN: "悬浮云"
+  en: "Floating Cloud"
+
+model.frosted_dark:
+  zh-CN: "毛玻璃·深"
+  en: "Frosted Dark"
+
+model.frosted_light:
+  zh-CN: "毛玻璃·浅"
+  en: "Frosted Light"
+
+model.left:
+  zh-CN: "左侧"
+  en: "Left"
+
+model.light_frosted_glass_with_dark_text_that_adapts_t:
+  zh-CN: "浅色磨砂玻璃，透出身后桌面的颜色，文字为深色；按背景明暗自动调整，保证清晰。"
+  en: "Light frosted glass with dark text that adapts to the background."
+
+model.liquid_glass:
+  zh-CN: "液态玻璃"
+  en: "Liquid Glass"
+
+model.liquid_glass_with_gpu_refraction_and_a_live_desk:
+  zh-CN: "液态玻璃，GPU 物理折射 + 真实桌面底片，自动切深/浅材质，无需开启兼容渲染。皮肤作者：轻九九九（@cayww）"
+  en: "Liquid glass with GPU refraction and a live desktop backdrop, auto light/dark material, no compatibility rendering needed. By @cayww"
+
+model.list_separator:
+  zh-CN: "、"
+  en: ", "
+
+model.notch:
+  zh-CN: "刘海"
+  en: "Notch"
+
+model.path_separator:
+  zh-CN: ""
+  en: "/"
+
+model.pill:
+  zh-CN: "胶囊"
+  en: "Pill"
+
+model.right:
+  zh-CN: "右侧"
+  en: "Right"
+
+model.text:
+  zh-CN: "周%{arg0}"
+  en: "%{arg0}"
+
+model.top:
+  zh-CN: "顶部"
+  en: "Top"
+
+model.warm_white_with_dark_brown_text_and_orange_accen:
+  zh-CN: "暖白底色配深棕文字和橙色强调，柔和明亮。"
+  en: "Warm white with dark brown text and orange accents."
+
+model.weekdays:
+  zh-CN: "工作日"
+  en: "Weekdays"
+
+model.weekends:
+  zh-CN: "周末"
+  en: "Weekends"
+
+state.2_4_ghz_receiver:
+  zh-CN: "2.4G 接收器"
+  en: "2.4 GHz receiver"
+
+state.airpods_broadcast:
+  zh-CN: "AirPods 蓝牙广播"
+  en: "AirPods broadcast"
+
+state.bluetooth_battery_service:
+  zh-CN: "蓝牙电池服务"
+  en: "Bluetooth Battery Service"
+
+state.windows_device_battery:
+  zh-CN: "Windows 设备电量"
+  en: "Windows device battery"
+
+system.add_files_to_the_shelf:
+  zh-CN: "添加文件到置物架"
+  en: "Add files to the shelf"
+
+system.could_not_read_windows_notifications_retrying_au:
+  zh-CN: "Windows 通知暂时读取失败：%{arg0} · 将自动重试"
+  en: "Could not read Windows notifications: %{arg0} · Retrying automatically"
+
+system.listening_to_only_channels:
+  zh-CN: "仅监听 %{arg0} · %{channels}"
+  en: "Listening to %{arg0} only · %{channels}"
+
+system.listening_to_windows_notifications_visible_count:
+  zh-CN: "正在监听 Windows 通知 · 当前可见 %{count} 条\\n%{channels}"
+  en: "Listening to Windows notifications · Visible: %{count}\\n%{channels}"
+
+system.name_notifications_are_available:
+  zh-CN: "%{name} 系统通知通道可用"
+  en: "%{name} notifications are available"
+
+system.name_notifications_are_off_enable_them_in_window:
+  zh-CN: "%{name} 系统通知已关闭，请在 Windows 通知设置中开启后重新连接"
+  en: "%{name} notifications are off. Enable them in Windows settings and reconnect."
+
+system.name_notifications_are_unavailable_check_the_app:
+  zh-CN: "%{name} 系统通知通道未就绪，请检查安装和通知设置后重新连接"
+  en: "%{name} notifications are unavailable. Check the app and its notification settings, then reconnect."
+
+system.notification_access_was_turned_off:
+  zh-CN: "通知权限已被关闭"
+  en: "Notification access was turned off"
+
+system.system_policy_blocks_notifications:
+  zh-CN: "系统策略禁止通知"
+  en: "System policy blocks notifications"
+
+system.windows_denied_notification_access_check_permiss:
+  zh-CN: "Windows 暂不允许读取通知：%{arg0}。请检查通知访问权限与应用身份。"
+  en: "Windows denied notification access: %{arg0}. Check permissions and app identity."
+
+system.windows_denied_notification_access_you_can_chang:
+  zh-CN: "Windows 未授予通知读取权限，可在系统设置中调整。"
+  en: "Windows denied notification access. You can change it in system settings."
+
+system.windows_notifications_are_off_turn_them_on_and_r:
+  zh-CN: "Windows 系统通知已关闭，请开启后重新连接"
+  en: "Windows notifications are off. Turn them on and reconnect."
+
+tray.about_daozai:
+  zh-CN: "关于岛仔"
+  en: "About Daozai"
+
+tray.could_not_access_windows_startup_entries:
+  zh-CN: "无法打开 Windows 启动项"
+  en: "Could not access Windows startup entries"
+
+tray.could_not_register_the_windows_startup_entry:
+  zh-CN: "无法登记 Windows 启动项（%{arg0}）"
+  en: "Could not register the Windows startup entry (%{arg0})"
+
+tray.could_not_remove_the_windows_startup_entry:
+  zh-CN: "无法移除 Windows 启动项（%{arg0}）"
+  en: "Could not remove the Windows startup entry (%{arg0})"
+
+tray.daozai_version_n_na_desktop_island_for_windows_n:
+  zh-CN: "岛仔 %{version}\\n\\nWindows 桌面灵动岛小助手\\n退出请右键托盘图标，选择「退出」。"
+  en: "Daozai %{version}\\n\\nA desktop island for Windows.\\nTo quit, right-click the tray icon and select Quit."
+
+tray.launch_at_startup:
+  zh-CN: "开机启动"
+  en: "Launch at startup"
+
+tray.launch_at_startup_disabled_in_windows:
+  zh-CN: "开机启动（Windows 已禁用）"
+  en: "Launch at startup (disabled in Windows)"
+
+tray.minimal_notch:
+  zh-CN: "极简刘海"
+  en: "Minimal notch"
+
+tray.quit:
+  zh-CN: "退出"
+  en: "Quit"
+
+tray.settings:
+  zh-CN: "设置…"
+  en: "Settings…"
+
+tray.the_app_path_is_too_long_for_windows_startup:
+  zh-CN: "程序路径过长，无法设为开机启动"
+  en: "The app path is too long for Windows startup"
+
+updates.a_daozai_update_is_available:
+  zh-CN: "岛仔有新版本了"
+  en: "A Daozai update is available"
+
+updates.automatic_update_downloading_the_new_version:
+  zh-CN: "自动更新：正在下载新版本…"
+  en: "Automatic update: downloading the new version…"
+
+updates.cancel_download:
+  zh-CN: "取消下载"
+  en: "Cancel download"
+
+updates.check_for_updates:
+  zh-CN: "检查更新"
+  en: "Check for updates"
+
+updates.checking:
+  zh-CN: "正在检查…"
+  en: "Checking…"
+
+updates.connecting_to_the_download_server:
+  zh-CN: "正在连接下载服务器…"
+  en: "Connecting to the download server…"
+
+updates.could_not_check_github_or_gitee_open_a_releases:
+  zh-CN: "无法从 GitHub 或 Gitee 检查更新，可打开发布页手动下载。"
+  en: "Could not check GitHub or Gitee. Open a releases page to download manually."
+
+updates.could_not_create_the_update_cache:
+  zh-CN: "无法创建更新缓存"
+  en: "Could not create the update cache"
+
+updates.could_not_find_the_update_cache_folder:
+  zh-CN: "无法找到更新缓存目录"
+  en: "Could not find the update cache folder"
+
+updates.could_not_locate_the_current_app:
+  zh-CN: "无法找到当前程序"
+  en: "Could not locate the current app"
+
+updates.could_not_locate_the_windows_folder:
+  zh-CN: "无法找到 Windows 目录"
+  en: "Could not locate the Windows folder"
+
+updates.could_not_reach_the_gitee_mirror:
+  zh-CN: "无法连接 Gitee 镜像"
+  en: "Could not reach the Gitee mirror"
+
+updates.could_not_reach_the_update_service_check_your_co:
+  zh-CN: "无法连接更新服务，请检查网络或代理后重试"
+  en: "Could not reach the update service. Check your connection or proxy and try again."
+
+updates.could_not_read_updater_status_error_download_and:
+  zh-CN: "无法读取更新程序状态（%{error}），请通过浏览器下载后安装。"
+  en: "Could not read updater status (%{error}). Download and install the update in your browser."
+
+updates.could_not_save_the_update_check_available_disk_s:
+  zh-CN: "无法保存更新包，请检查磁盘空间"
+  en: "Could not save the update. Check available disk space."
+
+updates.could_not_start_the_updater_download_and_install:
+  zh-CN: "无法启动更新程序，请通过浏览器下载安装"
+  en: "Could not start the updater. Download and install the update in your browser."
+
+updates.daozai_restarts_after_updating_and_keeps_your_se:
+  zh-CN: "更新后自动重启，设置和记录会保留。"
+  en: "Daozai restarts after updating and keeps your settings and history."
+
+updates.daozai_update:
+  zh-CN: "岛仔更新"
+  en: "Daozai Update"
+
+updates.download_and_install:
+  zh-CN: "下载并安装"
+  en: "Download and install"
+
+updates.download_canceled:
+  zh-CN: "下载已取消"
+  en: "Download canceled"
+
+updates.download_in_browser:
+  zh-CN: "浏览器下载"
+  en: "Download in browser"
+
+updates.download_interrupted_or_timed_out_try_again:
+  zh-CN: "下载中断或等待超时，请重试"
+  en: "Download interrupted or timed out. Try again."
+
+updates.download_this_version_in_your_browser:
+  zh-CN: "此版本请通过浏览器下载。"
+  en: "Download this version in your browser."
+
+updates.download_this_version_in_your_browser_2:
+  zh-CN: "请通过浏览器下载此版本"
+  en: "Download this version in your browser"
+
+updates.downloading_update_0:
+  zh-CN: "正在下载更新 · %{arg0}%"
+  en: "Downloading update · %{arg0}%"
+
+updates.in_app_updates_are_available_on_windows:
+  zh-CN: "仅支持 Windows 应用内更新"
+  en: "In-app updates are available on Windows"
+
+updates.installation_preparation_timed_out_try_again_or:
+  zh-CN: "安装准备超时，请稍后重试或通过浏览器下载后安装。"
+  en: "Installation preparation timed out. Try again or download the update in your browser."
+
+updates.invalid_gitee_update_data:
+  zh-CN: "Gitee 更新信息格式异常"
+  en: "Invalid Gitee update data"
+
+updates.invalid_proxy_address_check_your_proxy_settings:
+  zh-CN: "代理地址无效，请检查代理设置后重试"
+  en: "Invalid proxy address. Check your proxy settings and try again."
+
+updates.invalid_update_data_try_again_later:
+  zh-CN: "更新信息格式异常，请稍后重试"
+  en: "Invalid update data. Try again later."
+
+updates.later:
+  zh-CN: "稍后"
+  en: "Later"
+
+updates.no_release_found_see_the_releases_page:
+  zh-CN: "暂未找到正式版本，请查看发布页"
+  en: "No release found. See the releases page."
+
+updates.open_the_releases_page:
+  zh-CN: "打开发布页"
+  en: "Open the releases page"
+
+updates.preparing_to_restart:
+  zh-CN: "正在准备重启…"
+  en: "Preparing to restart…"
+
+updates.release_notes:
+  zh-CN: "查看发布说明"
+  en: "Release notes"
+
+updates.showing_the_last_result_check_again_in_seconds_s:
+  zh-CN: "显示上次结果，本机 %{seconds} 秒后可重新检查。"
+  en: "Showing the last result. Check again in %{seconds} sec."
+
+updates.the_download_failed_or_could_not_be_verified_ret:
+  zh-CN: "更新包下载或校验失败，请重试，或通过发布页和网盘手动下载。"
+  en: "The download failed or could not be verified. Retry or use a releases page or the backup download."
+
+updates.the_update_is_incomplete_or_failed_verification:
+  zh-CN: "更新包不完整或校验失败，请重新下载"
+  en: "The update is incomplete or failed verification. Download again."
+
+updates.the_update_is_ready:
+  zh-CN: "新版本已准备好。"
+  en: "The update is ready."
+
+updates.the_update_service_denied_access_403_see_the_rel:
+  zh-CN: "更新服务拒绝访问（403），可打开发布页查看版本。"
+  en: "The update service denied access (403). See the releases page."
+
+updates.the_update_service_is_rate_limited_try_again_lat:
+  zh-CN: "更新服务暂时限流，请稍后再试。"
+  en: "The update service is rate-limited. Try again later."
+
+updates.the_update_was_interrupted_try_again:
+  zh-CN: "检查或下载已中断，请重试。"
+  en: "The update was interrupted. Try again."
+
+updates.the_updater_exited_during_setup_code_download_an:
+  zh-CN: "更新程序在准备安装时退出（退出码 %{arg0}），请通过浏览器下载后安装。"
+  en: "The updater exited during setup (code %{arg0}). Download and install the update in your browser."
+
+updates.unexpected_download_size_download_again:
+  zh-CN: "更新包大小不符，请重新下载"
+  en: "Unexpected download size. Download again."
+
+updates.verifying_the_download:
+  zh-CN: "正在校验安装包…"
+  en: "Verifying the download…"
+
+updates.version_available_view_update:
+  zh-CN: "发现新版本 %{arg0} · 查看更新"
+  en: "Version %{arg0} available · View update"
+
+updates.what_s_new:
+  zh-CN: "本次更新"
+  en: "What's new"
+
+updates.you_have_the_latest_version:
+  zh-CN: "当前已是最新版本"
+  en: "You have the latest version"

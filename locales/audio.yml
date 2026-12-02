@@ -1,0 +1,990 @@
+_version: 2
+# 岛仔翻译表（按功能域拆分，rust-i18n 自动合并 locales/*.yml）
+
+lyrics.invalid_lyrics_response:
+  zh-CN: "歌词响应异常"
+  en: "Invalid lyrics response"
+
+lyrics.lyrics_unavailable_try_again:
+  zh-CN: "暂未获取歌词，请重试"
+  en: "Lyrics unavailable. Try again."
+
+lyrics.no_matching_lyrics_found:
+  zh-CN: "未找到匹配歌词"
+  en: "No matching lyrics found"
+
+music_compat.bodian_music:
+  zh-CN: "波点音乐"
+  en: "BoDian Music"
+
+music_compat.kugou_music:
+  zh-CN: "酷狗音乐"
+  en: "KuGou Music"
+
+music_compat.kuwo_music:
+  zh-CN: "酷我音乐"
+  en: "Kuwo Music"
+
+music_compat.music_player:
+  zh-CN: "播放器"
+  en: "Music player"
+
+music_compat.netease_cloud_music:
+  zh-CN: "网易云音乐"
+  en: "NetEase Cloud Music"
+
+music_compat.qq_music:
+  zh-CN: "QQ 音乐"
+  en: "QQ Music"
+
+music_compat.soda_music:
+  zh-CN: "汽水音乐"
+  en: "Soda Music"
+
+music_compat.update_name_to_sync_lyrics:
+  zh-CN: "%{name}版本较旧，更新后可同步歌词"
+  en: "Update %{name} to sync lyrics"
+
+pages.account:
+  zh-CN: "账号"
+  en: "Account"
+
+pages.active_start_02_00_end_02_00:
+  zh-CN: "%{start}:00–%{end}:00 外不提醒"
+  en: "Active %{start}:00–%{end}:00"
+
+pages.add:
+  zh-CN: "加一个"
+  en: "Add"
+
+pages.add_an_account_in_settings_email:
+  zh-CN: "在设置 → 邮箱里添加；授权码只存进系统凭据管理器"
+  en: "Add an account in Settings → Email."
+
+pages.address_index_total_from:
+  zh-CN: "%{address}（%{index}/%{total}）%{from}"
+  en: "%{address} (%{index}/%{total})%{from}"
+
+pages.all_accounts:
+  zh-CN: "全部邮箱"
+  en: "All accounts"
+
+pages.all_accounts_2:
+  zh-CN: "全部账号"
+  en: "All accounts"
+
+pages.all_all_count:
+  zh-CN: "全部 %{all_count}"
+  en: "All %{all_count}"
+
+pages.back:
+  zh-CN: "返回"
+  en: "Back"
+
+pages.choose_a_mail_account_to_view:
+  zh-CN: "选择要看的邮箱账号"
+  en: "Choose a mail account to view"
+
+pages.choose_files_from_your_computer:
+  zh-CN: "从电脑选择文件"
+  en: "Choose files from your computer"
+
+pages.clear:
+  zh-CN: "清空"
+  en: "Clear"
+
+pages.clear_the_shelf:
+  zh-CN: "清空置物架"
+  en: "Clear the shelf"
+
+pages.clear_unpinned_items:
+  zh-CN: "清空未固定的记录"
+  en: "Clear unpinned items"
+
+pages.click_a_task_to_edit_it:
+  zh-CN: "点击要修改的事项"
+  en: "Click a task to edit it"
+
+pages.click_again_to_clear_the_shelf_and_keep_the_file:
+  zh-CN: "再点一次清空置物架（文件本身不动）"
+  en: "Click again to clear the shelf and keep the files"
+
+pages.click_again_to_clear_unpinned_items:
+  zh-CN: "再点一次清空未固定的记录"
+  en: "Click again to clear unpinned items"
+
+pages.click_to_copy:
+  zh-CN: "点击复制"
+  en: "Click to copy"
+
+pages.click_to_edit_scroll_to_see_more:
+  zh-CN: "点选修改 · 滚轮查看"
+  en: "Click to edit · Scroll to see more"
+
+pages.click_to_retry:
+  zh-CN: "点击重试"
+  en: "Click to retry"
+
+pages.click_to_reveal:
+  zh-CN: "已隐藏 · 点击查看"
+  en: "Click to reveal"
+
+pages.clipboard:
+  zh-CN: "剪贴板"
+  en: "Clipboard"
+
+pages.clipboard_history_cleared_pinned_items_kept:
+  zh-CN: "剪贴板记录已清空（固定的保留）"
+  en: "Clipboard history cleared. Pinned items kept."
+
+pages.code:
+  zh-CN: "验证码"
+  en: "Code"
+
+pages.code_code:
+  zh-CN: "验证码 %{code}"
+  en: "Code %{code}"
+
+pages.code_hidden_it_may_still_be_valid:
+  zh-CN: "验证码已隐藏（不代表失效）"
+  en: "Code hidden. It may still be valid."
+
+pages.confirm:
+  zh-CN: "确认"
+  en: "Confirm"
+
+pages.confirm_you_stood_up_and_reset_the_timer:
+  zh-CN: "确认已起身，重新计时"
+  en: "Confirm you stood up and reset the timer"
+
+pages.copy_failed_try_again:
+  zh-CN: "复制失败，请重试"
+  en: "Copy failed. Try again"
+
+pages.could_not_switch_to_the_browser_window_click:
+  zh-CN: "没能切到浏览器窗口，请再点一次或手动切换"
+  en: "Could not switch to the browser window. Click again or switch manually"
+
+pages.count_total_scroll_for_more:
+  zh-CN: "共 %{count} 项 · 滚轮查看"
+  en: "%{count} total · Scroll for more"
+
+pages.delete:
+  zh-CN: "删除"
+  en: "Delete"
+
+pages.delete_item:
+  zh-CN: "删除这条记录"
+  en: "Delete item"
+
+pages.delete_task:
+  zh-CN: "删除待办"
+  en: "Delete task"
+
+pages.done:
+  zh-CN: "已完成"
+  en: "Done"
+
+pages.drink:
+  zh-CN: "喝一口"
+  en: "Drink"
+
+pages.drink_water:
+  zh-CN: "待喝水"
+  en: "Drink water"
+
+pages.drop_files_here:
+  zh-CN: "把文件拖到这儿"
+  en: "Drop files here"
+
+pages.edit:
+  zh-CN: "改一下"
+  en: "Edit"
+
+pages.edit_2:
+  zh-CN: "修改"
+  en: "Edit"
+
+pages.entry_undone:
+  zh-CN: "已撤销这次记录"
+  en: "Entry undone"
+
+pages.event:
+  zh-CN: "日程"
+  en: "Event"
+
+pages.file_moved_or_deleted_you_can_remove_it_from_the:
+  zh-CN: "文件已移动或删除，可从置物架移除"
+  en: "File moved or deleted. You can remove it from the shelf."
+
+pages.first_last_n_scroll_for_more:
+  zh-CN: "%{first}–%{last} / %{n} · 滚轮查看"
+  en: "%{first}–%{last} / %{n} · Scroll for more"
+
+pages.from_date:
+  zh-CN: " · %{date} 起"
+  en: " · From %{date}"
+
+pages.from_n_subject_nto_account_n_time:
+  zh-CN: "%{from}\\n%{subject}\\n收件邮箱：%{account}\\n%{time}"
+  en: "%{from}\\n%{subject}\\nTo: %{account}\\n%{time}"
+
+pages.goal_met:
+  zh-CN: " · 已达标"
+  en: " · Goal met"
+
+pages.health:
+  zh-CN: "健康"
+  en: "Health"
+
+pages.hidden:
+  zh-CN: "已隐藏"
+  en: "Hidden"
+
+pages.ignore:
+  zh-CN: "忽略日程"
+  en: "Ignore"
+
+pages.ignored:
+  zh-CN: "已忽略"
+  en: "Ignored"
+
+pages.jump_to_the_playing_browser_window:
+  zh-CN: "跳到播放中的浏览器窗口"
+  en: "Jump to the playing browser window"
+
+pages.look_up_lyrics_again:
+  zh-CN: "重新查询当前歌曲的歌词"
+  en: "Look up lyrics again"
+
+pages.lunch_break:
+  zh-CN: " · 午休中"
+  en: " · Lunch break"
+
+pages.mark_all_read:
+  zh-CN: "全部已读"
+  en: "Mark all read"
+
+pages.message_nclick_to_refresh_email_status:
+  zh-CN: "%{message}\\n点击刷新邮件状态"
+  en: "%{message}\\nClick to refresh email status"
+
+pages.min_to_go:
+  zh-CN: "分钟后提醒"
+  en: "min to go"
+
+pages.move:
+  zh-CN: "动一动"
+  en: "Move"
+
+pages.move_to_account_trash:
+  zh-CN: "移到邮箱回收站"
+  en: "Move to account trash"
+
+pages.move_to_local_trash:
+  zh-CN: "移到本机回收站，不更改邮箱"
+  en: "Move to local trash"
+
+pages.movement_reminders:
+  zh-CN: "久坐提醒"
+  en: "Movement reminders"
+
+pages.movement_reminders_off:
+  zh-CN: "久坐提醒已关闭"
+  en: "Movement reminders off"
+
+pages.movement_reminders_on:
+  zh-CN: "久坐提醒已打开"
+  en: "Movement reminders on"
+
+pages.mute:
+  zh-CN: "静音"
+  en: "Mute"
+
+pages.mute_music_and_keep_the_volume_level:
+  zh-CN: "静音音乐，保留当前音量"
+  en: "Mute music and keep the volume level"
+
+pages.next_account:
+  zh-CN: "下一个邮箱"
+  en: "Next account"
+
+pages.next_at_next:
+  zh-CN: " · 下次 %{next}"
+  en: " · Next at %{next}"
+
+pages.next_at_time:
+  zh-CN: "%{time} 提醒"
+  en: "Next at %{time}"
+
+pages.no_email_accounts:
+  zh-CN: "还没有邮箱"
+  en: "No email accounts"
+
+pages.no_email_yet:
+  zh-CN: "还没有收到邮件"
+  en: "No email yet"
+
+pages.no_music_playing:
+  zh-CN: "暂无音乐"
+  en: "No music playing"
+
+pages.no_tasks_today:
+  zh-CN: "今天还没有安排"
+  en: "No tasks today"
+
+pages.no_unread_email:
+  zh-CN: "没有未读邮件"
+  en: "No unread email"
+
+pages.not_due_today:
+  zh-CN: " · 今天不用做"
+  en: " · Not due today"
+
+pages.not_due_today_repeat:
+  zh-CN: "%{repeat}的待办，今天不用做"
+  en: "Not due today (%{repeat})"
+
+pages.nreminder_d:
+  zh-CN: "\\n提醒：%{d}"
+  en: "\\nReminder: %{d}"
+
+pages.off:
+  zh-CN: "已关闭"
+  en: "Off"
+
+pages.off_2:
+  zh-CN: "已关"
+  en: "Off"
+
+pages.open_email:
+  zh-CN: "阅读全文"
+  en: "Open email"
+
+pages.pause_timer:
+  zh-CN: "暂停计时"
+  en: "Pause timer"
+
+pages.paused_during_lunch:
+  zh-CN: "午休中不提醒"
+  en: "Paused during lunch"
+
+pages.pending:
+  zh-CN: " · 待确认"
+  en: " · Pending"
+
+pages.play_a_song_first:
+  zh-CN: "先放一首歌吧"
+  en: "Play a song first"
+
+pages.previous_account:
+  zh-CN: "上一个邮箱"
+  en: "Previous account"
+
+pages.read:
+  zh-CN: "已读"
+  en: "Read"
+
+pages.read_the_full_message_in_a_separate_window:
+  zh-CN: "在独立窗口阅读完整正文"
+  en: "Read the full message in a separate window"
+
+pages.recent_emails_loaded_on_this_device:
+  zh-CN: "当前加载的最近邮件"
+  en: "Recent emails loaded on this device"
+
+pages.release_to_add_to_the_shelf:
+  zh-CN: "松手放进置物架"
+  en: "Release to add to the shelf"
+
+pages.reminder_due_click_to_edit:
+  zh-CN: "提醒：%{due} · 点击修改"
+  en: "Reminder: %{due} · Click to edit"
+
+pages.reminders:
+  zh-CN: "提醒"
+  en: " reminders"
+
+pages.remove_from_the_shelf_and_keep_the_original_file:
+  zh-CN: "从置物架移除，保留原文件"
+  en: "Remove from the shelf and keep the original file"
+
+pages.restore:
+  zh-CN: "恢复"
+  en: "Restore"
+
+pages.restore_2:
+  zh-CN: "恢复日程"
+  en: "Restore"
+
+pages.resumes_after_focus:
+  zh-CN: "专注结束后再提醒"
+  en: "Resumes after focus"
+
+pages.reveal_for_15s:
+  zh-CN: "查看 15 秒"
+  en: "Reveal for 15s"
+
+pages.sat_min:
+  zh-CN: "%{sat} 分钟"
+  en: "%{sat} min"
+
+pages.seated:
+  zh-CN: "已坐 "
+  en: "Seated "
+
+pages.seated_2:
+  zh-CN: "坐着"
+  en: "Seated"
+
+pages.set_a_reminder_and_weekly_repeat_optional:
+  zh-CN: "设置提醒与每周重复（可选）"
+  en: "Set a reminder and weekly repeat (optional)"
+
+pages.shelf:
+  zh-CN: "置物架"
+  en: "Shelf"
+
+pages.shelf_cleared_files_kept:
+  zh-CN: "置物架已清空（文件本身没动）"
+  en: "Shelf cleared. Files kept."
+
+pages.stand_or_confirm_to_reset:
+  zh-CN: "确认提醒或起身后重新计时"
+  en: "Stand or confirm to reset"
+
+pages.start_timer:
+  zh-CN: "开始计时"
+  en: "Start timer"
+
+pages.stood_up:
+  zh-CN: "起身了"
+  en: "Stood up"
+
+pages.stores_file_paths_click_to_open:
+  zh-CN: "只记位置，不复制文件 · 点一下打开"
+  en: "Stores file paths · Click to open"
+
+pages.switch_to_clipboard:
+  zh-CN: "切到剪贴板"
+  en: "Switch to clipboard"
+
+pages.switched_to_the_playing_browser_window:
+  zh-CN: "已切到播放中的浏览器窗口"
+  en: "Switched to the playing browser window"
+
+pages.syncing_email:
+  zh-CN: "正在同步邮件…"
+  en: "Syncing email…"
+
+pages.this_email_has_no_body:
+  zh-CN: "（这封邮件没有正文）"
+  en: "(This email has no body)"
+
+pages.time_to_move:
+  zh-CN: "待活动"
+  en: "Time to move"
+
+pages.to_account:
+  zh-CN: "收件邮箱：%{account}"
+  en: "To: %{account}"
+
+pages.today:
+  zh-CN: "今天 · "
+  en: "Today · "
+
+pages.trash:
+  zh-CN: "回收站"
+  en: "Trash"
+
+pages.trash_is_empty:
+  zh-CN: "回收站为空"
+  en: "Trash is empty"
+
+pages.turn_off_movement_reminders:
+  zh-CN: "关闭久坐提醒"
+  en: "Turn off movement reminders"
+
+pages.turn_off_water_reminders:
+  zh-CN: "关闭喝水提醒"
+  en: "Turn off water reminders"
+
+pages.turn_on_movement_reminders:
+  zh-CN: "打开久坐提醒"
+  en: "Turn on movement reminders"
+
+pages.turn_on_water_reminders:
+  zh-CN: "打开喝水提醒"
+  en: "Turn on water reminders"
+
+pages.type_keywords_to_filter:
+  zh-CN: "输入关键词筛选"
+  en: "Type keywords to filter"
+
+pages.undo:
+  zh-CN: "撤销"
+  en: "Undo"
+
+pages.undo_the_last_water_entry:
+  zh-CN: "撤销最近一次饮水记录"
+  en: "Undo the last water entry"
+
+pages.unmute:
+  zh-CN: "恢复"
+  en: "Unmute"
+
+pages.unmute_music:
+  zh-CN: "恢复音乐音量"
+  en: "Unmute music"
+
+pages.unread:
+  zh-CN: "未读"
+  en: "Unread"
+
+pages.unread_unread:
+  zh-CN: "未读 %{unread}"
+  en: "Unread %{unread}"
+
+pages.unsynced_lyrics:
+  zh-CN: "文本歌词"
+  en: "Unsynced lyrics"
+
+pages.up_to_max_pinned_items:
+  zh-CN: "最多固定 %{max} 条"
+  en: "Up to %{max} pinned items"
+
+pages.waiting:
+  zh-CN: "等待提醒"
+  en: "Waiting"
+
+pages.water_reminders:
+  zh-CN: "喝水提醒"
+  en: "Water reminders"
+
+pages.water_reminders_off:
+  zh-CN: "喝水提醒已关闭"
+  en: "Water reminders off"
+
+pages.water_reminders_on:
+  zh-CN: "喝水提醒已打开"
+  en: "Water reminders on"
+
+performance.a_bar_per_logical_cpu:
+  zh-CN: "每个逻辑处理器一列灯"
+  en: "A bar per logical CPU"
+
+performance.choose_and_order_metrics:
+  zh-CN: "自选指标和顺序"
+  en: "Choose and order metrics"
+
+performance.cpu_cores:
+  zh-CN: "核心点阵"
+  en: "CPU cores"
+
+performance.cpu_gpu_and_ram:
+  zh-CN: "CPU、显卡、内存"
+  en: "CPU, GPU, and RAM"
+
+performance.cpu_history:
+  zh-CN: "CPU 脉冲"
+  en: "CPU history"
+
+performance.cpu_network_and_disk:
+  zh-CN: "负载、网速与磁盘"
+  en: "CPU, network, and disk"
+
+performance.cpu_power:
+  zh-CN: "CPU 功耗"
+  en: "CPU power"
+
+performance.cpu_temp:
+  zh-CN: "CPU 温度"
+  en: "CPU temp"
+
+performance.custom:
+  zh-CN: "自由搭配"
+  en: "Custom"
+
+performance.dashboard:
+  zh-CN: "综合监测"
+  en: "Dashboard"
+
+performance.disk:
+  zh-CN: "磁盘"
+  en: "Disk"
+
+performance.disk_read:
+  zh-CN: "磁盘读"
+  en: "Disk read"
+
+performance.disk_write:
+  zh-CN: "磁盘写"
+  en: "Disk write"
+
+performance.download:
+  zh-CN: "下载"
+  en: "Download"
+
+performance.gpu:
+  zh-CN: "显卡"
+  en: "GPU"
+
+performance.gpu_power:
+  zh-CN: "显卡功耗"
+  en: "GPU power"
+
+performance.gpu_temp:
+  zh-CN: "显卡温度"
+  en: "GPU temp"
+
+performance.network_rates:
+  zh-CN: "上下行"
+  en: "Network rates"
+
+performance.overview:
+  zh-CN: "总览"
+  en: "Overview"
+
+performance.r:
+  zh-CN: "读"
+  en: "R"
+
+performance.ram:
+  zh-CN: "内存"
+  en: "RAM"
+
+performance.upload:
+  zh-CN: "上传"
+  en: "Upload"
+
+performance.upload_and_download:
+  zh-CN: "上传与下载速度"
+  en: "Upload and download"
+
+performance.usage_and_load_history:
+  zh-CN: "占用率与负载曲线"
+  en: "Usage and load history"
+
+performance.usage_rings:
+  zh-CN: "三联环"
+  en: "Usage rings"
+
+performance.vram:
+  zh-CN: "显存"
+  en: "VRAM"
+
+performance.w:
+  zh-CN: "写"
+  en: "W"
+
+performance_ui.active_a_0:
+  zh-CN: "活动 %{a}%"
+  en: "Active %{a}%"
+
+performance_ui.active_time:
+  zh-CN: "活动时间"
+  en: "Active time"
+
+performance_ui.app_rankings_and_volume_capacities_update_while:
+  zh-CN: "程序排行和分区容量只在展开页打开时统计，收起后停止。"
+  en: "App rankings and volume capacities update while the expanded page is open."
+
+performance_ui.apps:
+  zh-CN: "程序"
+  en: "Apps"
+
+performance_ui.available:
+  zh-CN: "可用"
+  en: "Available"
+
+performance_ui.available_2:
+  zh-CN: "可用 %{arg0}"
+  en: "%{arg0} available"
+
+performance_ui.back_to_overview:
+  zh-CN: "返回总览"
+  en: "Back to overview"
+
+performance_ui.board_power:
+  zh-CN: "整卡功耗"
+  en: "Board power"
+
+performance_ui.busiest_core_v_0:
+  zh-CN: "最忙的核 %{v}%"
+  en: "Busiest core %{v}%"
+
+performance_ui.cache:
+  zh-CN: "缓存"
+  en: "Cache"
+
+performance_ui.choose_the_page_to_open_first_click_a_card_for_d:
+  zh-CN: "展开时先显示的页面。总览里点卡片进入详情，标题旁的返回键回到总览；移开鼠标收起后再展开，仍停在刚才的页面，点常驻指标或切到其它页面后从这里开始。硬件未提供的读数显示为 —。"
+  en: "Choose the page to open first. Click a card for details and the back button to return to Overview. Reopening after moving the pointer away keeps the last view. Missing hardware readings appear as —."
+
+performance_ui.click_a_metric_to_open_performance:
+  zh-CN: "点击指标可展开系统性能"
+  en: "Click a metric to open Performance"
+
+performance_ui.clock:
+  zh-CN: "频率"
+  en: "Clock"
+
+performance_ui.collecting_data:
+  zh-CN: "正在统计…"
+  en: "Collecting data…"
+
+performance_ui.cpu_temperature_comes_from_the_hottest_core_repo:
+  zh-CN: "CPU 读取运行中的 Core Temp，取最高核心温度。显卡温度通过 Windows 显卡接口读取，取决于驱动支持。"
+  en: "CPU temperature comes from the hottest core reported by Core Temp. GPU temperature uses the Windows graphics interface and depends on driver support."
+
+performance_ui.dedicated:
+  zh-CN: "专用"
+  en: "Dedicated"
+
+performance_ui.dedicated_gpu_memory:
+  zh-CN: "专用显存"
+  en: "Dedicated GPU memory"
+
+performance_ui.download_upload:
+  zh-CN: "下载 ↑   上传 ↓"
+  en: "Download ↑   Upload ↓"
+
+performance_ui.drag_to_reorder_the_preview_shows_the_selected_m:
+  zh-CN: "拖动调整顺序，预览显示已勾选的指标。"
+  en: "Drag to reorder. The preview shows the selected metrics."
+
+performance_ui.enable_temperature_monitoring_first:
+  zh-CN: "先开启温度监测"
+  en: "Enable temperature monitoring first"
+
+performance_ui.engines:
+  zh-CN: "引擎"
+  en: "Engines"
+
+performance_ui.expanded_page:
+  zh-CN: "展开页"
+  en: "Expanded page"
+
+performance_ui.free:
+  zh-CN: "空闲"
+  en: "Free"
+
+performance_ui.gpu_board:
+  zh-CN: "GPU 整卡"
+  en: "GPU board"
+
+performance_ui.gpu_core:
+  zh-CN: "GPU 核心"
+  en: "GPU core"
+
+performance_ui.gpu_memory:
+  zh-CN: "显存"
+  en: "GPU memory"
+
+performance_ui.gpu_package_power:
+  zh-CN: "显卡封装功耗"
+  en: "GPU package power"
+
+performance_ui.gpu_pkg:
+  zh-CN: "GPU 封装"
+  en: "GPU pkg"
+
+performance_ui.graphics_core_power:
+  zh-CN: "图形核心功耗"
+  en: "Graphics core power"
+
+performance_ui.kernel:
+  zh-CN: "内核"
+  en: "Kernel"
+
+performance_ui.kernel_2:
+  zh-CN: "内核态"
+  en: "Kernel"
+
+performance_ui.last_minute:
+  zh-CN: "最近一分钟"
+  en: "Last minute"
+
+performance_ui.link:
+  zh-CN: "链路"
+  en: "Link"
+
+performance_ui.link_usage:
+  zh-CN: "链路占用"
+  en: "Link usage"
+
+performance_ui.local_volumes:
+  zh-CN: "本地分区"
+  en: "Local volumes"
+
+performance_ui.logical_cpus:
+  zh-CN: "逻辑处理器"
+  en: "Logical CPUs"
+
+performance_ui.logical_cpus_2:
+  zh-CN: "逻辑处理器 · %{arg0}"
+  en: "Logical CPUs · %{arg0}"
+
+performance_ui.memory_breakdown:
+  zh-CN: "内存构成"
+  en: "Memory breakdown"
+
+performance_ui.more_more_volumes:
+  zh-CN: "另有 %{more} 个分区"
+  en: "%{more} more volumes"
+
+performance_ui.open_performance:
+  zh-CN: "打开系统性能"
+  en: "Open Performance"
+
+performance_ui.package_power:
+  zh-CN: "封装功耗"
+  en: "Package power"
+
+performance_ui.peak_1_min:
+  zh-CN: "一分钟峰值"
+  en: "Peak (1 min)"
+
+performance_ui.peak_p_0:
+  zh-CN: "峰值 %{p}%"
+  en: "Peak %{p}%"
+
+performance_ui.persistent_display:
+  zh-CN: "常驻显示"
+  en: "Persistent display"
+
+performance_ui.read:
+  zh-CN: "读"
+  en: "Read"
+
+performance_ui.read_2:
+  zh-CN: "读取"
+  en: "Read"
+
+performance_ui.read_write:
+  zh-CN: "读取 ↑   写入 ↓"
+  en: "Read ↑   Write ↓"
+
+performance_ui.received:
+  zh-CN: "已接收"
+  en: "Received"
+
+performance_ui.restore_default_order:
+  zh-CN: "恢复默认顺序"
+  en: "Restore default order"
+
+performance_ui.scale:
+  zh-CN: "刻度 %{arg0}"
+  en: "Scale %{arg0}"
+
+performance_ui.select_the_metrics_to_show_on_the_island:
+  zh-CN: "勾选指标后显示在岛上。"
+  en: "Select the metrics to show on the island."
+
+performance_ui.sent:
+  zh-CN: "已发送"
+  en: "Sent"
+
+performance_ui.shared:
+  zh-CN: "共享"
+  en: "Shared"
+
+performance_ui.shared_gpu_memory:
+  zh-CN: "共享显存"
+  en: "Shared GPU memory"
+
+performance_ui.show_on_the_island:
+  zh-CN: "显示在岛上"
+  en: "Show on the island"
+
+performance_ui.shows_cpu_gpu_and_memory_usage:
+  zh-CN: "依次显示 CPU、显卡和内存占用率。"
+  en: "Shows CPU, GPU, and memory usage."
+
+performance_ui.shows_cpu_load_by_logical_processor_systems_with:
+  zh-CN: "显示处理器占用率，每个逻辑处理器一根柱，按负载升高；核心较多时相邻的合成一根。"
+  en: "Shows CPU load by logical processor. Systems with many cores group nearby processors into a bar."
+
+performance_ui.shows_cpu_usage_and_the_last_16_seconds_of_load:
+  zh-CN: "显示 CPU 占用率和最近 16 秒的负载曲线。"
+  en: "Shows CPU usage and the last 16 seconds of load."
+
+performance_ui.shows_download_and_upload_speeds_for_the_physica:
+  zh-CN: "分别显示物理网卡的下载与上传速度。"
+  en: "Shows download and upload speeds for the physical network adapter."
+
+performance_ui.shows_load_history_usage_network_speed_and_disk:
+  zh-CN: "横向并排显示负载曲线、三项占用率、网速和磁盘读写；侧边停靠时同样的内容竖着排。"
+  en: "Shows load history, usage, network speed, and disk I/O. The side dock stacks the metrics vertically."
+
+performance_ui.since_adapter_started:
+  zh-CN: "网卡启用以来"
+  en: "Since adapter started"
+
+performance_ui.temperature:
+  zh-CN: "温度"
+  en: "Temperature"
+
+performance_ui.temperature_monitoring:
+  zh-CN: "温度监测"
+  en: "Temperature monitoring"
+
+performance_ui.top_apps_by_cpu:
+  zh-CN: "占用最高的程序"
+  en: "Top apps by CPU"
+
+performance_ui.top_apps_by_disk_i_o:
+  zh-CN: "读写最多的程序"
+  en: "Top apps by disk I/O"
+
+performance_ui.top_apps_by_memory:
+  zh-CN: "占用内存最多的程序"
+  en: "Top apps by memory"
+
+performance_ui.top_cpu:
+  zh-CN: "CPU 最高"
+  en: "Top CPU"
+
+performance_ui.top_memory:
+  zh-CN: "内存最多"
+  en: "Top memory"
+
+performance_ui.total:
+  zh-CN: "总量"
+  en: "Total"
+
+performance_ui.total_2:
+  zh-CN: "合计"
+  en: "Total"
+
+performance_ui.unit_download:
+  zh-CN: "%{unit} 下载"
+  en: "%{unit} download"
+
+performance_ui.unknown_gpu_model:
+  zh-CN: "显卡型号未知"
+  en: "Unknown GPU model"
+
+performance_ui.usage:
+  zh-CN: "占用"
+  en: "Usage"
+
+performance_ui.used:
+  zh-CN: "已用"
+  en: "Used"
+
+performance_ui.user:
+  zh-CN: "用户态"
+  en: "User"
+
+performance_ui.write:
+  zh-CN: "写"
+  en: "Write"
+
+performance_ui.write_2:
+  zh-CN: "写入"
+  en: "Write"
+
+performance_ui.your_gpu_driver_provides_no_engine_data:
+  zh-CN: "显卡驱动没有提供引擎信息"
+  en: "Your GPU driver provides no engine data"

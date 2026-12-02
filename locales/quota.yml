@@ -1,0 +1,674 @@
+_version: 2
+# 岛仔翻译表（按功能域拆分，rust-i18n 自动合并 locales/*.yml）
+
+antigravity_quota.shared_enterprise_quota:
+  zh-CN: "企业共享额度"
+  en: "Shared enterprise quota"
+
+quota.added_accounts:
+  zh-CN: "新增 %{arg0} 个账号"
+  en: "Added %{arg0} accounts"
+
+quota.blue:
+  zh-CN: "湛蓝"
+  en: "Blue"
+
+quota.box:
+  zh-CN: "方盒"
+  en: "Box"
+
+quota.custom_query:
+  zh-CN: "自定义查询"
+  en: "Custom query"
+
+quota.cyan:
+  zh-CN: "青蓝"
+  en: "Cyan"
+
+quota.default_key:
+  zh-CN: "默认钥匙"
+  en: "Default key"
+
+quota.doubao:
+  zh-CN: "豆包"
+  en: "Doubao"
+
+quota.general_balance:
+  zh-CN: "通用余额"
+  en: "General balance"
+
+quota.gold:
+  zh-CN: "金黄"
+  en: "Gold"
+
+quota.green:
+  zh-CN: "翠绿"
+  en: "Green"
+
+quota.layers:
+  zh-CN: "叠层"
+  en: "Layers"
+
+quota.left:
+  zh-CN: "%{arg0}剩余 %{arg1}"
+  en: "%{arg0} · %{arg1} left"
+
+quota.lightning:
+  zh-CN: "闪电"
+  en: "Lightning"
+
+quota.link:
+  zh-CN: "连接"
+  en: "Link"
+
+quota.no_new_local_accounts_found:
+  zh-CN: "未发现新的本机账号"
+  en: "No new local accounts found"
+
+quota.orange:
+  zh-CN: "暖橙"
+  en: "Orange"
+
+quota.paper_plane:
+  zh-CN: "纸飞机"
+  en: "Paper plane"
+
+quota.pink:
+  zh-CN: "玫红"
+  en: "Pink"
+
+quota.service_color:
+  zh-CN: "跟随厂商"
+  en: "Service color"
+
+quota.two_arrows:
+  zh-CN: "双向箭头"
+  en: "Two arrows"
+
+quota.violet:
+  zh-CN: "蓝紫"
+  en: "Violet"
+
+quota_plugin.used_value:
+  zh-CN: "已用 %{value}"
+  en: "Used %{value}"
+
+quota_ui.about_local_records:
+  zh-CN: "本地读取说明"
+  en: "About local records"
+
+quota_ui.account_added:
+  zh-CN: "账号已添加"
+  en: "Account added"
+
+quota_ui.account_balance:
+  zh-CN: "账户余额"
+  en: "Account balance"
+
+quota_ui.account_region:
+  zh-CN: "账号地区"
+  en: "Account region"
+
+quota_ui.account_removed:
+  zh-CN: "账号已移除"
+  en: "Account removed"
+
+quota_ui.add_account:
+  zh-CN: "添加账号"
+  en: "Add account"
+
+quota_ui.added_n_grok_bot_accounts:
+  zh-CN: "新增 %{n} 个 Grok Bot 账号"
+  en: "Added %{n} Grok Bot accounts"
+
+quota_ui.api_key_if_required_by_the_script:
+  zh-CN: "API Key（脚本需要时填写）"
+  en: "API key (if required by the script)"
+
+quota_ui.available_balance:
+  zh-CN: "可用余额"
+  en: "Available balance"
+
+quota_ui.available_credits:
+  zh-CN: "可用积分"
+  en: "Available credits"
+
+quota_ui.balance:
+  zh-CN: "余额"
+  en: "Balance"
+
+quota_ui.balance_and_plan_quota:
+  zh-CN: "账户余额与套餐额度"
+  en: "Balance and plan quota"
+
+quota_ui.balance_unavailable:
+  zh-CN: "余额不可用"
+  en: "Balance unavailable"
+
+quota_ui.balance_unavailable_2:
+  zh-CN: "余额暂不可用"
+  en: "Balance unavailable"
+
+quota_ui.bonus:
+  zh-CN: "赠送"
+  en: "Bonus"
+
+quota_ui.cancel_connection:
+  zh-CN: "取消连接"
+  en: "Cancel connection"
+
+quota_ui.cancel_sign_in:
+  zh-CN: "取消登录"
+  en: "Cancel sign-in"
+
+quota_ui.canceled_the_doubao_session_was_discarded:
+  zh-CN: "已取消，未保存豆包登录"
+  en: "Canceled. The Doubao session was discarded."
+
+quota_ui.canceled_the_key_was_discarded:
+  zh-CN: "已取消，未保存密钥"
+  en: "Canceled. The key was discarded."
+
+quota_ui.canceling_kiro_query:
+  zh-CN: "正在结束 Kiro 查询…"
+  en: "Canceling Kiro query…"
+
+quota_ui.check_your_query_template_or_account_permissions:
+  zh-CN: "请检查查询模板或账户查询权限"
+  en: "Check your query template or account permissions"
+
+quota_ui.checking_credits:
+  zh-CN: "正在查询积分…"
+  en: "Checking credits…"
+
+quota_ui.checking_quota:
+  zh-CN: "正在查询额度…"
+  en: "Checking quota…"
+
+quota_ui.china:
+  zh-CN: "中国区"
+  en: "China"
+
+quota_ui.choose_local_usage_json:
+  zh-CN: "选择本地用量 JSON"
+  en: "Choose local usage JSON"
+
+quota_ui.chrome_will_ask_for_browser_session_access_d:
+  zh-CN: "Chrome 会请求浏览器会话访问权限。岛仔仅在连接时读取 Gemini 登录，完成后断开，后续使用本机加密会话刷新。"
+  en: "Chrome will ask for browser session access. Daozai reads your Gemini sign-in only while connecting, then disconnects and uses a local encrypted session to refresh afterwards."
+
+quota_ui.claude_desktop_reset_times_come_from_the_local_u:
+  zh-CN: "桌面版自动从本地用量缓存读取重置时间；缓存不可用时显示未知，额度仍以本地记录为准。"
+  en: "Claude Desktop reset times come from the local usage cache. Missing reset times appear as unknown."
+
+quota_ui.claude_local_record:
+  zh-CN: "Claude · 本地记录"
+  en: "Claude · Local record"
+
+quota_ui.color:
+  zh-CN: "颜色"
+  en: "Color"
+
+quota_ui.connect_to_chrome_session:
+  zh-CN: "连接已登录的 Chrome"
+  en: "Connect to Chrome session"
+
+quota_ui.connect_to_local_kiro:
+  zh-CN: "连接本机 Kiro"
+  en: "Connect to local Kiro"
+
+quota_ui.connect_using_cookies:
+  zh-CN: "使用 Cookie 连接"
+  en: "Connect using cookies"
+
+quota_ui.connect_your_account_to_see_remaining_credits:
+  zh-CN: "连接官网个人账号，查看剩余积分。"
+  en: "Connect your account to see remaining credits."
+
+quota_ui.connected_no_trial_credits:
+  zh-CN: "已连接 · 暂无体验额度"
+  en: "Connected · No trial credits"
+
+quota_ui.connected_usage_updates_while_you_use_claude_des:
+  zh-CN: "已连接，数据随 Claude 桌面版使用更新"
+  en: "Connected. Usage updates while you use Claude Desktop."
+
+quota_ui.connected_values_come_from_the_server:
+  zh-CN: "已连接；数据以服务端返回为准"
+  en: "Connected. Values come from the server."
+
+quota_ui.connecting_to_deepseek:
+  zh-CN: "正在连接 DeepSeek…"
+  en: "Connecting to DeepSeek…"
+
+quota_ui.connecting_to_doubao:
+  zh-CN: "正在连接豆包…"
+  en: "Connecting to Doubao…"
+
+quota_ui.connecting_to_gemini:
+  zh-CN: "正在连接 Gemini…"
+  en: "Connecting to Gemini…"
+
+quota_ui.connecting_to_gemini_and_verifying_quota:
+  zh-CN: "正在连接并验证 Gemini 额度…"
+  en: "Connecting to Gemini and verifying quota…"
+
+quota_ui.connection:
+  zh-CN: "连接方式"
+  en: "Connection"
+
+quota_ui.credits:
+  zh-CN: "%{arg0}：%{arg1} 点%{arg2}"
+  en: "%{arg0}: %{arg1} credits%{arg2}"
+
+quota_ui.credits_2:
+  zh-CN: "%{arg0}：%{arg1} 点 · %{arg2}"
+  en: "%{arg0}: %{arg1} credits · %{arg2}"
+
+quota_ui.credits_3:
+  zh-CN: "%{arg0}：%{arg1} 点"
+  en: "%{arg0}: %{arg1} credits"
+
+quota_ui.daozai_is_an_independent_tool_the_official_claud:
+  zh-CN: "岛仔为非官方辅助工具，数据仅供参考，以 Claude 官方显示为准；本地读取不构成账号安全保证。"
+  en: "Daozai is an independent tool. The official Claude usage display is authoritative. Reading local records does not guarantee account security."
+
+quota_ui.daozai_reads_local_claude_usage_records_and_cach:
+  zh-CN: "由于 Claude 对网络使用环境要求较高，岛仔不会使用登录凭证向 Claude 服务发送任何请求，只读取本机用量记录与缓存，自动显示其中的重置时间；缺少有效记录时，显示“重置时间未知”。"
+  en: "Daozai reads local Claude usage records and cached reset times. It does not send requests to Claude using your credentials. Missing reset times are shown as unknown."
+
+quota_ui.deepseek_connected:
+  zh-CN: "DeepSeek 已连接"
+  en: "DeepSeek connected"
+
+quota_ui.default:
+  zh-CN: "默认"
+  en: "Default"
+
+quota_ui.details:
+  zh-CN: "明细 ›"
+  en: "Details ›"
+
+quota_ui.detect_site_type_automatically:
+  zh-CN: "自动识别站点类型"
+  en: "Detect site type automatically"
+
+quota_ui.detects_an_existing_local_sign_in_and_opens_the:
+  zh-CN: "自动识别本机登录；需要授权时打开默认浏览器。登录状态加密保存在本机。"
+  en: "Detects an existing local sign-in and opens the default browser when authorization is needed. The session is encrypted locally."
+
+quota_ui.disclaimer:
+  zh-CN: "免责声明"
+  en: "Disclaimer"
+
+quota_ui.doubao_connected:
+  zh-CN: "豆包已连接"
+  en: "Doubao connected"
+
+quota_ui.doubao_connected_error:
+  zh-CN: "豆包已连接；%{error}"
+  en: "Doubao connected · %{error}"
+
+quota_ui.drag_to_reorder_accounts:
+  zh-CN: "拖动调整账号顺序"
+  en: "Drag to reorder accounts"
+
+quota_ui.each_account_uses_its_own_login_file_removing_an:
+  zh-CN: "各账号使用各自的登录文件；移除只取消监控。登录失效时，请在对应工具中重新登录。"
+  en: "Each account uses its own login file. Removing an account stops monitoring. Sign in again using the original tool when the session expires."
+
+quota_ui.enable_ai_usage:
+  zh-CN: "开启 AI 额度"
+  en: "Enable AI usage"
+
+quota_ui.enable_local_code_collection:
+  zh-CN: "启用 Code 本地采集"
+  en: "Enable local Code collection"
+
+quota_ui.enter_a_coding_plan_key_zcode_trial_quota_is_sho:
+  zh-CN: "请填写 Coding Plan 套餐 Key。ZCode 体验额度可在官方客户端查看。"
+  en: "Enter a Coding Plan key. ZCode trial quota is shown in the official client."
+
+quota_ui.exhausted:
+  zh-CN: "%{arg0}已用尽"
+  en: "%{arg0} exhausted"
+
+quota_ui.expires:
+  zh-CN: "%{arg0} 到期"
+  en: "Expires %{arg0}"
+
+quota_ui.finish_signing_in_through_your_browser_to_add_th:
+  zh-CN: "请在浏览器中完成登录，账号会自动添加"
+  en: "Finish signing in through your browser to add the account."
+
+quota_ui.finish_signing_in_through_your_default_browser:
+  zh-CN: "请在默认浏览器完成官网登录…"
+  en: "Finish signing in through your default browser…"
+
+quota_ui.gemini_connected:
+  zh-CN: "Gemini 已连接"
+  en: "Gemini connected"
+
+quota_ui.gemini_connection_canceled:
+  zh-CN: "已取消 Gemini 连接"
+  en: "Gemini connection canceled"
+
+quota_ui.get_key:
+  zh-CN: "获取密钥"
+  en: "Get key"
+
+quota_ui.global:
+  zh-CN: "国际区"
+  en: "Global"
+
+quota_ui.grok_bot_connected:
+  zh-CN: "Grok Bot 已连接"
+  en: "Grok Bot connected"
+
+quota_ui.import_another_login_file:
+  zh-CN: "导入其他登录文件"
+  en: "Import another login file"
+
+quota_ui.import_local_session:
+  zh-CN: "从本机导入"
+  en: "Import local session"
+
+quota_ui.install_grok_bot_and_sign_in_or_connect_through:
+  zh-CN: "请先安装 Grok Bot 并登录，或使用浏览器连接"
+  en: "Install Grok Bot and sign in, or connect through your browser"
+
+quota_ui.kiro_connected_and_account_verified:
+  zh-CN: "Kiro 已连接，用户身份已核验"
+  en: "Kiro connected and account verified"
+
+quota_ui.kiro_login_folder_not_found:
+  zh-CN: "未找到 Kiro 登录目录"
+  en: "Kiro login folder not found"
+
+quota_ui.last_record_waiting_to_refresh:
+  zh-CN: "上次记录，等待刷新"
+  en: "Last record · waiting to refresh"
+
+quota_ui.left:
+  zh-CN: "%{arg0}  剩余 %{arg1}"
+  en: "%{arg0}  %{arg1} left"
+
+quota_ui.local_collection_configures_claude_code_s_offici:
+  zh-CN: "Code 本地采集会配置官方状态栏输出，已有状态栏不会被覆盖。仅使用网页版时，暂无可读取的本机记录。"
+  en: "Local collection configures Claude Code's official status line and preserves existing settings. Web-only usage has no local record."
+
+quota_ui.local_collection_enabled_updates_as_you_use_clau:
+  zh-CN: "本地采集已启用，使用 Claude Code 后更新"
+  en: "Local collection enabled. Updates as you use Claude Code."
+
+quota_ui.local_record_is_old_waiting_for_claude_to_update:
+  zh-CN: "本地记录较旧，等待 Claude 更新"
+  en: "Local record is old. Waiting for Claude to update."
+
+quota_ui.monitoring_paused:
+  zh-CN: "已暂停监控"
+  en: "Monitoring paused"
+
+quota_ui.monthly:
+  zh-CN: "月度 · %{arg0}"
+  en: "Monthly · %{arg0}"
+
+quota_ui.on_doubao_open_devtools_with_f12_in_network_copy:
+  zh-CN: "在豆包网页按 F12，打开网络，复制额度请求的完整 Cookie 请求头。"
+  en: "On Doubao, open DevTools with F12. In Network, copy the full Cookie header from the quota request."
+
+quota_ui.on_the_signed_in_gemini_usage_page_press_f12:
+  zh-CN: "在已登录的 Gemini 用量页按 F12，打开「网络」并刷新。选择 gemini.google.com 的用量页文档请求，复制请求头中的 Cookie。"
+  en: "On the signed-in Gemini usage page, press F12, open Network and refresh. Select the gemini.google.com usage document request and copy the Cookie header."
+
+quota_ui.open_doubao_quota:
+  zh-CN: "打开豆包额度"
+  en: "Open Doubao quota"
+
+quota_ui.open_official_usage_page:
+  zh-CN: "打开官网用量页"
+  en: "Open official usage page"
+
+quota_ui.open_the_china_coding_plan_page_to_get_its_key:
+  zh-CN: "打开中国区个人编程套餐页，获取套餐 Key"
+  en: "Open the China coding plan page to get its key"
+
+quota_ui.open_the_global_console_and_select_personal_codi:
+  zh-CN: "打开国际区控制台，选择 Personal Coding Plan"
+  en: "Open the global console and select Personal Coding Plan"
+
+quota_ui.other_script_variables_optional:
+  zh-CN: "其他脚本变量（可选）"
+  en: "Other script variables (optional)"
+
+quota_ui.paid:
+  zh-CN: "充值"
+  en: "Paid"
+
+quota_ui.paid_bonus:
+  zh-CN: "充值 %{arg0} · 赠送 %{arg1}"
+  en: "Paid %{arg0} · Bonus %{arg1}"
+
+quota_ui.paste_api_key:
+  zh-CN: "粘贴 API Key"
+  en: "Paste API key"
+
+quota_ui.paste_cookie_request_header:
+  zh-CN: "粘贴 Cookie 请求头"
+  en: "Paste Cookie request header"
+
+quota_ui.paste_the_user_access_token:
+  zh-CN: "粘贴用户 Access Token（非 API Key）"
+  en: "Paste the user access token"
+
+quota_ui.query_script:
+  zh-CN: "查询脚本"
+  en: "Query script"
+
+quota_ui.quota:
+  zh-CN: "额度"
+  en: "Quota"
+
+quota_ui.read_5_hour_weekly_and_event_quotas_for_doubao_w:
+  zh-CN: "查询豆包网页会员的 5 小时、每周及活动额度。"
+  en: "Read 5-hour, weekly, and event quotas for Doubao web members."
+
+quota_ui.read_desktop_usage_records:
+  zh-CN: "读取桌面版本地记录"
+  en: "Read desktop usage records"
+
+quota_ui.read_gemini_web_quotas_for_the_5_hour_and_weekly:
+  zh-CN: "读取 Gemini 网页的 5 小时与每周额度。"
+  en: "Read Gemini web quotas for the 5-hour and weekly periods."
+
+quota_ui.reads_kiro_s_local_sign_in_to_verify_the_account:
+  zh-CN: "只读识别 Kiro 登录缓存，核验用户后显示套餐、有效试用和赠送 / 加购点数；超额上限单独显示。不自动续期，登录过期时请在 Kiro 中重新登录。"
+  en: "Reads Kiro's local sign-in to verify the account and show plan, trial, bonus, and purchased credits. Overage is shown separately. Sign in again from Kiro if the session expires."
+
+quota_ui.reads_quota_only_credentials_are_stored_in_windo:
+  zh-CN: "仅查询额度；凭据保存在 Windows 凭据管理器，不写入配置或缓存。"
+  en: "Reads quota only. Credentials are stored in Windows Credential Manager."
+
+quota_ui.refresh_every_3_minutes_desc:
+  zh-CN: "每 3 分钟自动更新"
+  en: "Refresh every 3 minutes"
+
+quota_ui.refresh_usage:
+  zh-CN: "刷新额度"
+  en: "Refresh usage"
+
+quota_ui.remaining:
+  zh-CN: "%{arg0}剩余"
+  en: "%{arg0} remaining"
+
+quota_ui.remaining_2:
+  zh-CN: "剩余"
+  en: "Remaining"
+
+quota_ui.remaining_account_quota:
+  zh-CN: "账户剩余额度"
+  en: "Remaining account quota"
+
+quota_ui.remaining_quota:
+  zh-CN: "剩余额度"
+  en: "Remaining quota"
+
+quota_ui.remove:
+  zh-CN: "移除"
+  en: "Remove"
+
+quota_ui.reset_time_unknown:
+  zh-CN: "重置时间未知"
+  en: "Reset time unknown"
+
+quota_ui.resets_b_d_at_h_m:
+  zh-CN: "%-m月%-d日 %H:%M 重置"
+  en: "Resets %b %-d at %H:%M"
+
+quota_ui.resets_today_at_h_m:
+  zh-CN: "今天 %H:%M 重置"
+  en: "Resets today at %H:%M"
+
+quota_ui.resets_y_m_d_at_h_m:
+  zh-CN: "%Y/%-m/%-d %H:%M 重置"
+  en: "Resets %Y/%-m/%-d at %H:%M"
+
+quota_ui.see_the_site_for_balance_or_plan_details:
+  zh-CN: "请到站点查看账户余额或套餐"
+  en: "See the site for balance or plan details"
+
+quota_ui.see_your_api_account_balance_the_key_is_stored_o:
+  zh-CN: "查询 API 账户余额，密钥仅保存在本机。"
+  en: "See your API account balance. The key is stored on this device."
+
+quota_ui.service:
+  zh-CN: "服务"
+  en: "Service"
+
+quota_ui.show_pinned_accounts_when_collapsed:
+  zh-CN: "收起时显示常驻账号"
+  en: "Show pinned accounts when collapsed"
+
+quota_ui.shows_minimax_coding_plan_usage_metered_api_bala:
+  zh-CN: "读取 MiniMax Coding Plan；按量 API 余额暂不包含。"
+  en: "Shows MiniMax Coding Plan usage. Metered API balance is excluded."
+
+quota_ui.shows_opencode_go_plan_usage_zen_pay_as_you_go_b:
+  zh-CN: "查询 OpenCode Go 套餐使用率，不查询 Zen 按量余额。"
+  en: "Shows OpenCode Go plan usage. Zen pay-as-you-go balance is excluded."
+
+quota_ui.sign_in_and_connect:
+  zh-CN: "登录并连接"
+  en: "Sign in and connect"
+
+quota_ui.sign_in_canceled:
+  zh-CN: "登录已取消"
+  en: "Sign-in canceled"
+
+quota_ui.sign_in_to_doubao_in_a_separate_window_or_import:
+  zh-CN: "无需浏览器扩展，在独立窗口完成豆包官网登录。也可导入本机豆包客户端当前账号；登录状态加密保存在本机。"
+  en: "Sign in to Doubao in a separate window or import the account from its local app. The session is encrypted locally."
+
+quota_ui.sign_in_using_default_browser:
+  zh-CN: "打开默认浏览器登录"
+  en: "Sign in using default browser"
+
+quota_ui.sign_in_with_browser:
+  zh-CN: "浏览器登录"
+  en: "Sign in with browser"
+
+quota_ui.sign_in_with_the_account_tied_to_grok_bot_ex:
+  zh-CN: "使用 Grok Bot 对应的账号登录。已有 Grok Build（原 Cursor）账号可继续使用，浏览器授权支持自动续期。"
+  en: "Sign in with the account tied to Grok Bot. Existing Grok Build (formerly Cursor) accounts keep working; browser authorization renews automatically."
+
+quota_ui.the_original_account_was_removed_add_it_again:
+  zh-CN: "原账号已移除，请重新添加"
+  en: "The original account was removed. Add it again."
+
+quota_ui.this_kiro_account_is_already_connected_remove_th:
+  zh-CN: "此 Kiro 账号已经连接，请移除重复的登录文件"
+  en: "This Kiro account is already connected. Remove the duplicate login file."
+
+quota_ui.to_enable_native_connection_in_chrome_for_th:
+  zh-CN: "首次在 Chrome 开启原生连接："
+  en: "To enable native connection in Chrome for the first time:"
+
+quota_ui.units_reported_by_the_site:
+  zh-CN: "%{arg0} · 以站点返回单位为准"
+  en: "%{arg0} · Units reported by the site"
+
+quota_ui.updating:
+  zh-CN: "正在更新"
+  en: "Updating"
+
+quota_ui.updating_balance:
+  zh-CN: "正在更新余额…"
+  en: "Updating balance…"
+
+quota_ui.updating_quota:
+  zh-CN: "正在更新额度…"
+  en: "Updating quota…"
+
+quota_ui.use_a_signed_in_chrome_144_allow_the_connect:
+  zh-CN: "使用已登录的 Chrome 144+，允许连接后验证额度，无需扩展。"
+  en: "Use a signed-in Chrome 144+. Allow the connection to verify usage; no extension needed."
+
+quota_ui.user_id:
+  zh-CN: "用户 ID"
+  en: "User ID"
+
+quota_ui.user_token_account_balance:
+  zh-CN: "用户 Token（账户余额）"
+  en: "User token (account balance)"
+
+quota_ui.verify_and_connect:
+  zh-CN: "验证并连接"
+  en: "Verify and connect"
+
+quota_ui.verifying_kiro_account_and_quota:
+  zh-CN: "正在核验 Kiro 用户与额度…"
+  en: "Verifying Kiro account and quota…"
+
+quota_ui.verifying_quota:
+  zh-CN: "正在验证额度…"
+  en: "Verifying quota…"
+
+quota_ui.view_all_periods_and_quotas:
+  zh-CN: "查看全部周期与额度"
+  en: "View all periods and quotas"
+
+quota_ui.waiting_for_balance:
+  zh-CN: "等待更新余额"
+  en: "Waiting for balance"
+
+quota_ui.waiting_for_browser_sign_in:
+  zh-CN: "等待浏览器登录…"
+  en: "Waiting for browser sign-in…"
+
+quota_ui.waiting_for_quota:
+  zh-CN: "等待更新额度"
+  en: "Waiting for quota"
+
+quota_ui.waiting_to_refresh:
+  zh-CN: "等待刷新"
+  en: "Waiting to refresh"
+
+quota_ui.waiting_to_update:
+  zh-CN: "等待更新"
+  en: "Waiting to update"
+
+quota_ui.windows_encrypts_and_stores_the_query_script_and:
+  zh-CN: "查询脚本和凭据由 Windows 加密保存在本机。"
+  en: "Windows encrypts and stores the query script and credentials on this device."
+
+quota_ui.workbuddy_connected:
+  zh-CN: "WorkBuddy 已连接"
+  en: "WorkBuddy connected"
+
+quota_ui.workbuddy_connection_canceled:
+  zh-CN: "已取消 WorkBuddy 连接"
+  en: "WorkBuddy connection canceled"
+
+quota_ui.workbuddy_credits_first_deepseek_balance_las_desc:
+  zh-CN: "WorkBuddy 积分在前，DeepSeek 余额在最后"
+  en: "WorkBuddy credits first, DeepSeek balance last"
