@@ -122,6 +122,10 @@ pub use updates::record_install_size;
 #[cfg(windows)]
 pub mod bridge;
 #[cfg(windows)]
+pub mod agent_approval;
+#[cfg(windows)]
+pub mod agent_session;
+#[cfg(windows)]
 pub mod media_plugin;
 #[cfg(windows)]
 pub mod native;

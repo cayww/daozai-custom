@@ -6862,8 +6862,8 @@ impl App {
                         // 上面选分类、下面只显示该分类的配置项（与液态玻璃配置页同一套交互）。
                         // 液态玻璃与交互已移到「外观」页（SETTINGS_TAB_APPEARANCE）。
                         settings_segmented(ui,&mut self.custom_cfg_tab,&[
-                            (0u8,"网易云音乐"),(1u8,"手机"),(2u8,"浏览器"),(3u8,"MAA")
-                        ],84.0);
+                            (0u8,"网易云音乐"),(1u8,"手机"),(2u8,"浏览器"),(3u8,"MAA"),(4u8,"AI 会话")
+                        ],76.0);
                         ui.add_space(6.0);
                         match self.custom_cfg_tab {
                         0 => {
@@ -7103,6 +7103,64 @@ impl App {
                                 });
                                 settings_hint(ui,"留空自动识别（MAA 程序旁的 debug 目录）");
                                 if before!=self.maa_prefs{self.maa_prefs.save();}
+                            }
+                        });
+                        }
+                        4 => {
+                        // ---- AI 会话（Claude Code / Codex）----
+                        settings_label(ui,"AI 会话与审批");
+                        settings_card(ui,|ui|{
+                            let before=self.settings.agent_hooks_enabled;
+                            setting_row(ui,"启用 Agent hooks","装 hook 到 Claude Code / Codex 配置，上报会话状态；工具要执行操作时在岛上审批",&mut self.settings.agent_hooks_enabled);
+                            if before!=self.settings.agent_hooks_enabled{self.settings.save();}
+                            ui.separator();
+                            if ui.button("安装 / 更新 hooks").clicked(){
+                                match crate::agent_approval::start() {
+                                    Ok(_)=>{
+                                        let (port,token)=crate::agent_approval::credentials();
+                                        let mut done=Vec::new();
+                                        match crate::agent_session::install_claude_hooks(port,&token){Ok(())=>done.push("Claude Code"),Err(e)=>self.say(format!("Claude hook 失败：{e}"))}
+                                        match crate::agent_session::install_codex_hooks(){Ok(())=>done.push("Codex"),Err(e)=>self.say(format!("Codex hook 失败：{e}"))}
+                                        if !done.is_empty(){self.say(format!("已安装 {} hooks，审批服务端口 {port}",done.join(" / ")));}
+                                    }
+                                    Err(e)=>self.say(format!("审批服务启动失败：{e}")),
+                                }
+                            }
+                            if ui.button("卸载 hooks").clicked(){
+                                let mut n=0;
+                                match crate::agent_session::uninstall_claude_hooks(){Ok(c)=>n+=c,Err(e)=>self.say(format!("Claude 卸载失败：{e}"))}
+                                match crate::agent_session::uninstall_codex_hooks(){Ok(c)=>n+=c,Err(e)=>self.say(format!("Codex 卸载失败：{e}"))}
+                                self.say(format!("已清理 {n} 处 hooks"));
+                            }
+                            ui.separator();
+                            settings_hint(ui,"只装状态 hook 不会产生审批；审批开关在 enabled 时才把请求交给岛上，超时 120 秒自动交还终端，不会卡住 AI。token 只存本地，端点只监听 127.0.0.1。");
+                        });
+                        settings_label(ui,"会话状态");
+                        settings_card(ui,|ui|{
+                            let statuses=crate::agent_session::read_statuses();
+                            if statuses.is_empty(){ui.label("暂无会话");}
+                            for st in statuses{
+                                ui.horizontal(|ui|{
+                                    ui.label(egui::RichText::new(match st.provider{"claudeCode"=>"Claude Code",_=>"Codex"}).size(12.5).strong());
+                                    ui.label(egui::RichText::new(st.phase.label()).size(12.0));
+                                    if st.waiting {ui.label(egui::RichText::new("等待审批").size(11.5).color(Color32::from_rgb(200,140,40)));}
+                                });
+                            }
+                        });
+                        settings_label(ui,"待审批");
+                        settings_card(ui,|ui|{
+                            let pending=crate::agent_approval::service().map(|s|s.pending()).unwrap_or_default();
+                            if pending.is_empty(){ui.label("暂无待审批请求");}
+                            for req in pending{
+                                ui.label(egui::RichText::new(format!("{} · {}",match req.agent{crate::agent_approval::Agent::ClaudeCode=>"Claude Code",crate::agent_approval::Agent::Codex=>"Codex"},req.tool_name)).size(12.5).strong());
+                                ui.label(egui::RichText::new(&req.summary).size(11.5).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
+                                ui.horizontal(|ui|{
+                                    if ui.button("允许").clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Allow));}
+                                    if ui.button("本次会话允许").clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::AllowAlways));}
+                                    if ui.button("拒绝").clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Deny));}
+                                    if ui.button("终端里处理").clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Terminal));}
+                                });
+                                ui.separator();
                             }
                         });
                         }

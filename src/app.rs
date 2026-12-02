@@ -6399,6 +6399,19 @@ impl App {
 
     fn tick(&mut self, env: &Env, dt: f32, elapsed: f32) {
         #[cfg(windows)] crate::smtc::netease_control::boot_scan_shortcuts(self.settings.netease_cdp_control);
+        // AI Agent 审批：设置开关同步到 HTTP 服务；关掉时立刻把等待中的请求交还终端。
+        #[cfg(windows)] {
+            let enabled=self.settings.agent_hooks_enabled;
+            if crate::agent_approval::service().is_none() && enabled {
+                let _=crate::agent_approval::start();
+            }
+            if let Some(s)=crate::agent_approval::service(){
+                if s.enabled()!=enabled {
+                    s.set_enabled(enabled);
+                    if !enabled {crate::agent_approval::hand_back_all();}
+                }
+            }
+        }
         if self.toast.as_ref().is_some_and(|(_,at)|self.t-at>TOAST_SECS as f64){self.toast=None;}
         // 跳转后先用本地目标位置显示；播放器回报追上了、换歌了或超时就交还真实位置。
         let seek_done=self.music_seek_ui.as_ref().is_some_and(|(target,title)|{
