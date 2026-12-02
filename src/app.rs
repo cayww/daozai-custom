@@ -5948,19 +5948,20 @@ impl App {
                             let ai=status.id.starts_with("agent-");
                             if ai {
                                 if self.glassy() {
-                                    // 液态玻璃：用岛仔现成的玻璃片，状态色只落在小圆点与细描边上。
+                                    // 液态玻璃：浅色壁纸上玻璃片几乎透明，先垫一层深色衬底保证白字可读，
+                                    // 再叠玻璃高光；深色壁纸时衬底淡一些，保留通透感。
+                                    let shade=if self.liquid_k>0.5{172}else{96};
+                                    c.fill(x,4.0,w,22.0,11.0,Color32::from_rgba_unmultiplied(24,27,33,shade));
                                     crate::paint::glass_chip(&c,x,4.0,w,22.0,11.0,0.14);
                                 } else {
-                                    // 非玻璃皮肤：状态色淡底 + 同色细边，比通用深灰更贴合主题。
-                                    let bg=Color32::from_rgba_unmultiplied(tone.r(),tone.g(),tone.b(),34);
-                                    c.fill(x,4.0,w,22.0,11.0,bg);
-                                    c.stroke(x,4.0,w,22.0,11.0,1.0,Color32::from_rgba_unmultiplied(tone.r(),tone.g(),tone.b(),110));
+                                    // 非玻璃皮肤：统一的深色底 + 状态色描边，浅色皮肤上也清晰。
+                                    c.fill(x,4.0,w,22.0,11.0,Color32::from_rgba_unmultiplied(30,33,40,215));
+                                    c.stroke(x,4.0,w,22.0,11.0,1.0,Color32::from_rgba_unmultiplied(tone.r(),tone.g(),tone.b(),160));
                                 }
                                 c.circle(x+9.0,15.0,2.6,tone);
                                 let label=if status.detail.is_empty(){status.text.clone()}
                                     else{format!("{} · {}",status.text,status.detail)};
-                                let ink=if self.glassy()&&self.liquid_k>0.5{Color32::from_rgb(32,36,44)}else{theme::WHITE};
-                                c.centered_text(x+15.0,15.0,&c.fit(&label,10.5,W::Semibold,w-21.0),10.5,W::Semibold,ink,H::Left);
+                                c.centered_text(x+15.0,15.0,&c.fit(&label,10.5,W::Semibold,w-21.0),10.5,W::Semibold,theme::WHITE,H::Left);
                                 let tip=if status.detail.is_empty(){status.text.clone()}
                                     else{format!("{}\n{}",status.text,status.detail)};
                                 let hit=c.hit(x,4.0,w,22.0,("status-agent",status.key()));
