@@ -6053,6 +6053,7 @@ impl App {
                             let before=self.quota.config.compact;
                             setting_row(ui,"AI 额度","常驻账号；WorkBuddy 积分在前，DeepSeek 余额在最后",&mut self.quota.config.compact);
                             if before!=self.quota.config.compact {self.quota.config.save();}
+                            #[cfg(feature="sdk-js")] self.plugins.settings(ui,"pages",true);
                         });
                         settings_label(ui,crate::tr!("功能页面", "Feature Pages"));
                         settings_card(ui,|ui|{
