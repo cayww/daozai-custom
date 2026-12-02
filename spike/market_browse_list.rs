@@ -117,8 +117,8 @@ impl LocalPlugins {
                                             }
                                             download_count(ui, &compact(downloads)).on_hover_text(
                                                 downloads.map_or_else(
-                                                    || crate::tr!("暂无统计数据", "No statistics").to_owned(),
-                                                    |count| crate::tr!("{} 次下载", "{} downloads"; count),
+                                                    || crate::t!("market_browse_list.no_statistics").to_owned(),
+                                                    |count| crate::t!("market_browse_list.downloads", arg0 = count),
                                                 ),
                                             );
                                         },

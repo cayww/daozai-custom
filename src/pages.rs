@@ -79,7 +79,7 @@ impl App {
             #[cfg(windows)]
             self.say(if crate::clipboard::copy_history_image(meta) { "已复制图片" } else { "复制失败，请重试" });
             #[cfg(not(windows))]
-            { let _ = meta; self.say("复制失败，请重试"); }
+            { let _ = meta; self.say(crate::t!("pages.copy_failed_try_again")); }
         } else {
             #[cfg(windows)]
             self.say(if crate::clipboard::copy_history(&clip.text) { "已复制" } else { "复制失败，请重试" });
@@ -234,9 +234,9 @@ impl App {
         let lyrics=if video {
             let (button,card)=btn(74.0,26.0,"m-open-tab",Ctl::Lyric);
             card.text(74.0,y+4.0,"打开",9.5,W::Semibold,ic,H::Center);
-            if c.live && has && button.on_hover_text("跳到播放中的浏览器窗口").clicked(){
-                if crate::system::focus_browser_tab(&np.title){self.say("已切到播放中的浏览器窗口");}
-                else{self.say("没能切到浏览器窗口，请再点一次或手动切换");}
+            if c.live && has && button.on_hover_text(crate::t!("pages.jump_to_the_playing_browser_window")).clicked(){
+                if crate::system::focus_browser_tab(&np.title){self.say(crate::t!("pages.switched_to_the_playing_browser_window"));}
+                else{self.say(crate::t!("pages.could_not_switch_to_the_browser_window_click"));}
             }
             None
         }else{
@@ -275,7 +275,7 @@ impl App {
         }
         if let Some(button)=lyrics {
             if button.on_hover_text(if self.show_lyrics {"隐藏歌词"}else{"显示歌词"}).clicked() {
-                if !has {self.say("先放一首歌吧");}
+                if !has {self.say(crate::t!("pages.play_a_song_first"));}
                 else {
                     self.show_lyrics=!self.show_lyrics;
                     self.settings.lyrics_enabled=self.show_lyrics;
@@ -909,7 +909,7 @@ impl App {
         for (i, (label, w)) in labels.iter().zip(&widths).enumerate() {
             let selected = self.shelf_tab == i;
             let r = c.hit(left, 9.5, *w, 21.0, ("shelf-tab", i));
-            let r = if i == 1 { r.on_hover_text("切到剪贴板") } else { r };
+            let r = if i == 1 { r.on_hover_text(crate::t!("pages.switch_to_clipboard")) } else { r };
             let (h, _) = c.hover_t(&r);
             if selected {
                 c.fill(left, 11.5, *w, 17.0, 8.5, Color32::from_gray(88));
@@ -1144,7 +1144,7 @@ impl App {
             .margin(egui::Margin::ZERO)
             .text_color(theme::WHITE)
             .font(theme::font(size::TINY, W::Regular))
-            .hint_text(egui::RichText::new("输入关键词筛选").color(Color32::from_gray(158)).font(theme::font(size::TINY, W::Regular)))
+            .hint_text(egui::RichText::new(crate::t!("pages.type_keywords_to_filter")).color(Color32::from_gray(158)).font(theme::font(size::TINY, W::Regular)))
             .desired_width(text_rect.width());
         let resp = ui.put(text_rect, te);
         self.clip_query = buf;
@@ -1348,7 +1348,7 @@ impl App {
                         full_text.clone()
                     };
                     ui.label(&tip);
-                    ui.label("点击复制");
+                    ui.label(crate::t!("pages.click_to_copy"));
                 }
             });
             let pin = c.hit(323.0, y - 9.0, 18.0, 18.0, ("clip-pin", index)).on_hover_text(if clip.pinned { "取消固定" } else { "固定（清空时保留）" });            paint::pin(c, 332.0, y, 9.0, if clip.pinned || pin.hovered() { theme::BLUE } else { theme::GRAY });
@@ -1722,7 +1722,7 @@ impl App {
                 (c.hit(182.0,33.0,100.0,19.0,"mail-account-filter"),c.scaled_static(232.0,42.5,1.0))
             };
             b_acct.text(232.0,47.0,&c.fit(&filter_label,10.0,W::Semibold,96.0),10.0,W::Semibold,if self.mail.manage.account_filter.is_some(){theme::WHITE}else{theme::GRAY},H::Center);
-            if hit_acct.on_hover_text("选择要看的邮箱账号").clicked(){
+            if hit_acct.on_hover_text(crate::t!("pages.choose_a_mail_account_to_view")).clicked(){
                 self.mail.manage.account_menu=!self.mail.manage.account_menu;
             }
             c.text(375.0,47.0,"返回邮件",10.0,W::Regular,theme::BLUE,H::Right);            if c.hit(322.0,33.0,56.0,19.0,"mail-trash-back").clicked(){self.mail_toggle_trash();return;}

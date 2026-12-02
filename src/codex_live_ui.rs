@@ -125,13 +125,13 @@ impl Panel {
                 }
                 ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                     if ui
-                        .add_enabled(index + 1 < current.len(), egui::Button::new("下一条"))
+                        .add_enabled(index + 1 < current.len(), egui::Button::new(crate::t!("codex_live_ui.next")))
                         .clicked()
                     {
                         self.select(Some(current[index + 1].id));
                     }
                     if ui
-                        .add_enabled(index != 0, egui::Button::new("上一条"))
+                        .add_enabled(index != 0, egui::Button::new(crate::t!("codex_live_ui.previous")))
                         .clicked()
                     {
                         self.select(Some(current[index - 1].id));
@@ -185,7 +185,7 @@ impl Panel {
                     return;
                 }
                 if request.submitting {
-                    ui.label("等待 Codex 确认");
+                    ui.label(crate::t!("codex_live_ui.waiting_for_codex_approval"));
                     return;
                 }
                 reply = match &request.kind {
@@ -197,7 +197,7 @@ impl Panel {
                     RequestKind::Questions(questions) => {
                         let answers = self.collect(questions);
                         if ui
-                            .add_enabled(answers.is_some(), egui::Button::new("发送答案"))
+                            .add_enabled(answers.is_some(), egui::Button::new(crate::t!("codex_live_ui.send_answer")))
                             .clicked()
                         {
                             answers.map(Reply::Answers)
@@ -316,7 +316,7 @@ fn approval_buttons(ui: &mut Ui, can_approve: bool, can_deny: bool) -> Option<Re
     }
     if !can_approve {
         ui.label(
-            RichText::new("请回原会话核对后同意")
+            RichText::new(crate::t!("codex_live_ui.check_the_original_session_before_approving"))
                 .small()
                 .color(theme::GRAY),
         );

@@ -389,7 +389,7 @@ impl App {
                     if !reason.is_empty() { ui.label(reason); }
                     if !cwd.is_empty() { ui.label(cwd); }
                     if operation.is_empty() {
-                        ui.label("回客户端查看完整操作");
+                        ui.label(crate::t!("plugin_notice_ui.go_back_to_the_client_for_the_full_action"));
                     } else {
                         ui.add(egui::Label::new(operation).wrap());
                     }

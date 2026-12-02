@@ -6839,7 +6839,7 @@ impl App {
             if self.media.source.eq_ignore_ascii_case("cloudmusic.exe")
                 && crate::smtc::netease_control::cdp_enabled()
                 && crate::smtc::netease_control::stale_instance_warning() {
-                self.say("网易云有残留进程未退出，可能导致再次启动时失败。请在任务管理器结束所有「NetEase Cloud Music」进程后重新打开。");
+                self.say(crate::t!("app.a_leftover_netease_cloud_music_process_is_st"));
             }
             self.music_volume_ui=None;
             self.music_volume_quiet_until=0.0;

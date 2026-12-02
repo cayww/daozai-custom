@@ -1323,7 +1323,7 @@ impl App {
         }
         self.quiet_meeting_key = Some(key);
         self.quiet_until = until as f64;
-        self.say("会议开始，自动勿扰到散会");
+        self.say(crate::t!("extras.meeting_started_do_not_disturb_until_it_ends"));
     }
 
     /// AI 额度阈值：任一窗口剩余 ≤ 阈值时提醒一次；回到阈值以上后重新武装。
@@ -1412,10 +1412,10 @@ impl App {
             self.pomo.phase = crate::app::Phase::Focus;
             self.pomo.remaining = self.phase_secs(crate::app::Phase::Focus);
             self.pomo.running = true;
-            self.say("已开始专注");
+            self.say(crate::t!("extras.focus_started"));
         } else if self.pomo.running {
             self.pomo.running = false;
-            self.say("已暂停专注");
+            self.say(crate::t!("extras.focus_paused"));
         }
     }
 
@@ -2544,7 +2544,7 @@ impl App {
                 theme::WHITE,
                 H::Center,
             );
-            if dismiss.on_hover_text("关闭本次提醒，日程仍保留").clicked() {
+            if dismiss.on_hover_text(crate::t!("extras.dismiss_this_reminder_the_event_is_kept")).clicked() {
                 self.notice = None;
                 return;
             }
@@ -3503,7 +3503,7 @@ impl App {
             item.reminded_on = None;
             item.repeat = d.repeat;
             self.todos.save();
-            self.say("待办已保存");
+            self.say(crate::t!("extras.task_saved"));
             return;
         }
         self.task_dialog = Some(d);
@@ -4452,7 +4452,7 @@ fn liquid_cfg_slider(
         ui.horizontal(|ui| {
             ui.spacing_mut().slider_width = 190.0;
             ui.add(egui::Slider::new(value, range).fixed_decimals(decimals));
-            if ui.add_enabled((*value - default).abs() > eps, egui::Button::new("恢复默认")).clicked() {
+            if ui.add_enabled((*value - default).abs() > eps, egui::Button::new(crate::t!("extras.reset"))).clicked() {
                 *value = default;
             }
         }).response
@@ -4472,7 +4472,7 @@ fn liquid_cfg_slider_u8(
         ui.horizontal(|ui| {
             ui.spacing_mut().slider_width = 190.0;
             ui.add(egui::Slider::new(value, range).fixed_decimals(0));
-            if ui.add_enabled(*value != default, egui::Button::new("恢复默认")).clicked() {
+            if ui.add_enabled(*value != default, egui::Button::new(crate::t!("extras.reset"))).clicked() {
                 *value = default;
             }
         }).response
@@ -4494,7 +4494,7 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
     if !open {
         return;
     }
-    egui::Window::new(egui::RichText::new("液态玻璃配置").size(14.0).strong())
+    egui::Window::new(egui::RichText::new(crate::t!("extras.liquid_glass_settings")).size(14.0).strong())
         .open(&mut open)
         .collapsible(false).resizable(false).default_width(650.0)
         .show(ctx, |ui| {
@@ -4530,7 +4530,7 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                             ui.set_width(430.0);
                             match app.liquid_cfg_tab {
                         0 => {
-                            ui.label(egui::RichText::new("外观与主题").size(14.0).strong());
+                            ui.label(egui::RichText::new(crate::t!("extras.appearance_theme")).size(14.0).strong());
                             settings_hint(ui, "先选预览形态，再调材质；主题决定玻璃按深色还是浅色计算。");
                             ui.add_space(4.0);
                             settings_card(ui, |ui| {
@@ -4553,13 +4553,13 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                                 settings_hint(ui, "自动跟随岛体背后的桌面亮度切换深/浅，带滞回不闪；也可固定深色或浅色");
                                 ui.add_space(6.0);
                                 let before = app.settings.liquid_shadow;
-                                setting_row(ui, "岛体投影", "胶囊外围的多层落影", &mut app.settings.liquid_shadow);
+                                setting_row(ui, crate::t!("extras.island_shadow"), crate::t!("extras.layered_shadows_around_the_capsule_desc"), &mut app.settings.liquid_shadow);
                                 if before != app.settings.liquid_shadow { app.settings.save(); }
                                 settings_hint(ui, "浅色壁纸上比较明显；关掉外围更干净");
                             });
                         }
                         1 => {
-                            ui.label(egui::RichText::new("光学与折射").size(14.0).strong());
+                            ui.label(egui::RichText::new(crate::t!("extras.optics_refraction")).size(14.0).strong());
                             settings_hint(ui, "这一页决定玻璃「厚不厚、弯多少、彩边多强、糊不糊」。");
                             ui.add_space(4.0);
                             settings_card(ui, |ui| {
@@ -4575,7 +4575,7 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                             });
                         }
                         2 => {
-                            ui.label(egui::RichText::new("高光与边缘").size(14.0).strong());
+                            ui.label(egui::RichText::new(crate::t!("extras.highlights_edges")).size(14.0).strong());
                             settings_hint(ui, "控制白边亮度和光从哪来；亮背景锯齿也受这里影响。");
                             ui.add_space(4.0);
                             settings_card(ui, |ui| {
@@ -4594,7 +4594,7 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                             });
                         }
                         3 => {
-                            ui.label(egui::RichText::new("动效与性能").size(14.0).strong());
+                            ui.label(egui::RichText::new(crate::t!("extras.animation_performance")).size(14.0).strong());
                             settings_hint(ui, "弹簧手感与静止功耗；调完可以直接长按按钮试。");
                             ui.add_space(4.0);
                             settings_card(ui, |ui| {
@@ -4605,30 +4605,30 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                                 liquid_cfg_slider_u8(ui, "静止刷新率", &mut app.settings.liquid_idle_fps, 1..=30, 15, "无悬停、无动画时的重绘帧率（默认 15）；调低更省电，30 = 不降档");
                                 ui.add_space(6.0);
                                 let before = app.settings.liquid_deep_sleep;
-                                setting_row(ui, "收起态深度休眠", "收起且完全静止 2 分钟后降到 1Hz，任何输入即时唤醒", &mut app.settings.liquid_deep_sleep);
+                                setting_row(ui, crate::t!("extras.deep_sleep_when_collapsed"), crate::t!("extras.drops_to_1_hz_after_2_minutes_of_full_rest_w_desc"), &mut app.settings.liquid_deep_sleep);
                                 if before != app.settings.liquid_deep_sleep { app.settings.save(); }
                                 settings_hint(ui, "默认开；省电可保持开启");
                             });
                         }
                         _ => {
-                            ui.label(egui::RichText::new("系统与兼容").size(14.0).strong());
+                            ui.label(egui::RichText::new(crate::t!("extras.system_compatibility")).size(14.0).strong());
                             settings_hint(ui, "显卡选择与抓屏行为；一般保持默认即可。");
                             ui.add_space(4.0);
                             settings_card(ui, |ui| {
                                 let before = app.settings.liquid_prefer_dgpu;
-                                setting_row(ui, "优先独立显卡", "让液态玻璃尽量使用独显，重启生效", &mut app.settings.liquid_prefer_dgpu);
+                                setting_row(ui, crate::t!("extras.prefer_discrete_gpu"), crate::t!("extras.prefer_the_discrete_gpu_for_liquid_glass_tak_desc"), &mut app.settings.liquid_prefer_dgpu);
                                 if before != app.settings.liquid_prefer_dgpu { app.settings.save(); }
                                 settings_hint(ui, "混合显卡机器建议开启：优先使用独立显存更大的显卡；没有独显时自动回退");
                                 let dgpu_boot = app.opts.liquid_prefer_dgpu_boot;
                                 if app.settings.liquid_prefer_dgpu != dgpu_boot {
                                     ui.horizontal(|ui| {
-                                        ui.label(egui::RichText::new("重启岛仔后生效").size(12.0).color(Color32::from_rgb(230, 150, 40)));
+                                        ui.label(egui::RichText::new(crate::t!("extras.takes_effect_after_restarting_daozai")).size(12.0).color(Color32::from_rgb(230, 150, 40)));
                                         if ui.button("立即重启").clicked() { app.pending.push(crate::app::Cmd::RestartApp); }
                                     });
                                 }
                                 ui.add_space(6.0);
                                 let before = app.settings.liquid_cursor_capture;
-                                setting_row(ui, "捕获鼠标指针", "让 WGC 把桌面光标画进玻璃背景", &mut app.settings.liquid_cursor_capture);
+                                setting_row(ui, crate::t!("extras.capture_mouse_cursor"), crate::t!("extras.let_wgc_draw_the_desktop_cursor_into_the_gla_desc"), &mut app.settings.liquid_cursor_capture);
                                 if before != app.settings.liquid_cursor_capture { app.settings.save(); }
                                 settings_hint(ui, "默认关；开启后光标可能污染液态玻璃的主题取色与白边亮度");
                             });
@@ -4656,7 +4656,7 @@ fn liquid_glass_config_window_legacy(app: &mut crate::app::App, ctx: &egui::Cont
     if !open {
         return;
     }
-    egui::Window::new(egui::RichText::new("液态玻璃配置").size(14.0).strong())
+    egui::Window::new(egui::RichText::new(crate::t!("extras.liquid_glass_settings")).size(14.0).strong())
             .open(&mut open)
             .collapsible(false).resizable(false).default_width(560.0)
             .show(ctx,|ui|{
@@ -4691,7 +4691,7 @@ fn liquid_glass_config_window_legacy(app: &mut crate::app::App, ctx: &egui::Cont
                     settings_hint(ui,"自动：跟随岛体背后的桌面颜色，按亮度切换深/浅（带滞回，不闪）；深色/浅色：固定不随背景变");
                                 ui.separator();
                                 let before=app.settings.liquid_prefer_dgpu;
-                                setting_row(ui,"优先独立显卡","让液态玻璃尽量使用独显，重启生效",&mut app.settings.liquid_prefer_dgpu);
+                                setting_row(ui,crate::t!("extras.prefer_discrete_gpu"),crate::t!("extras.prefer_the_discrete_gpu_for_liquid_glass_tak_desc"),&mut app.settings.liquid_prefer_dgpu);
                                 if before!=app.settings.liquid_prefer_dgpu {app.settings.save();}
                                 settings_hint(ui,"混合显卡机器建议开启：启动时会枚举 DXGI 适配器，跳过软件显卡，优先使用独立显存更大的显卡；没有独显时自动回退默认显卡");
                                 // 与启动期开关一致：改了重启才生效的设置就直接给「立即重启」。
@@ -4699,23 +4699,23 @@ fn liquid_glass_config_window_legacy(app: &mut crate::app::App, ctx: &egui::Cont
                                 let dgpu_boot=app.opts.liquid_prefer_dgpu_boot;
                                 if app.settings.liquid_prefer_dgpu!=dgpu_boot {
                                     ui.horizontal(|ui|{
-                                        ui.label(egui::RichText::new("优先独显重启岛仔后生效").size(12.0).color(Color32::from_rgb(230,150,40)));
+                                        ui.label(egui::RichText::new(crate::t!("extras.discrete_gpu_preference_takes_effect_after_r")).size(12.0).color(Color32::from_rgb(230,150,40)));
                                         if ui.button("立即重启").clicked(){app.pending.push(crate::app::Cmd::RestartApp);}
                                     });
                                 }
                                 ui.separator();
                                 let before=app.settings.liquid_deep_sleep;
-                                setting_row(ui,"收起态深度休眠","收起且完全静止 2 分钟后降到 1Hz，任何输入即时唤醒",&mut app.settings.liquid_deep_sleep);
+                                setting_row(ui,crate::t!("extras.deep_sleep_when_collapsed"),crate::t!("extras.drops_to_1_hz_after_2_minutes_of_full_rest_w_desc"),&mut app.settings.liquid_deep_sleep);
                                 if before!=app.settings.liquid_deep_sleep {app.settings.save();}
                                 settings_hint(ui,"默认开；省电可保持开启");
                                 ui.separator();
                                 let before=app.settings.liquid_shadow;
-                                setting_row(ui,"岛体投影","胶囊外围的多层落影",&mut app.settings.liquid_shadow);
+                                setting_row(ui,crate::t!("extras.island_shadow"),crate::t!("extras.layered_shadows_around_the_capsule_desc"),&mut app.settings.liquid_shadow);
                                 if before!=app.settings.liquid_shadow {app.settings.save();}
                                 settings_hint(ui,"默认开；浅色壁纸上比较明显，关掉外围更干净");
                                 ui.separator();
                                 let before=app.settings.liquid_cursor_capture;
-                                setting_row(ui,"捕获鼠标指针","让 WGC 把桌面光标画进玻璃背景",&mut app.settings.liquid_cursor_capture);
+                                setting_row(ui,crate::t!("extras.capture_mouse_cursor"),crate::t!("extras.let_wgc_draw_the_desktop_cursor_into_the_gla_desc"),&mut app.settings.liquid_cursor_capture);
                                 if before!=app.settings.liquid_cursor_capture {app.settings.save();}
                                 settings_hint(ui,"默认关；开启后光标可能污染液态玻璃的主题取色与白边亮度");
                                 ui.separator();
@@ -4723,7 +4723,7 @@ fn liquid_glass_config_window_legacy(app: &mut crate::app::App, ctx: &egui::Cont
                                     ui.horizontal(|ui|{
                                         ui.spacing_mut().slider_width=180.0;
                                         ui.add(egui::Slider::new(&mut app.settings.liquid_morph,0.0..=3.0).fixed_decimals(2));
-                                        if ui.add_enabled((app.settings.liquid_morph-1.0).abs()>0.001,egui::Button::new("恢复默认")).clicked(){app.settings.liquid_morph=1.0;}
+                                        if ui.add_enabled((app.settings.liquid_morph-1.0).abs()>0.001,egui::Button::new(crate::t!("extras.reset"))).clicked(){app.settings.liquid_morph=1.0;}
                                     }).response
                                 });
                                 settings_hint(ui,"展开/折叠瞬间边缘折射的增强倍数；0 = 关闭，默认 1.0");
@@ -4732,7 +4732,7 @@ fn liquid_glass_config_window_legacy(app: &mut crate::app::App, ctx: &egui::Cont
                                     ui.horizontal(|ui|{
                                         ui.spacing_mut().slider_width=180.0;
                                         ui.add(egui::Slider::new(&mut app.settings.liquid_refract_px,0.0..=120.0).fixed_decimals(0));
-                                        if ui.add_enabled((app.settings.liquid_refract_px-48.0).abs()>0.05,egui::Button::new("恢复默认")).clicked(){app.settings.liquid_refract_px=48.0;}
+                                        if ui.add_enabled((app.settings.liquid_refract_px-48.0).abs()>0.05,egui::Button::new(crate::t!("extras.reset"))).clicked(){app.settings.liquid_refract_px=48.0;}
                                     }).response
                                 });
                                 settings_hint(ui,"边缘处背景被弯折的像素数（默认 48）；调大像更厚的透镜，调小更平");
@@ -4741,7 +4741,7 @@ fn liquid_glass_config_window_legacy(app: &mut crate::app::App, ctx: &egui::Cont
                                     ui.horizontal(|ui|{
                                         ui.spacing_mut().slider_width=180.0;
                                         ui.add(egui::Slider::new(&mut app.settings.liquid_chroma_px,0.0..=30.0).fixed_decimals(0));
-                                        if ui.add_enabled((app.settings.liquid_chroma_px-8.0).abs()>0.05,egui::Button::new("恢复默认")).clicked(){app.settings.liquid_chroma_px=8.0;}
+                                        if ui.add_enabled((app.settings.liquid_chroma_px-8.0).abs()>0.05,egui::Button::new(crate::t!("extras.reset"))).clicked(){app.settings.liquid_chroma_px=8.0;}
                                     }).response
                                 });
                                 settings_hint(ui,"红蓝彩边的强度，红蓝实际分离是它的两倍（默认 8；锐利抓屏在字边更容易出彩边）；0 = 关掉色散");
@@ -4750,7 +4750,7 @@ fn liquid_glass_config_window_legacy(app: &mut crate::app::App, ctx: &egui::Cont
                                     ui.horizontal(|ui|{
                                         ui.spacing_mut().slider_width=180.0;
                                         ui.add(egui::Slider::new(&mut app.settings.liquid_blur_px,0.0..=20.0).fixed_decimals(1));
-                                        if ui.add_enabled((app.settings.liquid_blur_px-1.5).abs()>0.05,egui::Button::new("恢复默认")).clicked(){app.settings.liquid_blur_px=1.5;}
+                                        if ui.add_enabled((app.settings.liquid_blur_px-1.5).abs()>0.05,egui::Button::new(crate::t!("extras.reset"))).clicked(){app.settings.liquid_blur_px=1.5;}
                                     }).response
                                 });
                                 settings_hint(ui,"0=透明；默认 1.5，小模糊；4~6 过渡到磨砂，最大 20");
@@ -4759,7 +4759,7 @@ fn liquid_glass_config_window_legacy(app: &mut crate::app::App, ctx: &egui::Cont
                                     ui.horizontal(|ui|{
                                         ui.spacing_mut().slider_width=180.0;
                                         ui.add(egui::Slider::new(&mut app.settings.liquid_band_px,10.0..=140.0).fixed_decimals(0));
-                                        if ui.add_enabled((app.settings.liquid_band_px-87.0).abs()>0.5,egui::Button::new("恢复默认")).clicked(){app.settings.liquid_band_px=87.0;}
+                                        if ui.add_enabled((app.settings.liquid_band_px-87.0).abs()>0.5,egui::Button::new(crate::t!("extras.reset"))).clicked(){app.settings.liquid_band_px=87.0;}
                                     }).response
                                 });
                                 settings_hint(ui,"折射从边缘往里延伸多深（默认 87）；小 = 只有边缘一圈在弯，大 = 大半块面板都在弯");
@@ -4769,7 +4769,7 @@ fn liquid_glass_config_window_legacy(app: &mut crate::app::App, ctx: &egui::Cont
                                     ui.horizontal(|ui|{
                                         ui.spacing_mut().slider_width=180.0;
                                         ui.add(egui::Slider::new(&mut app.settings.liquid_edge_op,0.0..=1.0).fixed_decimals(2));
-                                        if ui.add_enabled((app.settings.liquid_edge_op-0.90).abs()>0.005,egui::Button::new("恢复默认")).clicked(){app.settings.liquid_edge_op=0.90;}
+                                        if ui.add_enabled((app.settings.liquid_edge_op-0.90).abs()>0.005,egui::Button::new(crate::t!("extras.reset"))).clicked(){app.settings.liquid_edge_op=0.90;}
                                     }).response
                                 });
                                 settings_hint(ui,"边缘高光亮度（默认 0.90）；随背景明暗自动微调");
@@ -4790,7 +4790,7 @@ fn liquid_glass_config_window_legacy(app: &mut crate::app::App, ctx: &egui::Cont
                                     ui.horizontal(|ui|{
                                         ui.spacing_mut().slider_width=180.0;
                                         ui.add(egui::Slider::new(&mut app.settings.liquid_spring,0.2..=3.0).fixed_decimals(2));
-                                        if ui.add_enabled((app.settings.liquid_spring-2.0).abs()>0.005,egui::Button::new("恢复默认")).clicked(){app.settings.liquid_spring=2.0;}
+                                        if ui.add_enabled((app.settings.liquid_spring-2.0).abs()>0.005,egui::Button::new(crate::t!("extras.reset"))).clicked(){app.settings.liquid_spring=2.0;}
                                     }).response
                                 });
                                 settings_hint(ui,"控件果冻回弹的快慢（默认 2.0）：调大弹得更快，调小更柔更缓");
@@ -4799,7 +4799,7 @@ fn liquid_glass_config_window_legacy(app: &mut crate::app::App, ctx: &egui::Cont
                                     ui.horizontal(|ui|{
                                         ui.spacing_mut().slider_width=180.0;
                                         ui.add(egui::Slider::new(&mut app.settings.liquid_zeta,0.1..=1.0).fixed_decimals(2));
-                                        if ui.add_enabled((app.settings.liquid_zeta-0.5).abs()>0.005,egui::Button::new("恢复默认")).clicked(){app.settings.liquid_zeta=0.5;}
+                                        if ui.add_enabled((app.settings.liquid_zeta-0.5).abs()>0.005,egui::Button::new(crate::t!("extras.reset"))).clicked(){app.settings.liquid_zeta=0.5;}
                                     }).response
                                 });
                                 settings_hint(ui,"入场回弹的「收劲」（默认 0.5）：调小会来回弹跳几下、更 Q 弹，1.0 = 不弹跳直接到位；按压反馈固定为不过冲，不受这里影响");
@@ -4808,7 +4808,7 @@ fn liquid_glass_config_window_legacy(app: &mut crate::app::App, ctx: &egui::Cont
                                     ui.horizontal(|ui|{
                                         ui.spacing_mut().slider_width=180.0;
                                         ui.add(egui::Slider::new(&mut app.settings.liquid_idle_fps,1..=30).fixed_decimals(0));
-                                        if ui.add_enabled(app.settings.liquid_idle_fps!=15,egui::Button::new("恢复默认")).clicked(){app.settings.liquid_idle_fps=15;}
+                                        if ui.add_enabled(app.settings.liquid_idle_fps!=15,egui::Button::new(crate::t!("extras.reset"))).clicked(){app.settings.liquid_idle_fps=15;}
                                     }).response
                                 });
                                 settings_hint(ui,"无悬停、无动画时的重绘帧率（默认 15）：调低更省电，但壁纸/窗口变化时玻璃背景跟得越慢；30 = 静止不降档");
@@ -4960,10 +4960,10 @@ pub(crate) fn about_upstream(ui: &mut egui::Ui, _pending: &mut Vec<Cmd>) {
 
 /// 外链点击逻辑与「怎么打开」解耦，便于单测注入而不真开浏览器。
 pub(crate) fn about_upstream_with(ui: &mut egui::Ui, mut open: impl FnMut(&str)) {
-    ui.label(egui::RichText::new("岛仔 Daozai · 自定义版").size(15.0).strong());
+    ui.label(egui::RichText::new(crate::t!("extras.daozai_custom_edition")).size(15.0).strong());
     ui.add_space(4.0);
     ui.label(
-        egui::RichText::new("本项目由 cayww 基于小唐维护的岛仔深度定制而来，保留并扩展了本地功能。项目地址：")
+        egui::RichText::new(crate::t!("extras.this_project_is_a_deep_custom_build_by_cayww"))
             .size(12.0),
     );
     ui.add_space(3.0);
@@ -4972,7 +4972,7 @@ pub(crate) fn about_upstream_with(ui: &mut egui::Ui, mut open: impl FnMut(&str))
     }
     ui.add_space(6.0);
     ui.label(
-        egui::RichText::new("检查更新与发布包来自本项目仓库的 releases；原上游地址仅供查看。")
+        egui::RichText::new(crate::t!("extras.update_checks_and_release_packages_come_from"))
             .size(11.0)
             .color(ui.visuals().weak_text_color()),
     );
@@ -5257,7 +5257,7 @@ fn bridge_card_body(app: &mut App, ctx: &egui::Context, ui: &mut egui::Ui) {
 
 #[cfg(not(windows))]
 fn bridge_card_body(_app: &mut App, _ctx: &egui::Context, ui: &mut egui::Ui) {
-    ui.label("浏览器下载对接仅支持 Windows。");
+    ui.label(crate::t!("extras.browser_downloads_are_supported_on_windows_o"));
 }
 
 fn settings_separator(ui: &mut egui::Ui) {
@@ -5996,7 +5996,7 @@ impl App {
                         ui.add_enabled_ui(on,|ui|{
                             settings_label(ui,crate::t!("extras.always_on_the_island"));
                             settings_card(ui,|ui|{
-                                setting_row(ui,"无线设备电量","收起时显示，最多两台",&mut self.settings.show_bluetooth);
+                                setting_row(ui,crate::t!("extras.wireless_device_battery"),crate::t!("extras.show_when_collapsed_up_to_two_devices_desc"),&mut self.settings.show_bluetooth);
                                 if self.settings.show_bluetooth {
                                     settings_separator(ui);
                                     self.wireless_resident_settings(ui);
@@ -6048,10 +6048,10 @@ impl App {
                                 crate::t!("extras.show_this_computer_s_battery_level_hidden_if_it"),
                                 &mut self.settings.show_battery);
                             ui.separator();
-                            setting_row(ui,"天气","天气图标和温度，点击打开天气页",&mut self.settings.show_weather);
+                            setting_row(ui,crate::t!("extras.weather"),crate::t!("extras.weather_icon_and_temperature_click_to_open_t_desc"),&mut self.settings.show_weather);
                             ui.separator();
                             let before=self.quota.config.compact;
-                            setting_row(ui,"AI 额度","常驻账号；WorkBuddy 积分在前，DeepSeek 余额在最后",&mut self.quota.config.compact);
+                            setting_row(ui,crate::t!("extras.ai_usage"),crate::t!("extras.pinned_accounts_workbuddy_credits_first_deep_desc"),&mut self.quota.config.compact);
                             if before!=self.quota.config.compact {self.quota.config.save();}
                             #[cfg(feature="sdk-js")] self.plugins.settings(ui,"pages",true);
                         });
@@ -6060,7 +6060,7 @@ impl App {
                             #[cfg(feature="sdk-js")]
                             if self.plugins.page_shortcut_settings(ui,&mut self.settings.show_page_shortcuts,&mut self.settings.hide_page_arrows) { ui.separator(); }
                             let descriptions=["播放控制与同步歌词","番茄钟与休息计时","喝水与久坐提醒","临时收纳文件位置","任务清单与到期提醒","邮件摘要与验证码","Agent 剩余额度和账号切换","月历、邮件邀请与工作日程","当地天气与七日预报","CPU、GPU、内存等实时指标","蓝牙设备与接收器"];
-                            ui.label(egui::RichText::new("拖动左侧手柄调整顺序；关闭的功能不在后台运行，不同步也不提醒，已有数据保留。").size(11.5).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
+                            ui.label(egui::RichText::new(crate::t!("extras.drag_the_handle_on_the_left_to_reorder_disab")).size(11.5).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
                             #[derive(Clone)]
                             struct PageDrag(usize);
                             let mut movement=None;
@@ -6082,7 +6082,7 @@ impl App {
                                     ui.allocate_ui(egui::vec2((ui.available_width()-jump_w-ui.spacing().item_spacing.x).max(160.0),40.0),|ui|{
                                         ui.add_enabled_ui(can_change,|ui|{setting_row(ui,PAGE_NAMES[page],descriptions[page],&mut visible);});
                                     });
-                                    if ui.add_sized([jump_w,26.0],egui::Button::new(egui::RichText::new("设置 ›").size(12.0)).frame(false)).on_hover_text(format!("打开「{}」设置",PAGE_NAMES[page])).clicked(){jump=Some(crate::app::PAGE_SETTINGS_TABS[page]);}
+                                    if ui.add_sized([jump_w,26.0],egui::Button::new(egui::RichText::new(crate::t!("extras.settings_arrow")).size(12.0)).frame(false)).on_hover_text(format!("打开「{}」设置",PAGE_NAMES[page])).clicked(){jump=Some(crate::app::PAGE_SETTINGS_TABS[page]);}
                                 })).inner.response;
                                 if let Some(payload)=row.dnd_hover_payload::<PageDrag>() {
                                     if payload.0!=page {
@@ -6140,7 +6140,7 @@ impl App {
                             settings_control_row_right(ui,crate::t!("extras.time_of_day"),|ui|{settings_segmented(ui,&mut self.settings.clock_period,&[(0,crate::t!("extras.hidden")),(1,crate::t!("extras.am_pm")),(2,crate::t!("extras.detailed"))],72.0);});
                             if self.settings.clock_period==2 {settings_hint(ui,crate::t!("extras.detailed_labels_include_early_morning_morning_no"));}
                             ui.separator();
-                            setting_row(ui,"显示秒数","时间显示为 14:32:08",&mut self.settings.clock_seconds);
+                            setting_row(ui,crate::t!("extras.show_seconds"),crate::t!("extras.show_time_as_14_32_08_desc"),&mut self.settings.clock_seconds);
                         });
                         settings_label(ui,crate::t!("extras.startup"));
                         settings_card(ui,|ui|{
@@ -6154,7 +6154,7 @@ impl App {
                             setting_row(ui,crate::t!("extras.start_with_windows"),hint,&mut a);
                             if a!=enabled{self.pending.push(Cmd::SetAutostart(a));}
                             ui.separator();
-                            setting_row(ui,"全屏时隐藏","全屏隐藏岛仔，健康提醒静默保留",&mut self.settings.hide_fullscreen);
+                            setting_row(ui,crate::t!("extras.hide_in_fullscreen"),crate::t!("extras.hide_the_island_in_fullscreen_health_reminde_desc"),&mut self.settings.hide_fullscreen);
                         });
                         self.avoidance.settings(ui,&mut self.settings);
                         ui.add_space(8.0);
@@ -6557,7 +6557,7 @@ impl App {
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::BOTTOM),|ui|{if ui.button(crate::t!("extras.add_account")).clicked(){add_mail=true;}});
                         });
                         settings_card(ui,|ui|{
-                            if self.mail.accounts.is_empty(){ui.label(egui::RichText::new("还没有邮箱。点「＋ 添加邮箱」，保存后自动连接。").size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(195),Color32::from_gray(60))));}
+                            if self.mail.accounts.is_empty(){ui.label(egui::RichText::new(crate::t!("extras.no_mail_account_yet_click_add_account_it_con")).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(195),Color32::from_gray(60))));}
                             let total=self.mail.accounts.len();
                             let(mut changed,mut remove,mut test)=(false,None,None);
                             for i in 0..total{
@@ -6780,7 +6780,7 @@ impl App {
                             });
                             ui.add_space(7.0);
                             ui.horizontal_top(|ui|{
-                                ui.allocate_ui_with_layout(egui::vec2(50.0,18.0),egui::Layout::left_to_right(egui::Align::Center),|ui|{ui.set_min_size(egui::vec2(50.0,18.0));ui.label(egui::RichText::new("服务器").size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));});
+                                ui.allocate_ui_with_layout(egui::vec2(50.0,18.0),egui::Layout::left_to_right(egui::Align::Center),|ui|{ui.set_min_size(egui::vec2(50.0,18.0));ui.label(egui::RichText::new(crate::t!("extras.server")).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));});
                                 if self.calendar.form.provider.custom_server(){
                                     ui.add_sized([ui.available_width(),22.0],egui::TextEdit::singleline(&mut self.calendar.form.server).align(egui::Align2::LEFT_CENTER)
                                         .hint_text(egui::RichText::new(self.calendar.form.provider.server_hint()).color(settings_color(ui.ctx(),Color32::from_gray(155),Color32::from_gray(100)))));
@@ -6808,9 +6808,9 @@ impl App {
                                 });
                                 ui.add_space(5.0);
                                 ui.horizontal(|ui|{
-                                    ui.allocate_ui_with_layout(egui::vec2(50.0,30.0),egui::Layout::left_to_right(egui::Align::Center),|ui|{ui.set_min_size(egui::vec2(50.0,30.0));ui.label(egui::RichText::new("密码").size(13.0).color(settings_color(ui.ctx(),Color32::from_gray(210),Color32::from_gray(55))));});
+                                    ui.allocate_ui_with_layout(egui::vec2(50.0,30.0),egui::Layout::left_to_right(egui::Align::Center),|ui|{ui.set_min_size(egui::vec2(50.0,30.0));ui.label(egui::RichText::new(crate::t!("extras.password")).size(13.0).color(settings_color(ui.ctx(),Color32::from_gray(210),Color32::from_gray(55))));});
                                     ui.add_sized([input_width,30.0],egui::TextEdit::singleline(&mut self.calendar.form.password).align(egui::Align2::LEFT_CENTER)
-                                        .password(!self.calendar.form.show).hint_text(egui::RichText::new("输入平台生成的密码").color(settings_color(ui.ctx(),Color32::from_gray(155),Color32::from_gray(100)))));
+                                        .password(!self.calendar.form.show).hint_text(egui::RichText::new(crate::t!("extras.enter_the_password_generated_by_the_platform")).color(settings_color(ui.ctx(),Color32::from_gray(155),Color32::from_gray(100)))));
                                     if ui.add_sized([48.0,30.0],egui::Button::new(if self.calendar.form.show{"隐藏"}else{"显示"})).clicked(){self.calendar.form.show=!self.calendar.form.show;}
                                 });
                             });
@@ -6909,13 +6909,13 @@ impl App {
                                 }
                                 if st.running && ui.button("关闭网易云").clicked() {
                                     match crate::media_plugin::close_netease(false) {
-                                        Ok(())=>self.say("已关闭网易云"),
+                                        Ok(())=>self.say(crate::t!("extras.netease_cloud_music_closed")),
                                         Err(e)=>self.say(format!("关闭失败：{e}")),
                                     }
                                 }
                                 if installed && !st.running && ui.button("启动网易云").clicked() {
                                     match crate::media_plugin::close_netease(true) {
-                                        Ok(())=>self.say("已启动网易云"),
+                                        Ok(())=>self.say(crate::t!("extras.netease_cloud_music_started")),
                                         Err(e)=>self.say(format!("启动失败：{e}")),
                                     }
                                 }
@@ -6925,7 +6925,7 @@ impl App {
                         settings_label(ui,"调试端口控制（可选）");
                         settings_card(ui,|ui|{
                             let before=self.settings.netease_cdp_control;
-                            setting_row(ui,"启用 CDP","默认关闭：跳转走 SMTC、音量走系统音量；开启后自动修快捷方式，提供跳转兜底与应用内音量",&mut self.settings.netease_cdp_control);
+                            setting_row(ui,crate::t!("extras.enable_cdp"),crate::t!("extras.off_by_default_jump_via_smtc_and_volume_via_desc"),&mut self.settings.netease_cdp_control);
                             if before!=self.settings.netease_cdp_control{self.settings.save();}
                             ui.separator();
                             let fixed=crate::smtc::netease_control::shortcut_fixed();
@@ -6935,7 +6935,7 @@ impl App {
                             ui.horizontal(|ui|{
                                 if ui.button("修复快捷方式").clicked(){
                                     let count=crate::smtc::netease_control::fix_all_shortcuts();
-                                    if count==0 {self.say("没找到需要修改的网易云快捷方式，可以在下方手动选择");}
+                                    if count==0 {self.say(crate::t!("extras.no_netease_cloud_music_shortcut_to_modify_wa"));}
                                     else {self.say(format!("已修复 {count} 个快捷方式，重启网易云后生效"));}
                                 }
                                 if ui.button("撤销调试端口").clicked(){
@@ -6944,7 +6944,7 @@ impl App {
                                 }
                             });
                             ui.horizontal(|ui|{
-                                ui.label(egui::RichText::new("找不到时手动指定：").size(11.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
+                                ui.label(egui::RichText::new(crate::t!("extras.specify_manually_if_not_found")).size(11.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
                                 if ui.button("选择文件").clicked(){
                                     match crate::system::pick_files_for("选择网易云快捷方式",false){
                                         Ok(files)=>if let Some(path)=files.first(){
@@ -6952,7 +6952,7 @@ impl App {
                                                 Ok(message)=>self.say(message),
                                                 Err(error)=>self.say(error),
                                             }
-                                        }else{self.say("未选择文件");},
+                                        }else{self.say(crate::t!("extras.no_file_selected"));},
                                         Err(error)=>self.say(format!("打开文件对话框失败：{}",error)),
                                     }
                                 }
@@ -6996,7 +6996,7 @@ impl App {
                         });
                         settings_label(ui,"手机功能");
                         settings_card(ui,|ui|{
-                            ui.label(egui::RichText::new("手机连接的通知按普通通知上岛；含验证码的短信会自动转成验证码卡片。").size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
+                            ui.label(egui::RichText::new(crate::t!("extras.phone_notifications_appear_as_regular_notice")).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
                             ui.separator();
                             ui.label(egui::RichText::new("手机 App 名单：检测到新 App 通知时自动加入并默认开启，这里只需取消勾选即可静音。也可直接改 %APPDATA%\\DaozaiCustom\\phone-apps.json。").size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
                             let before_phone_apps=self.phone_apps.items.clone();
@@ -7024,7 +7024,7 @@ impl App {
                         });
                         settings_label(ui,"工作原理");
                         settings_card(ui,|ui|{
-                            ui.label(egui::RichText::new("浏览器扩展把下载事件发给本机桥进程，桥写入状态总线后由岛仔显示。Chrome/Edge 出于安全不允许软件静默安装本地扩展，所以首次使用需要按上方指引手动加载一次。").size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
+                            ui.label(egui::RichText::new(crate::t!("extras.the_browser_extension_sends_download_events")).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
                         });
                         }
                         3 => {
@@ -7065,13 +7065,13 @@ impl App {
                         settings_card(ui,|ui|{
                             ui.add_enabled_ui(maa_on,|ui|{
                                 let before=self.maa_prefs.clone();
-                                setting_row(ui,"常驻进度","运行时常驻，随任务完成填满",&mut self.maa_prefs.resident_progress);
+                                setting_row(ui,crate::t!("extras.persistent_progress"),crate::t!("extras.pinned_at_runtime_fills_up_as_tasks_complete_desc"),&mut self.maa_prefs.resident_progress);
                                 ui.separator();
-                                setting_row(ui,"任务进度","关掉常驻时的单独提示",&mut self.maa_prefs.notify_chain);
+                                setting_row(ui,crate::t!("extras.task_progress"),crate::t!("extras.disable_the_separate_notice_when_pinned_desc"),&mut self.maa_prefs.notify_chain);
                                 ui.separator();
-                                setting_row(ui,"公招高星","自动公招刷出 4 星以上 tag 时提示",&mut self.maa_prefs.notify_recruit_star);
+                                setting_row(ui,crate::t!("extras.recruit_high_rarity"),crate::t!("extras.notify_when_auto_recruit_rolls_a_4_star_or_h_desc"),&mut self.maa_prefs.notify_recruit_star);
                                 ui.separator();
-                                setting_row(ui,"任务出错","任务失败或中断时提示",&mut self.maa_prefs.notify_error);
+                                setting_row(ui,crate::t!("extras.task_error"),crate::t!("extras.notify_when_a_task_fails_or_is_interrupted_desc"),&mut self.maa_prefs.notify_error);
                                 ui.separator();
                                 setting_number(ui,"提示停留",&mut self.maa_prefs.seconds,4,30," 秒",1.0);
                                 settings_hint(ui,"任务提示和普通通知一样弹卡片");
@@ -7112,7 +7112,7 @@ impl App {
                         settings_label(ui,"AI 会话与审批");
                         settings_card(ui,|ui|{
                             let before=self.settings.agent_hooks_enabled;
-                            setting_row(ui,"启用 Agent hooks","装 hook 到 Claude Code / Codex 配置，上报会话状态；工具要执行操作时在岛上审批",&mut self.settings.agent_hooks_enabled);
+                            setting_row(ui,crate::t!("extras.enable_agent_hooks"),crate::t!("extras.install_a_hook_into_claude_code_codex_config_desc"),&mut self.settings.agent_hooks_enabled);
                             if before!=self.settings.agent_hooks_enabled{self.settings.save();}
                             ui.separator();
                             if ui.button("安装 / 更新 hooks").clicked(){
@@ -7139,12 +7139,12 @@ impl App {
                         settings_label(ui,"会话状态");
                         settings_card(ui,|ui|{
                             let statuses=crate::agent_session::read_statuses();
-                            if statuses.is_empty(){ui.label("暂无会话");}
+                            if statuses.is_empty(){ui.label(crate::t!("extras.no_sessions"));}
                             for st in statuses{
                                 ui.horizontal(|ui|{
                                     ui.label(egui::RichText::new(match st.provider{"claudeCode"=>"Claude Code",_=>"Codex"}).size(12.5).strong());
                                     ui.label(egui::RichText::new(st.phase.label()).size(12.0));
-                                    if st.waiting {ui.label(egui::RichText::new("等待审批").size(11.5).color(Color32::from_rgb(200,140,40)));}
+                                    if st.waiting {ui.label(egui::RichText::new(crate::t!("extras.awaiting_approval")).size(11.5).color(Color32::from_rgb(200,140,40)));}
                                 });
                             }
                             ui.separator();
@@ -7161,7 +7161,7 @@ impl App {
                         settings_label(ui,"待审批");
                         settings_card(ui,|ui|{
                             let pending=crate::agent_approval::service().map(|s|s.pending()).unwrap_or_default();
-                            if pending.is_empty(){ui.label("暂无待审批请求");}
+                            if pending.is_empty(){ui.label(crate::t!("extras.no_pending_approval_requests"));}
                             for req in pending{
                                 ui.label(egui::RichText::new(format!("{} · {}",match req.agent{crate::agent_approval::Agent::ClaudeCode=>"Claude Code",crate::agent_approval::Agent::Codex=>"Codex"},req.tool_name)).size(12.5).strong());
                                 ui.label(egui::RichText::new(&req.summary).size(11.5).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
@@ -7189,19 +7189,19 @@ impl App {
                             ui.separator();
                             // 检测始终开启（不可关）；这个开关只控制是否自动下载并安装新版本。
                             let before=self.settings.auto_update;
-                            setting_row(ui,"自动更新","发现新版本后自动下载并立即安装重启；关闭时仅弹窗提醒，检测始终开启", &mut self.settings.auto_update);
+                            setting_row(ui,crate::t!("extras.auto_update"),crate::t!("extras.auto_download_and_install_new_versions_on_de_desc"), &mut self.settings.auto_update);
                             if before!=self.settings.auto_update{
                                 self.settings.save();
                                 self.updates.set_auto_update(self.settings.auto_update);
                             }
-                            ui.label(egui::RichText::new("桌面顶部的音乐、专注、提醒与日程小助手。").size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
+                            ui.label(egui::RichText::new(crate::t!("extras.a_desktop_companion_for_music_focus_reminder")).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
                             ui.horizontal_wrapped(|ui|{
                                 if ui.button(crate::t!("extras.open_data_folder")).clicked(){self.pending.push(Cmd::Open(crate::model::config_dir()));}
                                 if ui.button(crate::t!("extras.collect_diagnostics")).clicked(){
                                     // 另起 `daozai.exe --collect-diagnostics`：在新窗口里收集，诊断包保存到桌面并自动选中。
                                     if crate::diagnostics_tool::launch().is_err(){self.say(crate::t!("extras.could_not_open_diagnostics_launch_daozai_diagnos"));}
                                 }
-                                ui.label(egui::RichText::new("设备图标：Solar Icons · 480 Design").size(11.0).color(settings_color(ui.ctx(),Color32::from_gray(150),Color32::from_gray(105))));
+                                ui.label(egui::RichText::new(crate::t!("extras.device_icons_solar_icons_480_design")).size(11.0).color(settings_color(ui.ctx(),Color32::from_gray(150),Color32::from_gray(105))));
                                 if ui.link("CC BY 4.0").clicked(){self.pending.push(Cmd::OpenUrl("https://creativecommons.org/licenses/by/4.0/".into()));ui.ctx().request_repaint();}
                             });
                         });

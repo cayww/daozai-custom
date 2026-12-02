@@ -857,7 +857,7 @@ fn market_refresh_is_throttled_but_manually_refreshable() {
 
 fn market_prepare_error(error: Box<dyn std::error::Error>) -> String {
     if error.is::<devtools::ScriptTimeout>() {
-        crate::tr!("插件脚本检查超时。请重试。若仍失败，请反馈插件名称和版本。", "Plugin script validation timed out. Try again. If it persists, report the plugin name and version.").into()
+        crate::t!("market_state.plugin_script_validation_timed_out_try_again").into()
     } else {
         error.to_string()
     }

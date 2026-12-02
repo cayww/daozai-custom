@@ -745,14 +745,14 @@ impl LocalPlugins {
         ctx.request_repaint_after(remaining);
         let can_choose = ctx.input(|input| input.time > prompt.opened_at_ui_time);
         let outcome = draw_island_prompt(card, "plugin-island-interaction", |ui, height| {
-            ui.strong(crate::tr!("插件交互 · 不授予权限", "Plugin interaction · no permissions granted"));
+            ui.strong(crate::t!("plugin_interactions.plugin_interaction_no_permissions_granted"));
             egui::ScrollArea::vertical().max_height((height - 106.0).clamp(18.0, 72.0)).show(ui, |ui| {
                 ui.label(id);
                 ui.label(&prompt.card.title);
                 ui.label(&prompt.card.body);
             });
             ui.horizontal_wrapped(|ui| {
-                if ui.add_enabled(can_choose, egui::Button::new(crate::tr!("取消", "Cancel"))).clicked() {
+                if ui.add_enabled(can_choose, egui::Button::new(crate::t!("local_ui.cancel"))).clicked() {
                     return Some(InteractionOutcome::Cancel);
                 }
                 for button in &prompt.card.buttons {
@@ -788,15 +788,15 @@ impl LocalPlugins {
         let url = &request.url;
         let can_choose = ctx.input(|input| input.time > request.opened_at_ui_time);
         let (cancel, open) = draw_island_prompt(card, "plugin-confirm-browser-link", |ui, height| {
-            ui.heading(crate::tr!("在浏览器中打开？", "Open in browser?"));
+            ui.heading(crate::t!("plugin_interactions.open_in_browser"));
             egui::ScrollArea::vertical().max_height((height - 76.0).clamp(38.0, 93.0)).show(ui, |ui| {
-                ui.add(egui::Label::new(crate::tr!("来自插件：{}", "From plugin: {}"; plugin)).wrap());
+                ui.add(egui::Label::new(crate::t!("plugin_interactions.from_plugin", arg0 = plugin)).wrap());
                 ui.add(egui::Label::new(egui::RichText::new(url.host_str().unwrap_or_default()).strong()).wrap());
                 ui.add(egui::Label::new(url.as_str()).wrap());
             });
             ui.horizontal(|ui| (
-                ui.add_enabled(can_choose, egui::Button::new(crate::tr!("取消", "Cancel"))).clicked(),
-                ui.add_enabled(can_choose, egui::Button::new(crate::tr!("打开链接", "Open link"))).clicked(),
+                ui.add_enabled(can_choose, egui::Button::new(crate::t!("local_ui.cancel"))).clicked(),
+                ui.add_enabled(can_choose, egui::Button::new(crate::t!("plugin_interactions.open_link"))).clicked(),
             )).inner
         }).unwrap_or_default();
         if open {

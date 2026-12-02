@@ -20,9 +20,9 @@ enum MarketSort {
 impl MarketSort {
     fn label(self) -> &'static str {
         match self {
-            Self::Downloads => crate::tr!("下载量", "Downloads"),
-            Self::Latest => crate::tr!("最近更新", "Recently updated"),
-            Self::Name => crate::tr!("插件名称", "Plugin name"),
+            Self::Downloads => crate::t!("market_browse_ui.downloads"),
+            Self::Latest => crate::t!("market_browse_ui.recently_updated"),
+            Self::Name => crate::t!("market_browse_ui.plugin_name"),
         }
     }
 }
@@ -134,9 +134,9 @@ fn market_pagination(
     ui.separator();
     let pages = browse::page_count(total);
     let summary = match range.len() {
-        0 => crate::tr!("共 0 款插件", "0 plugins").to_owned(),
-        1 => crate::tr!("显示第 {} 款，共 {total} 款插件", "Showing {} of {total} plugins"; range.end),
-        _ => crate::tr!("显示 {}–{}，共 {total} 款插件", "Showing {}–{} of {total} plugins"; range.start + 1, range.end),
+        0 => crate::t!("market_browse_ui.0_plugins").to_owned(),
+        1 => crate::t!("market_browse_ui.showing_of_total_plugins", arg0 = range.end, total = total),
+        _ => crate::t!("market_browse_ui.showing_of_total_plugins_2", arg0 = range.start + 1, arg1 = range.end, total = total),
     };
     let items = browse::page_items(page, pages);
     let mut target = None;
@@ -160,10 +160,10 @@ fn market_pagination(
             ui.add_enabled(enabled, widget).clicked()
         };
         if rtl {
-            if button(ui, crate::tr!("下一页", "Next"), page < pages, false) {
+            if button(ui, crate::t!("market_browse_ui.next"), page < pages, false) {
                 target = Some(page + 1);
             }
-        } else if button(ui, crate::tr!("上一页", "Previous"), page > 1, false) {
+        } else if button(ui, crate::t!("market_browse_ui.previous"), page > 1, false) {
             target = Some(page - 1);
         }
         for index in 0..items.len() {
@@ -179,10 +179,10 @@ fn market_pagination(
             }
         }
         if rtl {
-            if button(ui, crate::tr!("上一页", "Previous"), page > 1, false) {
+            if button(ui, crate::t!("market_browse_ui.previous"), page > 1, false) {
                 target = Some(page - 1);
             }
-        } else if button(ui, crate::tr!("下一页", "Next"), page < pages, false) {
+        } else if button(ui, crate::t!("market_browse_ui.next"), page < pages, false) {
             target = Some(page + 1);
         }
     };
@@ -253,8 +253,8 @@ fn market_frame(ui: &egui::Ui) -> egui::Frame {
 
 pub(super) fn show_badge(ui: &mut egui::Ui, official: bool, sample: bool) {
     let label = match (official, sample) {
-        (true, _) => crate::tr!("官方", "Official"),
-        (false, true) => crate::tr!("验收样例", "Sample"),
+        (true, _) => crate::t!("market_browse_ui.official"),
+        (false, true) => crate::t!("market_browse_ui.sample"),
         _ => return,
     };
     small_tag(ui, label);
@@ -295,8 +295,8 @@ fn entry_description<'a>(entry: &'a market::Entry) -> &'a str {
         .as_ref()
         .and_then(|details| details.description.as_deref())
         .unwrap_or(match entry.owner() {
-            Some("wireless") => crate::tr!("扩展 2.4G USB 接收器型号。", "Adds support for more 2.4 GHz USB receivers."),
-            _ => crate::tr!("在岛上显示信息。", "Shows information on the island."),
+            Some("wireless") => crate::t!("market_browse_ui.adds_support_for_more_2_4_ghz_usb_receivers"),
+            _ => crate::t!("market_browse_ui.shows_information_on_the_island"),
         })
 }
 
@@ -352,7 +352,7 @@ fn download_count(ui: &mut egui::Ui, value: &str) -> egui::Response {
 /// 收藏用的心形图标。
 fn heart(ui: &mut egui::Ui, id: &str, saved: bool) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::click());
-    let label = if saved { crate::tr!("取消收藏", "Remove from favorites") } else { crate::tr!("收藏", "Favorite") };
+    let label = if saved { crate::t!("market_browse_ui.remove_from_favorites") } else { crate::t!("market_browse_ui.favorite") };
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, saved, label));
     let ctx = ui.ctx();
     let filled = ctx.animate_bool_with_time(egui::Id::unique(("plugin-heart", id)), saved, 0.18);
@@ -394,7 +394,7 @@ fn refresh_button(ui: &mut egui::Ui, enabled: bool, spinning: bool, failure: Opt
     } else {
         egui::Sense::hover()
     });
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, crate::tr!("刷新目录", "Refresh catalog")));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, crate::t!("market_browse_ui.refresh_catalog")));
     let ctx = ui.ctx().clone();
     let time = ui.input(|input| input.time) as f32;
     let amber = warn_color(ui);
@@ -452,8 +452,8 @@ fn refresh_button(ui: &mut egui::Ui, enabled: bool, spinning: bool, failure: Opt
         egui::Stroke::NONE,
     ));
     match failure {
-        Some(error) if !spinning => response.on_hover_text(crate::tr!("同步失败，正在显示上次的集市目录。点一下重试\n{error}", "Sync failed. Showing the last catalog. Click to retry.\n{error}";)),
-        _ => response.on_hover_text(crate::tr!("刷新目录", "Refresh catalog")),
+        Some(error) if !spinning => response.on_hover_text(crate::t!("market_browse_ui.sync_failed_showing_the_last_catalog_click_t", error = error)),
+        _ => response.on_hover_text(crate::t!("market_browse_ui.refresh_catalog")),
     }
 }
 
@@ -496,7 +496,7 @@ impl LocalPlugins {
 
         let mut search = |ui: &mut egui::Ui, width: f32| {
             if controls::search_field(
-                ui, state_id.with("query"), &mut state.query, width, crate::tr!("搜索插件名称、作者或用途", "Search by name, author, or category"),
+                ui, state_id.with("query"), &mut state.query, width, crate::t!("market_browse_ui.search_by_name_author_or_category"),
             ).changed() {
                 state.page = 1;
             }
@@ -509,13 +509,13 @@ impl LocalPlugins {
                 .selected_text(state.order.label())
                 .show_ui(ui, |ui| {
                     if online {
-                        ui.selectable_value(&mut state.order, MarketSort::Downloads, crate::tr!("按下载量", "By downloads"));
+                        ui.selectable_value(&mut state.order, MarketSort::Downloads, crate::t!("market_browse_ui.by_downloads"));
                     }
-                    ui.selectable_value(&mut state.order, MarketSort::Latest, crate::tr!("最近更新", "Recently updated"));
-                    ui.selectable_value(&mut state.order, MarketSort::Name, crate::tr!("插件名称", "Plugin name"));
+                    ui.selectable_value(&mut state.order, MarketSort::Latest, crate::t!("market_browse_ui.recently_updated"));
+                    ui.selectable_value(&mut state.order, MarketSort::Name, crate::t!("market_browse_ui.plugin_name"));
                 })
                 .response
-                .on_hover_text(crate::tr!("排序方式", "Sort by"));
+                .on_hover_text(crate::t!("market_browse_ui.sort_by"));
             if refresh_button(ui, !busy && !syncing, syncing, failure.as_deref()).clicked() {
                 forget_covers(ui);
                 if let Some(catalog) = &catalog {
@@ -529,11 +529,11 @@ impl LocalPlugins {
             }
             let preview_build = self.has_stable_market_view();
             if preview_build || has_test {
-                let primary = if preview_build { crate::tr!("预览集市", "Preview market") } else { crate::tr!("官方", "Official") };
+                let primary = if preview_build { crate::t!("market_browse_ui.preview_market") } else { crate::t!("market_browse_ui.official") };
                 let (views, labels): (Vec<_>, Vec<_>) = [
                     (MarketView::Online, primary),
-                    (MarketView::Stable, crate::tr!("正式集市", "Stable market")),
-                    (MarketView::Local, crate::tr!("本地测试", "Local testing")),
+                    (MarketView::Stable, crate::t!("market_browse_ui.stable_market")),
+                    (MarketView::Local, crate::t!("market_browse_ui.local_testing")),
                 ]
                 .into_iter()
                 .filter(|(source, _)| match source {
@@ -549,7 +549,7 @@ impl LocalPlugins {
                 }
             }
             if !online {
-                settings_hint(ui, crate::tr!("本地测试集市", "Local test market"));
+                settings_hint(ui, crate::t!("market_browse_ui.local_test_market"));
             }
         };
         let tools_layout = egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true);
@@ -642,7 +642,7 @@ impl LocalPlugins {
             };
             let counts = Category::ALL
                 .map(|kind| scope().filter(|(_, category, _)| *category == kind).count());
-            if market_filter(ui, crate::tr!("全部", "All"), total, state.category.is_none()).clicked() {
+            if market_filter(ui, crate::t!("market_browse_ui.all"), total, state.category.is_none()).clicked() {
                 state.category = None;
                 state.page = 1;
             }
@@ -674,7 +674,7 @@ impl LocalPlugins {
                     egui::Layout::right_to_left(egui::Align::Min),
                     |ui| {
                         favorites_clicked =
-                            market_filter(ui, crate::tr!("收藏", "Favorites"), saved_count, state.favorites).clicked();
+                            market_filter(ui, crate::t!("market_browse_ui.favorites"), saved_count, state.favorites).clicked();
                     },
                 );
             });
@@ -683,7 +683,7 @@ impl LocalPlugins {
                 filters(ui);
                 if show_favorites {
                     favorites_clicked =
-                        market_filter(ui, crate::tr!("收藏", "Favorites"), saved_count, state.favorites).clicked();
+                        market_filter(ui, crate::t!("market_browse_ui.favorites"), saved_count, state.favorites).clicked();
                 }
             });
         }
@@ -721,10 +721,10 @@ impl LocalPlugins {
         };
         ui.horizontal_wrapped(|ui| {
             if view.is_read_only() {
-                settings_hint(ui, crate::tr!("仅浏览", "Browse only"));
+                settings_hint(ui, crate::t!("market_browse_ui.browse_only"));
             }
             if catalog.is_some() || total > 0 {
-                settings_hint(ui, &crate::tr!("共 {total} 款插件", "{total} plugins";));
+                settings_hint(ui, &crate::t!("market_browse_ui.total_plugins", total = total));
             }
             if available >= 465.0 {
                 ui.allocate_ui_with_layout(
@@ -757,10 +757,10 @@ impl LocalPlugins {
                 if syncing {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        settings_hint(ui, crate::tr!("正在同步插件集市…", "Syncing plugin market…"));
+                        settings_hint(ui, crate::t!("market_browse_ui.syncing_plugin_market"));
                     });
                 } else {
-                    ui.strong(crate::tr!("暂时无法加载集市，请刷新重试", "Unable to load the market. Refresh to try again."));
+                    ui.strong(crate::t!("market_browse_ui.unable_to_load_the_market_refresh_to_try_aga"));
                 }
             });
         }
@@ -773,13 +773,13 @@ impl LocalPlugins {
             settings_card(ui, |ui| {
                 let filtered = !state.query.trim().is_empty() || state.category.is_some();
                 ui.strong(if filtered {
-                    crate::tr!("没有找到匹配的插件", "No matching plugins")
+                    crate::t!("market_browse_ui.no_matching_plugins")
                 } else if state.favorites {
-                    crate::tr!("还没有收藏插件", "No favorite plugins yet")
+                    crate::t!("market_browse_ui.no_favorite_plugins_yet")
                 } else {
-                    crate::tr!("目录中暂无插件", "No plugins in this catalog")
+                    crate::t!("market_browse_ui.no_plugins_in_this_catalog")
                 });
-                if (filtered || state.favorites) && ui.button(crate::tr!("清除筛选", "Clear filters")).clicked() {
+                if (filtered || state.favorites) && ui.button(crate::t!("market_browse_ui.clear_filters")).clicked() {
                     state.query.clear();
                     state.category = None;
                     state.favorites = false;
@@ -831,12 +831,12 @@ impl LocalPlugins {
                         settings_hint(
                             ui,
                             if catalog.is_some() {
-                                crate::tr!("已下架", "Unlisted")
+                                crate::t!("market_browse_ui.unlisted")
                             } else {
-                                crate::tr!("详情暂不可用", "Details unavailable")
+                                crate::t!("market_browse_ui.details_unavailable")
                             },
                         );
-                        if ui.button(crate::tr!("取消收藏", "Remove from favorites")).clicked() {
+                        if ui.button(crate::t!("market_browse_ui.remove_from_favorites")).clicked() {
                             if let Err(error) = self.remove_favorite(id) {
                                 self.notice = error.to_string();
                             }
@@ -874,7 +874,7 @@ impl LocalPlugins {
     ) -> bool {
         let key = egui::Id::unique(("market", &catalog.path, &entry.sha256));
         let width = ui.available_width();
-        plugin_cover(ui, key, width, radius, crate::tr!("封面暂不可用", "Cover unavailable"), false, || {
+        plugin_cover(ui, key, width, radius, crate::t!("market_browse_ui.cover_unavailable"), false, || {
             if catalog.is_official() {
                 self.official_cover(catalog, entry)
                     .map(|cover| cover.map(|png| png.bytes().to_vec()))
@@ -1070,8 +1070,8 @@ impl LocalPlugins {
                                 let downloads = self.market_view_counts(view, &entry.id).map(|counts| counts.downloads);
                                 download_count(ui, &compact(downloads))
                                     .on_hover_text(downloads.map_or_else(
-                                        || crate::tr!("暂无统计数据", "No stats available").to_owned(),
-                                        |count| crate::tr!("{count} 次下载", "{count} downloads";),
+                                        || crate::t!("market_browse_ui.no_stats_available").to_owned(),
+                                        |count| crate::t!("market_browse_ui.count_downloads", count = count),
                                     ));
                             }
                             if view.is_read_only() {
@@ -1143,14 +1143,14 @@ impl LocalPlugins {
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 8.0;
                     if let Some(error) = self.errors.get(id).filter(|_| !view.is_read_only()) {
-                        settings_hint(ui, &crate::tr!("刷新失败 · {error}", "Refresh failed · {error}";));
+                        settings_hint(ui, &crate::t!("market_browse_ui.refresh_failed_error", error = error));
                     }
                     match &found {
                         Some((catalog, entry, view)) => {
                             manage = self.market_details(ui, catalog, entry, *view);
                         }
                         None if view.is_read_only() => {
-                            ui.strong(crate::tr!("暂时无法查看详情", "Plugin details unavailable"));
+                            ui.strong(crate::t!("market_browse_ui.plugin_details_unavailable"));
                         }
                         None => {
                             if let Some(package) =
@@ -1163,12 +1163,12 @@ impl LocalPlugins {
                                 ));
                             } else {
                                 ui.strong(if self.market_catalog(true).is_some() {
-                                    crate::tr!("此插件已下架", "This plugin was unlisted")
+                                    crate::t!("market_browse_ui.this_plugin_was_unlisted")
                                 } else {
-                                    crate::tr!("暂时无法查看详情", "Plugin details unavailable")
+                                    crate::t!("market_browse_ui.plugin_details_unavailable")
                                 });
                             }
-                            if self.is_favorite(id) && ui.button(crate::tr!("取消收藏", "Remove from favorites")).clicked() {
+                            if self.is_favorite(id) && ui.button(crate::t!("market_browse_ui.remove_from_favorites")).clicked() {
                                 if let Err(error) = self.remove_favorite(id) {
                                     self.notice = error.to_string();
                                 }
@@ -1214,35 +1214,32 @@ impl LocalPlugins {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
             self.market_avatar(ui, catalog, entry, 20.0);
-            let mut meta = crate::tr!("{} · 版本 v{}", "{} · Version v{}"; entry_author(catalog, entry), entry.version);
+            let mut meta = crate::t!("market_browse_ui.version_v", arg0 = entry_author(catalog, entry), arg1 = entry.version);
             if let Some(date) = entry
                 .presentation
                 .as_ref()
                 .and_then(|details| details.updated_on.as_ref())
             {
-                meta.push_str(&crate::tr!(" · 更新于 {date}", " · Updated {date}";));
+                meta.push_str(&crate::t!("market_browse_ui.updated_date", date = date));
             }
             if view.is_online() {
                 let counts = self.market_view_counts(view, &entry.id);
-                meta.push_str(&crate::tr!(" · 下载 {} · 收藏 {}", " · Downloads {} · Favorites {}";
-                    compact(counts.as_ref().map(|c| c.downloads)),
-                    compact(counts.as_ref().map(|c| c.favorites))
-                ));
+                meta.push_str(&crate::t!("market_browse_ui.downloads_favorites", arg0 = compact(counts.as_ref().map(|c| c.downloads)), arg1 = compact(counts.as_ref().map(|c| c.favorites))));
             }
             ui.label(egui::RichText::new(meta).size(11.5).color(muted_color(ui)));
         });
         ui.label(if is_material == Some(true)
             && entry.presentation.as_ref().and_then(|details| details.description.as_ref()).is_none()
         {
-            crate::tr!("为主岛应用 GPU 材质。", "Applies a GPU material to the main island.")
+            crate::t!("market_browse_ui.applies_a_gpu_material_to_the_main_island")
         } else {
             entry_description(entry)
         });
         let permissions = is_material.map(|is_material| {
             if is_material {
-                crate::tr!("首次启用时授权读取岛体背后的屏幕画面", "Request access to the screen behind the island when first enabled")
+                crate::t!("market_browse_ui.request_access_to_the_screen_behind_the_isla")
             } else {
-                crate::tr!("无需外部权限", "No external permissions required")
+                crate::t!("market_browse_ui.no_external_permissions_required")
             }
         });
         egui::Frame::new()
@@ -1256,14 +1253,14 @@ impl LocalPlugins {
                 let place = owner
                     .as_deref()
                     .and_then(owner_label)
-                    .map(|label| crate::tr!("设置 › {label}", "Settings › {label}";));
+                    .map(|label| crate::t!("market_browse_ui.settings_label", label = label));
                 let management = (owner.as_deref() == Some("wireless"))
-                    .then_some(crate::tr!("设置 › 插件 › 已安装", "Settings › Plugins › Installed"));
+                    .then_some(crate::t!("market_browse_ui.settings_plugins_installed"));
                 for (label, value) in [
-                    (crate::tr!("设置在", "Settings"), place.as_deref()),
-                    (crate::tr!("管理在", "Manage in"), management),
-                    (crate::tr!("新增页面", "Adds a page"), Some(crate::tr!("不会", "No"))),
-                    (crate::tr!("权限", "Permissions"), permissions),
+                    (crate::t!("market_browse_ui.settings"), place.as_deref()),
+                    (crate::t!("market_browse_ui.manage_in"), management),
+                    (crate::t!("market_browse_ui.adds_a_page"), Some(crate::t!("market_browse_ui.no"))),
+                    (crate::t!("market_browse_ui.permissions"), permissions),
                 ]
                 .into_iter()
                 .filter_map(|(label, value)| value.map(|value| (label, value)))
@@ -1283,7 +1280,7 @@ impl LocalPlugins {
             });
         if !view.is_read_only() && self.market_status(catalog, entry) == MarketStatus::Update {
             let package = self.records[&entry.id].package.as_ref().unwrap();
-            settings_hint(ui, &crate::tr!("已安装 v{}", "Installed v{}"; package.manifest.version));
+            settings_hint(ui, &crate::t!("market_browse_ui.installed_v", arg0 = package.manifest.version));
         }
         ui.add_space(2.0);
         ui.horizontal(|ui| {
@@ -1298,8 +1295,8 @@ impl LocalPlugins {
             };
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if entry.id == WIRELESS_PLUGIN_ID {
-                    ui.hyperlink_to(crate::tr!("反馈设备适配", "Request device support"), WIRELESS_FEEDBACK_URL);
-                } else if catalog.is_official() && ui.add(egui::Button::new(crate::tr!("反馈问题", "Report issue")).frame(false)).clicked() {
+                    ui.hyperlink_to(crate::t!("local_ui.request_device_support"), WIRELESS_FEEDBACK_URL);
+                } else if catalog.is_official() && ui.add(egui::Button::new(crate::t!("local_ui.report_issue")).frame(false)).clicked() {
                     request_plugin_feedback(ui, &entry.id, &entry.name, &entry.version);
                 }
             });
@@ -1327,7 +1324,7 @@ impl LocalPlugins {
         let state = self.market_status(catalog, entry);
         if self.market_job_id() == Some(entry.id.as_str()) {
             // 安装中：按钮保持原位，文字换成转圈。
-            let label = if state == MarketStatus::Update { crate::tr!("更新", "Update") } else { crate::tr!("安装", "Install") };
+            let label = if state == MarketStatus::Update { crate::t!("local_ui.update") } else { crate::t!("market_browse_ui.install") };
             let button = egui::Button::new(egui::RichText::new(label).color(Color32::TRANSPARENT))
                 .fill(plugin_accent(ui))
                 .corner_radius(6.0);
@@ -1341,30 +1338,30 @@ impl LocalPlugins {
             return false;
         }
         let label = match state {
-            MarketStatus::Install => crate::tr!("安装", "Install"),
-            MarketStatus::Update => crate::tr!("更新", "Update"),
+            MarketStatus::Install => crate::t!("market_browse_ui.install"),
+            MarketStatus::Update => crate::t!("local_ui.update"),
             MarketStatus::Installed => {
                 let green = ok_color(ui);
                 let response = ui
                     .add(
-                        egui::Button::new(egui::RichText::new(crate::tr!("已安装", "Installed")).color(green))
+                        egui::Button::new(egui::RichText::new(crate::t!("local_ui.installed")).color(green))
                             .fill(color(ui.ctx(), Color32::from_rgb(31, 53, 39), Color32::from_rgb(227, 243, 232)))
                             .stroke(egui::Stroke::NONE)
                             .corner_radius(6.0),
                     )
-                    .on_hover_text(crate::tr!("在已安装里管理", "Manage under Installed"));
+                    .on_hover_text(crate::t!("market_browse_ui.manage_under_installed"));
                 return response.clicked();
             }
             MarketStatus::OtherSource => {
-                settings_hint(ui, crate::tr!("已从其他来源安装", "Installed from another source"));
+                settings_hint(ui, crate::t!("market_browse_ui.installed_from_another_source"));
                 return false;
             }
             MarketStatus::Unavailable => {
-                settings_hint(ui, crate::tr!("已安装更高版本", "Newer version installed"));
+                settings_hint(ui, crate::t!("market_browse_ui.newer_version_installed"));
                 return false;
             }
             MarketStatus::Revoked => {
-                ui.colored_label(warn_color(ui), crate::tr!("版本已撤回", "Version withdrawn"));
+                ui.colored_label(warn_color(ui), crate::t!("market_browse_ui.version_withdrawn"));
                 return false;
             }
         };
@@ -1372,7 +1369,7 @@ impl LocalPlugins {
         let mut response = ui.add_enabled(!self.market_busy(), market_button(ui, label));
         if state == MarketStatus::Update {
             let installed = &self.records[&entry.id].package.as_ref().unwrap().manifest.version;
-            response = response.on_hover_text(crate::tr!("已安装 v{installed}，更新到 v{}", "Installed v{installed}, update to v{}"; entry.version));
+            response = response.on_hover_text(crate::t!("market_browse_ui.installed_v_installed_update_to_v", installed = installed, arg0 = entry.version));
         }
         if response.clicked() {
             self.notice = self

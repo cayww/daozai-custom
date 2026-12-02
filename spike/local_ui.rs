@@ -173,7 +173,7 @@ fn plugin_cover(
             rect.center(),
             egui::Align2::CENTER_CENTER,
             if pending {
-                crate::tr!("正在加载封面…", "Loading cover…")
+                crate::t!("local_ui.loading_cover")
             } else {
                 placeholder
             },
@@ -228,7 +228,7 @@ fn ok_color(ui: &egui::Ui) -> Color32 {
 /// 插件提供的设置项，不论落在哪个设置页（待办、日程、外观材质……），标题旁都用它标出来源。
 /// 新增插件设置入口时也调用这里，不单独画。
 pub(crate) fn plugin_tag(ui: &mut egui::Ui) {
-    small_tag(ui, crate::tr!("插件", "Plugin"));
+    small_tag(ui, crate::t!("local_ui.plugin"));
 }
 
 /// 名称旁的小标签，例如「官方」「验收样例」「插件」。高度贴着文字，不撑高标题行。
@@ -565,7 +565,7 @@ fn last_market_view(ui: &egui::Ui) -> MarketView {
 /// 「开发者工具」入口：代码图标加正常字色，悬停变紫并出现下划线，一看就能点。
 #[cfg(windows)]
 fn developer_link(ui: &mut egui::Ui) -> bool {
-    let text = crate::tr!("开发者工具", "Developer tools");
+    let text = crate::t!("local_ui.developer_tools");
     let id = egui::Id::unique("plugin-developer-link");    let hovered = ui.ctx().read_response(id).is_some_and(|r| r.hovered());
     let tint = if hovered {
         plugin_accent(ui)
@@ -603,14 +603,14 @@ fn developer_link(ui: &mut egui::Ui) -> bool {
 
 /// 设置归属在界面上的名字，顺序与设置侧栏一致。
 fn owners() -> [(&'static str, &'static str); 8] {[
-    ("appearance", crate::tr!("外观", "Appearance")),
-    ("pages", crate::tr!("页面管理", "Pages")),
-    ("status", crate::tr!("独立功能", "Standalone features")),
-    ("calendar", crate::tr!("日程", "Calendar")),
-    ("tasks", crate::tr!("待办与置物", "Tasks and shelf")),
-    ("quota", crate::tr!("AI 额度", "AI Quota")),
-    ("wireless", crate::tr!("无线设备", "Wireless")),
-    ("mail", crate::tr!("邮箱", "Mail")),
+    ("appearance", crate::t!("local_ui.appearance")),
+    ("pages", crate::t!("local_ui.pages")),
+    ("status", crate::t!("local_ui.standalone_features")),
+    ("calendar", crate::t!("local_ui.calendar")),
+    ("tasks", crate::t!("local_ui.tasks_and_shelf")),
+    ("quota", crate::t!("local_ui.ai_quota")),
+    ("wireless", crate::t!("local_ui.wireless")),
+    ("mail", crate::t!("local_ui.mail")),
 ]}
 
 fn owner_label(owner: &str) -> Option<&'static str> {
@@ -641,18 +641,18 @@ fn standalone_settings_page(manifest: &Manifest) -> bool {
 // 官方面板按实际用途分组。其他清单字段保持原来的显示顺序。
 fn settings_section(id: &str, key: &str) -> (u8, &'static str) {
     match (id, key) {
-        ("daozai.gold", "unit" | "range" | "up_color") => (1, crate::tr!("报价", "Quotes")),
-        ("daozai.gold", "alert_usd" | "alert_cny") => (2, crate::tr!("价格提醒", "Price alerts")),
-        ("daozai.live-pay", "salary" | "days" | "start" | "end") => (1, crate::tr!("薪资与班次", "Pay and shifts")),
-        ("daozai.live-pay", "breaks") => (2, crate::tr!("休息时段", "Breaks")),
-        ("daozai.world-clock", "cities") => (1, crate::tr!("城市", "Cities")),
-        ("daozai.days", "days") => (1, crate::tr!("我的日子", "My dates")),
-        ("daozai.days", "show_holidays") => (2, crate::tr!("显示", "Display")),
+        ("daozai.gold", "unit" | "range" | "up_color") => (1, crate::t!("local_ui.quotes")),
+        ("daozai.gold", "alert_usd" | "alert_cny") => (2, crate::t!("local_ui.price_alerts")),
+        ("daozai.live-pay", "salary" | "days" | "start" | "end") => (1, crate::t!("local_ui.pay_and_shifts")),
+        ("daozai.live-pay", "breaks") => (2, crate::t!("local_ui.breaks")),
+        ("daozai.world-clock", "cities") => (1, crate::t!("local_ui.cities")),
+        ("daozai.days", "days") => (1, crate::t!("local_ui.my_dates")),
+        ("daozai.days", "show_holidays") => (2, crate::t!("local_ui.display")),
         ("daozai.notes", "pin_mode")
         | ("daozai.live-pay", "pinned_show")
         | ("daozai.world-clock", "pinned_city")
-        | ("daozai.days", "pinned_day") => (3, crate::tr!("常驻内容", "Pinned content")),
-        _ => (0, crate::tr!("设置", "Settings")),
+        | ("daozai.days", "pinned_day") => (3, crate::t!("local_ui.pinned_content")),
+        _ => (0, crate::t!("local_ui.settings")),
     }
 }
 
@@ -765,8 +765,8 @@ impl LocalPlugins {
         let display_changed = plugin_setting_switch_row(
             ui,
             "page-shortcuts-display",
-            crate::tr!("快捷切换图标", "Page shortcut icons"),
-            crate::tr!("在岛仔展开后的底部与页码点同排显示", "Show next to the page dots at the bottom of the expanded island"),
+            crate::t!("local_ui.page_shortcut_icons"),
+            crate::t!("local_ui.show_next_to_the_page_dots_at_the_bottom_of"),
             *show,
             true,
         );
@@ -777,8 +777,8 @@ impl LocalPlugins {
         let arrows_changed = plugin_setting_switch_row(
             ui,
             "page-shortcuts-hide-arrows",
-            crate::tr!("隐藏左右翻页箭头", "Hide page arrows"),
-            crate::tr!("显示快捷切换图标时生效", "Applies when shortcut icons are shown"),
+            crate::t!("local_ui.hide_page_arrows"),
+            crate::t!("local_ui.applies_when_shortcut_icons_are_shown"),
             *hide_arrows,
             true,
         );
@@ -817,15 +817,15 @@ impl LocalPlugins {
         let component = enhancement.status();
         let can_start = enabled && wireless_on;
 
-        crate::extras::settings_label(ui, crate::tr!("设备兼容", "Device compatibility"));
+        crate::extras::settings_label(ui, crate::t!("local_ui.device_compatibility"));
         settings_card(ui, |ui| {
             toggle = plugin_setting_switch_row(
-                ui, WIRELESS_PLUGIN_ID, crate::tr!("启用兼容包", "Enable compatibility pack"), &version, enabled, true,
+                ui, WIRELESS_PLUGIN_ID, crate::t!("local_ui.enable_compatibility_pack"), &version, enabled, true,
             );
             ui.add_enabled_ui(can_start, |ui| {
                 enhancement_toggle = plugin_setting_switch_row(
-                    ui, "wireless-battery-component", crate::tr!("电量增强", "Battery reporting"),
-                    crate::tr!("自动读取已连接的 AirPods 和兼容接收器电量", "Automatically read battery levels for connected AirPods and compatible receivers"),
+                    ui, "wireless-battery-component", crate::t!("local_ui.battery_reporting"),
+                    crate::t!("local_ui.automatically_read_battery_levels_for_connec"),
                     can_start && component.enabled, true,
                 );
             });
@@ -834,11 +834,11 @@ impl LocalPlugins {
                     settings_hint(ui, error);
                 }
                 if component.busy {
-                    settings_hint(ui, crate::tr!("正在准备 HaloBattery 采集组件…", "Preparing the HaloBattery component…"));
+                    settings_hint(ui, crate::t!("local_ui.preparing_the_halobattery_component"));
                 } else {
                     ui.horizontal_wrapped(|ui| {
                         enhancement_update = ui.small_button(
-                            if component.installed { crate::tr!("检查组件更新", "Check for component updates") } else { crate::tr!("重试", "Retry") }
+                            if component.installed { crate::t!("local_ui.check_for_component_updates") } else { crate::t!("local_ui.retry") }
                         ).clicked();
                         if let Some(message) = None::<&str> {
                             settings_hint(ui, message);
@@ -849,22 +849,22 @@ impl LocalPlugins {
             if package.manifest.settings_info.is_some() {
                 settings_info::show(ui, package);
             } else {
-                settings_info::folding_section(ui, crate::tr!("兼容接收器", "Compatible receivers"), true, |ui| {
+                settings_info::folding_section(ui, crate::t!("local_ui.compatible_receivers"), true, |ui| {
                     let Ok(table) = package.wireless_table() else {
-                        settings_hint(ui, crate::tr!("无法读取兼容接收器名单", "Unable to read the receiver list"));
+                        settings_hint(ui, crate::t!("local_ui.unable_to_read_the_receiver_list"));
                         return;
                     };
                     let receivers = table.receivers();
                     settings_hint(
                         ui,
-                        &crate::tr!("此包补充识别 {} 个 2.4G USB 接收器，可按 USB ID 核对。", "This pack adds support for {} 2.4 GHz USB receivers. Check by USB ID."; receivers.len()),
+                        &crate::t!("local_ui.this_pack_adds_support_for_2_4_ghz_usb_recei", arg0 = receivers.len()),
                     );
                     settings_info::draw_rows(ui, true, receivers.map(|((vid, pid), name)| {
                         (name, format!("{vid:04X}:{pid:04X}"))
                     }));
                 });
             }
-            ui.hyperlink_to(crate::tr!("反馈设备适配", "Request device support"), WIRELESS_FEEDBACK_URL);
+            ui.hyperlink_to(crate::t!("local_ui.request_device_support"), WIRELESS_FEEDBACK_URL);
             if let Some(error) = ui.data(|data| data.get_temp::<Option<String>>(error_id).flatten()) {
                 settings_hint(ui, &error);
             }
@@ -951,7 +951,7 @@ impl LocalPlugins {
                 40.,
                 "local-plugin-next",
             )
-            .on_hover_text(crate::tr!("下一张卡片", "Next card"))
+            .on_hover_text(crate::t!("local_ui.next_card"))
             .clicked()
             {
                 self.card_index = (self.card_index + 1) % count;
@@ -960,7 +960,7 @@ impl LocalPlugins {
         if has_settings {
             let response = c
                 .hit(349., 130., 28., 40., "local-plugin-settings")
-                .on_hover_text(crate::tr!("打开插件设置", "Open plugin settings"));
+                .on_hover_text(crate::t!("local_ui.open_plugin_settings"));
             let (hover, press) = c.hover_t(&response);
             c.circle(
                 363.,
@@ -1018,7 +1018,7 @@ impl LocalPlugins {
         let purple = color(ui.ctx(), Color32::from_rgb(181, 151, 249), Color32::from_rgb(110, 82, 168));
         let text = color(ui.ctx(), Color32::from_rgb(220, 203, 255), Color32::from_rgb(91, 69, 141));
         let galley = painter.layout_no_wrap(
-            crate::tr!("上新", "New").to_owned(), egui::FontId::proportional(11.0), text,
+            crate::t!("local_ui.new").to_owned(), egui::FontId::proportional(11.0), text,
         );
         let position = row.right_center() - egui::vec2(8.0 + galley.size().x, galley.size().y / 2.0);
         painter.circle_filled(egui::pos2(position.x - 6.0, row.center().y), 2.5, purple);
@@ -1036,17 +1036,17 @@ impl LocalPlugins {
 
         response.clone().on_hover_ui(|ui| {
             ui.set_max_width(280.0);
-            ui.strong(crate::tr!("插件上新", "New plugins"));
+            ui.strong(crate::t!("local_ui.new_plugins"));
             for entry in entries.iter().take(5) {
                 let name = &entry.name;
                 let author = &entry.author;
-                ui.label(crate::tr!("{name} · 作者 {author}", "{name} · by {author}";));
+                ui.label(crate::t!("local_ui.name_by_author", name = name, author = author));
             }
             if entries.len() > 5 {
                 let remaining = entries.len() - 5;
-                settings_hint(ui, &crate::tr!("另有 {remaining} 款", "{remaining} more";));
+                settings_hint(ui, &crate::t!("local_ui.remaining_more", remaining = remaining));
             }
-            settings_hint(ui, crate::tr!("点击查看上新", "Click to see new plugins"));
+            settings_hint(ui, crate::t!("local_ui.click_to_see_new_plugins"));
         });
         false
     }
@@ -1070,7 +1070,7 @@ impl LocalPlugins {
         }
         let size = egui::vec2(98.0, 30.0);
         let rect = egui::Rect::from_min_size(viewport.right_bottom() - size - egui::vec2(18.0, 14.0), size);
-        let button = egui::Button::new(egui::RichText::new(crate::tr!("↑  回到顶部", "↑  Back to top")).size(12.0))
+        let button = egui::Button::new(egui::RichText::new(crate::t!("local_ui.back_to_top")).size(12.0))
             .fill(card_color(ui))
             .stroke(egui::Stroke::new(1.0, plugin_accent(ui)))
             .corner_radius(8.0);
@@ -1088,7 +1088,7 @@ impl LocalPlugins {
             let key = egui::Id::unique("settings-plugins-market");
             let previous = self.current_page(ui, ids.is_empty());
             let updates = ids.iter().filter(|id| self.market_update(id).is_some()).count();
-            let options = [crate::tr!("集市", "Market").to_owned(), crate::tr!("已安装", "Installed").to_owned()];
+            let options = [crate::t!("local_ui.market").to_owned(), crate::t!("local_ui.installed").to_owned()];
             let counts = [None, Some(ids.len() + self.invalid.len())];
             let selected = usize::from(previous == PluginPage::Mine);
             if let Some(index) = segmented_counts(
@@ -1187,10 +1187,10 @@ impl LocalPlugins {
         }
         if ids.is_empty() && self.invalid.is_empty() {
             settings_card(ui, |ui| {
-                ui.strong(crate::tr!("还没有安装插件", "No plugins installed"));
-                settings_hint(ui, crate::tr!("装好后可以在这里管理。", "Installed plugins appear here."));
+                ui.strong(crate::t!("local_ui.no_plugins_installed"));
+                settings_hint(ui, crate::t!("local_ui.installed_plugins_appear_here"));
                 #[cfg(windows)]
-                if ui.add(market_button(ui, crate::tr!("去插件集市", "Browse plugins"))).clicked() {
+                if ui.add(market_button(ui, crate::t!("local_ui.browse_plugins"))).clicked() {
                     let view = last_market_view(ui);
                     ui.data_mut(|data| data.insert_temp(page_id, PluginPage::Market(view)));
                 }
@@ -1220,7 +1220,7 @@ impl LocalPlugins {
                 continue;
             }
             let title = owner_label(&group_owner).unwrap_or(group_owner.as_str());
-            let note = if group_owner == "appearance" { crate::tr!("每类外观同时选用一个", "Select one per appearance type") } else { "" };
+            let note = if group_owner == "appearance" { crate::t!("local_ui.select_one_per_appearance_type") } else { "" };
             group_header(ui, title, note);
             plugin_list(ui, |ui| {
                 for (index, id) in group.iter().enumerate() {
@@ -1244,7 +1244,7 @@ impl LocalPlugins {
             ui.add_space(14.0);
         }
         if !self.invalid.is_empty() {
-            group_header(ui, crate::tr!("需要处理", "Needs attention"), "");
+            group_header(ui, crate::t!("local_ui.needs_attention"), "");
             let invalid: Vec<_> = self.invalid.iter().cloned().collect();
             plugin_list(ui, |ui| {
                 for (index, id) in invalid.iter().enumerate() {
@@ -1274,7 +1274,7 @@ impl LocalPlugins {
                     ui.data_mut(|data| data.insert_temp(egui::Id::unique("plugin-developer-tools"), true));
                 }
                 ui.label(
-                    egui::RichText::new(crate::tr!("创建、校验与试装插件", "Create, validate, and test plugins"))
+                    egui::RichText::new(crate::t!("local_ui.create_validate_and_test_plugins"))
                         .size(11.5)
                         .color(muted_color(ui)),
                 );
@@ -1369,23 +1369,23 @@ impl LocalPlugins {
         let owner_key = owner_key.as_str();
         let place = owner_label(owner_key).unwrap_or(owner_key);
         let (path, tip) = if material {
-            (crate::tr!("设置 › 外观 › 材质 ›", "Settings › Appearance › Material ›").to_owned(), crate::tr!("前往外观设置", "Open Appearance").to_owned())
+            (crate::t!("local_ui.settings_appearance_material").to_owned(), crate::t!("local_ui.open_appearance").to_owned())
         } else if let Some(kind) = appearance {
-            (crate::tr!("设置 › 外观 › {} ›", "Settings › Appearance › {} ›"; kind.label()), crate::tr!("前往外观设置", "Open Appearance").to_owned())
+            (crate::t!("local_ui.settings_appearance", arg0 = kind.label()), crate::t!("local_ui.open_appearance").to_owned())
         } else if standalone {
-            (crate::tr!("设置 › {name} ›", "Settings › {name} ›";), crate::tr!("前往插件设置", "Open plugin settings").to_owned())
+            (crate::t!("local_ui.settings_name", name = name), crate::t!("local_ui.open_plugin_settings_2").to_owned())
         } else if owner_key == "status" {
             (
-                crate::tr!("页面管理 › {place} ›", "Pages › {place} ›";),
-                crate::tr!("管理这个插件的详情页和数据读取", "Manage the plugin page and data access").to_owned(),
+                crate::t!("local_ui.pages_place", place = place),
+                crate::t!("local_ui.manage_the_plugin_page_and_data_access").to_owned(),
             )
         } else if paused {
             (
-                crate::tr!("页面管理 › {place} ›", "Pages › {place} ›";),
-                crate::tr!("「{place}」在页面管理里关着，打开后插件才会运行", "Enable {place} in Pages to run this plugin";),
+                crate::t!("local_ui.pages_place", place = place),
+                crate::t!("local_ui.enable_place_in_pages_to_run_this_plugin", place = place),
             )
         } else {
-            (crate::tr!("设置 › {place} ›", "Settings › {place} ›";), crate::tr!("前往设置", "Open settings").to_owned())
+            (crate::t!("local_ui.settings_place", place = place), crate::t!("local_ui.open_settings").to_owned())
         };
         let row_h = if runtime_error.is_some() { 58.0 } else { 42.0 };
         let row_w = ui.available_width();
@@ -1395,7 +1395,7 @@ impl LocalPlugins {
             |ui| {
             ui.set_min_height(row_h);
             ui.spacing_mut().item_spacing.x = 12.0;
-            plugin_cover(ui, key, 64.0, egui::CornerRadius::same(6), crate::tr!("暂无封面", "No cover"), !on, || {
+            plugin_cover(ui, key, 64.0, egui::CornerRadius::same(6), crate::t!("local_ui.no_cover"), !on, || {
                 Some(cover.as_ref().map(|cover| cover.bytes().to_vec()).ok_or(()))            });
             #[cfg(windows)]
             let actions_w = if update.is_some() { 152.0 } else { 96.0 };
@@ -1430,21 +1430,21 @@ impl LocalPlugins {
                                 .color(version_color),
                         );
                         if revoked {
-                            version_label.on_hover_text(crate::tr!("此版本已撤回", "This version was withdrawn"));
+                            version_label.on_hover_text(crate::t!("local_ui.this_version_was_withdrawn"));
                         }
                         #[cfg(windows)]
                         market_browse_ui::show_badge(ui, official_mark, preview_sample);
                     });
                     if retired && !revoked {
-                        settings_hint(ui, crate::tr!("已撤回 · 等待更新", "Withdrawn · Waiting for update"));
+                        settings_hint(ui, crate::t!("local_ui.withdrawn_waiting_for_update"));
                     } else if !revoked && owner_key == "pages" && !on {
-                        settings_hint(ui, crate::tr!("启用后可在页面管理设置", "Enable to configure in Pages"));
+                        settings_hint(ui, crate::t!("local_ui.enable_to_configure_in_pages"));
                     } else if !revoked && appearance.is_some() && !on {
-                        settings_hint(ui, crate::tr!("启用后可在外观设置中选用", "Enable to select in Appearance"));
+                        settings_hint(ui, crate::t!("local_ui.enable_to_select_in_appearance"));
                     } else if !revoked {
                         let show_path = |ui: &mut egui::Ui| {
                             if owner_key == "status" && !on {
-                                settings_hint(ui, crate::tr!("启用后显示功能页", "Enable to show the page"));
+                                settings_hint(ui, crate::t!("local_ui.enable_to_show_the_page"));
                                 false
                             } else {
                                 path_button(ui, &path, paused, &tip)
@@ -1453,8 +1453,8 @@ impl LocalPlugins {
                         #[cfg(windows)]
                         let navigate = if has_source {
                             ui.horizontal(|ui| {
-                                let label = if self.source_grant(id).is_some() { crate::tr!("数据源已授权 ›", "Data access granted ›") } else { crate::tr!("授权数据源 ›", "Authorize data source ›") };
-                                if path_button(ui, label, false, crate::tr!("管理这个插件可读取的数据源", "Manage data sources this plugin can read")) {
+                                let label = if self.source_grant(id).is_some() { crate::t!("local_ui.data_access_granted") } else { crate::t!("local_ui.authorize_data_source") };
+                                if path_button(ui, label, false, crate::t!("local_ui.manage_data_sources_this_plugin_can_read")) {
                                     self.open_source_dialog(ui, id);
                                 }
                                 (has_settings || owner_key == "status") && show_path(ui)
@@ -1467,14 +1467,14 @@ impl LocalPlugins {
                         #[cfg(windows)]
                         if let Some((label, url, time)) = self.source_attribution(id) {
                             ui.horizontal_wrapped(|ui| {
-                                let label = crate::tr!("数据来源 {label}", "Source: {label}";);
+                                let label = crate::t!("local_ui.source_label", label = label);
                                 if let Some(url) = url {
                                     ui.hyperlink_to(label, url);
                                 } else {
                                     settings_hint(ui, &label);
                                 }
                                 if let Some(time) = time {
-                                    settings_hint(ui, &crate::tr!("最近取数 {}", "Last fetched {}"; time.format("%m-%d %H:%M")));
+                                    settings_hint(ui, &crate::t!("local_ui.last_fetched", arg0 = time.format("%m-%d %H:%M")));
                                 }
                             });
                         }
@@ -1491,7 +1491,7 @@ impl LocalPlugins {
                         }
                     }
                     if let Some(e) = &runtime_error {
-                        settings_hint(ui, &crate::tr!("刷新失败 · {e}", "Refresh failed · {e}";));
+                        settings_hint(ui, &crate::t!("local_ui.refresh_failed_e", e = e));
                     }
                 },
             );
@@ -1501,49 +1501,49 @@ impl LocalPlugins {
                 ui.menu_button(egui::RichText::new("···").color(muted_color(ui)), |ui| {
                     let storage = self.records.get(id).and_then(|record| record.package.as_ref())
                         .is_some_and(|package| package.manifest.has_capability("storage"));
-                    if storage && ui.button(crate::tr!("导出数据", "Export data")).clicked() {
-                        match crate::system::pick_folder_for(crate::tr!("选择插件备份文件夹", "Choose the plugin backup folder")) {
+                    if storage && ui.button(crate::t!("local_ui.export_data")).clicked() {
+                        match crate::system::pick_folder_for(crate::t!("local_ui.choose_the_plugin_backup_folder")) {
                             Ok(Some(folder)) => self.notice = match self.export_storage(id, &folder) {
-                                Ok(path) => crate::tr!("数据已导出到 {}", "Data exported to {}"; path.display()),
+                                Ok(path) => crate::t!("local_ui.data_exported_to", arg0 = path.display()),
                                 Err(error) => error.to_string(),
                             },
                             Ok(None) => {}
-                            Err(_) => self.notice = crate::tr!("无法选择备份文件夹", "Unable to select a backup folder").into(),
+                            Err(_) => self.notice = crate::t!("local_ui.unable_to_select_a_backup_folder").into(),
                         }
                         ui.close();
                     }
-                    if storage && ui.button(crate::tr!("导入数据", "Import data")).on_hover_text(crate::tr!("导入会替换此插件的私有数据", "Importing replaces this plugin's private data")).clicked() {
-                        match crate::system::pick_files_for(crate::tr!("选择要导入的插件数据备份", "Choose the plugin data backup to import"), false) {
+                    if storage && ui.button(crate::t!("local_ui.import_data")).on_hover_text(crate::t!("local_ui.importing_replaces_this_plugin_s_private_dat")).clicked() {
+                        match crate::system::pick_files_for(crate::t!("local_ui.choose_the_plugin_data_backup_to_import"), false) {
                             Ok(files) => if let Some(path) = files.first() {
                                 self.notice = self.import_storage(id, path).map_or_else(
-                                    |error| error.to_string(), |_| crate::tr!("插件数据已导入", "Plugin data imported").into());
+                                    |error| error.to_string(), |_| crate::t!("local_ui.plugin_data_imported").into());
                             },
-                            Err(_) => self.notice = crate::tr!("无法选择备份文件", "Unable to select a backup file").into(),
+                            Err(_) => self.notice = crate::t!("local_ui.unable_to_select_a_backup_file").into(),
                         }
                         ui.close();
                     }
-                    if has_source && ui.button(crate::tr!("管理数据源", "Manage data sources")).clicked() {
+                    if has_source && ui.button(crate::t!("local_ui.manage_data_sources")).clicked() {
                         self.open_source_dialog(ui, id);
                         ui.close();
                     }
-                    if (listed || runtime_error.is_some()) && ui.button(crate::tr!("查看详情", "View details")).clicked() {
+                    if (listed || runtime_error.is_some()) && ui.button(crate::t!("local_ui.view_details")).clicked() {
                         market_browse_ui::select_detail(ui, id);
                         ui.close();
                     }
-                    if ui.button(crate::tr!("反馈问题", "Report issue")).clicked() {
+                    if ui.button(crate::t!("local_ui.report_issue")).clicked() {
                         request_plugin_feedback(ui, id, &name, &version);
                         ui.close();
                     }
-                    if ui.button(crate::tr!("卸载…", "Uninstall…")).clicked() {
+                    if ui.button(crate::t!("local_ui.uninstall")).clicked() {
                         self.pending = Some(id.to_owned());
                         ui.close();
                     }
                 });
                 #[cfg(not(windows))]
-                if ui.add(egui::Button::new(crate::tr!("卸载…", "Uninstall…")).frame(false)).clicked() {
+                if ui.add(egui::Button::new(crate::t!("local_ui.uninstall")).frame(false)).clicked() {
                     self.pending = Some(id.to_owned());
                 }
-                if !revoked && plugin_switch(ui, id, on, if on { crate::tr!("停用插件", "Disable plugin") } else { crate::tr!("启用插件", "Enable plugin") }) {
+                if !revoked && plugin_switch(ui, id, on, if on { crate::t!("local_ui.disable_plugin") } else { crate::t!("local_ui.enable_plugin") }) {
                     if material {
                         #[cfg(windows)]
                         if self.request_material(ui, (!selected).then_some(id)) && !selected {
@@ -1563,8 +1563,8 @@ impl LocalPlugins {
                 #[cfg(windows)]
                 if let Some((official, latest)) = &update {
                     let response = ui
-                        .add_enabled(!self.market_busy(), market_button(ui, crate::tr!("更新", "Update")))
-                        .on_hover_text(crate::tr!("更新到 v{latest}，设置和开关保持原样", "Update to v{latest} and keep your settings";));
+                        .add_enabled(!self.market_busy(), market_button(ui, crate::t!("local_ui.update")))
+                        .on_hover_text(crate::t!("local_ui.update_to_v_latest_and_keep_your_settings", latest = latest));
                     if response.clicked() {
                         self.notice = self
                             .market_action(*official, id)
@@ -1618,11 +1618,11 @@ impl LocalPlugins {
             .show(&ctx, |ui| {
                 ui.set_width(395.0);
                 settings_apply_style(ui);
-                let mut close = settings_modal_title(ui, crate::tr!("只读数据源", "Read-only data sources"));
+                let mut close = settings_modal_title(ui, crate::t!("local_ui.read_only_data_sources"));
                 ui.add(egui::Label::new(name).truncate());
-                settings_hint(ui, crate::tr!("仅在插件和所属页面均开启时刷新。", "Refreshes while the plugin and its page are enabled."));
+                settings_hint(ui, crate::t!("local_ui.refreshes_while_the_plugin_and_its_page_are"));
                 if let Some(grant) = grant {
-                    ui.colored_label(ok_color(ui), egui::RichText::new(dialog.result.unwrap_or(crate::tr!("已授权", "Authorized"))).strong());
+                    ui.colored_label(ok_color(ui), egui::RichText::new(dialog.result.unwrap_or(crate::t!("local_ui.authorized"))).strong());
                     let target = match grant {
                         SourceGrant::File(path) => path.to_string_lossy(),
                         SourceGrant::Loopback(url) | SourceGrant::Https { url } => url.as_str().into(),
@@ -1634,16 +1634,16 @@ impl LocalPlugins {
                 }
                 match kind {
                     SourceKind::File => {
-                        pick = ui.button(if grant.is_some() { crate::tr!("更换读取文件…", "Change file…") } else { crate::tr!("选择并授权读取文件…", "Choose and authorize a file…") }).clicked();
-                        settings_hint(ui, crate::tr!("只读你选中的一个本地 UTF-8 文件。", "Reads one local UTF-8 file you select."));
+                        pick = ui.button(if grant.is_some() { crate::t!("local_ui.change_file") } else { crate::t!("local_ui.choose_and_authorize_a_file") }).clicked();
+                        settings_hint(ui, crate::t!("local_ui.reads_one_local_utf_8_file_you_select"));
                     }
                     SourceKind::Loopback => {
                         ui.add(egui::TextEdit::singleline(&mut dialog.url)
                             .char_limit(2048).desired_width(385.0)
                             .hint_text("http://127.0.0.1:8080/status"));
                         approve = ui.add_enabled(!dialog.url.trim().is_empty(),
-                            egui::Button::new(if grant.is_some() { crate::tr!("更新授权", "Update access") } else { crate::tr!("授权读取此地址", "Grant access to this address") })).clicked();
-                        settings_hint(ui, crate::tr!("仅向填写的本机地址发送 GET 请求。", "GET requests are sent only to the local address entered."));
+                            egui::Button::new(if grant.is_some() { crate::t!("local_ui.update_access") } else { crate::t!("local_ui.grant_access_to_this_address") })).clicked();
+                        settings_hint(ui, crate::t!("local_ui.get_requests_are_sent_only_to_the_local_addr"));
                     }
                     SourceKind::Https => {
                         let network = network.as_ref().unwrap();
@@ -1652,20 +1652,20 @@ impl LocalPlugins {
                             ui.add(egui::TextEdit::singleline(&mut dialog.url)
                                 .char_limit(2048).desired_width(385.0).hint_text("https://"));
                         }
-                        settings_hint(ui, &crate::tr!("允许的域名 · {}", "Allowed domains · {}"; network.hosts.join("、")));
+                        settings_hint(ui, &crate::t!("local_ui.allowed_domains", arg0 = network.hosts.join("、")));
                         if let Some(credential) = &network.credential {
                             ui.label(&credential.label);
                             ui.add(egui::TextEdit::singleline(&mut dialog.secret)
                                 .password(true).char_limit(2048).desired_width(385.0));
                             if let Some(url) = credential.exchange_url() {
-                                settings_hint(ui, crate::tr!("API 密钥用于向此地址换取并自动续期访问令牌。", "The API key is exchanged for an access token at this address and used to renew it."));
+                                settings_hint(ui, crate::t!("local_ui.the_api_key_is_exchanged_for_an_access_token"));
                                 ui.add(egui::Label::new(url).truncate()).on_hover_text(url);
                             }
                         }
                         if grant.is_none() || !multiple || network.credential.is_some() {
-                            let label = if grant.is_some() { crate::tr!("更新授权", "Update access") }
-                                else if multiple { crate::tr!("授权读取这些来源", "Grant access to these sources") }
-                                else { crate::tr!("授权读取此地址", "Grant access to this address") };
+                            let label = if grant.is_some() { crate::t!("local_ui.update_access") }
+                                else if multiple { crate::t!("local_ui.grant_access_to_these_sources") }
+                                else { crate::t!("local_ui.grant_access_to_this_address") };
                             approve = ui.add_enabled((multiple || !dialog.url.trim().is_empty())
                                 && (network.credential.is_none() || !dialog.secret.is_empty()),
                                 egui::Button::new(egui::RichText::new(label).color(Color32::WHITE))
@@ -1678,15 +1678,15 @@ impl LocalPlugins {
                 }
                 ui.horizontal(|ui| {
                     if grant.is_some() {
-                        revoke = ui.button(crate::tr!("撤销授权", "Revoke access")).clicked();
+                        revoke = ui.button(crate::t!("local_ui.revoke_access")).clicked();
                     }
-                    let label = if grant.is_some() || dialog.result.is_some() { crate::tr!("完成", "Done") } else { crate::tr!("取消", "Cancel") };
+                    let label = if grant.is_some() || dialog.result.is_some() { crate::t!("local_ui.done") } else { crate::t!("local_ui.cancel") };
                     close |= ui.button(label).clicked();
                 });
                 close
             });
         let changed = if pick {
-            match crate::system::pick_files_for(crate::tr!("选择要授权读取的本地文件", "Choose a local file to authorize"), false) {
+            match crate::system::pick_files_for(crate::t!("local_ui.choose_a_local_file_to_authorize"), false) {
                 Ok(paths) => paths.first().map(|path| source_read::grant_file(path).map(Some)),
                 Err(error) => Some(Err(error.to_string())),
             }
@@ -1715,7 +1715,7 @@ impl LocalPlugins {
                     self.drafts.insert(id.clone(), draft);
                 }
                 dialog.secret.clear();
-                dialog.result = Some(if revoke { "已撤销授权" } else { crate::tr!("授权成功", "Access granted") });
+                dialog.result = Some(if revoke { "已撤销授权" } else { crate::t!("local_ui.access_granted") });
                 if revoke {
                     dialog.url = network.and_then(|network| network.url).unwrap_or_default();
                 }
@@ -1743,7 +1743,7 @@ impl LocalPlugins {
                 egui::Id::unique(("invalid", id)),
                 64.0,
                 egui::CornerRadius::same(6),
-                crate::tr!("无法读取", "Unable to read"),
+                crate::t!("local_ui.unable_to_read"),
                 false,
                 || Some(Err(())),
             );
@@ -1755,11 +1755,11 @@ impl LocalPlugins {
                     ui.set_width(info_w);
                     ui.spacing_mut().item_spacing.y = 3.0;
                     ui.add(egui::Label::new(egui::RichText::new(id).size(13.5).strong()).truncate());
-                    settings_hint(ui, crate::tr!("安装记录没有通过检查，已暂停运行", "The install record failed validation. The plugin is paused."));
+                    settings_hint(ui, crate::t!("local_ui.the_install_record_failed_validation_the_plu"));
                 },
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(crate::tr!("移除记录", "Remove record")).frame(false)).clicked() {
+                if ui.add(egui::Button::new(crate::t!("local_ui.remove_record")).frame(false)).clicked() {
                     self.notice = self
                         .remove_invalid(id)
                         .err()
@@ -1773,8 +1773,8 @@ impl LocalPlugins {
                         .is_some_and(|catalog| catalog.entries.iter().any(|entry| entry.id == id));
                     if listed
                         && ui
-                            .add_enabled(!self.market_busy(), market_button(ui, crate::tr!("重新安装", "Reinstall")))
-                            .on_hover_text(crate::tr!("从插件集市重新安装，原来的设置不会保留", "Reinstall from the market with default settings"))
+                            .add_enabled(!self.market_busy(), market_button(ui, crate::t!("local_ui.reinstall")))
+                            .on_hover_text(crate::t!("local_ui.reinstall_from_the_market_with_default_setti"))
                             .clicked()
                     {
                         self.notice = self
@@ -1813,18 +1813,18 @@ impl LocalPlugins {
             .show(&ctx, |ui| {
                 ui.set_width(360.0);
                 settings_apply_style(ui);
-                close = settings_modal_title(ui, &crate::tr!("卸载「{name}」", "Uninstall {name}";));
-                settings_hint(ui, crate::tr!("停止运行并移除插件文件。你的设置和数据怎么处理？", "Uninstall stops the plugin and removes its files. Choose what to do with its settings and data."));
+                close = settings_modal_title(ui, &crate::t!("local_ui.uninstall_name", name = name));
+                settings_hint(ui, crate::t!("local_ui.uninstall_stops_the_plugin_and_removes_its_f"));
                 ui.add_space(4.0);
-                if option_card(ui, crate::tr!("保留数据", "Keep data"), crate::tr!("以后重新安装，设置和数据都还在", "Keep settings and data for a future reinstall"), false) {
+                if option_card(ui, crate::t!("local_ui.keep_data"), crate::t!("local_ui.keep_settings_and_data_for_a_future_reinstal"), false) {
                     choice = Some(true);
                 }
-                if option_card(ui, crate::tr!("删除数据", "Delete data"), crate::tr!("一并删除插件保存的设置和数据，不能恢复", "Permanently delete plugin settings and data"), true) {
+                if option_card(ui, crate::t!("local_ui.delete_data"), crate::t!("local_ui.permanently_delete_plugin_settings_and_data"), true) {
                     choice = Some(false);
                 }
                 ui.add_space(4.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    close |= ui.button(crate::tr!("取消", "Cancel")).clicked();
+                    close |= ui.button(crate::t!("local_ui.cancel")).clicked();
                 });
             });
         if let Some(keep) = choice {
@@ -1870,30 +1870,30 @@ impl LocalPlugins {
                 ui.set_width(360.0);
                 settings_apply_style(ui);
                 if author.creating() {
-                    close = settings_modal_title(ui, crate::tr!("从模板创建", "Create from template"));
+                    close = settings_modal_title(ui, crate::t!("local_ui.create_from_template"));
                     author_action = author.form(ui);
                     return;
                 }
-                close = settings_modal_title(ui, crate::tr!("开发者工具", "Developer tools"));
-                settings_hint(ui, crate::tr!("给插件作者自测用。本地安装的插件不经过集市审核。", "Test plugins locally. Local installs are outside the market review process."));
+                close = settings_modal_title(ui, crate::t!("local_ui.developer_tools"));
+                settings_hint(ui, crate::t!("local_ui.test_plugins_locally_local_installs_are_outs"));
                 ui.add_space(4.0);
                 author_action = author.menu(ui, &mut watching, &logs);
                 ui.add_space(4.0);
                 local = option_card(
                     ui,
-                    crate::tr!("安装本地插件…", "Install local plugin…"),
-                    crate::tr!("选择开发目录里的 plugin.json", "Select plugin.json from the development folder"),
+                    crate::t!("local_ui.install_local_plugin"),
+                    crate::t!("local_ui.select_plugin_json_from_the_development_fold"),
                     false,
                 );
                 market = option_card(
                     ui,
-                    crate::tr!("导入测试集市目录…", "Import test catalog…"),
-                    crate::tr!("选择 catalog.json，导入后集市右上角可以切到「本地测试」", "Choose catalog.json. Then select Local testing in the market."),
+                    crate::t!("local_ui.import_test_catalog"),
+                    crate::t!("local_ui.choose_catalog_json_then_select_local_testin"),
                     false,
                 );
                 ui.add_space(4.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    close |= ui.button(crate::tr!("关闭", "Close")).clicked();
+                    close |= ui.button(crate::t!("local_ui.close")).clicked();
                 });
             });
         let mut opened = false;
@@ -1910,13 +1910,13 @@ impl LocalPlugins {
             ctx.request_repaint();
         }
         if local {
-            match crate::system::pick_files_for(crate::tr!("选择本地插件的 plugin.json", "Choose the local plugin.json"), false) {
+            match crate::system::pick_files_for(crate::t!("local_ui.choose_the_local_plugin_json"), false) {
                 Ok(paths) => {
                     if let Some(path) = paths.first() {
                         self.notice = match self.install(path) {
                             Ok(()) => {
                                 forget_covers(ui);
-                                crate::tr!("已安装。打开开关后开始运行。", "Installed. Enable the plugin to run it.").into()
+                                crate::t!("local_ui.installed_enable_the_plugin_to_run_it").into()
                             }
                             Err(e) => e.to_string(),
                         };
@@ -1926,7 +1926,7 @@ impl LocalPlugins {
             }
         }
         if market {
-            match crate::system::pick_files_for(crate::tr!("选择测试集市的 catalog.json", "Choose the test catalog.json"), false) {
+            match crate::system::pick_files_for(crate::t!("local_ui.choose_the_test_catalog_json"), false) {
                 Ok(paths) => {
                     if let Some(path) = paths.first() {
                         match self.set_market_catalog(path) {
@@ -1983,15 +1983,15 @@ impl LocalPlugins {
             .show(ctx, |ui| {
                 ui.set_width(360.0);
                 settings_apply_style(ui);
-                close = settings_modal_title(ui, crate::tr!("允许材质读取屏幕画面？", "Allow the material to capture the screen?"));
+                close = settings_modal_title(ui, crate::t!("local_ui.allow_the_material_to_capture_the_screen"));
                 ui.add(
                     egui::Label::new(egui::RichText::new(&package.manifest.name).strong()).wrap(),
                 );
                 settings_hint(ui, CAPTURE_PERMISSION);
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    close |= ui.button(crate::tr!("取消", "Cancel")).clicked();
-                    allow = ui.button(crate::tr!("允许并启用", "Allow and enable")).clicked();
+                    close |= ui.button(crate::t!("local_ui.cancel")).clicked();
+                    allow = ui.button(crate::t!("local_ui.allow_and_enable")).clicked();
                 });
             });
         if allow || close || modal.should_close() {
@@ -2015,7 +2015,7 @@ impl LocalPlugins {
         let selected = self.selected_material_id().map(str::to_owned);
         let mut choice = selected.clone();
         let title = selected.as_deref().map_or_else(
-            || egui::RichText::new(crate::tr!("无", "None")),
+            || egui::RichText::new(crate::t!("local_ui.none")),
             |id| {
                 material_name(
                     ui,
@@ -2025,13 +2025,13 @@ impl LocalPlugins {
                 )
             },
         );
-        settings_control_row(ui, crate::tr!("材质", "Material"), 68.0, |ui| {
+        settings_control_row(ui, crate::t!("local_ui.material"), 68.0, |ui| {
             let combo = egui::ComboBox::from_id_salt("appearance-material")
                 .selected_text(title)
                 .width(ui.available_width().min(220.0))
                 .truncate()
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut choice, None, crate::tr!("无", "None"));
+                    ui.selectable_value(&mut choice, None, crate::t!("local_ui.none"));
                     for (id, record) in &self.records {
                         if let Some(package) = record.material_package() {
                             ui.selectable_value(
@@ -2061,9 +2061,9 @@ impl LocalPlugins {
         if !compatibility_enabled && active != Some(id.as_str()) {
             crate::extras::settings_hint(
                 ui,
-                crate::tr!("材质需要兼容渲染（Direct3D 12），开启后重启岛仔生效。", "Materials require compatibility rendering (Direct3D 12). Enable it and restart Daozai."),
+                crate::t!("local_ui.materials_require_compatibility_rendering_di"),
             );
-            restart = ui.button(crate::tr!("开启并重启", "Enable and restart")).clicked();
+            restart = ui.button(crate::t!("local_ui.enable_and_restart")).clicked();
         }
         let record = &self.records[&id];
         let fields = &record.material_package().unwrap().manifest.settings;
@@ -2157,20 +2157,20 @@ impl LocalPlugins {
             return;
         };
         if !record.enabled {
-            settings_hint(ui, crate::tr!("插件已停用，可在「插件 → 已安装」启用", "Plugin disabled. Enable it under Plugins → Installed."));
+            settings_hint(ui, crate::t!("local_ui.plugin_disabled_enable_it_under_plugins_inst"));
             return;
         }
         if standalone_settings_page(manifest) {
             let on = !record.status_page_disabled;
             let switch_id = format!("{id}:status-page");
-            let title = crate::tr!("启用{}", "Enable {}"; manifest.name);
+            let title = crate::t!("local_ui.enable", arg0 = manifest.name);
             let mut switched = false;
             settings_card(ui, |ui| {
                 switched = plugin_setting_switch_row(
                     ui,
                     &switch_id,
                     &title,
-                    crate::tr!("关闭后隐藏岛上功能页并暂停后台", "Turning this off hides the page and pauses background updates"),
+                    crate::t!("local_ui.turning_this_off_hides_the_page_and_pauses_b"),
                     on,
                     false,
                 );
@@ -2186,7 +2186,7 @@ impl LocalPlugins {
                 ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
             }
         } else if record.status_page_disabled {
-            settings_hint(ui, crate::tr!("岛上功能页已关闭，可在「页面管理」开启", "Island page hidden. Enable it under Pages."));
+            settings_hint(ui, crate::t!("local_ui.island_page_hidden_enable_it_under_pages"));
         }
         ui.push_id(id, |ui| self.settings_form(ui, id));
         if !self.notice.is_empty() {
@@ -2203,7 +2203,7 @@ impl LocalPlugins {
         let manifest = &self.records[id].package.as_ref().unwrap().manifest;
         let configurable = standalone_settings_page(manifest);
         let hidden = self.status_page_settings_hidden(id);
-        let description = crate::tr!("关闭后隐藏功能页并暂停后台", "Turning this off hides the page and pauses background updates");
+        let description = crate::t!("local_ui.turning_this_off_hides_the_page_and_pauses_b_2");
         ui.vertical(|ui| {
             let (switched, visibility_changed, jumped, settings) = ui.horizontal(|ui| {
                 let open_width = 42.0;
@@ -2234,7 +2234,7 @@ impl LocalPlugins {
                         .color(color(ui.ctx(), Color32::from_gray(185), Color32::from_gray(82)));
                     ui.add(egui::Label::new(hint).truncate()).on_hover_text(description);
                 });
-                let jumped = action(ui, crate::tr!("打开", "Open"), open_width, page_on);
+                let jumped = action(ui, crate::t!("local_ui.open"), open_width, page_on);
                 let switched = plugin_switch_sized(ui, id, page_on, &name, egui::vec2(SETTINGS_SWITCH_W, 20.0));
                 let visibility_changed = if configurable {
                     page_visibility_action(ui, page_on, hidden, true)
@@ -2242,7 +2242,7 @@ impl LocalPlugins {
                     ui.allocate_space(egui::vec2(PAGE_VISIBILITY_ACTION_WIDTH, 26.0));
                     false
                 };
-                let settings = action(ui, crate::tr!("设置 ›", "Settings ›"), settings_width, configurable);
+                let settings = action(ui, crate::t!("local_ui.settings_2"), settings_width, configurable);
                 (switched, visibility_changed, jumped, settings)
             }).inner;
             let change = if switched { Some((!page_on, false)) }
@@ -2302,7 +2302,7 @@ impl LocalPlugins {
                                 plugin_tag(ui);
                                 if collapsible {
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                        if ui.button(if open { "收起" } else { crate::tr!("展开设置", "Show settings") }).clicked() {
+                                        if ui.button(if open { "收起" } else { crate::t!("local_ui.show_settings") }).clicked() {
                                             open = !open;
                                         }
                                     });
@@ -2392,8 +2392,8 @@ impl LocalPlugins {
                     }
                 }
                 match (id, section) {
-                    ("daozai.gold", 2) => settings_hint(ui, crate::tr!("提醒价填 0 时关闭该提醒", "Enter 0 to turn off the alert")),
-                    ("daozai.live-pay", 1) => settings_hint(ui, crate::tr!("月薪填 0 表示未设置", "Enter 0 to leave monthly pay unset")),
+                    ("daozai.gold", 2) => settings_hint(ui, crate::t!("local_ui.enter_0_to_turn_off_the_alert")),
+                    ("daozai.live-pay", 1) => settings_hint(ui, crate::t!("local_ui.enter_0_to_leave_monthly_pay_unset")),
                     _ => {}
                 }
             });
@@ -2403,9 +2403,9 @@ impl LocalPlugins {
         }
         #[cfg(windows)]
         if record.source_kind().is_some() {
-            settings_label(ui, crate::tr!("数据来源", "Data source"));
+            settings_label(ui, crate::t!("local_ui.data_source"));
             settings_card(ui, |ui| {
-                let label = manifest.attribution.as_ref().map_or(crate::tr!("只读数据源", "Read-only data sources"), |source| source.label.as_str());
+                let label = manifest.attribution.as_ref().map_or(crate::t!("local_ui.read_only_data_sources"), |source| source.label.as_str());
                 ui.horizontal(|ui| {
                     if let Some(url) = manifest.attribution.as_ref().and_then(|source| source.url.as_deref()) {
                         ui.hyperlink_to(label, url);
@@ -2413,13 +2413,13 @@ impl LocalPlugins {
                         ui.label(label);
                     }
                     if record.source_grant().is_some() {
-                        ui.colored_label(ok_color(ui), crate::tr!("已授权", "Authorized"));
+                        ui.colored_label(ok_color(ui), crate::t!("local_ui.authorized"));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         authorize = ui.button(if record.source_grant().is_some() {
-                            crate::tr!("管理授权", "Manage access")
+                            crate::t!("local_ui.manage_access")
                         } else {
-                            crate::tr!("授权数据源", "Authorize source")
+                            crate::t!("local_ui.authorize_source")
                         }).clicked();
                     });
                 });
@@ -2427,10 +2427,10 @@ impl LocalPlugins {
                     match self.source_fetch.get(id) {
                         Some(fetch) if fetch.last_success.is_some() => {
                             let time = fetch.last_success.as_ref().unwrap();
-                            settings_hint(ui, &crate::tr!("最近成功读取 {}", "Last read {}"; time.format("%m-%d %H:%M")));
+                            settings_hint(ui, &crate::t!("local_ui.last_read", arg0 = time.format("%m-%d %H:%M")));
                         }
-                        Some(_) => { ui.colored_label(warn_color(ui), crate::tr!("暂未取到数据", "No data received yet")); }
-                        None if record.enabled && !record.status_page_disabled => settings_hint(ui, crate::tr!("等待读取", "Waiting for data")),
+                        Some(_) => { ui.colored_label(warn_color(ui), crate::t!("local_ui.no_data_received_yet")); }
+                        None if record.enabled && !record.status_page_disabled => settings_hint(ui, crate::t!("local_ui.waiting_for_data")),
                         None => {}
                     }
                 }
@@ -2439,9 +2439,9 @@ impl LocalPlugins {
                     let draft = drafts.entry(source_https::REFRESH_FIELD.into())
                         .or_insert_with(|| record.refresh_interval().as_secs().to_string());
                     let mut seconds = draft.parse::<u32>().unwrap_or(min);
-                    settings_control_row(ui, crate::tr!("刷新间隔", "Refresh interval"), 80., |ui| {
+                    settings_control_row(ui, crate::t!("local_ui.refresh_interval"), 80., |ui| {
                         ui.add_sized([105.0, 27.0], egui::DragValue::new(&mut seconds)
-                            .range(min..=source_https::MAX_REFRESH_SECONDS).suffix(crate::tr!(" 秒", " sec")))
+                            .range(min..=source_https::MAX_REFRESH_SECONDS).suffix(crate::t!("local_ui.sec")))
                     });
                     *draft = seconds.to_string();
                 }
@@ -2453,11 +2453,11 @@ impl LocalPlugins {
         }
         #[cfg(windows)]
         if device_use.is_some() || codex_tasks.is_some() {
-            settings_label(ui, crate::tr!("插件授权", "Plugin permissions"));
+            settings_label(ui, crate::t!("local_ui.plugin_permissions"));
             settings_card(ui, |ui| {
                 if let Some(granted) = device_use {
-                    if plugin_setting_switch_row(ui, "device-use-grant", crate::tr!("设备占用", "Device activity"),
-                        crate::tr!("申请读取摄像头和麦克风的占用状态及应用名称。", "Request camera and microphone usage and app names."), granted, true)
+                    if plugin_setting_switch_row(ui, "device-use-grant", crate::t!("local_ui.device_activity"),
+                        crate::t!("local_ui.request_camera_and_microphone_usage_and_app"), granted, true)
                     {
                         if let Err(error) = self.set_device_use_grant(id, !granted) {
                             self.notice = error.to_string();
@@ -2466,8 +2466,8 @@ impl LocalPlugins {
                 }
                 if let Some(granted) = codex_tasks {
                     if device_use.is_some() { ui.separator(); }
-                    if plugin_setting_switch_row(ui, "codex-tasks-grant", crate::tr!("Codex 任务", "Codex tasks"),
-                        crate::tr!("读取任务状态。使用共享连接时，可在岛上提交你明确选择的审批或答案。", "Read task status. A shared connection lets you submit your selected approval or answer from the island."), granted, true)
+                    if plugin_setting_switch_row(ui, "codex-tasks-grant", crate::t!("local_ui.codex_tasks"),
+                        crate::t!("local_ui.read_task_status_a_shared_connection_lets_yo"), granted, true)
                     {
                         if let Err(error) = self.set_codex_tasks_grant(id, !granted) {
                             self.notice = error.to_string();
@@ -2477,7 +2477,7 @@ impl LocalPlugins {
             });
         }
         if supports_pinned {
-            settings_label(ui, crate::tr!("岛上常驻", "Pin on island"));
+            settings_label(ui, crate::t!("local_ui.pin_on_island"));
             settings_card(ui, |ui| self.pinned_toggle(ui, id, !standalone));
         }
         if has_settings {
@@ -2485,7 +2485,7 @@ impl LocalPlugins {
             let notice_id = ui.make_persistent_id("plugin-save-result");
             let save = ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let save = ui.add(egui::Button::new(egui::RichText::new(crate::tr!("保存设置", "Save settings")).color(Color32::WHITE))
+                    let save = ui.add(egui::Button::new(egui::RichText::new(crate::t!("local_ui.save_settings")).color(Color32::WHITE))
                         .fill(plugin_accent(ui)).min_size(egui::vec2(86.0, 30.0)));
                     if let Some(notice) = ui.data(|data| data.get_temp::<String>(notice_id)) {
                         settings_hint(ui, &notice);
@@ -2498,7 +2498,7 @@ impl LocalPlugins {
                 let notice = match self.save(id, values) {
                     Ok(()) => {
                         ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
-                        crate::tr!("设置已保存", "Settings saved").to_owned()
+                        crate::t!("local_ui.settings_saved").to_owned()
                     }
                     Err(error) => error.to_string(),
                 };
@@ -2509,7 +2509,7 @@ impl LocalPlugins {
 
     fn pinned_toggle(&mut self, ui: &mut egui::Ui, id: &str, tagged: bool) {
         let enabled = self.pinned.order.iter().any(|item| item == id);
-        if plugin_setting_switch_row(ui, &format!("{id}:pinned"), crate::tr!("在岛上常驻显示", "Pin on the island"), crate::tr!("岛收起时显示", "Show when the island is collapsed"), enabled, tagged) {
+        if plugin_setting_switch_row(ui, &format!("{id}:pinned"), crate::t!("local_ui.pin_on_the_island"), crate::t!("local_ui.show_when_the_island_is_collapsed"), enabled, tagged) {
             if let Err(error) = self.set_pinned(id, !enabled) { self.notice = error.to_string(); }
             ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
         }

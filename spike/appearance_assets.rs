@@ -59,9 +59,9 @@ impl Kind {
             Self::Skin => "皮肤",
             Self::Icon => "功能图标",
             Self::Pet => "吉祥物表情",
-            Self::PetBody => crate::tr!("吉祥物角色", "Mascot Character"),
+            Self::PetBody => crate::t!("appearance_assets.mascot_character"),
             Self::Font => "画布字体",
-            Self::Lyrics => crate::tr!("歌词样式","Lyrics Style"),
+            Self::Lyrics => crate::t!("appearance_assets.lyrics_style"),
         }
     }
 
@@ -529,7 +529,7 @@ impl LocalPlugins {
         let title = current
             .and_then(|id| self.appearance_package(id, kind))
             .map_or_else(
-                || built_in.map_or(crate::tr!("内置", "Built-in"), Skin::label),
+                || built_in.map_or(crate::t!("appearance_assets.built_in"), Skin::label),
                 |pkg| pkg.manifest.name.as_str(),
             );
         let initial = current.map_or(Choice::BuiltIn(built_in), |id| Choice::Plugin(id.into()));
@@ -565,7 +565,7 @@ impl LocalPlugins {
                                 );
                             }
                         } else {
-                            ui.selectable_value(&mut selection, Choice::BuiltIn(None), crate::tr!("内置", "Built-in"));
+                            ui.selectable_value(&mut selection, Choice::BuiltIn(None), crate::t!("appearance_assets.built_in"));
                         }
                         ui.separator();
                         for (id, name) in choices {

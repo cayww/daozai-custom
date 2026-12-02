@@ -87,7 +87,7 @@ pub(super) fn guide_banner(ui: &mut egui::Ui) -> bool {
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 60.0), egui::Sense::click());
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
-    let guide_label = crate::tr!("看教程", "Guide");
+    let guide_label = crate::t!("plugin_guide_ui.guide");
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, guide_label));    let accent = plugin_accent(ui);
     let painter = ui.painter_at(rect.expand(1.0));
     let left = color(&ctx, Color32::from_rgb(42, 36, 56), Color32::from_rgb(243, 239, 253));
@@ -150,12 +150,12 @@ pub(super) fn guide_banner(ui: &mut egui::Ui) -> bool {
         ui.fonts_mut(|fonts| fonts.layout_job(job))
     };
     let title = line(
-        crate::tr!("把你做的功能变成插件，放到集市给大家用", "Turn your feature into a plugin and share it"),
+        crate::t!("plugin_guide_ui.turn_your_feature_into_a_plugin_and_share_it"),
         13.5,
         strong,
     );
     let sub = line(
-        crate::tr!("不会写代码也能跟着做，已经做好的功能也能搬进来", "Start without code, or bring a feature you already built"),
+        crate::t!("plugin_guide_ui.start_without_code_or_bring_a_feature_you_al"),
         12.0,
         muted,
     );

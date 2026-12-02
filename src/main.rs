@@ -323,7 +323,7 @@ impl Shell {
         if let Some((source,rx))=&self.music_volume_rx {
             if let Ok(success)=rx.try_recv() {
                 if !success && self.media.lock().is_ok_and(|media|media.source==*source) {
-                    self.app.say("音乐应用音量暂不可调，请稍后重试");
+                    self.app.say(daozai::t!("main.music_app_volume_is_unavailable_right_now_tr"));
                 }
                 self.music_volume_rx=None;
             }
@@ -820,7 +820,7 @@ impl Shell {
                         else{"播放器未完成跳转，请打开客户端后重试"};
                     if self.media_control.is_none(){self.media_control=smtc::ControlWorker::start(ctx.clone());}
                     match self.media_control.as_ref().ok_or(()).and_then(|worker|worker.submit(t,source)){
-                        Ok(Some(rx))=>self.seek_rx=Some((message,rx)),Ok(None)=>{},Err(())=>self.app.say("播放器正在响应，请稍后重试"),
+                        Ok(Some(rx))=>self.seek_rx=Some((message,rx)),Ok(None)=>{},Err(())=>self.app.say(daozai::t!("main.the_player_is_responding_try_again_later")),
                     }
                 }
                 Cmd::MusicVolume(command,source)=>{
@@ -828,7 +828,7 @@ impl Shell {
                     if self.media_control.is_none(){self.media_control=smtc::ControlWorker::start(ctx.clone());}
                     match self.media_control.as_ref().ok_or(()).and_then(|worker|worker.submit(command,source.clone())){
                         Ok(Some(rx))=>self.music_volume_rx=Some((source,rx)),
-                        _=>self.app.say("音乐应用音量暂不可调，请稍后重试"),
+                        _=>self.app.say(daozai::t!("main.music_app_volume_is_unavailable_right_now_tr")),
                     }
                 }
                 Cmd::ViewMessenger(unread)=>{
@@ -862,7 +862,7 @@ impl Shell {
                         self.app.save_window_before_exit();
                         #[cfg(windows)] if let Some(tray)=&self.tray {tray.exit_process();}
                         std::process::exit(0);
-                    }else{self.app.say("无法重新启动岛仔，请从托盘退出后手动打开");}
+                    }else{self.app.say(daozai::t!("main.could_not_restart_daozai_quit_from_the_tray"));}
                 }
                 Cmd::ExitForUpdate=>{
                     // 应用内更新：installer 脚本已校验并暂存好新 exe，正等本进程退出。
@@ -875,7 +875,7 @@ impl Shell {
                 Cmd::Open(p) => {if let Err(e)=open_path(&p){self.app.say(e);}},
                 Cmd::OpenUrl(url)=>{
                     if let Some(url)=daozai::mail::web_url(&url) {
-                        if open_path(std::path::Path::new(&url)).is_err(){self.app.say("无法打开默认浏览器，请检查 Windows 默认应用设置");}
+                        if open_path(std::path::Path::new(&url)).is_err(){self.app.say(daozai::t!("main.could_not_open_the_browser_check_your_window"));}
                     }
                 },
                 Cmd::CalendarImport=>{
@@ -903,7 +903,7 @@ impl Shell {
                     #[cfg(windows)] if let Err(e)=reveal_path(&p){self.app.say(e);}
                 },
                 Cmd::QuotaChooseFile=>{
-                    #[cfg(windows)] match daozai::system::pick_files_for("选择 AI 账号的登录 JSON 文件",false){Ok(files)=>if let Some(path)=files.into_iter().next(){self.app.quota_set_source(path);},Err(_)=>self.app.say("无法选择登录文件")}
+                    #[cfg(windows)] match daozai::system::pick_files_for("选择 AI 账号的登录 JSON 文件",false){Ok(files)=>if let Some(path)=files.into_iter().next(){self.app.quota_set_source(path);},Err(_)=>self.app.say(daozai::t!("main.could_not_select_the_sign_in_file"))}
                 },
                 Cmd::PickMaaExe=>{
                     #[cfg(windows)] match daozai::system::pick_exe("选择 MAA 程序（MAA.exe）"){
@@ -923,7 +923,7 @@ impl Shell {
                     if self.quota_at.ready(Duration::from_secs(15)) {
                         let (active,config)=(self.app.quota_active(),self.app.quota_config());let accounts:Vec<_>=config.accounts.iter().filter(|a|active && a.enabled).cloned().collect();
                         if self.quota.refresh(accounts.clone()){self.app.quota_pending(&accounts);self.quota_at=PollClock::now();}
-                    }else{self.app.say("请稍后再刷新");}
+                    }else{self.app.say(daozai::t!("main.refresh_again_later"));}
                 },
                 Cmd::QuotaConnected=>{self.quota_sig=None;},
                 Cmd::SetAutostart(on)=>{
@@ -937,7 +937,7 @@ impl Shell {
                     #[cfg(windows)] daozai::system::toggle_mute();
                     self.volume_quiet=PollClock::now();
                 },
-                Cmd::Copy(text)=>{ctx.copy_text(text);self.app.say("已复制");},
+                Cmd::Copy(text)=>{ctx.copy_text(text);self.app.say(daozai::t!("main.copied"));},
                 Cmd::CopyOtp(text)=>{
                     // 验证码只写系统剪贴板、不打进岛仔自己的剪贴板历史；
                     // copy_history 会带 HISTORY_COPY_FORMAT 标记，监听线程据此跳过记录。
@@ -945,7 +945,7 @@ impl Shell {
                     if !daozai::clipboard::copy_history(&text) { ctx.copy_text(text.clone()); }
                     #[cfg(not(windows))]
                     ctx.copy_text(text);
-                    self.app.say("已复制");
+                    self.app.say(daozai::t!("main.copied"));
                 },
                 Cmd::Notify(title,body,sound)=>{
                     #[cfg(windows)] {
@@ -992,7 +992,7 @@ impl Shell {
         for url in daozai::app::take_open_urls() {
             if let Some(url) = daozai::mail::web_url(&url) {
                 if open_path(std::path::Path::new(&url)).is_err() {
-                    self.app.say("无法打开默认浏览器，请检查 Windows 默认应用设置");
+                    self.app.say(daozai::t!("main.could_not_open_the_browser_check_your_window"));
                 }
             }
         }
@@ -1007,7 +1007,7 @@ impl Shell {
                 Cmd::Open(p)=>if let Err(e)=open_path(&p){self.app.say(e);},
                 Cmd::OpenUrl(url)=>if let Some(url)=daozai::mail::web_url(&url) {
                     if open_path(std::path::Path::new(&url)).is_err(){
-                        self.app.say("无法打开默认浏览器，请检查 Windows 默认应用设置");
+                        self.app.say(daozai::t!("main.could_not_open_the_browser_check_your_window"));
                     }
                 },
                 other=>rest.push(other),
