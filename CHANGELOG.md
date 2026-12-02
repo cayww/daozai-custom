@@ -1,5 +1,12 @@
 # 更新记录
 
+## 正式版 1.4.11（2026-12-02）
+
+- 完整合入上游 v0.6.73（121 提交），上游功能更新见：https://github.com/Renly1994/xiaotang-daozai/releases/tag/v0.6.73
+- 内置电量组件（Rust 版）对齐上游 Python 1.19.7，补齐 38 项无线设备协议：ROG 魔导士/Delta II/Cetra、小米电竞鼠标 2/4 Pro、ATK N9 V2、HyperX Stinger Core、迈从 K7 Ultra/1015、黑爵 AK980、GANSS GS3104T Pro、VGN 蜻蜓 3 系列、Dareu EK87 Pro 等。
+- 上游功能在定制版的适配：歌词组合样式（egui pin 适配）、功耗显示与常驻指标按本机可用性过滤、开机启动三态（识别 Windows 已禁用）、插件集市上架提示（用「最近更新」替代发布时间排序）、Gitee 附件名大小写匹配。
+- 项目源码库迁移至 `E:\code\daozai-custom`（单 crate）。
+
 ## 正式版 1.4.10（2026-12-01）
 
 - 底栏快捷图标恢复跟随主题换色：栅格化缓存的白图形纹理补登记为单色，皮肤调色板不再把它当照片整块跳过（之前固定成一种灰）。
