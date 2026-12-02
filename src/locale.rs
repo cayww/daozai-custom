@@ -41,7 +41,8 @@ pub fn set(language: Language) {
     ENGLISH.store(english, Ordering::Relaxed);
     #[cfg(test)]
     ENGLISH.set(english);
-    // t! 直接读上面的 ENGLISH 状态选择 locale，无需 rust-i18n 的全局 locale。
+    // 两种 t! 形态都读上面的 ENGLISH 状态选择 locale，不依赖 rust-i18n 的进程级全局 locale，
+    // 避免测试中语言状态互相污染。
 }
 
 pub fn is_english() -> bool {

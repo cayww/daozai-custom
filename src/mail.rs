@@ -282,8 +282,8 @@ impl Status {
             Status::Idle => crate::t!("mail.disconnected").into(),
             Status::Connecting => crate::t!("mail.connecting").into(),
             Status::Ready => crate::t!("bluetooth_ui.connected").into(),
-            Status::Auth(msg) => crate::tr!("需要授权码：{msg}", "App password required: {msg}";),
-            Status::Failed(msg) => crate::tr!("连接失败：{msg}", "Connection failed: {msg}";),
+            Status::Auth(msg) => crate::t!("mail.app_password_required_msg", msg = msg),
+            Status::Failed(msg) => crate::t!("mail.connection_failed_msg", msg = msg),
         }
     }
     pub fn ok(&self) -> bool {
@@ -627,13 +627,13 @@ pub mod secrets {
     /// 凭据只进 Windows 凭据管理器；键是邮箱地址，值是授权码。
     pub fn save(email: &str, password: &str) -> Result<(), String> {
         let entry = keyring::Entry::new(super::SERVICE, &email.to_ascii_lowercase())
-            .map_err(|e| crate::tr!("凭据管理器不可用：{e}", "Credential Manager unavailable: {e}";))?;
-        entry.set_password(password).map_err(|e| crate::tr!("保存授权码失败：{e}", "Could not save the app password: {e}";))
+            .map_err(|e| crate::t!("calendar.credential_manager_unavailable_e", e = e))?;
+        entry.set_password(password).map_err(|e| crate::t!("mail.could_not_save_the_app_password_e", e = e))
     }
 
     pub fn load(email: &str) -> Result<String, String> {
         let entry = keyring::Entry::new(super::SERVICE, &email.to_ascii_lowercase())
-            .map_err(|e| crate::tr!("凭据管理器不可用：{e}", "Credential Manager unavailable: {e}";))?;
+            .map_err(|e| crate::t!("calendar.credential_manager_unavailable_e", e = e))?;
         entry.get_password().map_err(|_| crate::t!("mail.no_app_password_saved").to_string())
     }
 
@@ -733,7 +733,7 @@ pub(crate) mod net {
                         return Err(crate::t!("mail.the_server_response_is_too_long").into());
                     }
                 }
-                Err(e) => return Err(crate::tr!("读取失败：{e}", "Read failed: {e}";)),
+                Err(e) => return Err(crate::t!("mail.read_failed_e", e = e)),
             }
         }
     }
@@ -743,7 +743,7 @@ pub(crate) mod net {
         let tls = TlsConnector::builder()
             .min_protocol_version(Some(native_tls::Protocol::Tlsv12))
             .build()
-            .map_err(|e| crate::tr!("TLS 初始化失败：{e}", "Could not initialize TLS: {e}";))?;
+            .map_err(|e| crate::t!("mail.could_not_initialize_tls_e", e = e))?;
         let tcp = if account.provider == super::Provider::Gmail && account.uses_windows_proxy() {
             super::mail_proxy::connect(&host, port, true)?
         } else {
@@ -758,7 +758,7 @@ pub(crate) mod net {
         };
         let _ = tcp.set_read_timeout(Some(Duration::from_secs(20)));
         let _ = tcp.set_write_timeout(Some(Duration::from_secs(20)));
-        let mut stream = tls.connect(&host, tcp).map_err(|e| crate::tr!("TLS 握手失败：{e}", "TLS handshake failed: {e}";))?;
+        let mut stream = tls.connect(&host, tcp).map_err(|e| crate::t!("mail.tls_handshake_failed_e", e = e))?;
 
         // 1) 读问候，直到 "* OK" / "* PREAUTH"
         let mut greeting = Vec::new();
@@ -782,7 +782,7 @@ pub(crate) mod net {
         if account.provider.needs_id() {
             stream
                 .write_all(b"A0001 ID (\"name\" \"daozai\" \"version\" \"0.5.5\" \"vendor\" \"daozai\")\r\n")
-                .map_err(|e| crate::tr!("发送 ID 失败：{e}", "Could not send the ID command: {e}";))?;
+                .map_err(|e| crate::t!("mail.could_not_send_the_id_command_e", e = e))?;
             let _ = stream.flush();
             let mut ok = false;
             for _ in 0..20 {
@@ -801,7 +801,7 @@ pub(crate) mod net {
 
         // 3) 把问候交回 imap，再正常登录
         let mut client = imap::Client::new(Prefixed::new(greeting, stream));
-        client.read_greeting().map_err(|e| crate::tr!("服务器问候异常：{e}", "Unexpected greeting from the server: {e}";))?;
+        client.read_greeting().map_err(|e| crate::t!("mail.unexpected_greeting_from_the_server_e", e = e))?;
         login_session(client, &username, password)
     }
 
@@ -829,7 +829,7 @@ pub(crate) mod net {
     /// 测试连接：连上、登录、选 INBOX，然后退出。
     pub fn probe(account: &Account, password: &str) -> Result<(), String> {
         let mut session = connect(account, password)?;
-        session.select("INBOX").map_err(|e| crate::tr!("无法打开收件箱：{e}", "Could not open the inbox: {e}";))?;
+        session.select("INBOX").map_err(|e| crate::t!("mail.could_not_open_the_inbox_e", e = e))?;
         let _ = session.logout();
         Ok(())
     }

@@ -143,7 +143,7 @@ impl Alert {
             AlertSource::Internal=>App::notification_body(&self.title,&self.body),
             AlertSource::Messenger(client) if self.body.starts_with("有新消息 · 请到")=>{
                 let name=messenger_display_name(client);
-                Cow::Owned(crate::tr!("有新消息 · 请到{name}查看", "New message · Open {name} to view";))
+                Cow::Owned(crate::t!("extras.new_message_open_name_to_view", name = name))
             }
             _=>Cow::Borrowed(&self.body),
         }
@@ -2879,7 +2879,7 @@ impl App {
         self.last_drink = Some((amount, hour));
         self.confirm_health_reminder(HealthReminder::Water);
         self.pet.react(PetState::Satisfied);
-        self.say(crate::tr!("已记录 {amount} ml", "Logged {amount} mL";));
+        self.say(crate::t!("extras.logged_amount_ml", amount = amount));
         if was < 100.0 && self.water.percent() >= 100.0 {
             self.alert("今日饮水目标达成", crate::t!("extras.good_work"), 2, true);
         }
@@ -6294,7 +6294,7 @@ impl App {
                             let offset=self.settings.island_offset;
                             let (less,more)=if side{(crate::t!("extras.up"),crate::t!("extras.down"))}else{(crate::t!("extras.left"),crate::t!("extras.right"))};
                             let position=match offset {0=>crate::t!("extras.centered").to_string(),o if o<0=>format!("{less} {}%",-o),o=>format!("{more} {o}%")};
-                            settings_hint(ui,&crate::tr!("当前：{position}。也可以展开后按住日期时间直接拖动。", "Position: {position}. Drag the date and time in the expanded view to move the island.";));
+                            settings_hint(ui,&crate::t!("extras.position_position_drag_the_date_and_time_in_the", position = position));
                             ui.separator();
                             setting_row(ui,crate::t!("extras.top_bar"),crate::t!("extras.use_when_a_menu_bar_or_taskbar_is_docked_at_the"),&mut self.settings.avoid_top_bar);
                             if self.settings.avoid_top_bar {
@@ -6307,7 +6307,7 @@ impl App {
                                     let reserved=crate::display_layout::selected(&self.displays,&self.settings.display_id).map_or(0,|d|{
                                         let b=crate::display_layout::placement_bounds(d,true);(b.top-d.bounds.top).max(0)
                                     });
-                                    settings_hint(ui,&if reserved>0 {crate::tr!("已检测到顶栏，岛体下移 {reserved} 像素。", "Top bar detected. The island moved down {reserved} pixels.";)}else{crate::t!("extras.no_top_bar_detected_choose_above_top_bar_for_bar").to_string()});
+                                    settings_hint(ui,&if reserved>0 {crate::t!("extras.top_bar_detected_the_island_moved_down_reserved", reserved = reserved)}else{crate::t!("extras.no_top_bar_detected_choose_above_top_bar_for_bar").to_string()});
                                 }
                             }
                         });
@@ -6409,10 +6409,10 @@ impl App {
                         let on=self.settings_feature_header(ui,crate::app::SHELF_PAGE,crate::t!("extras.temporary_file_shelf_and_clipboard"),|_,_|{});
                         ui.add_enabled_ui(on,|ui|{
                             settings_card(ui,|ui|{
-                                ui.label(egui::RichText::new(crate::tr!("当前 {} 项 · 移除条目不会删除原文件", "Items: {} · Removing an item keeps the original file";self.shelf.items.len())).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
+                                ui.label(egui::RichText::new(crate::t!("extras.items_removing_an_item_keeps_the_original_file", arg0 = self.shelf.items.len())).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
                                 ui.separator();
                                 setting_row(ui,crate::t!("extras.clipboard_history"),crate::t!("extras.view_and_re_copy_recent_text_in_the_shelf_s_clip"),&mut self.settings.clipboard_history);
-                                settings_hint(ui,&crate::tr!("本机保存最近 {} 条；密码管理器标记为敏感的内容不会记录。", "Keep the last {} entries on this PC. Items marked as sensitive by password managers are skipped.";crate::clipboard::MAX_RECENT));
+                                settings_hint(ui,&crate::t!("extras.keep_the_last_entries_on_this_pc_items_marked_as", arg0 = crate::clipboard::MAX_RECENT));
                                 if ui.button(crate::t!("extras.open_clipboard")).clicked(){self.settings_open=false;self.shelf_tab=1;self.show_page(3);}
                             });
                         });
@@ -6485,7 +6485,7 @@ impl App {
                                 if total>0 {
                                     let on_count=self.notification_apps.items.iter().filter(|(_,_,enabled)|*enabled).count();
                                     ui.horizontal(|ui|{ui.add_space(22.0);ui.vertical(|ui|{
-                                        egui::CollapsingHeader::new(egui::RichText::new(crate::tr!("按应用接收（已开 {on_count} / 共 {total}）", "Apps ({on_count} of {total} enabled)";)).size(12.5)).id_salt("settings-notification-apps").default_open(false).show(ui,|ui|{
+                                        egui::CollapsingHeader::new(egui::RichText::new(crate::t!("extras.apps_on_count_of_total_enabled", on_count = on_count, total = total)).size(12.5)).id_salt("settings-notification-apps").default_open(false).show(ui,|ui|{
                                             ui.horizontal_wrapped(|ui|{
                                                 ui.spacing_mut().item_spacing=egui::vec2(6.0,6.0);
                                                 for (_,name,enabled) in &mut self.notification_apps.items {
@@ -6541,7 +6541,7 @@ impl App {
                                 ui.vertical(|ui|{
                                     ui.spacing_mut().item_spacing.y=2.0;
                                     ui.label(egui::RichText::new(crate::t!("extras.meeting_alert_lead_time")).size(13.0).color(settings_color(ui.ctx(),Color32::WHITE,Color32::from_rgb(30,34,41))));
-                                    ui.label(egui::RichText::new(crate::tr!("{} 分钟 · 与日程共用", "{} min · Shared with Calendar";self.settings.mail_ics)).size(11.5).color(settings_color(ui.ctx(),Color32::from_gray(175),Color32::from_gray(90))));
+                                    ui.label(egui::RichText::new(crate::t!("extras.min_shared_with_calendar", arg0 = self.settings.mail_ics)).size(11.5).color(settings_color(ui.ctx(),Color32::from_gray(175),Color32::from_gray(90))));
                                 });
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{if ui.button(crate::t!("extras.open_calendar_settings")).clicked(){self.settings_tab=8;}});
                             });
@@ -6582,7 +6582,7 @@ impl App {
                                 self.mail.accounts.remove(i);
                                 crate::mail::secrets::delete(&credential);
                                 self.mail.status.remove(&email.to_ascii_lowercase());
-                                self.mail.note=crate::tr!("{email}：已移除，凭据已从系统凭据管理器删除", "{email}: Account and stored credentials removed";);
+                                self.mail.note=crate::t!("extras.email_account_and_stored_credentials_removed", email = email);
                                 self.mail_accounts_changed();
                             }
                             if let Some(i)=test{
@@ -6591,7 +6591,7 @@ impl App {
                                     self.mail.note=error;
                                 }else{
                                 match crate::mail::secrets::load(&account.credential_key()){
-                                    Ok(pass)=>{self.mail.testing=Some(account.email.clone());self.mail.note=crate::tr!("{}：正在测试连接…", "{}: Testing connection…";account.email);self.pending.push(Cmd::MailTest(account,pass));}
+                                    Ok(pass)=>{self.mail.testing=Some(account.email.clone());self.mail.note=crate::t!("extras.testing_connection", arg0 = account.email);self.pending.push(Cmd::MailTest(account,pass));}
                                     Err(e)=>self.mail.note=format!("{}：{e}",account.email),
                                 }
                                 }
@@ -6665,7 +6665,7 @@ impl App {
                                                 let account=crate::mail::Account {custom: (self.mail.form.provider==crate::mail::Provider::Custom).then(||self.mail.form.custom.clone()), email:email.clone(),provider:self.mail.form.provider,use_windows_proxy:self.mail.form.use_windows_proxy,enabled:true};
                                                 if let Some(slot)=self.mail.accounts.iter_mut().find(|a|a.email.eq_ignore_ascii_case(&email)){*slot=account;}else{self.mail.accounts.push(account);}
                                                 self.mail.form.password.clear();
-                                                self.mail.note=crate::tr!("{email}：已保存，正在连接…", "{email}: Saved. Connecting…";);
+                                                self.mail.note=crate::t!("extras.email_saved_connecting", email = email);
                                                 self.mail_accounts_changed();
                                             }
                                             Err(e)=>self.mail.note=e,
@@ -6718,8 +6718,8 @@ impl App {
                                 });
                                 if let Some(feed)=self.calendar.feeds.iter().find(|feed|feed.config==cfg) {
                                     let status=if feed.month.loading {crate::t!("extras.syncing_this_month_s_events").to_owned()}
-                                        else if !feed.month.error.is_empty(){crate::tr!("本月同步失败：{}", "Monthly sync failed: {}";feed.month.error)}
-                                        else if feed.month.loaded==Some(self.calendar.view.month){crate::tr!("{} {} {} 个日程", "{} · {} · Events: {}";self.calendar.view.month.format("%Y-%m"),if feed.month.warning.is_empty(){crate::t!("extras.synced")}else{crate::t!("extras.loaded")},feed.month.events.len())}
+                                        else if !feed.month.error.is_empty(){crate::t!("extras.monthly_sync_failed", arg0 = feed.month.error)}
+                                        else if feed.month.loaded==Some(self.calendar.view.month){crate::t!("extras.events", arg0 = self.calendar.view.month.format("%Y-%m"), arg1 = if feed.month.warning.is_empty(){crate::t!("extras.synced")}else{crate::t!("extras.loaded")}, arg2 = feed.month.events.len())}
                                         else {String::new()};
                                     if !status.is_empty(){ui.add(egui::Label::new(egui::RichText::new(status).size(12.0)).wrap());}
                                     if !feed.month.warning.is_empty(){ui.add(egui::Label::new(egui::RichText::new(format!("本月部分日程未同步：{}",feed.month.warning)).size(12.0).color(settings_color(ui.ctx(),Color32::from_rgb(238,181,91),Color32::from_rgb(139,88,12)))).wrap());}
@@ -7182,7 +7182,7 @@ impl App {
                         settings_label(ui,crate::t!("extras.daozai"));
                         settings_card(ui,|ui|{
                             ui.horizontal(|ui|{
-                                ui.label(egui::RichText::new(crate::tr!("版本 {}", "Version {}";env!("CARGO_PKG_VERSION"))).size(13.0));
+                                ui.label(egui::RichText::new(crate::t!("extras.version", arg0 = env!("CARGO_PKG_VERSION"))).size(13.0));
                                 ui.add_space(8.0);
                                 ui.vertical(|ui|self.updates.ui(ui));
                             });

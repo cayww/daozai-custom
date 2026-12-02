@@ -701,7 +701,7 @@ impl App {
         } else if self.water.remind && self.lunch_now(env) {
             c.text(x, 77.0, crate::t!("pages.lunch_break"), size::SMALL, W::Regular, theme::GRAY, H::Left);
         } else if self.water.remind && self.water_hours(env.hour() as u32) {
-            c.text(x, 77.0, &crate::tr!(" · 下次 {next}", " · Next at {next}"; next=self.next_hint(env)), size::SMALL, W::Regular, theme::GRAY, H::Left);
+            c.text(x, 77.0, &crate::t!("pages.next_at_next", next = self.next_hint(env)), size::SMALL, W::Regular, theme::GRAY, H::Left);
         }
         c.fill(44.0, 84.0, 151.0, 3.5, 1.75, Color32::from_rgb(34, 34, 37));
         let f = self.water_ring.pos.clamp(0.0, 1.0);
@@ -797,13 +797,13 @@ impl App {
         let tail = if pending { crate::t!("pages.stand_or_confirm_to_reset").to_string() }
             else if !on { crate::t!("pages.movement_reminders_off").to_string() }
             else if lunch { crate::t!("pages.paused_during_lunch").to_string() }
-            else if !in_hours { crate::tr!("{start:02}:00–{end:02}:00 外不提醒", "Active {start:02}:00–{end:02}:00"; start=self.settings.water_start, end=self.settings.water_end) }
+            else if !in_hours { crate::t!("pages.active_start_02_00_end_02_00", start = self.settings.water_start : {:02}, end = self.settings.water_end : {:02}) }
             else if !counting && focusing { crate::t!("pages.resumes_after_focus").to_string() }
-            else { crate::tr!("{time} 提醒", "Next at {time}"; time=Self::clock_after(env, self.sit_due() - self.t)) };
+            else { crate::t!("pages.next_at_time", time = Self::clock_after(env, self.sit_due() - self.t)) };
         let mut x = 44.0;
         if !pending && counting {
             x += c.text(x, 77.0, crate::t!("pages.seated"), size::SMALL, W::Regular, theme::GRAY, H::Left);
-            x += c.text(x, 77.0, &crate::tr!("{sat} 分钟", "{sat} min";), size::SMALL, W::Bold, fill, H::Left);
+            x += c.text(x, 77.0, &crate::t!("pages.sat_min", sat = sat), size::SMALL, W::Bold, fill, H::Left);
             x += c.text(x,77.0," · ",size::SMALL,W::Regular,theme::GRAY,H::Left);
         }
         c.text(x, 77.0, &tail, size::SMALL, W::Regular, theme::GRAY, H::Left);
@@ -942,7 +942,7 @@ impl App {
         }
         header.text(344.0,23.0,crate::t!("avoidance.add"),size::SMALL,W::Regular,theme::GRAY,H::Right);
         if header.hit(311.0,8.0,38.0,22.0,"shelf-add").on_hover_text(crate::t!("pages.choose_files_from_your_computer")).clicked(){cmds.push(Cmd::AddFiles);}
-        if n>5 {c.text(209.5,121.0,&crate::tr!("{first}–{last} / {n} · 滚轮查看", "{first}–{last} / {n} · Scroll for more"; first=self.shelf_first+1,last=(self.shelf_first+5).min(n)),10.5,W::Regular,theme::DIM,H::Center);}
+        if n>5 {c.text(209.5,121.0,&crate::t!("pages.first_last_n_scroll_for_more", first = self.shelf_first+1, last = (self.shelf_first+5).min(n), n = n),10.5,W::Regular,theme::DIM,H::Center);}
 
         if n > 0 {
             // 「添加」左边的「清空」：第一次点变红，3 秒内再点才真正清空。
@@ -1360,7 +1360,7 @@ impl App {
         }
         match action {
             Some((index, 0)) => self.copy_clip(&items[index], _cmds),            Some((index, 1)) => {
-                if !self.clipboard.lock().toggle_pin(index) { self.say(crate::tr!("最多固定 {max} 条", "Up to {max} pinned items"; max=crate::clipboard::MAX_PINNED)); }
+                if !self.clipboard.lock().toggle_pin(index) { self.say(crate::t!("pages.up_to_max_pinned_items", max = crate::clipboard::MAX_PINNED)); }
             }
             Some((index, _)) => { self.clipboard.lock().remove(index); }
             None => {}
@@ -1502,7 +1502,7 @@ impl App {
                     }
                 }
                 let repeat_hint = if item.is_repeating() { format!("\n{}{}", crate::model::repeat_label(item.repeat), if today_item { "" } else { crate::t!("pages.not_due_today") }) } else { String::new() };
-                r.clone().on_hover_text(format!("{}{}{}",item.text,repeat_hint,item.reminder_text().map(|d|crate::tr!("\n提醒：{d}", "\nReminder: {d}";)).unwrap_or_default()));
+                r.clone().on_hover_text(format!("{}{}{}",item.text,repeat_hint,item.reminder_text().map(|d|crate::t!("pages.nreminder_d", d = d)).unwrap_or_default()));
                 let tcol = mix(Color32::from_gray(235), Color32::from_gray(110), ct);
                 for (line, text) in layout.lines.iter().enumerate() {
                     let line_y = y + line as f32 * 12.0;
@@ -1521,7 +1521,7 @@ impl App {
                 }
                 let delete=c.hit(353.0,y-9.0,17.0,18.0,("todo-delete",i)).on_hover_text(crate::t!("pages.delete_task")).clicked();
                 paint::close(c,361.5,y,2.4,theme::GRAY);
-                let reminder=c.hit(333.0,y-9.0,18.0,18.0,("todo-reminder",i)).on_hover_text(item.reminder_text().map(|due|crate::tr!("提醒：{due} · 点击修改", "Reminder: {due} · Click to edit";)).unwrap_or_else(||crate::t!("pages.set_a_reminder_and_weekly_repeat_optional").into()));
+                let reminder=c.hit(333.0,y-9.0,18.0,18.0,("todo-reminder",i)).on_hover_text(item.reminder_text().map(|due|crate::t!("pages.reminder_due_click_to_edit", due = due)).unwrap_or_else(||crate::t!("pages.set_a_reminder_and_weekly_repeat_optional").into()));
                 let reminder_clicked=reminder.clicked();
                 let ink=if item.due.is_some()||reminder.hovered(){theme::BLUE}else{theme::GRAY};
                 c.ring(342.0,y,4.7,1.1,ink);
@@ -1538,7 +1538,7 @@ impl App {
                     self.todos.save();break;
                 }
                 if r.clicked() && !edit_this && !reminder_clicked && !today_item {
-                    self.say(crate::tr!("{repeat}的待办，今天不用做", "Not due today ({repeat})"; repeat=crate::model::repeat_label(item.repeat)));
+                    self.say(crate::t!("pages.not_due_today_repeat", repeat = crate::model::repeat_label(item.repeat)));
                 } else if r.clicked() && !r.double_clicked() && !edit_this && !reminder_clicked {
                     let now = self.todos.items[i].done_for(&env.today);
                     self.todos.items[i].toggle(&env.today);
@@ -1552,7 +1552,7 @@ impl App {
             if self.todo_choosing{
                 c.text(370.0,120.0,if self.todo_scroll_max>0{crate::t!("pages.click_to_edit_scroll_to_see_more")}else{crate::t!("pages.click_a_task_to_edit_it")},size::TINY,W::Regular,theme::GRAY,H::Right);
             }else if overflow {
-                c.text(370.0, 120.0, &crate::tr!("共 {count} 项 · 滚轮查看", "{count} total · Scroll for more";), size::TINY, W::Regular, theme::DIM, H::Right);
+                c.text(370.0, 120.0, &crate::t!("pages.count_total_scroll_for_more", count = count), size::TINY, W::Regular, theme::DIM, H::Right);
             }
         }
 
@@ -1676,9 +1676,10 @@ impl App {
             let label = address.as_deref().map(|email| layout.aliases.get(&email.to_ascii_lowercase())
                 .map_or(email, String::as_str)).unwrap_or(crate::t!("pages.all_accounts"));
             c.text(267.0, y + 12.0, &c.fit(label, 9.0, W::Regular, 144.0), 9.0, W::Regular, theme::WHITE, H::Center);
-            let tooltip = crate::tr!("{address}（{index}/{total}）{from}", "{address} ({index}/{total}){from}";
-                address=address.as_deref().unwrap_or(crate::t!("pages.all_accounts")),index=index+1,total=accounts.len()+1,
-                from=layout.start_date.map_or(String::new(), |date| crate::tr!(" · {date} 起", " · From {date}";)));
+            let tooltip = crate::t!("pages.address_index_total_from",
+                address = address.as_deref().unwrap_or(crate::t!("pages.all_accounts")),
+                index = index+1, total = accounts.len()+1,
+                from = layout.start_date.map_or(String::new(), |date| crate::t!("pages.from_date", date = date)));
             c.hit(193.0, y, 145.0, 16.0, "mail-view-account-current").on_hover_text(tooltip);
             self.mail.manage.view_account = address.as_ref().map(|email| (id.clone(), email.clone()));
             selected = address;
@@ -1730,8 +1731,8 @@ impl App {
             let compact_code = code.is_some();
             let (_, tab_w, tab_gap, acct_x, acct_w) = self.mail_filter_layout();
             for (x,width,label,selected,id) in [
-                (list_x,tab_w,crate::tr!("全部 {all_count}", "All {all_count}";),!self.mail.manage.unread_only,"mail-all"),
-                (list_x+tab_w+tab_gap,tab_w,if show_unread {crate::tr!("未读 {unread}", "Unread {unread}";)}else{crate::t!("pages.unread").into()},self.mail.manage.unread_only,"mail-unread"),
+                (list_x,tab_w,crate::t!("pages.all_all_count", all_count = all_count),!self.mail.manage.unread_only,"mail-all"),
+                (list_x+tab_w+tab_gap,tab_w,if show_unread {crate::t!("pages.unread_unread", unread = unread)}else{crate::t!("pages.unread").into()},self.mail.manage.unread_only,"mail-unread"),
             ]{
                 // Pack-v2 demo 的 tab：选中的底是**一个滑动指示器透镜**（MailTab，
                 // 随弹簧滑到当前段，滑动拉伸+按压果冻），不是每段一块静止玻璃。
@@ -1800,7 +1801,7 @@ impl App {
         }
         if !self.mail.manage.message.is_empty(){
             c.text(42.0,134.0,&c.fit(&self.mail.manage.message,8.0,W::Regular,125.0),8.0,W::Regular,theme::GRAY,H::Left);
-            if c.hit(40.0,123.0,130.0,16.0,"mail-manage-status").on_hover_text(crate::tr!("{message}\n点击刷新邮件状态", "{message}\nClick to refresh email status"; message=self.mail.manage.message)).clicked(){self.mail_manage_request(None,folder,Action::Load);}
+            if c.hit(40.0,123.0,130.0,16.0,"mail-manage-status").on_hover_text(crate::t!("pages.message_nclick_to_refresh_email_status", message = self.mail.manage.message)).clicked(){self.mail_manage_request(None,folder,Action::Load);}
         }
         let indices:Vec<_>=self.mail_rows().iter().enumerate().filter(|(_,m)|in_scope(m)&&self.mail_account_match(m)&&(trash||!self.mail.manage.unread_only||self.mail_seen(m,folder)==Some(false))).map(|(i,_)|i).collect();
         if indices.is_empty(){
@@ -1850,7 +1851,7 @@ impl App {
                     }
                 }else{row.text(row_w-6.0,cy+4.0,item.time.rsplit(' ').next().unwrap_or(&item.time),10.0,W::Regular,theme::GRAY,H::Right);}
                 row.seg((6.0,row_h-0.5),(row_w-6.0,row_h-0.5),0.5,Color32::from_gray(40));
-                hit.clone().on_hover_text(crate::tr!("{from}\n{subject}\n收件邮箱：{account}\n{time}", "{from}\n{subject}\nTo: {account}\n{time}"; from=item.from,subject=item.subject,account=item.account,time=item.time));
+                hit.clone().on_hover_text(crate::t!("pages.from_n_subject_nto_account_n_time", from = item.from, subject = item.subject, account = item.account, time = item.time));
                 if hit.clicked()&&!acted{self.mail_open(&raw);}
             }
         });
@@ -1920,7 +1921,7 @@ impl App {
         c.text(46.0, 73.0, &subject, 13.5, W::Semibold, theme::WHITE, H::Left);
         c.hit(46.0,58.0,328.0,20.0,("mail-subject",&item.account,item.uid)).on_hover_text(&item.subject);
         c.text(374.0, 92.0, &item.time, 10.0, W::Regular, Color32::from_gray(170), H::Right);
-        let account=crate::tr!("收件邮箱：{account}", "To: {account}"; account=item.account);
+        let account=crate::t!("pages.to_account", account = item.account);
         c.text(46.0,92.0,&c.fit(&account,10.0,W::Regular,230.0),10.0,W::Regular,Color32::from_gray(175),H::Left);
         c.hit(46.0,80.0,230.0,16.0,("mail-account",&item.account,item.uid)).on_hover_text(&account);
 
@@ -1965,7 +1966,7 @@ impl App {
             c.text(374.0,y,label,10.5,W::Regular,theme::GRAY,H::Right);
             if c.hit(316.0,y-14.0,60.0,24.0,("mail-ignore-event",item.uid)).on_hover_text(&m.title).clicked(){self.toggle_mail_event(m);}
         } else if let Some(code) = &item.code {
-            let label = crate::tr!("验证码 {code}", "Code {code}";);
+            let label = crate::t!("pages.code_code", code = code);
             let w = c.text(46.0, y, &label, 13.0, W::Semibold, theme::GREEN, H::Left);
             c.text(46.0 + w + 6.0, y, crate::t!("pages.click_to_copy"), 10.5, W::Regular, theme::DIM, H::Left);
             let hit = c.hit(42.0, y - 14.0, w + 14.0 + c.text_w(crate::t!("pages.click_to_copy"), 10.5, W::Regular), 24.0, ("mail-detail-code", item.uid));

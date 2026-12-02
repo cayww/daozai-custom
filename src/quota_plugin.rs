@@ -64,7 +64,7 @@ impl PluginQuotaWindow {
                 None => number_text(value),
             };
             let value = format!("{amount} {}", self.unit.as_deref().unwrap_or_default().trim());
-            return if self.used.is_some() { crate::tr!("已用 {value}", "Used {value}";) } else { value };
+            return if self.used.is_some() { crate::t!("quota_plugin.used_value", value = value) } else { value };
         }
         match self.remaining_pct {
             Some(percent) if (0.0..1.0).contains(&percent) && percent > 0.0 => "<1%".into(),

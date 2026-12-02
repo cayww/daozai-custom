@@ -2075,9 +2075,9 @@ impl App {
                 };
                 self.mail.note = format!("{account}：{detail}");
                 self.say(if ok {
-                    crate::tr!("{account} 连接成功", "Connected to {account}";)
+                    crate::t!("app.connected_to_account", account = account)
                 } else {
-                    crate::tr!("{account} 连接失败", "Could not connect to {account}";)
+                    crate::t!("app.could_not_connect_to_account", account = account)
                 });
             }
         }
@@ -2110,7 +2110,7 @@ impl App {
                     self.calendar.note_error = true;
                     return;
                 }
-                self.calendar.note = if message.is_empty(){crate::tr!("已连接 · 未来 24 小时 {count} 个日程", "Connected · Events in the next 24 hours: {count}";)}else{crate::tr!("已连接 · {message}", "Connected · {message}";)};
+                self.calendar.note = if message.is_empty(){crate::t!("app.connected_events_in_the_next_24_hours_count", count = count)}else{crate::t!("app.connected_message", message = message)};
                 self.calendar.note_error = false;
                 self.calendar.warning = message.clone();
                 if self.calendar.config.as_ref()!=Some(&cfg) {
@@ -4482,9 +4482,9 @@ impl App {
                 inner.circle(x+10.0,cy+8.5,6.0,Color32::from_gray(238));
                 inner.centered_text(x+10.0,cy+8.5,&tag,8.5,W::Bold,Color32::from_gray(28),H::Center);
             }
-            let name=if u.unidentified(){crate::tr!("{} · 账号未确认", "{} · Account unconfirmed";u.source.name())}
-                else{match self.unread_tag(i){Some(n)=>crate::tr!("{} · 账号 {n}", "{} · Account {n}";u.source.name()),None=>u.source.name().to_string()}};
-            let button=inner.hit(0.0,cy-slot/2.0,UNREAD_W,slot,self.unread_id(i)).on_hover_text(crate::tr!("查看{name}", "Open {name}";));
+            let name=if u.unidentified(){crate::t!("app.account_unconfirmed", arg0 = u.source.name())}
+                else{match self.unread_tag(i){Some(n)=>crate::t!("app.account_n", arg0 = u.source.name(), n = n),None=>u.source.name().to_string()}};
+            let button=inner.hit(0.0,cy-slot/2.0,UNREAD_W,slot,self.unread_id(i)).on_hover_text(crate::t!("app.open_name", name = name));
             if button.clicked(){cmds.push(Cmd::ViewMessenger(u));}
         }
         // 上游 v0.6.70：插件通知与消息、额度徽标共用同一条滚动胶囊。
@@ -4497,7 +4497,7 @@ impl App {
             if cy< -slot || cy>height+slot {continue;}
             kind.icon(&inner,x,cy,0.8);
             inner.circle(x+10.0,cy-9.0,2.6,Color32::from_rgb(255,59,48));
-            let button=crate::quota_ui::bar_tooltip(inner.hit(0.0,cy-slot/2.0,UNREAD_W,slot,kind.id().to_string()),crate::tr!("{} · 点击确认，重新计时", "{} · Click to acknowledge and reset";kind.label()));
+            let button=crate::quota_ui::bar_tooltip(inner.hit(0.0,cy-slot/2.0,UNREAD_W,slot,kind.id().to_string()),crate::t!("app.click_to_acknowledge_and_reset", arg0 = kind.label()));
             if button.clicked(){self.confirm_health_reminder(kind);}
         }
         if max_scroll>0.0 {
@@ -4531,10 +4531,10 @@ impl App {
         let (w,h)=if horizontal {(messenger_length,BAR_H)}else{(32.0,messenger_length)};
         if count==1 {
             let u=self.pending_messengers[0];
-            let button=c.hit(0.0,0.0,w,h,u.source.name()).on_hover_text(crate::tr!("查看{}", "Open {}";u.source.name()));
+            let button=c.hit(0.0,0.0,w,h,u.source.name()).on_hover_text(crate::t!("app.open", arg0 = u.source.name()));
             if button.clicked(){cmds.push(Cmd::ViewMessenger(u));}
         }else if count>1 {
-            let button=c.hit(0.0,0.0,w,h,"messenger-stack").on_hover_text(crate::tr!("{count} 条未读 · 展开挑选", "Unread: {count} · Expand to choose";));
+            let button=c.hit(0.0,0.0,w,h,"messenger-stack").on_hover_text(crate::t!("app.unread_count_expand_to_choose", count = count));
             if button.clicked(){self.reveal_unread();}
         }
         // 上游 v0.6.70：插件通知的收起徽标接着消息/额度图标排布，各自可点开。
@@ -4546,7 +4546,7 @@ impl App {
             let start=if k==0{0.0}else{(if horizontal{x}else{y})-step/2.0};
             let end=if k+1==icons{length}else{(if horizontal{x}else{y})+step/2.0};
             let button=if horizontal{c.hit(start,0.0,end-start,BAR_H,kind.id().to_string())}else{c.hit(0.0,start,32.0,end-start,kind.id().to_string())};
-            if crate::quota_ui::bar_tooltip(button,crate::tr!("{} · 点击确认，重新计时", "{} · Click to acknowledge and reset";kind.label())).clicked(){self.confirm_health_reminder(kind);}
+            if crate::quota_ui::bar_tooltip(button,crate::t!("app.click_to_acknowledge_and_reset", arg0 = kind.label())).clicked(){self.confirm_health_reminder(kind);}
         }
     }
     /// 展开面板，让旁边的未读胶囊露出来。
@@ -6729,7 +6729,7 @@ impl App {
         self.todo_pop.step(dt);
 
         if self.module_on(WATER_PAGE) && self.water.remind && !self.health_pending[HealthReminder::Water as usize] && self.water.percent() < 100.0 && self.remind_window(env) && self.t - self.last_reminder >= self.settings.water_minutes as f64 * 60.0 {
-            self.alert("喝水时间到了", crate::tr!("休息一下，喝 {} ml 水吧", "Take a break and drink {} mL of water"; self.settings.serving_ml), 2, true);
+            self.alert("喝水时间到了", crate::t!("app.take_a_break_and_drink_ml_of_water", arg0 = self.settings.serving_ml), 2, true);
         }
         // 专注阶段不打断，等专注结束（通常正好进入休息）再提醒。
         let focusing = self.pomo.running && self.pomo.phase == Phase::Focus;
@@ -7031,9 +7031,9 @@ impl App {
         }else if added==0 && duplicate==0 {crate::t!("app.file_missing_or_inaccessible").into()}
         else {
             let mut parts=Vec::new();
-            if added>0{parts.push(crate::tr!("已添加 {added} 个文件", "Files added: {added}";));}
-            if duplicate>0{parts.push(crate::tr!("{duplicate} 个已存在", "Already on shelf: {duplicate}";));}
-            if failed>0{parts.push(crate::tr!("{failed} 个无法添加", "Could not add: {failed}";));}
+            if added>0{parts.push(crate::t!("app.files_added_added", added = added));}
+            if duplicate>0{parts.push(crate::t!("app.already_on_shelf_duplicate", duplicate = duplicate));}
+            if failed>0{parts.push(crate::t!("app.could_not_add_failed", failed = failed));}
             parts.join("，")
         };
         self.say(message);

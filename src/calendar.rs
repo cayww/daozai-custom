@@ -248,12 +248,12 @@ fn save_configs(accounts: &[Config], active: Provider) -> Result<(), String> {
     let accounts: Vec<serde_json::Value> = accounts.iter()
         .map(|cfg| serde_json::from_slice(&encode_config(cfg)).expect("日历配置可以序列化")).collect();
     let data = serde_json::to_vec(&serde_json::json!({"active": active.key(), "accounts": accounts}))
-        .map_err(|e| crate::tr!("配置序列化失败：{e}", "Could not encode the calendar settings: {e}";))?;
+        .map_err(|e| crate::t!("calendar.could_not_encode_the_calendar_settings_e", e = e))?;
     let path = config_path();
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| crate::tr!("创建配置目录失败：{e}", "Could not create the settings folder: {e}";))?;
+        std::fs::create_dir_all(parent).map_err(|e| crate::t!("calendar.could_not_create_the_settings_folder_e", e = e))?;
     }
-    crate::model::atomic_write(&path, &data).map_err(|e| crate::tr!("写配置失败：{e}", "Could not save the calendar settings: {e}";))
+    crate::model::atomic_write(&path, &data).map_err(|e| crate::t!("calendar.could_not_save_the_calendar_settings_e", e = e))
 }
 
 pub fn select_provider(provider: Provider) -> Result<(), String> {
@@ -271,7 +271,7 @@ pub fn save_connection(cfg: &Config, password: &str, old: Option<&Config>) -> Re
     if let Err(error) = save_config(cfg) {
         if let Some(password) = previous_password {
             if let Err(restore) = secrets::save(cfg, &password) {
-                return Err(crate::tr!("{error}；恢复原凭据失败：{restore}", "{error}. Could not restore the saved credentials: {restore}";));
+                return Err(crate::t!("calendar.error_could_not_restore_the_saved_credentials_re", error = error, restore = restore));
             }
         } else {
             secrets::delete(cfg);
@@ -298,13 +298,13 @@ pub mod secrets {
     /// 凭据只进 Windows 凭据管理器；键是「平台:用户名」，值是密码。
     pub fn save(cfg: &super::Config, password: &str) -> Result<(), String> {
         let entry = keyring::Entry::new(super::SERVICE, &name(cfg))
-            .map_err(|e| crate::tr!("凭据管理器不可用：{e}", "Credential Manager unavailable: {e}";))?;
-        entry.set_password(password).map_err(|e| crate::tr!("保存密码失败：{e}", "Could not save the password: {e}";))
+            .map_err(|e| crate::t!("calendar.credential_manager_unavailable_e", e = e))?;
+        entry.set_password(password).map_err(|e| crate::t!("calendar.could_not_save_the_password_e", e = e))
     }
 
     pub fn load(cfg: &super::Config) -> Result<String, String> {
         let entry = keyring::Entry::new(super::SERVICE, &name(cfg))
-            .map_err(|e| crate::tr!("凭据管理器不可用：{e}", "Credential Manager unavailable: {e}";))?;
+            .map_err(|e| crate::t!("calendar.credential_manager_unavailable_e", e = e))?;
         entry.get_password().map_err(|_| crate::t!("calendar.no_saved_password").to_string())
     }
 
@@ -420,14 +420,14 @@ impl Failure {
     fn status(provider: Provider, code: u16) -> Self {
         let message = match code {
             401 if provider.custom_server() => crate::t!("calendar.sign_in_failed_401_check_your_username_and_passw").to_string(),
-            401 => crate::tr!("验证账号失败（401），请核对用户名和{}提供的专用密码", "Sign-in failed (401). Check your username and the app password from {}."; provider.label()),
+            401 => crate::t!("calendar.sign_in_failed_401_check_your_username_and_the_a", arg0 = provider.label()),
             403 => crate::t!("calendar.access_denied_403_check_the_calendar_url_app_pas").to_string(),
             404 => crate::t!("calendar.calendar_server_address_not_found_404").to_string(),
             405 => crate::t!("calendar.calendar_sync_is_unavailable_at_this_address_405").to_string(),
             407 => crate::t!("calendar.the_proxy_requires_authentication_407").to_string(),
             429 => crate::t!("calendar.too_many_requests_429_try_again_later").to_string(),
-            500..=599 => crate::tr!("服务器出错（{code}），稍后再试", "Server error ({code}). Try again later.";),
-            _ => crate::tr!("服务器返回 {code}", "The server returned {code}";),
+            500..=599 => crate::t!("calendar.server_error_code_try_again_later", code = code),
+            _ => crate::t!("calendar.the_server_returned_code", code = code),
         };
         Self { status: Some(code), message, request_url: None,report:None,kind:"http" }
     }
@@ -439,7 +439,7 @@ impl Failure {
 
     fn at_stage(mut self, stage: &str) -> Self {
         if self.status != Some(401) || self.kind != "http" {
-            self.message = crate::tr!("{stage}失败，{}", "{stage} failed: {}"; self.message);
+            self.message = crate::t!("calendar.stage_failed", stage = stage, arg0 = self.message);
         }
         self
     }
@@ -449,7 +449,7 @@ impl Failure {
             Self {
                 status: Some(code),
                 kind: "resource_permission",
-                ..Self::text(crate::tr!("没有这个日历的读取权限（{code}），请检查日历共享授权", "Calendar access denied ({code}). Check the sharing permissions.";))
+                ..Self::text(crate::t!("calendar.calendar_access_denied_code_check_the_sharing_pe", code = code))
             }
         } else {
             Self::status(provider, code)
@@ -740,9 +740,9 @@ impl ReadReport {
     }
     pub fn warning(&self)->String{
         let mut parts=Vec::new();
-        if self.failed>0{parts.push(crate::tr!("{} 处日历读取失败", "Calendar reads failed: {}";self.failed));}
-        if self.invalid>0{parts.push(crate::tr!("{} 条日程无法解析", "Events that could not be read: {}";self.invalid));}
-        if self.unsupported>0{parts.push(crate::tr!("{} 条待办等非日程记录已跳过", "Tasks and other non-events skipped: {}";self.unsupported));}
+        if self.failed>0{parts.push(crate::t!("calendar.calendar_reads_failed", arg0 = self.failed));}
+        if self.invalid>0{parts.push(crate::t!("calendar.events_that_could_not_be_read", arg0 = self.invalid));}
+        if self.unsupported>0{parts.push(crate::t!("calendar.tasks_and_other_non_events_skipped", arg0 = self.unsupported));}
         if self.limited{parts.push(crate::t!("calendar.the_read_limit_was_reached_some_results_may_be_m").into());}
         if !parts.is_empty(){if let Some(issue)=&self.issue{parts.push(issue.clone());}}
         parts.join("；")

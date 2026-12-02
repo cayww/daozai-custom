@@ -108,7 +108,7 @@ impl App {
                 });
                 if let Some(event)=&item.meeting {
                     ui.horizontal_wrapped(|ui|{
-                        ui.label(crate::tr!("日程 · {} · {}", "Event · {} · {}";event.at,event.title));
+                        ui.label(crate::t!("mail_reader.event", arg0 = event.at, arg1 = event.title));
                         if ui.button(if self.mail_event_ignored(event){crate::t!("mail_reader.restore_event")}else{crate::t!("mail_reader.dismiss_event")}).clicked(){toggle=Some(event.clone());}
                     });
                 }

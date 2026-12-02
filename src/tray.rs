@@ -251,11 +251,7 @@ fn menu_items(menu: HMENU) -> Vec<(String, bool, bool)> {
 }
 
 fn about() {
-    let text = wide(&crate::tr!(
-        "岛仔 {version}\n\nWindows 桌面灵动岛小助手\n退出请右键托盘图标，选择「退出」。",
-        "Daozai {version}\n\nA desktop island for Windows.\nTo quit, right-click the tray icon and select Quit.";
-        version=env!("CARGO_PKG_VERSION")
-    ));
+    let text = wide(&crate::t!("tray.daozai_version_n_na_desktop_island_for_windows_n", version = env!("CARGO_PKG_VERSION")));
     let title = wide(crate::t!("tray.about_daozai"));
     unsafe {
         MessageBoxW(
@@ -638,7 +634,7 @@ fn set_autostart_for(user: HKEY, on: bool) -> Result<(), String> {
             let rc = RegSetValueExW(key, RUN_VALUE, 0, REG_SZ, Some(bytes));
             let _ = RegCloseKey(key);
             if rc.0 != 0 {
-                return Err(crate::tr!("无法登记 Windows 启动项（{}）", "Could not register the Windows startup entry ({})"; rc.0));
+                return Err(crate::t!("tray.could_not_register_the_windows_startup_entry", arg0 = rc.0));
             }
         } else {
             let mut key = HKEY::default();
@@ -648,7 +644,7 @@ fn set_autostart_for(user: HKEY, on: bool) -> Result<(), String> {
                 let _ = RegCloseKey(key);
             }
             if rc.0 != 0 && rc != ERROR_FILE_NOT_FOUND {
-                return Err(crate::tr!("无法移除 Windows 启动项（{}）", "Could not remove the Windows startup entry ({})"; rc.0));
+                return Err(crate::t!("tray.could_not_remove_the_windows_startup_entry", arg0 = rc.0));
             }
         }
     }

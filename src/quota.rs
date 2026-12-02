@@ -46,7 +46,7 @@ pub struct Discovery {pub added:usize,pub notes:Vec<String>}
 pub(crate) const ZCODE_RECONNECT:&str="请用 GLM Coding Plan 套餐 Key 重新连接。ZCode 体验额度可在官方客户端查看。";
 impl Discovery {
     pub fn message(&self)->String{
-        let mut text=if self.added>0{crate::tr!("新增 {} 个账号", "Added {} accounts";self.added)}else{crate::t!("quota.no_new_local_accounts_found").into()};
+        let mut text=if self.added>0{crate::t!("quota.added_accounts", arg0 = self.added)}else{crate::t!("quota.no_new_local_accounts_found").into()};
         if !self.notes.is_empty(){text.push_str("；");text.push_str(&self.notes.join("；"));}text
     }
 }
@@ -339,7 +339,7 @@ impl Window {
         if self.remaining>0.0 && self.remaining<1.0{"<1%".into()}else{format!("{:.0}%",self.remaining)}
     })}
     /// 一句话额度摘要，用于小岛提示与设置页。
-    pub fn summary(&self)->String{crate::tr!("{}剩余 {}", "{} · {} left";self.display_label(),self.value_text())}
+    pub fn summary(&self)->String{crate::t!("quota.left", arg0 = self.display_label(), arg1 = self.value_text())}
 }
 
 /// 翻译内置周期和额度标签，保留缓存及服务返回的名称。

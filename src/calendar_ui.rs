@@ -56,7 +56,7 @@ impl Source<'_> {
         match self {Self::Calendar(Some(provider))=>provider.key(),Self::Calendar(None)=>"calendar",Self::Mail(_)=>"mail",Self::Local=>"local"}
     }
     fn label(self)->String {
-        match self {Self::Calendar(provider)=>provider.map(|p|p.label()).unwrap_or(crate::t!("calendar_ui.work_calendar")).to_string(),Self::Mail(account)=>crate::tr!("邮件 · {account}", "Email · {account}";),Self::Local=>crate::t!("calendar_ui.local_event").into()}
+        match self {Self::Calendar(provider)=>provider.map(|p|p.label()).unwrap_or(crate::t!("calendar_ui.work_calendar")).to_string(),Self::Mail(account)=>crate::t!("calendar_ui.email_account", account = account),Self::Local=>crate::t!("calendar_ui.local_event").into()}
     }
     fn color(self)->Color32 {
         match self {
@@ -104,7 +104,7 @@ pub(crate) fn has_ended(event:&mail::Meeting,now:i64)->bool {
 }
 
 fn draw_calendar_annotation(c:&Card,lunar:&crate::lunar_calendar::LunarDate) {
-    let label=crate::tr!("农历{label}", "Lunar {label}"; label=lunar.label);
+    let label=crate::t!("calendar_ui.lunar_label", label = lunar.label);
     c.centered_text(34.0,75.0,&label,8.5,W::Regular,Color32::from_rgb(168,168,178),H::Left);
     if let Some(term)=lunar.solar_term {
         let x=39.0+c.text_w(&label,8.5,W::Regular);
@@ -141,8 +141,8 @@ fn event_status(event:&mail::Meeting,now:i64,today:NaiveDate)->String {
     if left>0 {
         if event_day(event)!=Some(today){crate::t!("calendar_ui.upcoming").into()}
         else if left<60{crate::t!("calendar_ui.starting_soon").into()}
-        else if left<3600{crate::tr!("{minutes} 分钟后", "In {minutes} min"; minutes=(left+59)/60)}
-        else{crate::tr!("{hours} 小时后", "In {hours} hr"; hours=(left+3599)/3600)}
+        else if left<3600{crate::t!("calendar_ui.in_minutes_min", minutes = (left+59)/60)}
+        else{crate::t!("calendar_ui.in_hours_hr", hours = (left+3599)/3600)}
     }else if event.end.is_some_and(|end|end<=now){crate::t!("calendar_ui.ended").into()}
     else if event.end.is_some(){crate::t!("calendar_ui.in_progress").into()}
     else{crate::t!("calendar_ui.started").into()}
@@ -368,7 +368,7 @@ impl App {
     }
 
     fn draw_calendar_sync(&mut self, c: &Card, muted: Color32) {
-        let status=if self.calendar.view.loading{crate::t!("calendar_ui.syncing").to_string()}else if !self.calendar.view.error.is_empty(){crate::t!("calendar_ui.retry_sync").to_string()}else if !self.calendar.view.warning.is_empty(){crate::t!("calendar_ui.partial_sync").to_string()}else {let at=self.calendar.feeds.iter().map(|feed|feed.last_sync.as_str()).max().unwrap_or(&self.calendar.last_sync);if at.is_empty(){"".into()}else{crate::tr!("{time} 更新", "Updated {time}"; time=at.split_whitespace().last().unwrap_or(""))}};
+        let status=if self.calendar.view.loading{crate::t!("calendar_ui.syncing").to_string()}else if !self.calendar.view.error.is_empty(){crate::t!("calendar_ui.retry_sync").to_string()}else if !self.calendar.view.warning.is_empty(){crate::t!("calendar_ui.partial_sync").to_string()}else {let at=self.calendar.feeds.iter().map(|feed|feed.last_sync.as_str()).max().unwrap_or(&self.calendar.last_sync);if at.is_empty(){"".into()}else{crate::t!("calendar_ui.updated_time", time = at.split_whitespace().last().unwrap_or(""))}};
         c.text(376.0,44.0,&status,7.4,W::Regular,muted,H::Right);
         let sync_hint=if !self.calendar.view.error.is_empty(){self.calendar.view.error.as_str()}else if !self.calendar.view.warning.is_empty(){self.calendar.view.warning.as_str()}else{crate::t!("calendar_ui.sync_this_month")};
         if !self.calendar_configs().is_empty() && !self.calendar.view.loading && c.hit(326.0,33.0,52.0,15.0,"calendar-sync").on_hover_text(sync_hint).clicked(){self.request_calendar_month(true);}
@@ -509,7 +509,7 @@ impl App {
             }
         }
         if ended_count>0 {
-            c.centered_text(248.0,44.0,&crate::tr!("{sign} 已结束 {ended_count}", "{sign} Ended {ended_count}"; sign=if show_ended{"-"}else{"+"}),8.0,W::Regular,muted,H::Left);
+            c.centered_text(248.0,44.0,&crate::t!("calendar_ui.sign_ended_ended_count", sign = if show_ended{"-"}else{"+"}, ended_count = ended_count),8.0,W::Regular,muted,H::Left);
             if c.hit(242.0,34.0,76.0,18.0,"calendar-toggle-ended").clicked(){toggle_ended=true;}
         }
         let mut clicked=None;let mut ignored=None;let mut edit_local=None;
@@ -532,7 +532,7 @@ impl App {
                 c.fill(366.0-width,60.0,width,14.0,7.0,if ended{theme::BTN}else{Color32::from_rgb(28,48,68)});
                 c.centered_text(366.0-width/2.0,67.0,&status,7.5,W::Semibold,if ended{muted}else{accent},H::Center);
                 if let Some(end)=event.end.and_then(|end|chrono::DateTime::from_timestamp(end,0)).map(|end|end.with_timezone(&chrono::Local)) {
-                    let label=if event.all_day {crate::tr!("截至 {date}", "Through {date}"; date=(end-chrono::Duration::seconds(1)).format(crate::t!("calendar_ui.b_d_2")))}else{crate::tr!("{date} 结束", "Ends {date}"; date=end.format(if end.date_naive()==day{"%H:%M"}else{crate::t!("calendar_ui.b_d_h_m")}))};
+                    let label=if event.all_day {crate::t!("calendar_ui.through_date", date = (end-chrono::Duration::seconds(1)).format(crate::t!("calendar_ui.b_d_2")))}else{crate::t!("calendar_ui.ends_date", date = end.format(if end.date_naive()==day{"%H:%M"}else{crate::t!("calendar_ui.b_d_h_m")}))};
                     c.centered_text(168.0,110.0,&label,8.4,W::Regular,muted,H::Left);
                 }
                 c.seg((167.0,121.0),(376.0,121.0),0.6,Color32::from_gray(39));
@@ -568,7 +568,7 @@ impl App {
             }
             if hit.on_hover_text(format!("{}\n{}\n{}",event.title,event.at,sources)).clicked(){clicked=Some((date,key));}
         }
-        if remaining_count>DAY_ROWS {c.text(376.0,208.0,&crate::tr!("列表 {start}–{end} / {remaining_count}", "List {start}–{end} / {remaining_count}"; start=first+1,end=(first+DAY_ROWS).min(remaining_count)),7.0,W::Regular,muted,H::Right);}
+        if remaining_count>DAY_ROWS {c.text(376.0,208.0,&crate::t!("calendar_ui.list_start_end_remaining_count", start = first+1, end = (first+DAY_ROWS).min(remaining_count), remaining_count = remaining_count),7.0,W::Regular,muted,H::Right);}
         self.calendar.view.first=first;
         if toggle_ended{self.calendar.view.show_ended=!show_ended;self.calendar.view.first=0;}
         if let Some((date,key))=clicked{

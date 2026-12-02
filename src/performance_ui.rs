@@ -974,7 +974,7 @@ impl App {
             c.circle(x + 12., y + 15., 2.4, color);
             c.centered_text(x + 19., y + 15., view.label(), 10., W::Regular, mix(MUTED, INK, hover), H::Left);
             if let Some(p) = self.peak(|s| metric(s, i), 60.) {
-                c.centered_text(x + w - 10., y + 15., &crate::tr!("峰值 {p:.0}%", "Peak {p:.0}%";), 8.5, W::Regular, FAINT, H::Right);
+                c.centered_text(x + w - 10., y + 15., &crate::t!("performance_ui.peak_p_0", p = p : {:.0}), 8.5, W::Regular, FAINT, H::Right);
             }
             let shown = value.map(|v| if c.live { ctx.animate_value_with_time(egui::Id::unique(("performance-top", i)), v, 0.45) } else { v });
             match shown {
@@ -1012,7 +1012,7 @@ impl App {
             let hover = self.overview_card_frame(c, overview_card(view), view, view.key(), color);
             let read = move |s: &Reading| if j == 0 { s.disk } else { s.network };
             let (labels, note, floor) = if j == 0 {
-                ([crate::t!("performance_ui.read"), crate::t!("performance_ui.write")], r.disk_active.map(|a| crate::tr!("活动 {a:.0}%", "Active {a:.0}%";)), 1e6)
+                ([crate::t!("performance_ui.read"), crate::t!("performance_ui.write")], r.disk_active.map(|a| crate::t!("performance_ui.active_a_0", a = a : {:.0})), 1e6)
             } else {
                 (["↓", "↑"], r.link_speed.map(link), 64e3)
             };
@@ -1274,12 +1274,12 @@ impl App {
             // 上游 v0.6.73：这一行换成封装功耗，一分钟峰值改由下面的小节标题承载。
             (crate::t!("performance_ui.package_power"), resident_value(Metric::CpuPower, r), INK),
         ]));
-        let user_peak = self.peak(|s| s.cpu, 60.).map(|p| crate::tr!("峰值 {p:.0}%", "Peak {p:.0}%";)).unwrap_or_default();
+        let user_peak = self.peak(|s| s.cpu, 60.).map(|p| crate::t!("performance_ui.peak_p_0", p = p : {:.0})).unwrap_or_default();
         self.section(c, VIZ_Y - 7., crate::t!("performance_ui.last_minute"), &user_peak, FAINT);
         self.trend(c, |s| s.cpu, 100., color, [COL_X, VIZ_Y, COL_W, 56.]);
         // 逐核只是一条窄窄的参考，不抢主图。
-        let busiest = r.cores.iter().copied().reduce(f32::max).map(|v| crate::tr!("最忙的核 {v:.0}%", "Busiest core {v:.0}%";)).unwrap_or_default();
-        let title = if r.cores.is_empty() { crate::t!("performance_ui.logical_cpus").to_string() } else { crate::tr!("逻辑处理器 · {}", "Logical CPUs · {}"; r.cores.len()) };
+        let busiest = r.cores.iter().copied().reduce(f32::max).map(|v| crate::t!("performance_ui.busiest_core_v_0", v = v : {:.0})).unwrap_or_default();
+        let title = if r.cores.is_empty() { crate::t!("performance_ui.logical_cpus").to_string() } else { crate::t!("performance_ui.logical_cpus_2", arg0 = r.cores.len()) };
         self.section(c, 180., &title, &busiest, FAINT);
         self.core_bars(c, [COL_X, 186., COL_W, 26.], 32, Some(t));
         self.section(c, LIST_Y, crate::t!("performance_ui.top_apps_by_cpu"), "", FAINT);
@@ -1306,7 +1306,7 @@ impl App {
             (crate::t!("performance_ui.shared_gpu_memory"), r.shared_memory.map_or_else(|| "—".into(), |(used, _)| bytes(used)), INK),
             (crate::t!("performance_ui.peak_1_min"), percent(self.peak(|s| s.gpu, 60.)), INK),
         ]));
-        let peak = self.peak(|s| s.gpu, 60.).map(|p| crate::tr!("峰值 {p:.0}%", "Peak {p:.0}%";)).unwrap_or_default();
+        let peak = self.peak(|s| s.gpu, 60.).map(|p| crate::t!("performance_ui.peak_p_0", p = p : {:.0})).unwrap_or_default();
         self.section(c, VIZ_Y - 7., crate::t!("performance_ui.last_minute"), &peak, FAINT);
         self.trend(c, |s| s.gpu, 100., color, [COL_X, VIZ_Y, COL_W, 56.]);
         // 引擎：3D、视频解码、视频编码、复制……各一行，同类取最忙的那个。
@@ -1391,9 +1391,9 @@ impl App {
         });
         let note = match (hovered, focus) {
             (Some(i), _) => format!("{} {}", programs[i].name, bytes(programs[i].memory)),
-            (None, _) if available_hover => crate::tr!("可用 {}", "{} available"; bytes(available)),
+            (None, _) if available_hover => crate::t!("performance_ui.available_2", arg0 = bytes(available)),
             (None, Some(i)) => format!("{} {}", parts[i].0, bytes(parts[i].1)),
-            (None, None) => crate::tr!("可用 {}", "{} available"; bytes(available)),
+            (None, None) => crate::t!("performance_ui.available_2", arg0 = bytes(available)),
         };
         let focus = if hovered.is_some() { Some(0) } else { focus };
         self.section(c, VIZ_Y - 7., crate::t!("performance_ui.memory_breakdown"), &note, if focus.is_some() { INK } else { FAINT });
@@ -1429,7 +1429,7 @@ impl App {
             c.text(x + 10., y, label, 9., W::Regular, if dim { FAINT } else { MUTED }, H::Left);
             c.text(x + legend_w - 10., y, &bytes(amount), 9., W::Bold, if dim { FAINT } else { INK }, H::Right);
         }
-        let peak = self.peak(|s| s.ram(), 60.).map(|p| crate::tr!("峰值 {p:.0}%", "Peak {p:.0}%";)).unwrap_or_default();
+        let peak = self.peak(|s| s.ram(), 60.).map(|p| crate::t!("performance_ui.peak_p_0", p = p : {:.0})).unwrap_or_default();
         self.section(c, 182., crate::t!("performance_ui.last_minute"), &peak, FAINT);
         self.trend(c, |s| s.ram(), 100., color, [COL_X, 188., COL_W, 28.]);
         self.section(c, LIST_Y, crate::t!("performance_ui.top_apps_by_memory"), "", FAINT);
@@ -1445,10 +1445,10 @@ impl App {
             (crate::t!("performance_ui.peak_1_min"), speed(self.peak(|s| sum2(s.disk), 60.)), INK),
         ]);
         let max = self.throughput_scale(|s| s.disk, 1e6);
-        self.section(c, VIZ_Y - 7., crate::t!("performance_ui.read_write"), &crate::tr!("刻度 {}", "Scale {}"; speed(Some(max))), FAINT);
+        self.section(c, VIZ_Y - 7., crate::t!("performance_ui.read_write"), &crate::t!("performance_ui.scale", arg0 = speed(Some(max))), FAINT);
         self.mirror(c, |s| s.disk, max, color, 56.);
         let more = r.volumes.len().saturating_sub(3);
-        self.section(c, 180., crate::t!("performance_ui.local_volumes"), &if more > 0 { crate::tr!("另有 {more} 个分区", "{more} more volumes";) } else { String::new() }, FAINT);
+        self.section(c, 180., crate::t!("performance_ui.local_volumes"), &if more > 0 { crate::t!("performance_ui.more_more_volumes", more = more) } else { String::new() }, FAINT);
         if r.volumes.is_empty() {
             c.text(COL_X, 198., crate::t!("performance_ui.collecting_data"), 10., W::Regular, FAINT, H::Left);
         }
@@ -1476,7 +1476,7 @@ impl App {
             .zip(r.network[0].into_iter().chain(r.network[1]).reduce(f32::max))
             .map(|(link, rate)| (rate * 800. / link as f32).min(100.));
         let (big, unit) = speed_parts(r.network[0]);
-        self.hero(c, "network", dial, &big, &crate::tr!("{unit} 下载", "{unit} download";), color);
+        self.hero(c, "network", dial, &big, &crate::t!("performance_ui.unit_download", unit = unit), color);
         self.hero_rows(c, [
             (crate::t!("performance.upload"), speed(r.network[1]), INK),
             (crate::t!("performance_ui.link"), r.link_speed.map_or_else(|| "—".into(), link), INK),
@@ -1484,7 +1484,7 @@ impl App {
             (crate::t!("performance_ui.peak_1_min"), speed(self.peak(|s| s.network[0], 60.)), INK),
         ]);
         let max = self.throughput_scale(|s| s.network, 64e3);
-        self.section(c, VIZ_Y - 7., crate::t!("performance_ui.download_upload"), &crate::tr!("刻度 {}", "Scale {}"; speed(Some(max))), FAINT);
+        self.section(c, VIZ_Y - 7., crate::t!("performance_ui.download_upload"), &crate::t!("performance_ui.scale", arg0 = speed(Some(max))), FAINT);
         self.mirror(c, |s| s.network, max, color, VIZ_H);
         self.section(c, LIST_Y, crate::t!("performance_ui.since_adapter_started"), "", FAINT);
         let both = r.net_total.map(|t| t[0] + t[1]);

@@ -65,13 +65,13 @@ impl Picker {
                         let (rect,response)=ui.allocate_exact_size(egui::vec2(52.0,52.0),egui::Sense::hover());
                         ui.painter().rect_filled(rect,9.0,ui.visuals().faint_bg_color);
                         self.icon(ui,Rect::from_center_size(rect.center(),Vec2::splat(32.0)),path,name);
-                        response.on_hover_text(crate::tr!("{name}\n所有窗口\n{path}", "{name}\nAll windows\n{path}";));
+                        response.on_hover_text(crate::t!("avoidance.name_nall_windows_n_path", name = name, path = path));
                         let center=rect.right_top()+egui::vec2(-8.0,8.0);
                         let remove_button=ui.interact(Rect::from_center_size(center,Vec2::splat(20.0)),ui.scope_id().with(("avoidance-remove",index)),egui::Sense::click());
                         let fill=if remove_button.hovered(){ui.visuals().widgets.hovered.bg_fill}else{ui.visuals().widgets.inactive.bg_fill};
                         ui.painter().circle_filled(center,7.0,fill);
                         ui.painter().text(center,egui::Align2::CENTER_CENTER,"×",crate::theme::font(9.0,crate::theme::W::Regular),ui.visuals().text_color());
-                        if remove_button.on_hover_text(crate::tr!("移除 {name}", "Remove {name}";)).clicked(){remove=Some(index);}
+                        if remove_button.on_hover_text(crate::t!("avoidance.remove_name", name = name)).clicked(){remove=Some(index);}
                     }
                     if settings.avoid_apps.is_empty(){ui.add_sized([icon_width,44.0],egui::Label::new(egui::RichText::new(crate::t!("avoidance.add_other_apps_to_avoid")).size(11.5).weak()));}
                 });
@@ -140,7 +140,7 @@ impl Picker {
                 ui.add_space(8.0);
                 egui::Frame::new().fill(crate::settings_theme::color(ctx,Color32::from_rgb(51,41,26),Color32::from_rgb(255,246,230))).corner_radius(8.0).inner_margin(egui::Margin::symmetric(12,10)).show(ui,|ui|{
                     ui.set_width(ui.available_width());
-                    ui.label(egui::RichText::new(crate::tr!("将把当前列表中 {addable} 个应用全部加入自动避让，确定吗？", "Add all {addable} listed apps to auto-avoid?";)).size(12.5));
+                    ui.label(egui::RichText::new(crate::t!("avoidance.add_all_addable_listed_apps_to_auto_avoid", addable = addable)).size(12.5));
                     ui.add_space(6.0);
                     ui.horizontal(|ui|{
                         if ui.add_sized([88.0,28.0],egui::Button::new(crate::t!("avoidance.confirm"))).clicked(){

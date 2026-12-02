@@ -16,7 +16,7 @@ fn wind_arrow(degrees: u32) -> &'static str {
 fn wind_text(hour: &Hour) -> String {
     let arrow = hour.wind_dir.map(wind_arrow).unwrap_or("");
     match hour.wind_scale {
-        Some(n) => crate::tr!("{arrow} {n}级", "{arrow} {n}";).trim_start().into(),
+        Some(n) => crate::t!("hourly.arrow_n", arrow = arrow, n = n).trim_start().into(),
         None if !arrow.is_empty() => arrow.into(),
         None => "—".into(),
     }
@@ -30,9 +30,9 @@ pub(super) fn tooltip(snapshot: &weather::Snapshot, now: i64, point: egui::Pos2)
     let mut fields = vec![format!("{:02}:00", hour.hour)];
     if let Some(code) = hour.code { fields.push(weather::describe(code).into()); }
     if let Some(t) = hour.temp { fields.push(temp_text(t)); }
-    if let Some(p) = hour.rain { fields.push(crate::tr!("降水 {p}%", "Precip. {p}%";)); }
+    if let Some(p) = hour.rain { fields.push(crate::t!("hourly.precip_p", p = p)); }
     if hour.wind_dir.is_some() || hour.wind_scale.is_some() {
-        fields.push(crate::tr!("风力 {}", "Wind {}"; wind_text(hour)));
+        fields.push(crate::t!("hourly.wind", arg0 = wind_text(hour)));
     }
     Some(fields.join(" · "))
 }
@@ -93,7 +93,7 @@ pub(super) fn paint(c: &Card, snapshot: &weather::Snapshot, now: i64, t: f32) {
         let current = h.at <= now && now < h.at + 3600;
         let label = if current { crate::t!("hourly.now").into() }
             else if h.hour == 0 && h.at > first.at { crate::t!("hourly.00h").into() }
-            else { crate::tr!("{}时", "{:02}h"; h.hour) };
+            else { crate::t!("hourly.02_h", arg0 = h.hour) };
         c.text(x, 147.0, &label, 8.5, if current { W::Semibold } else { W::Regular }, if current { theme::WHITE } else { theme::GRAY }, H::Center);
         if let Some(code) = h.code {
             let kind = weather::kind(code, h.day);

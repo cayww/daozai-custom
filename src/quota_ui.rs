@@ -241,16 +241,16 @@ fn kiro_details(snapshot:&Snapshot)->String{
     let Some(details)=&snapshot.kiro else{return String::new();};
     let mut lines=details.pools.iter().map(|p|{
         let time=if let Some(at)=p.expires{
-            chrono::DateTime::from_timestamp(at,0).map(|t|crate::tr!("{} 到期", "Expires {}";t.with_timezone(&chrono::Local).format("%Y/%-m/%-d %H:%M"))).unwrap_or_default()
+            chrono::DateTime::from_timestamp(at,0).map(|t|crate::t!("quota_ui.expires", arg0 = t.with_timezone(&chrono::Local).format("%Y/%-m/%-d %H:%M"))).unwrap_or_default()
         }else if p.reset.is_some(){reset_text(p.reset,&chrono::Local::now())}else{String::new()};
-        crate::tr!("{}：{} 点{}", "{}: {} credits{}";quota::display_label(&p.label),p.amount.full(),if time.is_empty(){String::new()}else{format!(" · {time}")})
+        crate::t!("quota_ui.credits", arg0 = quota::display_label(&p.label), arg1 = p.amount.full(), arg2 = if time.is_empty(){String::new()}else{format!(" · {time}")})
     }).collect::<Vec<_>>();
-    for window in snapshot.windows.iter().skip(1){lines.push(crate::tr!("{}：{} 点 · {}", "{}: {} credits · {}";window.display_label(),window.value_text(),reset_text(window.reset,&chrono::Local::now())));}
+    for window in snapshot.windows.iter().skip(1){lines.push(crate::t!("quota_ui.credits_2", arg0 = window.display_label(), arg1 = window.value_text(), arg2 = reset_text(window.reset,&chrono::Local::now())));}
     lines.join("\n")
 }
 fn quota_reset_text(snapshot:&Snapshot,window:&quota::Window,now:&chrono::DateTime<chrono::Local>)->String{
     if window.label=="可用点数"{
-        if let Some(details)=&snapshot.kiro{return details.pools.first().map(|p|crate::tr!("月度 · {}", "Monthly · {}";reset_text(p.reset,now))).unwrap_or_default();}
+        if let Some(details)=&snapshot.kiro{return details.pools.first().map(|p|crate::t!("quota_ui.monthly", arg0 = reset_text(p.reset,now))).unwrap_or_default();}
     }
     reset_text(window.reset,now)
 }
@@ -334,7 +334,7 @@ impl App {
                     Ok(connected)=>{
                         self.quota.stale.remove(&connected.id);self.quota.busy.remove(&connected.id);self.quota.rows.insert(connected.id,Ok(connected.snapshot));
                         self.quota.save_snapshots();self.quota.connect_target=None;self.quota.doubao_cookie.clear();
-                        self.quota.note=connected.cleanup_error.map(|error|crate::tr!("豆包已连接；{error}", "Doubao connected · {error}";)).unwrap_or_else(||crate::t!("quota_ui.doubao_connected").into());self.pending.push(Cmd::QuotaConnected);
+                        self.quota.note=connected.cleanup_error.map(|error|crate::t!("quota_ui.doubao_connected_error", error = error)).unwrap_or_else(||crate::t!("quota_ui.doubao_connected").into());self.pending.push(Cmd::QuotaConnected);
                     },Err(error)=>self.quota.note=error
                 }
             }
@@ -551,14 +551,14 @@ impl App {
             if let Some(q)=snapshot.and_then(|s|s.relay.as_ref()){
                 if let Some(amount)=q.primary(){
                     let exhausted=amount.remaining.is_some_and(|n|n<=0.0)&&!amount.unlimited;
-                    let title=if matches!(amount.scope,quota::relay::Scope::Account){if amount.label=="账户余额"{crate::t!("quota_ui.account_balance").into()}else{crate::t!("quota_ui.remaining_account_quota").into()}}else if amount.label=="剩余额度"{crate::t!("quota_ui.remaining_quota").into()}else{crate::tr!("{}剩余", "{} remaining";quota::display_label(&amount.label))};
+                    let title=if matches!(amount.scope,quota::relay::Scope::Account){if amount.label=="账户余额"{crate::t!("quota_ui.account_balance").into()}else{crate::t!("quota_ui.remaining_account_quota").into()}}else if amount.label=="剩余额度"{crate::t!("quota_ui.remaining_quota").into()}else{crate::t!("quota_ui.remaining", arg0 = quota::display_label(&amount.label))};
                     c.text(125.0,78.0,&c.fit(&title,11.0,W::Semibold,176.0),11.0,W::Semibold,theme::GRAY,H::Left);
                     let value=amount.remaining_text();let size=23.0*(225.0/c.text_w(&value,23.0,W::Semibold).max(225.0));
                     c.text(125.0,109.0,&value,size,W::Semibold,if exhausted{Color32::from_rgb(255,166,77)}else{theme::WHITE},H::Left);
-                    let detail=if exhausted{crate::tr!("{}已用尽", "{} exhausted";quota::display_label(&amount.label))}else if matches!(amount.scope,quota::relay::Scope::Subscription){
+                    let detail=if exhausted{crate::t!("quota_ui.exhausted", arg0 = quota::display_label(&amount.label))}else if matches!(amount.scope,quota::relay::Scope::Subscription){
                         let reset=snapshot.and_then(|s|s.windows.iter().find(|w|w.label==amount.label)).and_then(|w|w.reset);
                         format!("{} · {}",q.source,reset_text(reset,&chrono::Local::now()))
-                    }else{crate::tr!("{} · 以站点返回单位为准", "{} · Units reported by the site";q.source)};
+                    }else{crate::t!("quota_ui.units_reported_by_the_site", arg0 = q.source)};
                     c.text(125.0,132.0,&c.fit(&detail,10.5,W::Regular,225.0),10.5,W::Regular,if exhausted{Color32::from_rgb(255,166,77)}else{theme::GRAY},H::Left);
                 }else{
                     c.text(125.0,78.0,crate::t!("quota_ui.balance_and_plan_quota"),11.0,W::Semibold,theme::GRAY,H::Left);
@@ -586,7 +586,7 @@ impl App {
                 if let Some(limit)=main.first(){
                     if rows.len()==3&&!rows.contains(limit){rows[2]=limit;}
                     let exhausted=limit.remaining<=0.0;
-                    let label=if exhausted{crate::tr!("{}已用尽", "{} exhausted";quota::display_label(&limit.label))}else{crate::tr!("{}剩余", "{} remaining";quota::display_label(&limit.label))};
+                    let label=if exhausted{crate::t!("quota_ui.exhausted", arg0 = quota::display_label(&limit.label))}else{crate::t!("quota_ui.remaining", arg0 = quota::display_label(&limit.label))};
                     c.text(103.0,153.0,&c.fit(&label,9.0,W::Regular,96.0),9.0,W::Regular,if exhausted{Color32::from_rgb(255,166,77)}else{theme::GRAY},H::Center);
                 }
                 let now=chrono::Local::now();
@@ -690,17 +690,17 @@ impl App {
                         if a.provider.api_key()||a.provider==Provider::Doubao{ui.label(snapshot_details(s));}else if let Some(credits)=&s.credits{ui.horizontal_wrapped(|ui|{ui.label(egui::RichText::new("可用积分").size(11.0).color(ui.visuals().weak_text_color()));ui.label(egui::RichText::new(credits.full()).size(20.0).strong());ui.label(egui::RichText::new(credits.packages.iter().map(|(label,n)|format!("{label} {n}")).collect::<Vec<_>>().join(" · ")).size(11.0).color(ui.visuals().weak_text_color()));});}else if let Some(wallet)=&s.wallet{                            ui.horizontal_wrapped(|ui|{
                                 ui.label(egui::RichText::new(if wallet.available{crate::t!("quota_ui.available_balance")}else{crate::t!("quota_ui.balance_unavailable")}).size(11.0).color(ui.visuals().weak_text_color()));
                                 ui.label(egui::RichText::new(wallet.primary().full(wallet.primary().total)).size(20.0).strong());
-                                ui.label(egui::RichText::new(crate::tr!("充值 {} · 赠送 {}", "Paid {} · Bonus {}";wallet.primary().full(wallet.primary().topped_up),wallet.primary().full(wallet.primary().granted))).size(11.0).color(ui.visuals().weak_text_color()));
+                                ui.label(egui::RichText::new(crate::t!("quota_ui.paid_bonus", arg0 = wallet.primary().full(wallet.primary().topped_up), arg1 = wallet.primary().full(wallet.primary().granted))).size(11.0).color(ui.visuals().weak_text_color()));
                             });
                         }else if a.provider==Provider::ZCode && s.windows.is_empty(){
                             ui.label("已连接 · 暂无体验额度");
                         }else if let Some(details)=&s.kiro{
-                            if details.pools.len()>1{if let Some(window)=s.windows.first(){ui.label(crate::tr!("{}：{} 点", "{}: {} credits";window.display_label(),window.value_text()));}}
+                            if details.pools.len()>1{if let Some(window)=s.windows.first(){ui.label(crate::t!("quota_ui.credits_3", arg0 = window.display_label(), arg1 = window.value_text()));}}
                             ui.label(egui::RichText::new(kiro_details(s)).size(11.0));
                         }else{
                             let windows=s.rings();let count=windows.len().max(1);let width=(ui.available_width()-12.0*(count-1) as f32)/count as f32;
                             ui.horizontal_top(|ui|{ui.spacing_mut().item_spacing.x=12.0;for window in windows{ui.allocate_ui_with_layout(egui::vec2(width,30.0),egui::Layout::top_down(egui::Align::Min),|ui|{
-                                ui.horizontal(|ui|{ui.label(egui::RichText::new(crate::tr!("{}  剩余 {}", "{}  {} left";window.display_label(),window.value_text())).size(11.0));});
+                                ui.horizontal(|ui|{ui.label(egui::RichText::new(crate::t!("quota_ui.left", arg0 = window.display_label(), arg1 = window.value_text())).size(11.0));});
                                 ui.add(egui::ProgressBar::new((window.remaining/100.0).clamp(0.0,1.0)).desired_width(width).desired_height(3.0).fill(accent_colors(&self.quota.config,&a)[0]));
                             });}});
                         }
@@ -870,7 +870,7 @@ impl App {
             }else if self.quota.provider==Provider::GrokBot{
                 ui.horizontal(|ui|{
                     if ui.add_enabled(self.quota.login.is_none(),egui::Button::new(crate::t!("quota_ui.sign_in_with_browser"))).clicked(){self.quota_login(self.quota.alias.clone());}
-                    if ui.button(crate::t!("quota_ui.import_local_session")).clicked(){self.quota.note=match quota::grok::native_path(){Some(path)=>match self.quota.config.import_grok(&path,&self.quota.alias){Ok(n)=>crate::tr!("新增 {n} 个 Grok Bot 账号", "Added {n} Grok Bot accounts";),Err(e)=>e},None=>crate::t!("quota_ui.install_grok_bot_and_sign_in_or_connect_through").into()};}
+                    if ui.button(crate::t!("quota_ui.import_local_session")).clicked(){self.quota.note=match quota::grok::native_path(){Some(path)=>match self.quota.config.import_grok(&path,&self.quota.alias){Ok(n)=>crate::t!("quota_ui.added_n_grok_bot_accounts", n = n),Err(e)=>e},None=>crate::t!("quota_ui.install_grok_bot_and_sign_in_or_connect_through").into()};}
                 });
                 ui.collapsing("导入其他登录文件",|ui|{self.quota_file_form(ui);});
                 ui.label(egui::RichText::new("使用 Grok Bot 对应的账号登录。已有 Grok Build（原 Cursor）账号可继续使用，浏览器授权支持自动续期。").size(12.0).color(crate::settings_theme::color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));            }else if self.quota.provider==Provider::Kiro{

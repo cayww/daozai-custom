@@ -105,7 +105,7 @@ pub fn take_update_notice()->Option<String> {
     let mut notices=NOTICES.lock().unwrap_or_else(|e|e.into_inner());
     if notices.0.is_empty() {return None;}
     let name=display_name(notices.0.remove(0));
-    Some(crate::tr!("{name}版本较旧，更新后可同步歌词", "Update {name} to sync lyrics";))
+    Some(crate::t!("music_compat.update_name_to_sync_lyrics", name = name))
 }
 
 /// 当前播放源的歌词同步是否受版本限制（进度或本机数据不可用）：岛上据此给出提示。

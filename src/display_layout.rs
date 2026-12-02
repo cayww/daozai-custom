@@ -163,9 +163,7 @@ pub fn connected()->Vec<Display>{
             let name=if found{text(&details.DeviceString)}else{String::new()};
             let number=device.trim_start_matches(r"\\.\DISPLAY");let r=info.monitorInfo.rcMonitor;
             let primary=info.monitorInfo.dwFlags&1!=0;
-            let label=crate::tr!("显示器 {number}{name} · {width} × {height}{primary}", "Display {number}{name} · {width} × {height}{primary}";
-                name=if name.is_empty(){String::new()}else{format!(" · {name}")}, width=r.right-r.left, height=r.bottom-r.top,
-                primary=if primary{crate::t!("display_layout.primary")}else{""});
+            let label=crate::t!("display_layout.display_number_name_width_height_primary", number = number, name = if name.is_empty(){String::new()}else{format!(" · {name}")}, width = r.right-r.left, height = r.bottom-r.top, primary = if primary{crate::t!("display_layout.primary")}else{""});
             let displays=&mut *(data.0 as *mut Vec<Display>);
             use windows::Win32::UI::HiDpi::{GetDpiForMonitor,MDT_EFFECTIVE_DPI};
             let (mut dpi,mut dpi_y)=(96,96);

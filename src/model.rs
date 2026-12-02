@@ -1041,7 +1041,7 @@ pub fn repeat_label(mask: u8) -> String {
         REPEAT_WEEKEND => crate::t!("model.weekends").into(),
         mask => {
             let days: Vec<&str> = (0..7).filter(|i| mask & (1 << i) != 0).map(|i| weekday_names()[i]).collect();
-            crate::tr!("每周{}", "Every {}"; days.join(crate::tr!("、", ", ")))
+            crate::t!("model.every", arg0 = days.join(crate::t!("model.list_separator")))
         }
     }
 }
@@ -1055,7 +1055,7 @@ pub fn repeat_tag(mask: u8) -> String {
         REPEAT_WEEKEND => crate::t!("model.weekends").into(),
         mask => {
             let days: Vec<&str> = (0..7).filter(|i| mask & (1 << i) != 0).map(|i| weekday_names()[i]).collect();
-            crate::tr!("周{}", "{}"; days.join(crate::tr!("", "/")))
+            crate::t!("model.text", arg0 = days.join(crate::t!("model.path_separator")))
         }
     }
 }

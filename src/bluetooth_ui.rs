@@ -226,10 +226,10 @@ fn reading(c:&Card,x:f32,cy:f32,size:f32,device:&Device,fx:Option<&WirelessFx>,t
 /// 读数时长：1 分钟内按秒，1 小时内按分钟，1 天内按小时（带零头分钟），再往上按天。
 pub(crate) fn duration_text(secs:u64)->String {
     let (minutes,hours,days)=(secs/60,secs/3600,secs/86400);
-    if secs<60 {crate::tr!("{secs} 秒", "{secs}s";)}
-    else if hours==0 {crate::tr!("{minutes} 分钟", "{minutes}m";)}
-    else if days==0 {if minutes%60==0 {crate::tr!("{hours} 小时", "{hours}h";)} else {crate::tr!("{hours} 小时 {} 分钟", "{hours}h {}m";minutes%60)}}
-    else {crate::tr!("{days} 天", "{days}d";)}
+    if secs<60 {crate::t!("bluetooth_ui.secs_s", secs = secs)}
+    else if hours==0 {crate::t!("bluetooth_ui.minutes_m", minutes = minutes)}
+    else if days==0 {if minutes%60==0 {crate::t!("bluetooth_ui.hours_h", hours = hours)} else {crate::t!("bluetooth_ui.hours_h_m", hours = hours, arg0 = minutes%60)}}
+    else {crate::t!("bluetooth_ui.days_d", days = days)}
 }
 fn reading_age(reading:&BatteryReading)->String {
     let secs=match reading.source {
@@ -239,8 +239,8 @@ fn reading_age(reading:&BatteryReading)->String {
     let age=duration_text(secs);
     match reading.source {
         BatterySource::Windows if secs==0=>crate::t!("bluetooth_ui.just_read").into(),
-        BatterySource::Windows=>crate::tr!("读数已保持 {age}", "Reading unchanged for {age}";),
-        _=>crate::tr!("{age}前读取", "Read {age} ago";),
+        BatterySource::Windows=>crate::t!("bluetooth_ui.reading_unchanged_for_age", age = age),
+        _=>crate::t!("bluetooth_ui.read_age_ago", age = age),
     }
 }
 
@@ -431,7 +431,7 @@ impl App {
                     let hint=ui_message_text(&r.ui_message);
                     let base=format!("{}\n{} · {}",device.name,r.source.label(),reading_age(r));
                     if hint.is_empty() {base} else {format!("{base}\n{hint}")}
-                }).unwrap_or_else(||crate::tr!("{}\n正在读取电量", "{}\nReading battery level";device.name))
+                }).unwrap_or_else(||crate::t!("bluetooth_ui.nreading_battery_level", arg0 = device.name))
             };
             let tile_top=ring_y-r-6.0;
             let tile_bottom=name_y+8.0;

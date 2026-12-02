@@ -189,18 +189,18 @@ impl App {
                     let reminder=(!event.all_day).then_some(15);
                     entries.push(local_calendar::Entry{event,reminder});added+=1;
                 }},
-                Err(error)=>errors.push(crate::tr!("{name}：{error}", "{name}: {error}";)),
+                Err(error)=>errors.push(crate::t!("calendar_editor.name_error", name = name, error = error)),
             }
         }
         if added>0 {
             if let Err(error)=local_calendar::save(&entries){return error;}
             self.calendar.local=entries;
         }
-        let mut note=if added>0{crate::tr!("已导入 {added} 个日程", "Events imported: {added}";)}else{crate::t!("calendar_editor.no_new_events").into()};
-        if duplicates>0{note.push_str(&crate::tr!("；{duplicates} 个已存在已跳过", ". Duplicates skipped: {duplicates}";));}
-        if capacity>0{note.push_str(&crate::tr!("；已达到 5000 个本机日程上限，{capacity} 个未导入", ". Reached the 5,000 local event limit. Skipped: {capacity}";));}
-        if report.outside>0{note.push_str(&crate::tr!("；{count} 个超出导入范围（过去 30 天至未来一年）", ". Outside the import window (past 30 days to next year): {count}"; count=report.outside));}
-        if report.cancelled>0{note.push_str(&crate::tr!("；{count} 个已取消日程未导入", ". Canceled events skipped: {count}"; count=report.cancelled));}
+        let mut note=if added>0{crate::t!("calendar_editor.events_imported_added", added = added)}else{crate::t!("calendar_editor.no_new_events").into()};
+        if duplicates>0{note.push_str(&crate::t!("calendar_editor.duplicates_skipped_duplicates", duplicates = duplicates));}
+        if capacity>0{note.push_str(&crate::t!("calendar_editor.reached_the_5_000_local_event_limit_skipped_capa", capacity = capacity));}
+        if report.outside>0{note.push_str(&crate::t!("calendar_editor.outside_the_import_window_past_30_days_to_next_y", count = report.outside));}
+        if report.cancelled>0{note.push_str(&crate::t!("calendar_editor.canceled_events_skipped_count", count = report.cancelled));}
         let separator=crate::t!("calendar_editor.text");
         let warning=report.warning();if !warning.is_empty(){note.push_str(separator);note.push_str(&warning);}
         if !errors.is_empty(){if !note.is_empty(){note.push_str(separator);}note.push_str(&errors.join(separator));}

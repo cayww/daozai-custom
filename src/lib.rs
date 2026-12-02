@@ -27,6 +27,9 @@ pub fn _tr(key: &'static str) -> &'static str {
 #[macro_export]
 macro_rules! t {
     ($key:literal) => { $crate::_tr($key) };
+    ($key:literal, $($args:tt)*) => {
+        rust_i18n::t!($key, locale = if crate::locale::is_english() { "en" } else { "zh-CN" }, $($args)*).to_string()
+    };
 }
 
 #[cfg(feature="sdk-js")]

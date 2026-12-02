@@ -22,24 +22,24 @@ app.connected:
   en: "Connected"
 
 app.connected_to_account:
-  zh-CN: "{account} 连接成功"
-  en: "Connected to {account}"
+  zh-CN: "%{account} 连接成功"
+  en: "Connected to %{account}"
 
 app.could_not_connect_to_account:
-  zh-CN: "{account} 连接失败"
-  en: "Could not connect to {account}"
+  zh-CN: "%{account} 连接失败"
+  en: "Could not connect to %{account}"
 
 app.the_server_did_not_return_a_calendar_url:
   zh-CN: "服务器没有返回日历地址"
   en: "The server did not return a calendar URL"
 
 app.connected_events_in_the_next_24_hours_count:
-  zh-CN: "已连接 · 未来 24 小时 {count} 个日程"
-  en: "Connected · Events in the next 24 hours: {count}"
+  zh-CN: "已连接 · 未来 24 小时 %{count} 个日程"
+  en: "Connected · Events in the next 24 hours: %{count}"
 
 app.connected_message:
-  zh-CN: "已连接 · {message}"
-  en: "Connected · {message}"
+  zh-CN: "已连接 · %{message}"
+  en: "Connected · %{message}"
 
 app.pages:
   zh-CN: "页面管理"
@@ -70,28 +70,28 @@ app.interlude:
   en: "Interlude"
 
 app.account_unconfirmed:
-  zh-CN: "{} · 账号未确认"
-  en: "{} · Account unconfirmed"
+  zh-CN: "%{arg0} · 账号未确认"
+  en: "%{arg0} · Account unconfirmed"
 
 app.account_n:
-  zh-CN: "{} · 账号 {n}"
-  en: "{} · Account {n}"
+  zh-CN: "%{arg0} · 账号 %{n}"
+  en: "%{arg0} · Account %{n}"
 
 app.open_name:
-  zh-CN: "查看{name}"
-  en: "Open {name}"
+  zh-CN: "查看%{name}"
+  en: "Open %{name}"
 
 app.click_to_acknowledge_and_reset:
-  zh-CN: "{} · 点击确认，重新计时"
-  en: "{} · Click to acknowledge and reset"
+  zh-CN: "%{arg0} · 点击确认，重新计时"
+  en: "%{arg0} · Click to acknowledge and reset"
 
 app.open:
-  zh-CN: "查看{}"
-  en: "Open {}"
+  zh-CN: "查看%{arg0}"
+  en: "Open %{arg0}"
 
 app.unread_count_expand_to_choose:
-  zh-CN: "{count} 条未读 · 展开挑选"
-  en: "Unread: {count} · Expand to choose"
+  zh-CN: "%{count} 条未读 · 展开挑选"
+  en: "Unread: %{count} · Expand to choose"
 
 app.drag_to_move:
   zh-CN: "按住拖动位置"
@@ -114,8 +114,8 @@ app.time_for_a_break:
   en: "Time for a break"
 
 app.take_a_break_and_drink_ml_of_water:
-  zh-CN: "休息一下，喝 {} ml 水吧"
-  en: "Take a break and drink {} mL of water"
+  zh-CN: "休息一下，喝 %{arg0} ml 水吧"
+  en: "Take a break and drink %{arg0} mL of water"
 
 app.get_up_and_take_a_short_walk:
   zh-CN: "起来走走，休息一下"
@@ -134,16 +134,16 @@ app.file_missing_or_inaccessible:
   en: "File missing or inaccessible"
 
 app.files_added_added:
-  zh-CN: "已添加 {added} 个文件"
-  en: "Files added: {added}"
+  zh-CN: "已添加 %{added} 个文件"
+  en: "Files added: %{added}"
 
 app.already_on_shelf_duplicate:
-  zh-CN: "{duplicate} 个已存在"
-  en: "Already on shelf: {duplicate}"
+  zh-CN: "%{duplicate} 个已存在"
+  en: "Already on shelf: %{duplicate}"
 
 app.could_not_add_failed:
-  zh-CN: "{failed} 个无法添加"
-  en: "Could not add: {failed}"
+  zh-CN: "%{failed} 个无法添加"
+  en: "Could not add: %{failed}"
 
 app.add_a_task_and_press_enter:
   zh-CN: "要做点什么？回车保存"
@@ -178,12 +178,12 @@ avoidance.add_app:
   en: "+ Add app"
 
 avoidance.name_nall_windows_n_path:
-  zh-CN: "{name}\\n所有窗口\\n{path}"
-  en: "{name}\\nAll windows\\n{path}"
+  zh-CN: "%{name}\\n所有窗口\\n%{path}"
+  en: "%{name}\\nAll windows\\n%{path}"
 
 avoidance.remove_name:
-  zh-CN: "移除 {name}"
-  en: "Remove {name}"
+  zh-CN: "移除 %{name}"
+  en: "Remove %{name}"
 
 avoidance.add_other_apps_to_avoid:
   zh-CN: "添加需要自动避让的其他应用"
@@ -234,8 +234,8 @@ avoidance.refresh:
   en: "Refresh"
 
 avoidance.add_all_addable_listed_apps_to_auto_avoid:
-  zh-CN: "将把当前列表中 {addable} 个应用全部加入自动避让，确定吗？"
-  en: "Add all {addable} listed apps to auto-avoid?"
+  zh-CN: "将把当前列表中 %{addable} 个应用全部加入自动避让，确定吗？"
+  en: "Add all %{addable} listed apps to auto-avoid?"
 
 avoidance.confirm:
   zh-CN: "确定添加"
@@ -282,36 +282,36 @@ bluetooth_ui.charging:
   en: "Charging"
 
 bluetooth_ui.secs_s:
-  zh-CN: "{secs} 秒"
-  en: "{secs}s"
+  zh-CN: "%{secs} 秒"
+  en: "%{secs}s"
 
 bluetooth_ui.minutes_m:
-  zh-CN: "{minutes} 分钟"
-  en: "{minutes}m"
+  zh-CN: "%{minutes} 分钟"
+  en: "%{minutes}m"
 
 bluetooth_ui.hours_h:
-  zh-CN: "{hours} 小时"
-  en: "{hours}h"
+  zh-CN: "%{hours} 小时"
+  en: "%{hours}h"
 
 bluetooth_ui.hours_h_m:
-  zh-CN: "{hours} 小时 {} 分钟"
-  en: "{hours}h {}m"
+  zh-CN: "%{hours} 小时 %{arg0} 分钟"
+  en: "%{hours}h %{arg0}m"
 
 bluetooth_ui.days_d:
-  zh-CN: "{days} 天"
-  en: "{days}d"
+  zh-CN: "%{days} 天"
+  en: "%{days}d"
 
 bluetooth_ui.just_read:
   zh-CN: "刚读到"
   en: "Just read"
 
 bluetooth_ui.reading_unchanged_for_age:
-  zh-CN: "读数已保持 {age}"
-  en: "Reading unchanged for {age}"
+  zh-CN: "读数已保持 %{age}"
+  en: "Reading unchanged for %{age}"
 
 bluetooth_ui.read_age_ago:
-  zh-CN: "{age}前读取"
-  en: "Read {age} ago"
+  zh-CN: "%{age}前读取"
+  en: "Read %{age} ago"
 
 bluetooth_ui.battery_unknown_2:
   zh-CN: "电量未知"
@@ -346,8 +346,8 @@ bluetooth_ui.connect_a_bluetooth_device_or_a_supported_2_4_gh:
   en: "Connect a Bluetooth device or a supported 2.4 GHz receiver"
 
 bluetooth_ui.nreading_battery_level:
-  zh-CN: "{}\\n正在读取电量"
-  en: "{}\\nReading battery level"
+  zh-CN: "%{arg0}\\n正在读取电量"
+  en: "%{arg0}\\nReading battery level"
 
 bluetooth_ui.wireless:
   zh-CN: "‹ 无线"
@@ -514,28 +514,28 @@ calendar.sync_is_read_only_microsoft_365_and_outlook_com:
   en: "Sync is read-only. Microsoft 365 and Outlook.com no longer support password sign-in for this connection."
 
 calendar.could_not_encode_the_calendar_settings_e:
-  zh-CN: "配置序列化失败：{e}"
-  en: "Could not encode the calendar settings: {e}"
+  zh-CN: "配置序列化失败：%{e}"
+  en: "Could not encode the calendar settings: %{e}"
 
 calendar.could_not_create_the_settings_folder_e:
-  zh-CN: "创建配置目录失败：{e}"
-  en: "Could not create the settings folder: {e}"
+  zh-CN: "创建配置目录失败：%{e}"
+  en: "Could not create the settings folder: %{e}"
 
 calendar.could_not_save_the_calendar_settings_e:
-  zh-CN: "写配置失败：{e}"
-  en: "Could not save the calendar settings: {e}"
+  zh-CN: "写配置失败：%{e}"
+  en: "Could not save the calendar settings: %{e}"
 
 calendar.error_could_not_restore_the_saved_credentials_re:
-  zh-CN: "{error}；恢复原凭据失败：{restore}"
-  en: "{error}. Could not restore the saved credentials: {restore}"
+  zh-CN: "%{error}；恢复原凭据失败：%{restore}"
+  en: "%{error}. Could not restore the saved credentials: %{restore}"
 
 calendar.credential_manager_unavailable_e:
-  zh-CN: "凭据管理器不可用：{e}"
-  en: "Credential Manager unavailable: {e}"
+  zh-CN: "凭据管理器不可用：%{e}"
+  en: "Credential Manager unavailable: %{e}"
 
 calendar.could_not_save_the_password_e:
-  zh-CN: "保存密码失败：{e}"
-  en: "Could not save the password: {e}"
+  zh-CN: "保存密码失败：%{e}"
+  en: "Could not save the password: %{e}"
 
 calendar.no_saved_password:
   zh-CN: "没有保存密码"
@@ -550,8 +550,8 @@ calendar.sign_in_failed_401_check_your_username_and_passw:
   en: "Sign-in failed (401). Check your username and password."
 
 calendar.sign_in_failed_401_check_your_username_and_the_a:
-  zh-CN: "验证账号失败（401），请核对用户名和{}提供的专用密码"
-  en: "Sign-in failed (401). Check your username and the app password from {}."
+  zh-CN: "验证账号失败（401），请核对用户名和%{arg0}提供的专用密码"
+  en: "Sign-in failed (401). Check your username and the app password from %{arg0}."
 
 calendar.access_denied_403_check_the_calendar_url_app_pas:
   zh-CN: "日历服务器拒绝访问（403），请核对同步地址、专用密码及日历授权"
@@ -574,20 +574,20 @@ calendar.too_many_requests_429_try_again_later:
   en: "Too many requests (429). Try again later."
 
 calendar.server_error_code_try_again_later:
-  zh-CN: "服务器出错（{code}），稍后再试"
-  en: "Server error ({code}). Try again later."
+  zh-CN: "服务器出错（%{code}），稍后再试"
+  en: "Server error (%{code}). Try again later."
 
 calendar.the_server_returned_code:
-  zh-CN: "服务器返回 {code}"
-  en: "The server returned {code}"
+  zh-CN: "服务器返回 %{code}"
+  en: "The server returned %{code}"
 
 calendar.stage_failed:
-  zh-CN: "{stage}失败，{}"
-  en: "{stage} failed: {}"
+  zh-CN: "%{stage}失败，%{arg0}"
+  en: "%{stage} failed: %{arg0}"
 
 calendar.calendar_access_denied_code_check_the_sharing_pe:
-  zh-CN: "没有这个日历的读取权限（{code}），请检查日历共享授权"
-  en: "Calendar access denied ({code}). Check the sharing permissions."
+  zh-CN: "没有这个日历的读取权限（%{code}），请检查日历共享授权"
+  en: "Calendar access denied (%{code}). Check the sharing permissions."
 
 calendar.the_calendar_server_certificate_is_untrusted_che:
   zh-CN: "日历服务器证书不受信任，请先在 Windows 中信任服务器证书或其颁发机构"
@@ -674,16 +674,16 @@ calendar.the_calendar_server_requires_an_unsupported_sign:
   en: "The calendar server requires an unsupported sign-in method (401)"
 
 calendar.calendar_reads_failed:
-  zh-CN: "{} 处日历读取失败"
-  en: "Calendar reads failed: {}"
+  zh-CN: "%{arg0} 处日历读取失败"
+  en: "Calendar reads failed: %{arg0}"
 
 calendar.events_that_could_not_be_read:
-  zh-CN: "{} 条日程无法解析"
-  en: "Events that could not be read: {}"
+  zh-CN: "%{arg0} 条日程无法解析"
+  en: "Events that could not be read: %{arg0}"
 
 calendar.tasks_and_other_non_events_skipped:
-  zh-CN: "{} 条待办等非日程记录已跳过"
-  en: "Tasks and other non-events skipped: {}"
+  zh-CN: "%{arg0} 条待办等非日程记录已跳过"
+  en: "Tasks and other non-events skipped: %{arg0}"
 
 calendar.the_read_limit_was_reached_some_results_may_be_m:
   zh-CN: "已达到读取上限，结果可能不完整"
@@ -798,32 +798,32 @@ calendar_editor.done:
   en: "Done"
 
 calendar_editor.name_error:
-  zh-CN: "{name}：{error}"
-  en: "{name}: {error}"
+  zh-CN: "%{name}：%{error}"
+  en: "%{name}: %{error}"
 
 calendar_editor.events_imported_added:
-  zh-CN: "已导入 {added} 个日程"
-  en: "Events imported: {added}"
+  zh-CN: "已导入 %{added} 个日程"
+  en: "Events imported: %{added}"
 
 calendar_editor.no_new_events:
   zh-CN: "没有新增日程"
   en: "No new events"
 
 calendar_editor.duplicates_skipped_duplicates:
-  zh-CN: "；{duplicates} 个已存在已跳过"
-  en: ". Duplicates skipped: {duplicates}"
+  zh-CN: "；%{duplicates} 个已存在已跳过"
+  en: ". Duplicates skipped: %{duplicates}"
 
 calendar_editor.reached_the_5_000_local_event_limit_skipped_capa:
-  zh-CN: "；已达到 5000 个本机日程上限，{capacity} 个未导入"
-  en: ". Reached the 5,000 local event limit. Skipped: {capacity}"
+  zh-CN: "；已达到 5000 个本机日程上限，%{capacity} 个未导入"
+  en: ". Reached the 5,000 local event limit. Skipped: %{capacity}"
 
 calendar_editor.outside_the_import_window_past_30_days_to_next_y:
-  zh-CN: "；{count} 个超出导入范围（过去 30 天至未来一年）"
-  en: ". Outside the import window (past 30 days to next year): {count}"
+  zh-CN: "；%{count} 个超出导入范围（过去 30 天至未来一年）"
+  en: ". Outside the import window (past 30 days to next year): %{count}"
 
 calendar_editor.canceled_events_skipped_count:
-  zh-CN: "；{count} 个已取消日程未导入"
-  en: ". Canceled events skipped: {count}"
+  zh-CN: "；%{count} 个已取消日程未导入"
+  en: ". Canceled events skipped: %{count}"
 
 calendar_editor.text:
   zh-CN: "；"
@@ -914,16 +914,16 @@ calendar_ui.work_calendar:
   en: "Work calendar"
 
 calendar_ui.email_account:
-  zh-CN: "邮件 · {account}"
-  en: "Email · {account}"
+  zh-CN: "邮件 · %{account}"
+  en: "Email · %{account}"
 
 calendar_ui.local_event:
   zh-CN: "本机日程"
   en: "Local event"
 
 calendar_ui.lunar_label:
-  zh-CN: "农历{label}"
-  en: "Lunar {label}"
+  zh-CN: "农历%{label}"
+  en: "Lunar %{label}"
 
 calendar_ui.multi_day:
   zh-CN: "跨天"
@@ -938,12 +938,12 @@ calendar_ui.starting_soon:
   en: "Starting soon"
 
 calendar_ui.in_minutes_min:
-  zh-CN: "{minutes} 分钟后"
-  en: "In {minutes} min"
+  zh-CN: "%{minutes} 分钟后"
+  en: "In %{minutes} min"
 
 calendar_ui.in_hours_hr:
-  zh-CN: "{hours} 小时后"
-  en: "In {hours} hr"
+  zh-CN: "%{hours} 小时后"
+  en: "In %{hours} hr"
 
 calendar_ui.ended:
   zh-CN: "已结束"
@@ -970,8 +970,8 @@ calendar_ui.partial_sync:
   en: "Partial sync"
 
 calendar_ui.updated_time:
-  zh-CN: "{time} 更新"
-  en: "Updated {time}"
+  zh-CN: "%{time} 更新"
+  en: "Updated %{time}"
 
 calendar_ui.sync_this_month:
   zh-CN: "同步这个月份"
@@ -1042,20 +1042,20 @@ calendar_ui.upcoming_events:
   en: "Upcoming events"
 
 calendar_ui.sign_ended_ended_count:
-  zh-CN: "{sign} 已结束 {ended_count}"
-  en: "{sign} Ended {ended_count}"
+  zh-CN: "%{sign} 已结束 %{ended_count}"
+  en: "%{sign} Ended %{ended_count}"
 
 calendar_ui.through_date:
-  zh-CN: "截至 {date}"
-  en: "Through {date}"
+  zh-CN: "截至 %{date}"
+  en: "Through %{date}"
 
 calendar_ui.b_d_2:
   zh-CN: "%m-%d"
   en: "%b %-d"
 
 calendar_ui.ends_date:
-  zh-CN: "{date} 结束"
-  en: "Ends {date}"
+  zh-CN: "%{date} 结束"
+  en: "Ends %{date}"
 
 calendar_ui.b_d_h_m:
   zh-CN: "%m-%d %H:%M"
@@ -1070,8 +1070,8 @@ calendar_ui.ignore_this_event_restore_it_in_the_email_detail:
   en: "Ignore this event. Restore it in the email details."
 
 calendar_ui.list_start_end_remaining_count:
-  zh-CN: "列表 {start}–{end} / {remaining_count}"
-  en: "List {start}–{end} / {remaining_count}"
+  zh-CN: "列表 %{start}–%{end} / %{remaining_count}"
+  en: "List %{start}–%{end} / %{remaining_count}"
 
 calendar_ui.previous_month:
   zh-CN: "上个月"
@@ -1086,8 +1086,8 @@ calendar_ui.no_events_this_month:
   en: "No events this month"
 
 display_layout.display_number_name_width_height_primary:
-  zh-CN: "显示器 {number}{name} · {width} × {height}{primary}"
-  en: "Display {number}{name} · {width} × {height}{primary}"
+  zh-CN: "显示器 %{number}%{name} · %{width} × %{height}%{primary}"
+  en: "Display %{number}%{name} · %{width} × %{height}%{primary}"
 
 display_layout.primary:
   zh-CN: " · 主屏"
@@ -1102,8 +1102,8 @@ extras.stand_up:
   en: "Stand Up"
 
 extras.new_message_open_name_to_view:
-  zh-CN: "有新消息 · 请到{name}查看"
-  en: "New message · Open {name} to view"
+  zh-CN: "有新消息 · 请到%{name}查看"
+  en: "New message · Open %{name} to view"
 
 extras.wechat:
   zh-CN: "微信"
@@ -1246,8 +1246,8 @@ extras.copy:
   en: "Copy"
 
 extras.logged_amount_ml:
-  zh-CN: "已记录 {amount} ml"
-  en: "Logged {amount} mL"
+  zh-CN: "已记录 %{amount} ml"
+  en: "Logged %{amount} mL"
 
 extras.good_work:
   zh-CN: "做得不错，继续保持"
@@ -1554,8 +1554,8 @@ extras.centered:
   en: "Centered"
 
 extras.position_position_drag_the_date_and_time_in_the:
-  zh-CN: "当前：{position}。也可以展开后按住日期时间直接拖动。"
-  en: "Position: {position}. Drag the date and time in the expanded view to move the island."
+  zh-CN: "当前：%{position}。也可以展开后按住日期时间直接拖动。"
+  en: "Position: %{position}. Drag the date and time in the expanded view to move the island."
 
 extras.top_bar:
   zh-CN: "顶栏适配"
@@ -1582,8 +1582,8 @@ extras.the_island_appears_above_the_top_bar:
   en: "The island appears above the top bar."
 
 extras.top_bar_detected_the_island_moved_down_reserved:
-  zh-CN: "已检测到顶栏，岛体下移 {reserved} 像素。"
-  en: "Top bar detected. The island moved down {reserved} pixels."
+  zh-CN: "已检测到顶栏，岛体下移 %{reserved} 像素。"
+  en: "Top bar detected. The island moved down %{reserved} pixels."
 
 extras.no_top_bar_detected_choose_above_top_bar_for_bar:
   zh-CN: "未检测到顶栏；没有向系统登记的顶栏可尝试“岛仔置顶”。"
@@ -1726,8 +1726,8 @@ extras.temporary_file_shelf_and_clipboard:
   en: "Temporary file shelf and clipboard"
 
 extras.items_removing_an_item_keeps_the_original_file:
-  zh-CN: "当前 {} 项 · 移除条目不会删除原文件"
-  en: "Items: {} · Removing an item keeps the original file"
+  zh-CN: "当前 %{arg0} 项 · 移除条目不会删除原文件"
+  en: "Items: %{arg0} · Removing an item keeps the original file"
 
 extras.clipboard_history:
   zh-CN: "记录剪贴板"
@@ -1738,8 +1738,8 @@ extras.view_and_re_copy_recent_text_in_the_shelf_s_clip:
   en: "View and re-copy recent text in the Shelf's Clipboard tab"
 
 extras.keep_the_last_entries_on_this_pc_items_marked_as:
-  zh-CN: "本机保存最近 {} 条；密码管理器标记为敏感的内容不会记录。"
-  en: "Keep the last {} entries on this PC. Items marked as sensitive by password managers are skipped."
+  zh-CN: "本机保存最近 %{arg0} 条；密码管理器标记为敏感的内容不会记录。"
+  en: "Keep the last %{arg0} entries on this PC. Items marked as sensitive by password managers are skipped."
 
 extras.open_clipboard:
   zh-CN: "打开剪贴板"
@@ -1854,8 +1854,8 @@ extras.applies_to_qq_windows_notifications_and_local_in:
   en: "Applies to QQ, Windows notifications, and local integrations. Turn off when sharing your screen."
 
 extras.apps_on_count_of_total_enabled:
-  zh-CN: "按应用接收（已开 {on_count} / 共 {total}）"
-  en: "Apps ({on_count} of {total} enabled)"
+  zh-CN: "按应用接收（已开 %{on_count} / 共 %{total}）"
+  en: "Apps (%{on_count} of %{total} enabled)"
 
 extras.click_an_app_to_toggle_its_notifications_green_m:
   zh-CN: "点选切换；绿色为接收，灰框为不接收。应用会在收到通知后出现在这里。"
@@ -1926,8 +1926,8 @@ extras.meeting_alert_lead_time:
   en: "Meeting Alert Lead Time"
 
 extras.min_shared_with_calendar:
-  zh-CN: "{} 分钟 · 与日程共用"
-  en: "{} min · Shared with Calendar"
+  zh-CN: "%{arg0} 分钟 · 与日程共用"
+  en: "%{arg0} min · Shared with Calendar"
 
 extras.open_calendar_settings:
   zh-CN: "在日程中设置 ›"
@@ -1974,12 +1974,12 @@ extras.enabled:
   en: "Enabled"
 
 extras.email_account_and_stored_credentials_removed:
-  zh-CN: "{email}：已移除，凭据已从系统凭据管理器删除"
-  en: "{email}: Account and stored credentials removed"
+  zh-CN: "%{email}：已移除，凭据已从系统凭据管理器删除"
+  en: "%{email}: Account and stored credentials removed"
 
 extras.testing_connection:
-  zh-CN: "{}：正在测试连接…"
-  en: "{}: Testing connection…"
+  zh-CN: "%{arg0}：正在测试连接…"
+  en: "%{arg0}: Testing connection…"
 
 extras.add_mail_account:
   zh-CN: "添加邮箱"
@@ -1998,8 +1998,8 @@ extras.get_an_app_password_or_authorization_code:
   en: "Get an app password or authorization code"
 
 extras.email_saved_connecting:
-  zh-CN: "{email}：已保存，正在连接…"
-  en: "{email}: Saved. Connecting…"
+  zh-CN: "%{email}：已保存，正在连接…"
+  en: "%{email}: Saved. Connecting…"
 
 extras.app_passwords_are_stored_in_windows_credential_m:
   zh-CN: "授权码存储在 Windows 凭据管理器中。"
@@ -2046,12 +2046,12 @@ extras.syncing_this_month_s_events:
   en: "Syncing this month's events…"
 
 extras.monthly_sync_failed:
-  zh-CN: "本月同步失败：{}"
-  en: "Monthly sync failed: {}"
+  zh-CN: "本月同步失败：%{arg0}"
+  en: "Monthly sync failed: %{arg0}"
 
 extras.events:
-  zh-CN: "{} {} {} 个日程"
-  en: "{} · {} · Events: {}"
+  zh-CN: "%{arg0} %{arg1} %{arg2} 个日程"
+  en: "%{arg0} · %{arg1} · Events: %{arg2}"
 
 extras.synced:
   zh-CN: "已同步"
@@ -2138,8 +2138,8 @@ extras.daozai:
   en: "Daozai"
 
 extras.version:
-  zh-CN: "版本 {}"
-  en: "Version {}"
+  zh-CN: "版本 %{arg0}"
+  en: "Version %{arg0}"
 
 extras.open_data_folder:
   zh-CN: "打开本地数据目录"
@@ -2326,12 +2326,12 @@ mail.connecting:
   en: "Connecting…"
 
 mail.app_password_required_msg:
-  zh-CN: "需要授权码：{msg}"
-  en: "App password required: {msg}"
+  zh-CN: "需要授权码：%{msg}"
+  en: "App password required: %{msg}"
 
 mail.connection_failed_msg:
-  zh-CN: "连接失败：{msg}"
-  en: "Connection failed: {msg}"
+  zh-CN: "连接失败：%{msg}"
+  en: "Connection failed: %{msg}"
 
 mail.meeting:
   zh-CN: "会议"
@@ -2342,8 +2342,8 @@ mail.b_d_all_day:
   en: "%b %-d All day"
 
 mail.could_not_save_the_app_password_e:
-  zh-CN: "保存授权码失败：{e}"
-  en: "Could not save the app password: {e}"
+  zh-CN: "保存授权码失败：%{e}"
+  en: "Could not save the app password: %{e}"
 
 mail.no_app_password_saved:
   zh-CN: "没有保存授权码"
@@ -2362,16 +2362,16 @@ mail.the_server_response_is_too_long:
   en: "The server response is too long"
 
 mail.read_failed_e:
-  zh-CN: "读取失败：{e}"
-  en: "Read failed: {e}"
+  zh-CN: "读取失败：%{e}"
+  en: "Read failed: %{e}"
 
 mail.could_not_initialize_tls_e:
-  zh-CN: "TLS 初始化失败：{e}"
-  en: "Could not initialize TLS: {e}"
+  zh-CN: "TLS 初始化失败：%{e}"
+  en: "Could not initialize TLS: %{e}"
 
 mail.tls_handshake_failed_e:
-  zh-CN: "TLS 握手失败：{e}"
-  en: "TLS handshake failed: {e}"
+  zh-CN: "TLS 握手失败：%{e}"
+  en: "TLS handshake failed: %{e}"
 
 mail.the_server_refused_the_connection:
   zh-CN: "服务器拒绝连接"
@@ -2382,16 +2382,16 @@ mail.unexpected_greeting_from_the_server:
   en: "Unexpected greeting from the server"
 
 mail.could_not_send_the_id_command_e:
-  zh-CN: "发送 ID 失败：{e}"
-  en: "Could not send the ID command: {e}"
+  zh-CN: "发送 ID 失败：%{e}"
+  en: "Could not send the ID command: %{e}"
 
 mail.the_server_rejected_the_id_command:
   zh-CN: "服务器不接受 ID 命令"
   en: "The server rejected the ID command"
 
 mail.unexpected_greeting_from_the_server_e:
-  zh-CN: "服务器问候异常：{e}"
-  en: "Unexpected greeting from the server: {e}"
+  zh-CN: "服务器问候异常：%{e}"
+  en: "Unexpected greeting from the server: %{e}"
 
 mail.login_was_rejected_check_your_username_app_passw:
   zh-CN: "登录被拒绝，请检查用户名、授权码和管理员的 IMAP/认证策略（不支持 OAuth-only）"
@@ -2406,8 +2406,8 @@ mail.imap_login_failed_check_the_server_and_authentic:
   en: "IMAP login failed. Check the server and authentication method."
 
 mail.could_not_open_the_inbox_e:
-  zh-CN: "无法打开收件箱：{e}"
-  en: "Could not open the inbox: {e}"
+  zh-CN: "无法打开收件箱：%{e}"
+  en: "Could not open the inbox: %{e}"
 
 mail.connection_successful:
   zh-CN: "连接成功"
@@ -2486,8 +2486,8 @@ mail_manage_ui.unread_messages_marked_as_read:
   en: "Unread messages marked as read"
 
 mail_proxy.could_not_connect_to_host_error:
-  zh-CN: "无法连接 {host}：{error}"
-  en: "Could not connect to {host}: {error}"
+  zh-CN: "无法连接 %{host}：%{error}"
+  en: "Could not connect to %{host}: %{error}"
 
 mail_proxy.no_manual_http_proxy_was_found_check_your_window:
   zh-CN: "未检测到可用的 Windows 手动 HTTP 代理，请检查系统代理设置"
@@ -2510,16 +2510,16 @@ mail_proxy.mail_does_not_support_proxy_authentication:
   en: "Mail does not support proxy authentication"
 
 mail_proxy.could_not_connect_to_the_windows_proxy_error:
-  zh-CN: "无法连接 Windows 系统代理：{error}"
-  en: "Could not connect to the Windows proxy: {error}"
+  zh-CN: "无法连接 Windows 系统代理：%{error}"
+  en: "Could not connect to the Windows proxy: %{error}"
 
 mail_proxy.the_windows_proxy_handshake_timed_out:
   zh-CN: "Windows 系统代理握手超时"
   en: "The Windows proxy handshake timed out"
 
 mail_proxy.windows_proxy_handshake_failed_error:
-  zh-CN: "Windows 系统代理握手失败：{error}"
-  en: "Windows proxy handshake failed: {error}"
+  zh-CN: "Windows 系统代理握手失败：%{error}"
+  en: "Windows proxy handshake failed: %{error}"
 
 mail_proxy.the_windows_proxy_did_not_accept_the_connect_req:
   zh-CN: "Windows 系统代理未接收 CONNECT 请求"
@@ -2530,8 +2530,8 @@ mail_proxy.the_windows_proxy_requires_authentication_407:
   en: "The Windows proxy requires authentication (407)"
 
 mail_proxy.the_windows_proxy_refused_the_connection_status:
-  zh-CN: "Windows 系统代理拒绝连接（{status}）"
-  en: "The Windows proxy refused the connection ({status})"
+  zh-CN: "Windows 系统代理拒绝连接（%{status}）"
+  en: "The Windows proxy refused the connection (%{status})"
 
 mail_proxy.invalid_response_from_the_windows_proxy:
   zh-CN: "Windows 系统代理响应无效"
@@ -2570,8 +2570,8 @@ mail_reader.move_to_trash:
   en: "Move to trash"
 
 mail_reader.event:
-  zh-CN: "日程 · {} · {}"
-  en: "Event · {} · {}"
+  zh-CN: "日程 · %{arg0} · %{arg1}"
+  en: "Event · %{arg0} · %{arg1}"
 
 mail_reader.restore_event:
   zh-CN: "恢复日程"
@@ -2698,12 +2698,12 @@ model.weekends:
   en: "Weekends"
 
 model.every:
-  zh-CN: "每周{}"
-  en: "Every {}"
+  zh-CN: "每周%{arg0}"
+  en: "Every %{arg0}"
 
 model.text:
-  zh-CN: "周{}"
-  en: "{}"
+  zh-CN: "周%{arg0}"
+  en: "%{arg0}"
 
 music_compat.kugou_music:
   zh-CN: "酷狗音乐"
@@ -2734,8 +2734,8 @@ music_compat.music_player:
   en: "Music player"
 
 music_compat.update_name_to_sync_lyrics:
-  zh-CN: "{name}版本较旧，更新后可同步歌词"
-  en: "Update {name} to sync lyrics"
+  zh-CN: "%{name}版本较旧，更新后可同步歌词"
+  en: "Update %{name} to sync lyrics"
 
 pages.no_music_playing:
   zh-CN: "暂无音乐"
@@ -2846,8 +2846,8 @@ pages.lunch_break:
   en: " · Lunch break"
 
 pages.next_at_next:
-  zh-CN: " · 下次 {next}"
-  en: " · Next at {next}"
+  zh-CN: " · 下次 %{next}"
+  en: " · Next at %{next}"
 
 pages.drink:
   zh-CN: "喝一口"
@@ -2890,24 +2890,24 @@ pages.paused_during_lunch:
   en: "Paused during lunch"
 
 pages.active_start_02_00_end_02_00:
-  zh-CN: "{start:02}:00–{end:02}:00 外不提醒"
-  en: "Active {start:02}:00–{end:02}:00"
+  zh-CN: "%{start}:00–%{end}:00 外不提醒"
+  en: "Active %{start}:00–%{end}:00"
 
 pages.resumes_after_focus:
   zh-CN: "专注结束后再提醒"
   en: "Resumes after focus"
 
 pages.next_at_time:
-  zh-CN: "{time} 提醒"
-  en: "Next at {time}"
+  zh-CN: "%{time} 提醒"
+  en: "Next at %{time}"
 
 pages.seated:
   zh-CN: "已坐 "
   en: "Seated "
 
 pages.sat_min:
-  zh-CN: "{sat} 分钟"
-  en: "{sat} min"
+  zh-CN: "%{sat} 分钟"
+  en: "%{sat} min"
 
 pages.stood_up:
   zh-CN: "起身了"
@@ -2942,8 +2942,8 @@ pages.choose_files_from_your_computer:
   en: "Choose files from your computer"
 
 pages.first_last_n_scroll_for_more:
-  zh-CN: "{first}–{last} / {n} · 滚轮查看"
-  en: "{first}–{last} / {n} · Scroll for more"
+  zh-CN: "%{first}–%{last} / %{n} · 滚轮查看"
+  en: "%{first}–%{last} / %{n} · Scroll for more"
 
 pages.confirm:
   zh-CN: "确认"
@@ -2998,8 +2998,8 @@ pages.delete_item:
   en: "Delete item"
 
 pages.up_to_max_pinned_items:
-  zh-CN: "最多固定 {max} 条"
-  en: "Up to {max} pinned items"
+  zh-CN: "最多固定 %{max} 条"
+  en: "Up to %{max} pinned items"
 
 pages.release_to_add_to_the_shelf:
   zh-CN: "松手放进置物架"
@@ -3026,8 +3026,8 @@ pages.not_due_today:
   en: " · Not due today"
 
 pages.nreminder_d:
-  zh-CN: "\\n提醒：{d}"
-  en: "\\nReminder: {d}"
+  zh-CN: "\\n提醒：%{d}"
+  en: "\\nReminder: %{d}"
 
 pages.edit_2:
   zh-CN: "修改"
@@ -3038,16 +3038,16 @@ pages.delete_task:
   en: "Delete task"
 
 pages.reminder_due_click_to_edit:
-  zh-CN: "提醒：{due} · 点击修改"
-  en: "Reminder: {due} · Click to edit"
+  zh-CN: "提醒：%{due} · 点击修改"
+  en: "Reminder: %{due} · Click to edit"
 
 pages.set_a_reminder_and_weekly_repeat_optional:
   zh-CN: "设置提醒与每周重复（可选）"
   en: "Set a reminder and weekly repeat (optional)"
 
 pages.not_due_today_repeat:
-  zh-CN: "{repeat}的待办，今天不用做"
-  en: "Not due today ({repeat})"
+  zh-CN: "%{repeat}的待办，今天不用做"
+  en: "Not due today (%{repeat})"
 
 pages.click_to_edit_scroll_to_see_more:
   zh-CN: "点选修改 · 滚轮查看"
@@ -3058,8 +3058,8 @@ pages.click_a_task_to_edit_it:
   en: "Click a task to edit it"
 
 pages.count_total_scroll_for_more:
-  zh-CN: "共 {count} 项 · 滚轮查看"
-  en: "{count} total · Scroll for more"
+  zh-CN: "共 %{count} 项 · 滚轮查看"
+  en: "%{count} total · Scroll for more"
 
 pages.no_email_accounts:
   zh-CN: "还没有邮箱"
@@ -3094,20 +3094,20 @@ pages.all_accounts:
   en: "All accounts"
 
 pages.address_index_total_from:
-  zh-CN: "{address}（{index}/{total}）{from}"
-  en: "{address} ({index}/{total}){from}"
+  zh-CN: "%{address}（%{index}/%{total}）%{from}"
+  en: "%{address} (%{index}/%{total})%{from}"
 
 pages.from_date:
-  zh-CN: " · {date} 起"
-  en: " · From {date}"
+  zh-CN: " · %{date} 起"
+  en: " · From %{date}"
 
 pages.all_all_count:
-  zh-CN: "全部 {all_count}"
-  en: "All {all_count}"
+  zh-CN: "全部 %{all_count}"
+  en: "All %{all_count}"
 
 pages.unread_unread:
-  zh-CN: "未读 {unread}"
-  en: "Unread {unread}"
+  zh-CN: "未读 %{unread}"
+  en: "Unread %{unread}"
 
 pages.unread:
   zh-CN: "未读"
@@ -3138,8 +3138,8 @@ pages.trash:
   en: "Trash"
 
 pages.message_nclick_to_refresh_email_status:
-  zh-CN: "{message}\\n点击刷新邮件状态"
-  en: "{message}\\nClick to refresh email status"
+  zh-CN: "%{message}\\n点击刷新邮件状态"
+  en: "%{message}\\nClick to refresh email status"
 
 pages.syncing_email:
   zh-CN: "正在同步邮件…"
@@ -3174,8 +3174,8 @@ pages.move_to_local_trash:
   en: "Move to local trash"
 
 pages.from_n_subject_nto_account_n_time:
-  zh-CN: "{from}\\n{subject}\\n收件邮箱：{account}\\n{time}"
-  en: "{from}\\n{subject}\\nTo: {account}\\n{time}"
+  zh-CN: "%{from}\\n%{subject}\\n收件邮箱：%{account}\\n%{time}"
+  en: "%{from}\\n%{subject}\\nTo: %{account}\\n%{time}"
 
 pages.back:
   zh-CN: "返回"
@@ -3194,8 +3194,8 @@ pages.open_email:
   en: "Open email"
 
 pages.to_account:
-  zh-CN: "收件邮箱：{account}"
-  en: "To: {account}"
+  zh-CN: "收件邮箱：%{account}"
+  en: "To: %{account}"
 
 pages.this_email_has_no_body:
   zh-CN: "（这封邮件没有正文）"
@@ -3226,8 +3226,8 @@ pages.ignore:
   en: "Ignore"
 
 pages.code_code:
-  zh-CN: "验证码 {code}"
-  en: "Code {code}"
+  zh-CN: "验证码 %{code}"
+  en: "Code %{code}"
 
 performance.ram:
   zh-CN: "内存"
@@ -3382,8 +3382,8 @@ performance_ui.available:
   en: "Available"
 
 performance_ui.peak_p_0:
-  zh-CN: "峰值 {p:.0}%"
-  en: "Peak {p:.0}%"
+  zh-CN: "峰值 %{p}%"
+  en: "Peak %{p}%"
 
 performance_ui.read:
   zh-CN: "读"
@@ -3394,8 +3394,8 @@ performance_ui.write:
   en: "Write"
 
 performance_ui.active_a_0:
-  zh-CN: "活动 {a:.0}%"
-  en: "Active {a:.0}%"
+  zh-CN: "活动 %{a}%"
+  en: "Active %{a}%"
 
 performance_ui.top_cpu:
   zh-CN: "CPU 最高"
@@ -3442,12 +3442,12 @@ performance_ui.last_minute:
   en: "Last minute"
 
 performance_ui.busiest_core_v_0:
-  zh-CN: "最忙的核 {v:.0}%"
-  en: "Busiest core {v:.0}%"
+  zh-CN: "最忙的核 %{v}%"
+  en: "Busiest core %{v}%"
 
 performance_ui.logical_cpus_2:
-  zh-CN: "逻辑处理器 · {}"
-  en: "Logical CPUs · {}"
+  zh-CN: "逻辑处理器 · %{arg0}"
+  en: "Logical CPUs · %{arg0}"
 
 performance_ui.top_apps_by_cpu:
   zh-CN: "占用最高的程序"
@@ -3502,8 +3502,8 @@ performance_ui.total:
   en: "Total"
 
 performance_ui.available_2:
-  zh-CN: "可用 {}"
-  en: "{} available"
+  zh-CN: "可用 %{arg0}"
+  en: "%{arg0} available"
 
 performance_ui.memory_breakdown:
   zh-CN: "内存构成"
@@ -3538,24 +3538,24 @@ performance_ui.read_write:
   en: "Read ↑   Write ↓"
 
 performance_ui.scale:
-  zh-CN: "刻度 {}"
-  en: "Scale {}"
+  zh-CN: "刻度 %{arg0}"
+  en: "Scale %{arg0}"
 
 performance_ui.local_volumes:
   zh-CN: "本地分区"
   en: "Local volumes"
 
 performance_ui.more_more_volumes:
-  zh-CN: "另有 {more} 个分区"
-  en: "{more} more volumes"
+  zh-CN: "另有 %{more} 个分区"
+  en: "%{more} more volumes"
 
 performance_ui.top_apps_by_disk_i_o:
   zh-CN: "读写最多的程序"
   en: "Top apps by disk I/O"
 
 performance_ui.unit_download:
-  zh-CN: "{unit} 下载"
-  en: "{unit} download"
+  zh-CN: "%{unit} 下载"
+  en: "%{unit} download"
 
 performance_ui.link:
   zh-CN: "链路"
@@ -3770,20 +3770,20 @@ plugin_notice_ui.remaining_content_omitted:
   en: "Remaining content omitted"
 
 plugin_status_ui.last_fetched:
-  zh-CN: "最近取数 {}"
-  en: "Last fetched {}"
+  zh-CN: "最近取数 %{arg0}"
+  en: "Last fetched %{arg0}"
 
 plugin_status_ui.source_label:
-  zh-CN: "数据来源 {label}"
-  en: "Source: {label}"
+  zh-CN: "数据来源 %{label}"
+  en: "Source: %{label}"
 
 plugin_status_ui.device_offline:
   zh-CN: "设备离线"
   en: "Device offline"
 
 plugin_status_ui.updated_time:
-  zh-CN: "更新于 {time}"
-  en: "Updated {time}"
+  zh-CN: "更新于 %{time}"
+  en: "Updated %{time}"
 
 plugin_status_ui.no_data_to_display:
   zh-CN: "当前没有可显示的数据"
@@ -3818,8 +3818,8 @@ plugin_status_ui.invalid_status_data:
   en: "Invalid status data"
 
 quota.added_accounts:
-  zh-CN: "新增 {} 个账号"
-  en: "Added {} accounts"
+  zh-CN: "新增 %{arg0} 个账号"
+  en: "Added %{arg0} accounts"
 
 quota.no_new_local_accounts_found:
   zh-CN: "未发现新的本机账号"
@@ -3898,12 +3898,12 @@ quota.box:
   en: "Box"
 
 quota.left:
-  zh-CN: "{}剩余 {}"
-  en: "{} · {} left"
+  zh-CN: "%{arg0}剩余 %{arg1}"
+  en: "%{arg0} · %{arg1} left"
 
 quota_plugin.used_value:
-  zh-CN: "已用 {value}"
-  en: "Used {value}"
+  zh-CN: "已用 %{value}"
+  en: "Used %{value}"
 
 quota_ui.daozai_reads_local_claude_usage_records_and_cach:
   zh-CN: "由于 Claude 对网络使用环境要求较高，岛仔不会使用登录凭证向 Claude 服务发送任何请求，只读取本机用量记录与缓存，自动显示其中的重置时间；缺少有效记录时，显示“重置时间未知”。"
@@ -3950,20 +3950,20 @@ quota_ui.resets_y_m_d_at_h_m:
   en: "Resets %Y/%-m/%-d at %H:%M"
 
 quota_ui.expires:
-  zh-CN: "{} 到期"
-  en: "Expires {}"
+  zh-CN: "%{arg0} 到期"
+  en: "Expires %{arg0}"
 
 quota_ui.credits:
-  zh-CN: "{}：{} 点{}"
-  en: "{}: {} credits{}"
+  zh-CN: "%{arg0}：%{arg1} 点%{arg2}"
+  en: "%{arg0}: %{arg1} credits%{arg2}"
 
 quota_ui.credits_2:
-  zh-CN: "{}：{} 点 · {}"
-  en: "{}: {} credits · {}"
+  zh-CN: "%{arg0}：%{arg1} 点 · %{arg2}"
+  en: "%{arg0}: %{arg1} credits · %{arg2}"
 
 quota_ui.monthly:
-  zh-CN: "月度 · {}"
-  en: "Monthly · {}"
+  zh-CN: "月度 · %{arg0}"
+  en: "Monthly · %{arg0}"
 
 quota_ui.disclaimer:
   zh-CN: "免责声明"
@@ -3994,8 +3994,8 @@ quota_ui.gemini_connected:
   en: "Gemini connected"
 
 quota_ui.doubao_connected_error:
-  zh-CN: "豆包已连接；{error}"
-  en: "Doubao connected · {error}"
+  zh-CN: "豆包已连接；%{error}"
+  en: "Doubao connected · %{error}"
 
 quota_ui.doubao_connected:
   zh-CN: "豆包已连接"
@@ -4058,16 +4058,16 @@ quota_ui.remaining_quota:
   en: "Remaining quota"
 
 quota_ui.remaining:
-  zh-CN: "{}剩余"
-  en: "{} remaining"
+  zh-CN: "%{arg0}剩余"
+  en: "%{arg0} remaining"
 
 quota_ui.exhausted:
-  zh-CN: "{}已用尽"
-  en: "{} exhausted"
+  zh-CN: "%{arg0}已用尽"
+  en: "%{arg0} exhausted"
 
 quota_ui.units_reported_by_the_site:
-  zh-CN: "{} · 以站点返回单位为准"
-  en: "{} · Units reported by the site"
+  zh-CN: "%{arg0} · 以站点返回单位为准"
+  en: "%{arg0} · Units reported by the site"
 
 quota_ui.balance_and_plan_quota:
   zh-CN: "账户余额与套餐额度"
@@ -4114,16 +4114,16 @@ quota_ui.drag_to_reorder_accounts:
   en: "Drag to reorder accounts"
 
 quota_ui.paid_bonus:
-  zh-CN: "充值 {} · 赠送 {}"
-  en: "Paid {} · Bonus {}"
+  zh-CN: "充值 %{arg0} · 赠送 %{arg1}"
+  en: "Paid %{arg0} · Bonus %{arg1}"
 
 quota_ui.credits_3:
-  zh-CN: "{}：{} 点"
-  en: "{}: {} credits"
+  zh-CN: "%{arg0}：%{arg1} 点"
+  en: "%{arg0}: %{arg1} credits"
 
 quota_ui.left:
-  zh-CN: "{}  剩余 {}"
-  en: "{}  {} left"
+  zh-CN: "%{arg0}  剩余 %{arg1}"
+  en: "%{arg0}  %{arg1} left"
 
 quota_ui.checking_quota:
   zh-CN: "正在查询额度…"
@@ -4322,8 +4322,8 @@ quota_ui.canceled_the_doubao_session_was_discarded:
   en: "Canceled. The Doubao session was discarded."
 
 quota_ui.added_n_grok_bot_accounts:
-  zh-CN: "新增 {n} 个 Grok Bot 账号"
-  en: "Added {n} Grok Bot accounts"
+  zh-CN: "新增 %{n} 个 Grok Bot 账号"
+  en: "Added %{n} Grok Bot accounts"
 
 quota_ui.install_grok_bot_and_sign_in_or_connect_through:
   zh-CN: "请先安装 Grok Bot 并登录，或使用浏览器连接"
@@ -4518,12 +4518,12 @@ resident_settings.hidden_items_appear_gray_and_retain_their_positi:
   en: "Hidden items appear gray and retain their position."
 
 system.name_notifications_are_available:
-  zh-CN: "{name} 系统通知通道可用"
-  en: "{name} notifications are available"
+  zh-CN: "%{name} 系统通知通道可用"
+  en: "%{name} notifications are available"
 
 system.name_notifications_are_off_enable_them_in_window:
-  zh-CN: "{name} 系统通知已关闭，请在 Windows 通知设置中开启后重新连接"
-  en: "{name} notifications are off. Enable them in Windows settings and reconnect."
+  zh-CN: "%{name} 系统通知已关闭，请在 Windows 通知设置中开启后重新连接"
+  en: "%{name} notifications are off. Enable them in Windows settings and reconnect."
 
 system.windows_notifications_are_off_turn_them_on_and_r:
   zh-CN: "Windows 系统通知已关闭，请开启后重新连接"
@@ -4534,8 +4534,8 @@ system.system_policy_blocks_notifications:
   en: "System policy blocks notifications"
 
 system.name_notifications_are_unavailable_check_the_app:
-  zh-CN: "{name} 系统通知通道未就绪，请检查安装和通知设置后重新连接"
-  en: "{name} notifications are unavailable. Check the app and its notification settings, then reconnect."
+  zh-CN: "%{name} 系统通知通道未就绪，请检查安装和通知设置后重新连接"
+  en: "%{name} notifications are unavailable. Check the app and its notification settings, then reconnect."
 
 system.windows_denied_notification_access_you_can_chang:
   zh-CN: "Windows 未授予通知读取权限，可在系统设置中调整。"
@@ -4546,20 +4546,20 @@ system.notification_access_was_turned_off:
   en: "Notification access was turned off"
 
 system.could_not_read_windows_notifications_retrying_au:
-  zh-CN: "Windows 通知暂时读取失败：{} · 将自动重试"
-  en: "Could not read Windows notifications: {} · Retrying automatically"
+  zh-CN: "Windows 通知暂时读取失败：%{arg0} · 将自动重试"
+  en: "Could not read Windows notifications: %{arg0} · Retrying automatically"
 
 system.listening_to_only_channels:
-  zh-CN: "仅监听 {} · {channels}"
-  en: "Listening to {} only · {channels}"
+  zh-CN: "仅监听 %{arg0} · %{channels}"
+  en: "Listening to %{arg0} only · %{channels}"
 
 system.listening_to_windows_notifications_visible_count:
-  zh-CN: "正在监听 Windows 通知 · 当前可见 {count} 条\\n{channels}"
-  en: "Listening to Windows notifications · Visible: {count}\\n{channels}"
+  zh-CN: "正在监听 Windows 通知 · 当前可见 %{count} 条\\n%{channels}"
+  en: "Listening to Windows notifications · Visible: %{count}\\n%{channels}"
 
 system.windows_denied_notification_access_check_permiss:
-  zh-CN: "Windows 暂不允许读取通知：{}。请检查通知访问权限与应用身份。"
-  en: "Windows denied notification access: {}. Check permissions and app identity."
+  zh-CN: "Windows 暂不允许读取通知：%{arg0}。请检查通知访问权限与应用身份。"
+  en: "Windows denied notification access: %{arg0}. Check permissions and app identity."
 
 system.add_files_to_the_shelf:
   zh-CN: "添加文件到置物架"
@@ -4578,8 +4578,8 @@ task_picker.m_d_y:
   en: "%m/%d/%y"
 
 task_picker.unit_scroll_drag_or_click_to_adjust:
-  zh-CN: "{unit} · 滚轮、上下拖动或点选调整"
-  en: "{unit} · Scroll, drag or click to adjust"
+  zh-CN: "%{unit} · 滚轮、上下拖动或点选调整"
+  en: "%{unit} · Scroll, drag or click to adjust"
 
 task_picker.hour:
   zh-CN: "小时"
@@ -4630,8 +4630,8 @@ tray.launch_at_startup_disabled_in_windows:
   en: "Launch at startup (disabled in Windows)"
 
 tray.daozai_version_n_na_desktop_island_for_windows_n:
-  zh-CN: "岛仔 {version}\\n\\nWindows 桌面灵动岛小助手\\n退出请右键托盘图标，选择「退出」。"
-  en: "Daozai {version}\\n\\nA desktop island for Windows.\\nTo quit, right-click the tray icon and select Quit."
+  zh-CN: "岛仔 %{version}\\n\\nWindows 桌面灵动岛小助手\\n退出请右键托盘图标，选择「退出」。"
+  en: "Daozai %{version}\\n\\nA desktop island for Windows.\\nTo quit, right-click the tray icon and select Quit."
 
 tray.the_app_path_is_too_long_for_windows_startup:
   zh-CN: "程序路径过长，无法设为开机启动"
@@ -4642,12 +4642,12 @@ tray.could_not_access_windows_startup_entries:
   en: "Could not access Windows startup entries"
 
 tray.could_not_register_the_windows_startup_entry:
-  zh-CN: "无法登记 Windows 启动项（{}）"
-  en: "Could not register the Windows startup entry ({})"
+  zh-CN: "无法登记 Windows 启动项（%{arg0}）"
+  en: "Could not register the Windows startup entry (%{arg0})"
 
 tray.could_not_remove_the_windows_startup_entry:
-  zh-CN: "无法移除 Windows 启动项（{}）"
-  en: "Could not remove the Windows startup entry ({})"
+  zh-CN: "无法移除 Windows 启动项（%{arg0}）"
+  en: "Could not remove the Windows startup entry (%{arg0})"
 
 updates.the_update_was_interrupted_try_again:
   zh-CN: "检查或下载已中断，请重试。"
@@ -4670,8 +4670,8 @@ updates.check_for_updates:
   en: "Check for updates"
 
 updates.version_available_view_update:
-  zh-CN: "发现新版本 {} · 查看更新"
-  en: "Version {} available · View update"
+  zh-CN: "发现新版本 %{arg0} · 查看更新"
+  en: "Version %{arg0} available · View update"
 
 updates.you_have_the_latest_version:
   zh-CN: "当前已是最新版本"
@@ -4686,8 +4686,8 @@ updates.checking:
   en: "Checking…"
 
 updates.showing_the_last_result_check_again_in_seconds_s:
-  zh-CN: "显示上次结果，本机 {seconds} 秒后可重新检查。"
-  en: "Showing the last result. Check again in {seconds} sec."
+  zh-CN: "显示上次结果，本机 %{seconds} 秒后可重新检查。"
+  en: "Showing the last result. Check again in %{seconds} sec."
 
 updates.daozai_update:
   zh-CN: "岛仔更新"
@@ -4714,8 +4714,8 @@ updates.connecting_to_the_download_server:
   en: "Connecting to the download server…"
 
 updates.downloading_update_0:
-  zh-CN: "正在下载更新 · {:.0}%"
-  en: "Downloading update · {:.0}%"
+  zh-CN: "正在下载更新 · %{arg0}%"
+  en: "Downloading update · %{arg0}%"
 
 updates.verifying_the_download:
   zh-CN: "正在校验安装包…"
@@ -4826,12 +4826,12 @@ updates.could_not_start_the_updater_download_and_install:
   en: "Could not start the updater. Download and install the update in your browser."
 
 updates.the_updater_exited_during_setup_code_download_an:
-  zh-CN: "更新程序在准备安装时退出（退出码 {}），请通过浏览器下载后安装。"
-  en: "The updater exited during setup (code {}). Download and install the update in your browser."
+  zh-CN: "更新程序在准备安装时退出（退出码 %{arg0}），请通过浏览器下载后安装。"
+  en: "The updater exited during setup (code %{arg0}). Download and install the update in your browser."
 
 updates.could_not_read_updater_status_error_download_and:
-  zh-CN: "无法读取更新程序状态（{error}），请通过浏览器下载后安装。"
-  en: "Could not read updater status ({error}). Download and install the update in your browser."
+  zh-CN: "无法读取更新程序状态（%{error}），请通过浏览器下载后安装。"
+  en: "Could not read updater status (%{error}). Download and install the update in your browser."
 
 updates.installation_preparation_timed_out_try_again_or:
   zh-CN: "安装准备超时，请稍后重试或通过浏览器下载后安装。"
@@ -5038,8 +5038,8 @@ weather_source_ui.weather_source:
   en: "Weather source"
 
 weather_source_ui.active_source:
-  zh-CN: "当前生效：{}{}"
-  en: "Active source: {}{}"
+  zh-CN: "当前生效：%{arg0}%{arg1}"
+  en: "Active source: %{arg0}%{arg1}"
 
 weather_source_ui.selection_not_applied:
   zh-CN: " · 所选来源尚未应用"
@@ -5226,8 +5226,8 @@ weather_source_ui.switch_to_saved_cities_from_the_list_above:
   en: "Switch to saved cities from the list above."
 
 weather_source_ui.selected:
-  zh-CN: "已选择：{} · {}"
-  en: "Selected: {} · {}"
+  zh-CN: "已选择：%{arg0} · %{arg1}"
+  en: "Selected: %{arg0} · %{arg1}"
 
 weather_source_ui.apply_city:
   zh-CN: "应用城市"
@@ -5242,8 +5242,8 @@ weather_source_ui.requests_on_this_device_this_month:
   en: "Requests on this device this month"
 
 weather_source_ui.used_requests:
-  zh-CN: "{used} 次"
-  en: "{used} requests"
+  zh-CN: "%{used} 次"
+  en: "%{used} requests"
 
 weather_source_ui.only_the_active_city_updates_searches_tests_refr:
   zh-CN: "仅更新当前城市；搜索、测试、刷新和失败尝试都计入本机用量。"
@@ -5262,8 +5262,8 @@ weather_source_ui.weather_data_by_qweather:
   en: "Weather data by QWeather"
 
 weather_source_ui.current_update_forecast_update:
-  zh-CN: "实况更新：{} · 预报更新：{}"
-  en: "Current update: {} · Forecast update: {}"
+  zh-CN: "实况更新：%{arg0} · 预报更新：%{arg1}"
+  en: "Current update: %{arg0} · Forecast update: %{arg1}"
 
 weather_source_ui.current_conditions_refresh_about_hourly_and_the:
   zh-CN: "实况约每小时刷新，七日预报约每 6 小时刷新。逐小时预报在查看时获取，当前城市的预报缓存 1 小时。"
@@ -5334,8 +5334,8 @@ weather_ui.daylight_has_ended:
   en: "Daylight has ended"
 
 weather_ui.0_of_daylight_elapsed:
-  zh-CN: "日照已过 {:.0}%"
-  en: "{:.0}% of daylight elapsed"
+  zh-CN: "日照已过 %{arg0}%"
+  en: "%{arg0}% of daylight elapsed"
 
 weather_ui.sunrise_time:
   zh-CN: "日出时间"
@@ -5350,16 +5350,16 @@ weather_ui.solar_noon:
   en: "Solar noon"
 
 weather_ui.daylight_h_02_m:
-  zh-CN: "白昼 {}小时{:02}分"
-  en: "Daylight {}h {:02}m"
+  zh-CN: "白昼 %{arg0}小时%{arg1}分"
+  en: "Daylight %{arg0}h %{arg1}m"
 
 weather_ui.night_h_02_m:
-  zh-CN: "夜晚 {}小时{:02}分"
-  en: "Night {}h {:02}m"
+  zh-CN: "夜晚 %{arg0}小时%{arg1}分"
+  en: "Night %{arg0}h %{arg1}m"
 
 weather_ui.now:
-  zh-CN: "现在 {}"
-  en: "Now {}"
+  zh-CN: "现在 %{arg0}"
+  en: "Now %{arg0}"
 
 weather_ui.feels_like:
   zh-CN: "体感"
@@ -5374,12 +5374,12 @@ weather_ui.wind:
   en: "Wind"
 
 weather_ui.sunrise_2:
-  zh-CN: "日出 {}"
-  en: "Sunrise {}"
+  zh-CN: "日出 %{arg0}"
+  en: "Sunrise %{arg0}"
 
 weather_ui.sunset_2:
-  zh-CN: "日落 {}"
-  en: "Sunset {}"
+  zh-CN: "日落 %{arg0}"
+  en: "Sunset %{arg0}"
 
 weather_ui.enter_and_test_your_qweather_credentials_in_weat:
   zh-CN: "尚未配置和风凭据，请到天气设置填写并测试。"
@@ -5438,8 +5438,8 @@ weather_ui.add_or_manage_cities:
   en: "Add or manage cities"
 
 weather_ui.nupdated:
-  zh-CN: "{} · {}\\n更新于 {} · {}"
-  en: "{} · {}\\nUpdated {} · {}"
+  zh-CN: "%{arg0} · %{arg1}\\n更新于 %{arg2} · %{arg3}"
+  en: "%{arg0} · %{arg1}\\nUpdated %{arg2} · %{arg3}"
 
 weather_ui.switch_city:
   zh-CN: "切换城市"
@@ -5462,28 +5462,28 @@ weather_ui.refresh_weather_and_recheck_your_location_in_aut:
   en: "Refresh weather and recheck your location in Auto mode. Wait 30 seconds between requests, or two minutes after an error."
 
 weather_ui.forecast:
-  zh-CN: "预报 {}"
-  en: "Forecast {}"
+  zh-CN: "预报 %{arg0}"
+  en: "Forecast %{arg0}"
 
 weather_ui.forecast_unavailable:
   zh-CN: "预报未取得"
   en: "Forecast unavailable"
 
 weather_ui.last_forecast_update:
-  zh-CN: "预报上次获取：{}"
-  en: "Last forecast update: {}"
+  zh-CN: "预报上次获取：%{arg0}"
+  en: "Last forecast update: %{arg0}"
 
 weather_ui.credits:
   zh-CN: "数据归因 ⓘ"
   en: "Credits ⓘ"
 
 weather_ui.weather_powered_by_qweather_n_sources_n7_day_pre:
-  zh-CN: "天气服务由和风天气驱动\\n{sources}\\n七日预报降水概率：日夜较高值"
-  en: "Weather powered by QWeather\\n{sources}\\n7-day precipitation chance: higher of day and night"
+  zh-CN: "天气服务由和风天气驱动\\n%{sources}\\n七日预报降水概率：日夜较高值"
+  en: "Weather powered by QWeather\\n%{sources}\\n7-day precipitation chance: higher of day and night"
 
 weather_ui.weather_data_by_click_to_open_the_website:
-  zh-CN: "天气数据来自{}，点击打开官网"
-  en: "Weather data by {}. Click to open the website."
+  zh-CN: "天气数据来自%{arg0}，点击打开官网"
+  en: "Weather data by %{arg0}. Click to open the website."
 
 weather_ui.fetching_local_weather:
   zh-CN: "正在获取当地天气…"
@@ -5506,12 +5506,12 @@ weather_ui.click_refresh_to_try_again:
   en: "Click Refresh to try again"
 
 weather_ui.current_stamp:
-  zh-CN: "实况 {stamp}"
-  en: "Current {stamp}"
+  zh-CN: "实况 %{stamp}"
+  en: "Current %{stamp}"
 
 weather_ui.last_updated:
-  zh-CN: "上次更新 {}{}"
-  en: "Last updated {}{}"
+  zh-CN: "上次更新 %{arg0}%{arg1}"
+  en: "Last updated %{arg0}%{arg1}"
 
 weather_ui.showing_cached_data:
   zh-CN: "，当前显示的是缓存"
@@ -5538,24 +5538,24 @@ weather_ui.choose_and_apply_a_location_to_see_current_weath:
   en: "Choose and apply a location to see current weather here."
 
 weather_ui.high_high_0_low_low_0:
-  zh-CN: "最高 {high:.0}°  最低 {low:.0}°"
-  en: "High {high:.0}°  Low {low:.0}°"
+  zh-CN: "最高 %{high}°  最低 %{low}°"
+  en: "High %{high}°  Low %{low}°"
 
 weather_ui.feels_like_v_0:
-  zh-CN: "体感 {v:.0}°"
-  en: "Feels like {v:.0}°"
+  zh-CN: "体感 %{v}°"
+  en: "Feels like %{v}°"
 
 weather_ui.humidity_v:
-  zh-CN: "湿度 {v}%"
-  en: "Humidity {v}%"
+  zh-CN: "湿度 %{v}%"
+  en: "Humidity %{v}%"
 
 weather_ui.wind_v_0_km_h:
-  zh-CN: "风速 {v:.0} km/h"
-  en: "Wind {v:.0} km/h"
+  zh-CN: "风速 %{v} km/h"
+  en: "Wind %{v} km/h"
 
 weather_ui.sunrise_a_sunset_b:
-  zh-CN: "日出 {a} · 日落 {b}"
-  en: "Sunrise {a} · Sunset {b}"
+  zh-CN: "日出 %{a} · 日落 %{b}"
+  en: "Sunrise %{a} · Sunset %{b}"
 
 weather_ui.refresh_weather_and_recheck_your_location_in_aut_2:
   zh-CN: "刷新天气；自动模式会重新定位"
@@ -5566,8 +5566,8 @@ weather_ui.just_refreshed_try_again_shortly:
   en: "Just refreshed. Try again shortly."
 
 weather_ui.updated:
-  zh-CN: "更新于 {}"
-  en: "Updated {}"
+  zh-CN: "更新于 %{arg0}"
+  en: "Updated %{arg0}"
 
 weather_ui.weather_data_by:
   zh-CN: "天气数据来自"
@@ -5586,24 +5586,24 @@ weather_ui.cities:
   en: "Cities"
 
 weather_ui.based_on_your_network_currently:
-  zh-CN: "按网络出口识别 · 当前为 {}"
-  en: "Based on your network · Currently {}"
+  zh-CN: "按网络出口识别 · 当前为 %{arg0}"
+  en: "Based on your network · Currently %{arg0}"
 
 weather_ui.detect_the_city_from_your_network_if_you_use_a_p:
   zh-CN: "按网络出口识别所在城市；使用代理时可能是代理所在地"
   en: "Detect the city from your network. If you use a proxy, its location may appear instead."
 
 weather_ui.save_up_to_cities_switch_from_this_list_or_the_i:
-  zh-CN: "最多保存 {} 个城市。点上方列表或岛上天气页的地点就能切换；只有当前城市会在后台定时更新。"
-  en: "Save up to {} cities. Switch from this list or the island weather page. Only the active city updates in the background."
+  zh-CN: "最多保存 %{arg0} 个城市。点上方列表或岛上天气页的地点就能切换；只有当前城市会在后台定时更新。"
+  en: "Save up to %{arg0} cities. Switch from this list or the island weather page. Only the active city updates in the background."
 
 weather_ui.add_a_city:
   zh-CN: "添加城市"
   en: "Add a city"
 
 weather_ui.cities_saved_remove_one_to_add_another:
-  zh-CN: "已保存 {} 个城市，删除一个后再添加。"
-  en: "{} cities saved. Remove one to add another."
+  zh-CN: "已保存 %{arg0} 个城市，删除一个后再添加。"
+  en: "%{arg0} cities saved. Remove one to add another."
 
 weather_ui.this_city_is_already_in_the_list:
   zh-CN: "这个城市已经在列表里"
@@ -5666,16 +5666,16 @@ state.airpods_broadcast:
   en: "AirPods broadcast"
 
 hourly.arrow_n:
-  zh-CN: "{arrow} {n}级"
-  en: "{arrow} {n}"
+  zh-CN: "%{arrow} %{n}级"
+  en: "%{arrow} %{n}"
 
 hourly.precip_p:
-  zh-CN: "降水 {p}%"
-  en: "Precip. {p}%"
+  zh-CN: "降水 %{p}%"
+  en: "Precip. %{p}%"
 
 hourly.wind:
-  zh-CN: "风力 {}"
-  en: "Wind {}"
+  zh-CN: "风力 %{arg0}"
+  en: "Wind %{arg0}"
 
 hourly.next_12_hours:
   zh-CN: "未来 12 小时"
@@ -5706,5 +5706,13 @@ hourly.00h:
   en: "00h⁺"
 
 hourly.02_h:
-  zh-CN: "{}时"
-  en: "{:02}h"
+  zh-CN: "%{arg0}时"
+  en: "%{arg0}h"
+
+model.list_separator:
+  zh-CN: "、"
+  en: ", "
+
+model.path_separator:
+  zh-CN: ""
+  en: "/"

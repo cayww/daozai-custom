@@ -760,11 +760,11 @@ fn channel_status(client:crate::messenger::Messenger)->String{
     use windows::UI::Notifications::{NotificationSetting,ToastNotificationManager};
     let name=client.name();
     match ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(client.adapter().notification_id)).and_then(|notifier|notifier.Setting()){
-        Ok(NotificationSetting::Enabled)=>crate::tr!("{name} 系统通知通道可用", "{name} notifications are available";),
-        Ok(NotificationSetting::DisabledForApplication)=>crate::tr!("{name} 系统通知已关闭，请在 Windows 通知设置中开启后重新连接", "{name} notifications are off. Enable them in Windows settings and reconnect.";),
+        Ok(NotificationSetting::Enabled)=>crate::t!("system.name_notifications_are_available", name = name),
+        Ok(NotificationSetting::DisabledForApplication)=>crate::t!("system.name_notifications_are_off_enable_them_in_window", name = name),
         Ok(NotificationSetting::DisabledForUser)=>crate::t!("system.windows_notifications_are_off_turn_them_on_and_r").into(),
         Ok(NotificationSetting::DisabledByGroupPolicy)=>crate::t!("system.system_policy_blocks_notifications").into(),
-        _=>crate::tr!("{name} 系统通知通道未就绪，请检查安装和通知设置后重新连接", "{name} notifications are unavailable. Check the app and its notification settings, then reconnect.";),
+        _=>crate::t!("system.name_notifications_are_unavailable_check_the_app", name = name),
     }
 }
 
@@ -824,7 +824,7 @@ fn connect_inner(ctx:eframe::egui::Context,filter:crate::messenger::Notification
                     Ok(Some(items))=>items,
                     Ok(None)=>{send(Incoming::Revoked);send(Incoming::Status(crate::t!("system.notification_access_was_turned_off").into()));return Ok(());}
                     Err(error)=>{
-                        let status=crate::tr!("Windows 通知暂时读取失败：{} · 将自动重试", "Could not read Windows notifications: {} · Retrying automatically";error.code());
+                        let status=crate::t!("system.could_not_read_windows_notifications_retrying_au", arg0 = error.code());
                         if status!=last_status{send(Incoming::Status(status.clone()));last_status=status;}
                         if !wait_for_notification_refresh(&stopped,&change,subscription.is_some(),&mut log,true,||accounts.sample())?{return Ok(());}
                         continue;
@@ -864,7 +864,7 @@ fn connect_inner(ctx:eframe::egui::Context,filter:crate::messenger::Notification
                 for (_,app,id,body,target) in messages {
                     if !send(Incoming::Message(app,id,body,target)){return Ok(());}
                 }
-                let status=match filter{crate::messenger::NotificationFilter::Only(client)=>crate::tr!("仅监听 {} · {channels}", "Listening to {} only · {channels}";client.name()),crate::messenger::NotificationFilter::All=>crate::tr!("正在监听 Windows 通知 · 当前可见 {count} 条\n{channels}", "Listening to Windows notifications · Visible: {count}\n{channels}";)};
+                let status=match filter{crate::messenger::NotificationFilter::Only(client)=>crate::t!("system.listening_to_only_channels", arg0 = client.name(), channels = channels),crate::messenger::NotificationFilter::All=>crate::t!("system.listening_to_windows_notifications_visible_count", count = count, channels = channels)};
                 if status!=last_status {
                     if !send(Incoming::Status(status.clone())){return Ok(());}
                     last_status=status;
@@ -873,7 +873,7 @@ fn connect_inner(ctx:eframe::egui::Context,filter:crate::messenger::Notification
             }
         };
         if let Err(e) = run() {
-            send(Incoming::Status(crate::tr!("Windows 暂不允许读取通知：{}。请检查通知访问权限与应用身份。", "Windows denied notification access: {}. Check permissions and app identity.";e.code())));
+            send(Incoming::Status(crate::t!("system.windows_denied_notification_access_check_permiss", arg0 = e.code())));
         }
     }).map_err(|_|windows::core::Error::from_win32())?;
     Ok(Notifications{incoming:rx,stop,taskbar_mask})

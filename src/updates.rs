@@ -277,7 +277,7 @@ impl State {
         }
         match &self.result {
             Some(Ok(Some(release))) => {
-                if ui.button(crate::tr!("发现新版本 {} · 查看更新", "Version {} available · View update"; release.version)).clicked() {
+                if ui.button(crate::t!("updates.version_available_view_update", arg0 = release.version)).clicked() {
                     self.dialog_open = true; self.focus_requested = true;
                 }
             }
@@ -291,7 +291,7 @@ impl State {
         }
         if self.rx.is_none() && !wait.is_zero() {
             let seconds = wait.as_secs_f64().ceil() as u64;
-            ui.weak(crate::tr!("显示上次结果，本机 {seconds} 秒后可重新检查。", "Showing the last result. Check again in {seconds} sec.";));
+            ui.weak(crate::t!("updates.showing_the_last_result_check_again_in_seconds_s", seconds = seconds));
             ui.ctx().request_repaint_after(Duration::from_secs(1).min(wait));
         }
         ui.add_space(5.0);
@@ -399,7 +399,7 @@ impl State {
                         if self.cancel.is_some() {
                             ui.add(egui::ProgressBar::new(self.progress).fill(theme::BLUE).desired_height(8.0));
                             ui.horizontal(|ui| {
-                                ui.label(egui::RichText::new(if self.progress==0.0{crate::t!("updates.connecting_to_the_download_server").into()}else if self.progress<1.0{crate::tr!("正在下载更新 · {:.0}%", "Downloading update · {:.0}%";self.progress*100.0)}else{crate::t!("updates.verifying_the_download").into()}).color(theme::GRAY));
+                                ui.label(egui::RichText::new(if self.progress==0.0{crate::t!("updates.connecting_to_the_download_server").into()}else if self.progress<1.0{crate::t!("updates.downloading_update_0", arg0 = self.progress*100.0 : {:.0})}else{crate::t!("updates.verifying_the_download").into()}).color(theme::GRAY));
                                 if ui.button(crate::t!("updates.cancel_download")).clicked() { self.cancel.as_ref().unwrap().store(true,Ordering::Relaxed); }
                             });
                         } else {
@@ -880,8 +880,8 @@ fn launch_installer(work: &std::path::Path) -> Result<(), String> {
     let failure = loop {
         match child.try_wait() {
             Ok(None) => {}
-            Ok(Some(status)) => break crate::tr!("更新程序在准备安装时退出（退出码 {}），请通过浏览器下载后安装。", "The updater exited during setup (code {}). Download and install the update in your browser."; status.code().unwrap_or(-1)),
-            Err(error) => break crate::tr!("无法读取更新程序状态（{error}），请通过浏览器下载后安装。", "Could not read updater status ({error}). Download and install the update in your browser.";),
+            Ok(Some(status)) => break crate::t!("updates.the_updater_exited_during_setup_code_download_an", arg0 = status.code().unwrap_or(-1)),
+            Err(error) => break crate::t!("updates.could_not_read_updater_status_error_download_and", error = error),
         }
         if ready.is_file() { return Ok(()); }
         let remaining = deadline.saturating_duration_since(Instant::now());

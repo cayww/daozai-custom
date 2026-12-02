@@ -247,7 +247,7 @@ impl App {
                 }
             });
             ui.add_space(5.0);
-            settings_hint(ui,&crate::tr!("当前生效：{}{}", "Active source: {}{}";self.weather_source.displayed.name(),if self.weather_source.selected!=self.weather_source.displayed{crate::t!("weather_source_ui.selection_not_applied")}else{""}));
+            settings_hint(ui,&crate::t!("weather_source_ui.active_source", arg0 = self.weather_source.displayed.name(), arg1 = if self.weather_source.selected!=self.weather_source.displayed{crate::t!("weather_source_ui.selection_not_applied")}else{""}));
             if self.weather_source.selected==Provider::OpenMeteo {
                 settings_hint(ui,crate::t!("weather_source_ui.no_api_key_needed_apply_to_use_the_city_and_loca"));
                 if self.weather_source.displayed!=Provider::OpenMeteo&&ui.button(crate::t!("weather_source_ui.apply_open_meteo")).clicked(){self.apply_weather_source();}
@@ -416,7 +416,7 @@ impl App {
             });
             let target=self.weather_source.city_choice.as_ref().or(self.weather_source.picked.as_ref());
             let ready=configured&&target.is_some_and(|l|!full||self.weather_source.config.saved.contains(l));
-            if let Some(location)=target {settings_hint(ui,&crate::tr!("已选择：{} · {}", "Selected: {} · {}";location.position.label,location.position.region));}
+            if let Some(location)=target {settings_hint(ui,&crate::t!("weather_source_ui.selected", arg0 = location.position.label, arg1 = location.position.region));}
             ui.add_space(7.0);
             if ui.add_enabled(ready,egui::Button::new(if active&&self.weather_source.tested.is_none(){crate::t!("weather_source_ui.apply_city")}else{crate::t!("weather_source_ui.save_and_enable")})).clicked(){
                 if active&&self.weather_source.tested.is_none(){if let Some(location)=self.weather_source.city_choice.as_ref().or(self.weather_source.picked.as_ref()).cloned(){
@@ -431,7 +431,7 @@ impl App {
                 let used=qweather::usage();
                 ui.horizontal(|ui|{
                     ui.label(RichText::new(crate::t!("weather_source_ui.requests_on_this_device_this_month")).size(13.0));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{ui.label(RichText::new(crate::tr!("{used} 次", "{used} requests";)).size(13.0).strong());});
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{ui.label(RichText::new(crate::t!("weather_source_ui.used_requests", used = used)).size(13.0).strong());});
                 });
                 ui.add(egui::ProgressBar::new((used as f32/qweather::LIMIT as f32).clamp(0.0,1.0)).desired_height(6.0).fill(Color32::from_rgb(48,184,92)));
                 settings_hint(ui,crate::t!("weather_source_ui.only_the_active_city_updates_searches_tests_refr"));
@@ -441,7 +441,7 @@ impl App {
             settings_card(ui,|ui|{
                 ui.hyperlink_to(crate::t!("weather_source_ui.weather_data_by_qweather"),"https://www.qweather.com/");
                 let(a,b)=self.weather_source.runtime.stamps();
-                settings_hint(ui,&crate::tr!("实况更新：{} · 预报更新：{}", "Current update: {} · Forecast update: {}";updated_at(a),updated_at(b)));
+                settings_hint(ui,&crate::t!("weather_source_ui.current_update_forecast_update", arg0 = updated_at(a), arg1 = updated_at(b)));
                 settings_hint(ui,crate::t!("weather_source_ui.current_conditions_refresh_about_hourly_and_the"));
                 if let Some(e)=self.weather_source.runtime.error {settings_hint(ui,e.text());}
                 if let Some(s)=&self.weather.snapshot {for attribution in &s.attributions {ui.label(attribution);}}
