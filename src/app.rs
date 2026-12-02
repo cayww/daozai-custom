@@ -1449,6 +1449,8 @@ pub struct App {
     pub(crate) quota_alerted: std::collections::HashSet<(String,String)>,
     /// 上次检查额度阈值的时刻（每 30 秒一次）。
     pub(crate) quota_checked_at: f64,
+    /// 已经弹过岛上提醒的 AI 审批请求 id（避免每帧重复弹）。
+    pub(crate) agent_alerted: std::collections::HashSet<u64>,
     /// 还没凑满一分钟的专注秒数，攒够就写进 focus-stats.json。
     pub(crate) focus_pending:f32,
     /// 今日专注分钟数与连续天数（每分钟更新一次，别每帧读盘）。
@@ -1809,6 +1811,7 @@ impl App {
             keywords:Vec::new(),
             quota_alerted:Default::default(),
             quota_checked_at:0.0,
+            agent_alerted:Default::default(),
             phone_last:None,
             pc_last:None,
             quiet_until:0.0,
@@ -6409,6 +6412,15 @@ impl App {
                 if s.enabled()!=enabled {
                     s.set_enabled(enabled);
                     if !enabled {crate::agent_approval::hand_back_all();}
+                }
+                // 新审批请求：在岛上弹一条提醒卡片（每个 id 只弹一次）。
+                let pending=s.pending();
+                if self.agent_alerted.len()>1000 {self.agent_alerted.clear();}
+                for req in pending {
+                    if self.agent_alerted.insert(req.id) {
+                        let agent=match req.agent{crate::agent_approval::Agent::ClaudeCode=>"Claude Code",crate::agent_approval::Agent::Codex=>"Codex"};
+                        self.alert("AI 工具请求审批",format!("{agent} 想执行 {}：{}（到 设置 → 自定义与集成 → AI 会话 处理）",req.tool_name,req.summary),usize::MAX,true);
+                    }
                 }
             }
         }
