@@ -6869,6 +6869,55 @@ impl App {
                         0 => {
                         // ---- 网易云音乐 ----
                         settings_label(ui,"网易云音乐");
+                        // 精准进度：BetterNCM 加载器 + InfLink-rs 接管 SMTC，让时间线带准确进度。
+                        // 与下面的调试端口（CDP 跳转/音量）共存，互不替代。
+                        settings_label(ui,"精准进度（SMTC 时间线）");
+                        settings_card(ui,|ui|{
+                            let st=crate::media_plugin::status();
+                            let (color_light,color_dark)=match st.state {
+                                crate::media_plugin::PluginState::Installed => (Color32::from_rgb(46,125,50),Color32::from_rgb(129,199,132)),
+                                crate::media_plugin::PluginState::ForeignLoader => (Color32::from_rgb(198,120,30),Color32::from_rgb(240,180,90)),
+                                _ => (Color32::from_gray(120),Color32::from_gray(160)),
+                            };
+                            ui.label(egui::RichText::new(st.state.label()).size(13.0).strong().color(settings_color(ui.ctx(),color_light,color_dark)));
+                            if !st.version.is_empty() {
+                                ui.label(egui::RichText::new(format!("网易云 {} · {}",st.version,st.arch)).size(11.5).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
+                            }
+                            if st.running { settings_hint(ui,"网易云正在运行：安装前需先关闭，安装后重启生效"); }
+                            if st.legacy_conflict { settings_hint(ui,"检测到旧版 InfLink 插件，请先手动卸载再安装"); }
+                            if !st.tested && st.supported { settings_hint(ui,"此网易云版本未经插件作者测试，可能不兼容"); }
+                            settings_hint(ui,"让网易云通过系统媒体控制上报精确播放进度（每秒更新，10ms 精度），拖动进度条后歌词能立刻跟上。加载器与插件随安装包附带，均经 SHA-256 校验；这是第三方 GPL-3.0 软件，仅随包分发、岛仔不链接其代码。");
+                            ui.separator();
+                            ui.horizontal(|ui|{
+                                let installed=st.state==crate::media_plugin::PluginState::Installed;
+                                if !installed && ui.button("启用精准进度").clicked() {
+                                    match crate::media_plugin::install() {
+                                        Ok(msg)=>self.say(msg),
+                                        Err(e)=>self.say(format!("启用失败：{e}")),
+                                    }
+                                }
+                                if installed && ui.button("卸载").clicked() {
+                                    match crate::media_plugin::uninstall() {
+                                        Ok(msg)=>self.say(msg),
+                                        Err(e)=>self.say(format!("卸载失败：{e}")),
+                                    }
+                                }
+                                if st.running && ui.button("关闭网易云").clicked() {
+                                    match crate::media_plugin::close_netease(false) {
+                                        Ok(())=>self.say("已关闭网易云"),
+                                        Err(e)=>self.say(format!("关闭失败：{e}")),
+                                    }
+                                }
+                                if installed && !st.running && ui.button("启动网易云").clicked() {
+                                    match crate::media_plugin::close_netease(true) {
+                                        Ok(())=>self.say("已启动网易云"),
+                                        Err(e)=>self.say(format!("启动失败：{e}")),
+                                    }
+                                }
+                                if ui.button("打开插件目录").clicked(){crate::media_plugin::open_plugins_dir();}
+                            });
+                        });
+                        settings_label(ui,"调试端口（跳转 / 音量控制）");
                         settings_card(ui,|ui|{
                             let fixed=crate::smtc::netease_control::shortcut_fixed();
                             ui.label(egui::RichText::new(if fixed{"快捷方式已带调试端口"}else{"快捷方式还没有调试端口"}).size(12.5).strong());

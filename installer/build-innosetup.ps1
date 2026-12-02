@@ -186,6 +186,7 @@ if (Test-Path -LiteralPath $staging) { [IO.Directory]::Delete($staging, $true) }
 if (Test-Path -LiteralPath $archive) { [IO.File]::Delete($archive) }
 New-Item -ItemType Directory -Path $staging -Force | Out-Null
 Copy-Item -LiteralPath $exe -Destination (Join-Path $staging 'daozai.exe')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'resources\media-plugins') -Destination (Join-Path $staging 'media-plugins') -Recurse
 Copy-Item -LiteralPath $haloExe -Destination (Join-Path $staging 'daozai-halo.exe')
 Copy-Item -LiteralPath $hidProbe -Destination (Join-Path $staging 'hid-probe.exe')
 Copy-Item -LiteralPath $bridge -Destination (Join-Path $staging 'daozai-bridge.exe')

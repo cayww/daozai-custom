@@ -67,6 +67,8 @@ Source: "..\browser-bridge\extension\sw.js"; DestDir: "{app}\bridge\extension"; 
 ; 同一份扩展的压缩包：换电脑 / 发给别人时用。Chrome/Edge 的扩展页不认 zip，
 ; 要解压后把里面的「岛仔浏览器扩展」文件夹拖进去（包内附安装说明）。
 Source: "..\dist\Daozai-BrowserExtension.zip"; DestDir: "{app}\bridge"; Flags: ignoreversion
+; 网易云精准进度插件：第三方 GPL-3.0 二进制，仅随包分发（岛仔不链接），附许可证全文与源码链接。
+Source: "..\resources\media-plugins\*"; DestDir: "{app}\media-plugins"; Flags: ignoreversion
 Source: "INSTALL-NOTES.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 
 [Registry]
@@ -94,6 +96,8 @@ Type: files; Name: "{app}\hid-probe.exe"
 Type: files; Name: "{app}\bridge\com.daozai.island.json"
 Type: files; Name: "{app}\CUSTOM_BUILD.txt"
 Type: dirifempty; Name: "{app}\bridge"
+Type: files; Name: "{app}\media-plugins\*"
+Type: dirifempty; Name: "{app}\media-plugins"
 Type: dirifempty; Name: "{app}\bridge\extension"
 
 [Run]
