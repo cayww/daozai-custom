@@ -180,7 +180,12 @@ impl Layout {
         }
     }
     pub(crate) fn pinned_slots(&self) -> std::ops::Range<usize> {
-        (WIDTHS.len() + self.quotas.saturating_sub(3))..self.x.len()
+        let start = WIDTHS.len() + self.quotas.saturating_sub(3);
+        // 状态区在 pinned 之前 append，会占用区间的第一个槽位。
+        // 绘制时 pinned_slots().zip(&pinned_displays) 会把第一个常驻插件画到状态区坐标上，
+        // 造成状态总线与常驻灯重叠。状态区存在时把下界后移一位。
+        let start = if self.status.is_some_and(|slot| slot == start) { start + 1 } else { start };
+        start..self.x.len()
     }
     pub fn quota_slots(&self)->impl Iterator<Item=usize> { (0..self.quotas).map(quota_slot) }
     /// 把某个槽加宽 extra：其余槽对称让位并记入总宽。点数文字、时段时钟、天气温度共用。
@@ -303,6 +308,21 @@ mod tests {
         }).collect();
         assert!(boxes.windows(2).all(|slots| slots[1].0 - slots[0].1 > 11.9));
         assert!(layout.quota_slots().all(|slot| !slots.contains(&slot)));
+    }
+
+    #[cfg(feature = "sdk-js")]
+    #[test]
+    fn status_slot_is_excluded_from_pinned_slots(){
+        // 状态区先 append、pinned 后 append；pinned_slots 不能把状态槽当常驻槽，
+        // 否则第一个常驻插件（如输入状态灯）会被画到状态总线坐标上发生重叠。
+        let mut layout = Layout::new(true, 4, false, false, false, false, false);
+        layout.add_status(60.0);
+        let status_slot = layout.status.unwrap();
+        layout.append_pinned(&[40.0, 36.0], layout.width + 300.0);
+        let slots: Vec<_> = layout.pinned_slots().collect();
+        assert!(!slots.contains(&status_slot), "状态槽不应出现在 pinned_slots 中");
+        assert_eq!(slots.len(), 2, "两个常驻槽都要在 pinned_slots 中");
+        assert!(slots.iter().all(|&slot| slot > status_slot), "常驻槽应在状态槽之后");
     }
 
     #[test]
