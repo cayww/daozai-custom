@@ -116,11 +116,15 @@ fn scan_responses(agent: ReadonlyAgent, root: PathBuf) -> ReadonlyStatus {
     files.sort_by_key(|p| fs::metadata(p).and_then(|m| m.modified()).ok());
     files.reverse();
     files.truncate(64);
+    let now = std::time::SystemTime::now();
+    let stale = std::time::Duration::from_secs(10 * 60); // 10 分钟没动就不算活跃
     let mut active = 0;
     let mut title = String::new();
     for path in &files {
+        let fresh = fs::metadata(path).and_then(|m| m.modified()).ok()
+            .is_some_and(|at| now.duration_since(at).unwrap_or(stale) < stale);
         let (working, t) = responses_working(&tail_lines(path, 256 * 1024));
-        if working { active += 1; }
+        if working && fresh { active += 1; }
         if title.is_empty() { title = t; }
     }
     ReadonlyStatus { agent, active, recent: files.len(), title }
@@ -129,7 +133,13 @@ fn scan_responses(agent: ReadonlyAgent, root: PathBuf) -> ReadonlyStatus {
 fn scan_kimi(root: PathBuf) -> ReadonlyStatus {
     let mut files = Vec::new();
     collect_jsonl(&root, &mut files);
-    let active = files.iter().filter(|p| kimi_working(&tail_lines(p, 256 * 1024))).count();
+    let now = std::time::SystemTime::now();
+    let stale = std::time::Duration::from_secs(10 * 60);
+    let active = files.iter().filter(|p| {
+        let fresh = fs::metadata(p).and_then(|m| m.modified()).ok()
+            .is_some_and(|at| now.duration_since(at).unwrap_or(stale) < stale);
+        fresh && kimi_working(&tail_lines(p, 256 * 1024))
+    }).count();
     ReadonlyStatus { agent: ReadonlyAgent::KimiCode, active, recent: files.len(), title: String::new() }
 }
 
@@ -158,7 +168,9 @@ fn scan_dsh(home: &Path) -> ReadonlyStatus {
             let Ok(text) = fs::read_to_string(&path) else { continue };
             let Ok(value) = serde_json::from_str::<Value>(&text) else { continue };
             recent += 1;
-            if dsh_working(&value) { active += 1; }
+            let fresh = fs::metadata(&path).and_then(|m| m.modified()).ok()
+                .is_some_and(|at| std::time::SystemTime::now().duration_since(at).unwrap_or_default() < std::time::Duration::from_secs(10 * 60));
+            if dsh_working(&value) && fresh { active += 1; }
         }
     }
     ReadonlyStatus { agent: ReadonlyAgent::Dsh, active, recent, title: String::new() }
@@ -237,5 +249,14 @@ mod tests {
             "record": { "rows": { "turnBoundary": { "ver": 2, "val": { "lastTurn": 1 } } } }
         });
         assert!(!dsh_working(&done));
+    }
+
+    /// 实机诊断：cargo test -- --ignored --nocapture agent_readonly::tests::diagnose_local
+    #[test]
+    #[ignore = "实机诊断：打印本机只读 agent 扫描结果"]
+    fn diagnose_local() {
+        for st in statuses() {
+            println!("{}: active={} recent={} title={}", st.agent.label(), st.active, st.recent, st.title);
+        }
     }
 }

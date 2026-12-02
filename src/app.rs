@@ -1451,6 +1451,8 @@ pub struct App {
     pub(crate) quota_checked_at: f64,
     /// 已经弹过岛上提醒的 AI 审批请求 id（避免每帧重复弹）。
     pub(crate) agent_alerted: std::collections::HashSet<u64>,
+    /// AI 会话在岛胶囊状态区的常驻条目（由 agent_readonly / agent_session 扫描生成）。
+    pub(crate) agent_status_live: Vec<crate::island_status::Status>,
     /// 还没凑满一分钟的专注秒数，攒够就写进 focus-stats.json。
     pub(crate) focus_pending:f32,
     /// 今日专注分钟数与连续天数（每分钟更新一次，别每帧读盘）。
@@ -1812,6 +1814,7 @@ impl App {
             quota_alerted:Default::default(),
             quota_checked_at:0.0,
             agent_alerted:Default::default(),
+            agent_status_live:Vec::new(),
             phone_last:None,
             pc_last:None,
             quiet_until:0.0,
@@ -3415,6 +3418,8 @@ impl App {
         self.update_island_lyric_layout(&ctx);
         // 通用状态总线：文件里有什么岛上就有什么；同 id 覆写续期，删掉即撤下。
         let (statuses,removed)=self.island_status.poll();
+        // 测试里不扫真实用户目录（会读到开发机的 AI 会话，污染布局断言）。
+        #[cfg(all(windows,not(test)))] self.refresh_agent_status();
         // poll 每 2 秒才返回一次数据，其余帧返回空；只在真有变化时更新，
         // 否则常驻区会只闪一帧就消失。
         if !statuses.is_empty() || !removed.is_empty() {
@@ -5597,7 +5602,46 @@ impl App {
         list
     }
     fn statuses_for_render(&self) -> Vec<crate::island_status::Status> {
-        Self::merge_statuses(&self.status_live, self.maa_status.as_ref())
+        let mut list=Self::merge_statuses(&self.status_live, self.maa_status.as_ref());
+        // AI 会话状态插在低优先级之前（但不挤掉下载/MAA），最多两条。
+        for extra in self.agent_status_live.iter().take(2) {
+            let at=list.iter().position(|s|s.priority<extra.priority).unwrap_or(list.len());
+            list.insert(at,extra.clone());
+        }
+        list
+    }
+
+    /// 扫描 AI 会话状态，生成岛胶囊上的常驻条目。由状态总线 poll 每 2 秒驱动一次。
+    #[cfg(windows)]
+    fn refresh_agent_status(&mut self) {
+        use crate::island_status::Status;
+        let mut out=Vec::new();
+        // 有 hook 的：Claude Code / Codex 的 phase 与等待审批。
+        for st in crate::agent_session::read_statuses() {
+            let active=st.phase==crate::agent_session::Phase::Running || st.waiting;
+            if !active {continue;}
+            let name=if st.provider=="claudeCode"{"Claude"}else{"Codex"};
+            out.push(Status{
+                id:format!("agent-{}",st.provider),
+                text:if st.waiting{format!("{name} 等待审批")}else{format!("{name} 运行中")},
+                detail:String::new(), seconds:0.0, progress:None,
+                color:if st.waiting{"amber".into()}else{"blue".into()},
+                click:String::new(), priority:2, ttl:0.0, icon:String::new(), badge:None,
+                banner_only:false, paused:false,
+            });
+        }
+        // 只读的：有活跃会话才显示，全空闲就不占位置。
+        for st in crate::agent_readonly::statuses() {
+            if st.active==0 {continue;}
+            out.push(Status{
+                id:format!("agent-ro-{}",st.agent.label()),
+                text:format!("{} {} 个会话",st.agent.label(),st.active),
+                detail:String::new(), seconds:0.0, progress:None,
+                color:"green".into(), click:String::new(), priority:1, ttl:0.0,
+                icon:String::new(), badge:None, banner_only:false, paused:false,
+            });
+        }
+        self.agent_status_live=out;
     }
 
     /// 状态区总宽：最多 3 条，条间 6px。
