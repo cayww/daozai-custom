@@ -59,7 +59,7 @@ impl PluginState {
     pub(crate) fn label(self) -> &'static str {
         match self {
             Self::None => "未安装",
-            Self::LoaderOnly => "已装加载器，缺进度插件",
+            Self::LoaderOnly => "已装加载器，缺进度插件（点「启用」补全）",
             Self::Installed => "已启用精准进度",
             Self::ForeignLoader => "已装其它版本的加载器（不覆盖）",
             Self::Unknown => "状态未知",
@@ -299,9 +299,8 @@ pub(crate) fn install() -> Result<String, String> {
     if status.state == PluginState::ForeignLoader {
         return Err("已装其它版本的加载器，不覆盖；只放插件".to_owned());
     }
-    if status.running && dir.join("msimg32.dll").exists() {
-        return Err("请先关闭网易云再安装（加载器正在使用中）".to_owned());
-    }
+    // 不在这里拦「网易云正在运行」：补插件只需写 C:\...\plugins 下的文件，
+    // 不碰正在被加载的 msimg32.dll。真要写加载器时 atomic_copy 会给出权限错误。
     let loader = if status.arch == "x86" { &LOADER_X86 } else { &LOADER_X64 };
     let plugin_src = asset_source(&PLUGIN)?;
     let loader_src = asset_source(loader)?;
@@ -317,7 +316,11 @@ pub(crate) fn install() -> Result<String, String> {
     let loader_target = dir.join("msimg32.dll");
     if !loader_target.exists() {
         atomic_copy(&loader_src, &loader_target, loader)?;
-        remember(&mut record, loader_target, loader.sha256)?;
+    }
+    // 无论这次是否新写，只要是“我们的”加载器就记进安装记录——
+    // 否则中途失败/旧版留下的加载器会永远删不掉。
+    if hash_file(&loader_target).as_deref() == Some(loader.sha256) {
+        remember(&mut record, loader_target.clone(), loader.sha256)?;
     }
     Ok(if status.state == PluginState::ForeignLoader {
         "插件已放置；已保留你原有的加载器".to_owned()

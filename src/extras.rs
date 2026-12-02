@@ -6890,7 +6890,10 @@ impl App {
                             ui.separator();
                             ui.horizontal(|ui|{
                                 let installed=st.state==crate::media_plugin::PluginState::Installed;
-                                let can_uninstall=installed || crate::media_plugin::can_uninstall();
+                                // LoaderOnly 时只给「启用」补全插件，不显示卸载——
+                                // 否则两个按钮并存，用户点了卸载反而把加载器删了。
+                                let can_uninstall=st.state!=crate::media_plugin::PluginState::LoaderOnly
+                                    && (installed || crate::media_plugin::can_uninstall());
                                 if !installed && ui.button("启用精准进度").clicked() {
                                     match crate::media_plugin::install() {
                                         Ok(msg)=>self.say(msg),
