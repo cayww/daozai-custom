@@ -5749,11 +5749,6 @@ impl App {
         let selected = (start..=end).contains(&self.settings_tab);
         let ctx = ui.ctx().clone();
         let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), row_h), egui::Sense::click());
-        if response.clicked() && !selected {
-            self.settings_tab = start;
-            #[cfg(feature="sdk-js")]
-            { self.settings_plugin = None; }
-        }
         if selected || response.hovered() {
             let fill = if selected {
                 settings_color(&ctx, Color32::from_rgb(43,43,46), Color32::from_rgb(214,221,232))
@@ -5773,6 +5768,16 @@ impl App {
             egui::pos2(rect.left()+40.0, rect.center().y), egui::Align2::LEFT_CENTER, name,
             egui::FontId::proportional(13.0), color,
         );
+        // 上游 v0.6.73：正式集市有新上架插件时，侧栏「插件」项画「上新」点，点了直达集市。
+        #[cfg(all(windows, feature="sdk-js"))]
+        let opened_listings = start == SETTINGS_TAB_PLUGINS && self.plugins.sidebar_market_listings(ui, &response);
+        #[cfg(not(all(windows, feature="sdk-js")))]
+        let opened_listings = false;
+        if opened_listings || (response.clicked() && !selected) {
+            self.settings_tab = start;
+            #[cfg(feature="sdk-js")]
+            { self.settings_plugin = None; }
+        }
         ui.add_space(row_gap);
     }
 
@@ -5783,6 +5788,9 @@ impl App {
             self.weather_source.close();
         }
         self.updates.poll(ctx);
+        // 上游 v0.6.73：设置页开着时每 15 分钟检查一次正式集市有没有新上架插件。
+        #[cfg(all(windows, feature="sdk-js"))]
+        ctx.request_repaint_after(self.plugins.poll_market_listings());
         // 更新脚本已就绪：交给外壳走完整退出（摘托盘 + exit），否则只关视窗时
         // 托盘还在、进程不退出，脚本替换 exe 会超时，UI 卡在「正在准备重启…」。
         if self.updates.take_exit_request() { self.pending.push(crate::app::Cmd::ExitForUpdate); }

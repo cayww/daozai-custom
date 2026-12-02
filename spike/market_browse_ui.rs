@@ -61,6 +61,8 @@ struct MarketBrowse {
     order: MarketSort,
     page: usize,
     scroll_to_cards: bool,
+    /// 从「上新」提示点进来时，这几个插件排在最前面。
+    new_listings: Vec<String>,
 }
 
 impl MarketBrowse {
@@ -76,6 +78,7 @@ impl MarketBrowse {
             },
             page: 1,
             scroll_to_cards: false,
+            new_listings: Vec::new(),
         }
     }
 }
@@ -212,6 +215,17 @@ pub(super) fn select_detail(ui: &egui::Ui, id: &str) {
         data.insert_temp(detail_id().with("opened"), now);
     });
     ui.ctx().request_repaint();
+}
+
+/// 从侧栏「上新」入口打开正式集市，把新上架的插件排在最前。
+pub(super) fn open_new_listings(ui: &egui::Ui, ids: Vec<String>) {
+    close_detail(ui);
+    let mut state = MarketBrowse::new(true);
+    // 上游这里用 MarketSort::Published；定制版只有「最近更新」，最接近。
+    state.order = MarketSort::Latest;
+    state.new_listings = ids;
+    state.scroll_to_cards = true;
+    ui.data_mut(|data| data.insert_temp(egui::Id::unique(("plugin-market-browse", MarketView::Online)), state));
 }
 
 pub(super) fn close_detail(ui: &egui::Ui) {
@@ -557,6 +571,7 @@ impl LocalPlugins {
         }
         if state.order != previous_order {
             state.page = 1;
+            state.new_listings.clear();
         }
         if nav != MarketNav::Stay {
             ui.data_mut(|data| data.insert_temp(state_id, state));
@@ -689,6 +704,10 @@ impl LocalPlugins {
         sort_entries(&mut entries, state.order, |id| {
             self.market_view_counts(view, id).map(|counts| counts.downloads)
         });
+        // 新上架的插到最前（稳定排序，不动组内原有顺序）。
+        if !state.new_listings.is_empty() {
+            entries.sort_by_key(|entry| !state.new_listings.contains(&entry.id));
+        }
         let unavailable = if state.favorites && state.category.is_none() {
             unavailable.as_slice()
         } else {

@@ -1,9 +1,13 @@
 #![allow(dead_code)]
 use super::{market, market_metrics, *};
-use std::{cmp::Ordering, sync::Arc, thread::JoinHandle};
+use std::{cmp::Ordering, collections::BTreeSet, sync::Arc, thread::JoinHandle};
 
 const FAVORITES_FILE: &str = "market-favorites.json";
 const FAVORITES_LIMIT: u64 = 256 * 1024;
+/// 正式集市的上新记录：首次看到目录只建基线，之后新出现的插件才标未读。
+const MARKET_LISTINGS_FILE: &str = "market-listings.json";
+const MARKET_LISTINGS_LIMIT: u64 = 256 * 1024;
+const MARKET_LISTINGS_INTERVAL: Duration = Duration::from_secs(15 * 60);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum MarketView {
@@ -45,8 +49,17 @@ struct OfficialImage {
     is_material: bool,
 }
 
+/// 记住已经见过的插件 id，以及其中还没被用户看过的（上新提示）。
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct MarketListings {
+    known: BTreeSet<String>,
+    unread: BTreeSet<String>,
+}
+
 #[derive(Default)]
 pub(super) struct OfficialMarket {
+    listings: Option<MarketListings>,
+    last_sync: Option<Instant>,
     catalog: Option<Arc<market::Catalog>>,
     initialized: bool,
     sync_job: Option<JoinHandle<std::result::Result<market::Catalog, String>>>,
@@ -64,6 +77,9 @@ impl LocalPlugins {
     }
 
     pub(super) fn restore_market_catalog(&mut self) {
+        self.official_market.listings = bounded(&self.dir.join(MARKET_LISTINGS_FILE), MARKET_LISTINGS_LIMIT)
+            .ok()
+            .and_then(|contents| serde_json::from_str(&contents).ok());
         self.market_catalog = self
             .saved_market_path()
             .and_then(|path| market::Catalog::open(&path).ok())
@@ -240,9 +256,65 @@ impl LocalPlugins {
             return;
         }
         if let Some(catalog) = official.catalog.clone() {
+            self.observe_market_listings(&catalog);
             self.apply_market_revocations(&catalog);
         }
         self.sync_market_favorites();
+    }
+
+    /// 设置页每帧调用：到点刷新正式集市目录，并给出下次该多久再轮询。
+    pub(crate) fn poll_market_listings(&mut self) -> Duration {
+        self.poll_market();
+        if self.official_market.last_sync.is_none_or(|last| last.elapsed() >= MARKET_LISTINGS_INTERVAL) {
+            self.load_official_catalog(true);
+        }
+        if self.market_view_syncing(MarketView::Online) {
+            Duration::from_millis(32)
+        } else {
+            self.official_market.last_sync
+                .map_or(MARKET_LISTINGS_INTERVAL, |last| MARKET_LISTINGS_INTERVAL.saturating_sub(last.elapsed()))
+        }
+    }
+
+    fn observe_market_listings(&mut self, catalog: &market::Catalog) {
+        // 第一次看到正式目录只建基线，避免把用户原本就已安装的老插件全标成「上新」。
+        let has_baseline = self.official_market.listings.is_some();
+        let mut next = self.official_market.listings.clone().unwrap_or_default();
+        for entry in &catalog.entries {
+            if next.known.insert(entry.id.clone()) && has_baseline && !entry.revokes(&entry.version) {
+                next.unread.insert(entry.id.clone());
+            }
+        }
+        // 已下架 / 已撤回的条目不再提示。
+        next.unread.retain(|id| catalog.entries.iter().any(|entry| {
+            entry.id == *id && !entry.revokes(&entry.version)
+        }));
+        if self.official_market.listings.as_ref() != Some(&next) {
+            self.save_market_listings(next);
+        }
+    }
+
+    fn save_market_listings(&mut self, listings: MarketListings) {
+        let result = serde_json::to_vec(&listings).map_err(std::io::Error::from).and_then(|bytes| {
+            crate::model::atomic_write(&self.dir.join(MARKET_LISTINGS_FILE), &bytes)
+        });
+        self.official_market.listings = Some(listings);
+        if let Err(error) = result {
+            self.notice = error.to_string();
+        }
+    }
+
+    pub(super) fn unread_market_listings(&self) -> impl Iterator<Item = &market::Entry> {
+        self.official_market.catalog.iter().flat_map(|catalog| &catalog.entries).filter(|entry| {
+            self.official_market.listings.as_ref().is_some_and(|listings| listings.unread.contains(&entry.id))
+        })
+    }
+
+    pub(super) fn mark_market_listings_read(&mut self) {
+        if let Some(mut listings) = self.official_market.listings.clone() {
+            listings.unread.clear();
+            self.save_market_listings(listings);
+        }
     }
 
     pub(super) fn load_market_view(&mut self, view: MarketView, refresh: bool) -> Result<()> {
@@ -638,6 +710,7 @@ impl OfficialMarket {
                 .map(Arc::new);
         }
         if refresh || self.catalog.is_none() {
+            self.last_sync = Some(Instant::now());
             self.error = None;
             self.images.retain(|_, image| image.is_some());
             self.sync_job = Some(std::thread::spawn(move || {
@@ -759,4 +832,58 @@ fn prepare_record(mut record: Record, package: Package) -> Result<Record> {
     record.codex_tasks_granted &= package.manifest.has_capability("codex.tasks");
     record.package = Some(package);
     Ok(record)
+}
+
+#[cfg(test)]
+mod listing_tests {
+    use super::*;
+
+    /// 上游 v0.6.73：正式集市只在「出现新插件 id」时提示。
+    /// 首次只建基线、版本升级不算新、点过不再提示、被撤回的不算新。
+    #[test]
+    fn only_new_official_plugin_ids_notify() {
+        let dir = std::env::temp_dir().join(format!(
+            "daozai-market-listings-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let index = url::Url::parse("http://127.0.0.1:1/catalog.json").unwrap();
+        let cache = market::official_cache_path(&dir, &index);
+        let entry = |id: &str, version: &str| serde_json::json!({
+            "id": id, "name": id, "author": "测试作者", "version": version,
+            "size": 1, "sha256": "0".repeat(64)
+        });
+        let open = |entries: &[serde_json::Value]| {
+            std::fs::write(&cache, serde_json::to_vec(&serde_json::json!({"format": 1, "plugins": entries})).unwrap()).unwrap();
+            let mut host = LocalPlugins::open(dir.clone());
+            host.set_official_test_index(index.clone());
+            host.ensure_official_catalog();
+            host
+        };
+
+        let original = entry("example.original", "1.0.0");
+        assert!(open(&[original]).unread_market_listings().next().is_none(), "首次只建基线");
+
+        let updated = entry("example.original", "1.1.0");
+        assert!(open(&[updated.clone()]).unread_market_listings().next().is_none(), "版本升级不算上新");
+
+        let new = entry("example.new", "2.0.0");
+        let catalog = [updated.clone(), new.clone()];
+        let mut host = open(&catalog);
+        assert_eq!(
+            host.unread_market_listings().map(|plugin| plugin.id.as_str()).collect::<Vec<_>>(),
+            ["example.new"],
+            "新 id 才提示"
+        );
+        host.mark_market_listings_read();
+        assert!(host.unread_market_listings().next().is_none(), "点过后清掉未读");
+        drop(host);
+        assert!(open(&catalog).unread_market_listings().next().is_none(), "重启后不再提示");
+
+        let mut revoked = entry("example.revoked", "1.0.0");
+        revoked["revoked"] = serde_json::json!(["1.0.0"]);
+        assert!(open(&[revoked]).unread_market_listings().next().is_none(), "被撤回的不提示");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
