@@ -7146,6 +7146,16 @@ impl App {
                                     if st.waiting {ui.label(egui::RichText::new("等待审批").size(11.5).color(Color32::from_rgb(200,140,40)));}
                                 });
                             }
+                            ui.separator();
+                            settings_hint(ui,"下列工具只有只读状态（读它们自己的会话日志），没有审批接口：");
+                            for st in crate::agent_readonly::statuses(){
+                                ui.horizontal(|ui|{
+                                    ui.label(egui::RichText::new(st.agent.label()).size(12.0).strong());
+                                    let text=if st.active>0{format!("{} 个会话运行中",st.active)}else{"空闲".to_owned()};
+                                    ui.label(egui::RichText::new(text).size(11.5).color(if st.active>0{Color32::from_rgb(46,125,50)}else{Color32::from_gray(130)}));
+                                });
+                                if !st.title.is_empty(){ui.label(egui::RichText::new(st.title).size(11.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));}
+                            }
                         });
                         settings_label(ui,"待审批");
                         settings_card(ui,|ui|{
@@ -7206,6 +7216,19 @@ impl App {
             // 守卫能可靠地把 liquid_cfg_open 清掉、弹窗随之收起。
             liquid_glass_config_window(self,ctx);
             self.avoidance.dialog(ctx,&mut self.settings);
+            // 设置窗口是独立视口，主岛的 toast 在这里看不到：把 say() 的消息画在窗口底部。
+            // 按钮操作（装 hook / 卸载等）的成功失败都靠它反馈。
+            if let Some((message,_elapsed))=self.toast_now() {
+                egui::Area::new(egui::Id::new("settings-toast"))
+                    .anchor(egui::Align2::CENTER_BOTTOM,egui::vec2(0.0,-16.0))
+                    .show(ctx,|ui|{
+                        egui::Frame::new().fill(settings_color(ctx,Color32::from_rgb(38,38,42),Color32::from_rgb(250,250,252)))
+                            .stroke(egui::Stroke::new(1.0,settings_color(ctx,Color32::from_gray(80),Color32::from_gray(200))))
+                            .corner_radius(8.0).inner_margin(egui::Margin::symmetric(14,8)).show(ui,|ui|{
+                                ui.label(egui::RichText::new(message).size(12.5).color(settings_color(ctx,Color32::WHITE,Color32::from_rgb(30,34,41))));
+                            });
+                    });
+            }
             if before!=format!("{:?}",self.settings){self.settings.save();}
             ctx.set_style(original_style);
             egui_ctx.set_theme(original_theme);
