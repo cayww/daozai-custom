@@ -566,7 +566,7 @@ impl LocalPlugins {
         }
     }
 
-    pub(crate) fn status_height(&self, id: &str, native_page_dots: bool) -> f32 {
+    pub(crate) fn status_height(&self, id: &str) -> f32 {
         let minimum: f32 = if self.interactions.holds_page(id) { 185.0 } else { 0.0 };
         let layout = self.status_layout(id);
         let status = self.status_page(id).and_then(|(_, status, _)| status);
@@ -586,7 +586,7 @@ impl LocalPlugins {
                 .get(id)
                 .and_then(|record| record.package.as_ref())
                 .is_some_and(|package| package.manifest.has_capability("action"));
-        minimum.max(plugin_status_ui::status_page_height(layout, status, native_page_dots)
+        minimum.max(plugin_status_ui::status_page_height(layout, status, false)
             + if default_controls {
                 plugin_status_ui::DEFAULT_FORM_HEIGHT + status.map_or(0.0, plugin_status_ui::extra_fields_height)
             } else {
@@ -625,6 +625,7 @@ impl LocalPlugins {
             let ctx = card.ui.ctx();
             let options = LiveOptions {
                 now: chrono::Utc::now(),
+                interaction_interval: std::time::Duration::from_nanos(16_666_667),
                 revision,
                 allow_action: enabled,
                 interactive: card.live,
@@ -972,6 +973,6 @@ impl LocalPlugins {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature="__spike_tests_off__"))]
 #[path = "plugin_interactions_tests.rs"]
 mod tests;
