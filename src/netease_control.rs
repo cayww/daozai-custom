@@ -21,9 +21,14 @@
 use std::io::{Read,Write};
 use std::net::{SocketAddr,TcpStream};
 use std::path::{Path,PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex,atomic::{AtomicBool,Ordering}};
 use std::time::{Duration,Instant,SystemTime,UNIX_EPOCH};
 use base64::Engine;
+
+/// 用户是否显式开启 CDP 控制（默认关）。由 App::tick 每帧同步设置值，
+/// smtc 的跳转兜底读它，避免在工作线程里读磁盘设置文件。
+static CDP_ENABLED:AtomicBool=AtomicBool::new(false);
+pub fn cdp_enabled()->bool{CDP_ENABLED.load(Ordering::Relaxed)}
 
 pub const DEFAULT_PORT:u16=9222;
 /// 端口连不上时的冷却，避免拖动时每帧都做一次连接尝试。
@@ -204,11 +209,13 @@ pub fn fix_all_shortcuts()->usize{
     if ensure_shortcut(config().port){paths.len()}else{0}
 }
 
-/// 打开岛仔时自动修一遍，不用用户点任何按钮。
+/// 打开岛仔时自动修一遍（仅在用户显式开启 CDP 控制后）。
 /// 扫描放后台线程、进程内只跑一次；patch_shortcut 幂等，重复执行不会改文件。
-pub fn boot_scan_shortcuts(){
+/// 默认关：优先用 SMTC，不去改用户的网易云快捷方式。
+pub fn boot_scan_shortcuts(enabled:bool){
+    CDP_ENABLED.store(enabled,Ordering::Relaxed);
     // 测试里 tick() 也会跑：不能让像素基准测试去改本机的真实快捷方式。
-    if cfg!(test){return;}
+    if cfg!(test) || !enabled {return;}
     static BOOT_SCAN:std::sync::Once=std::sync::Once::new();
     BOOT_SCAN.call_once(||{
         let port=config().port;

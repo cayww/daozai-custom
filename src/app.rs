@@ -6398,7 +6398,7 @@ impl App {
     }
 
     fn tick(&mut self, env: &Env, dt: f32, elapsed: f32) {
-        #[cfg(windows)] crate::smtc::netease_control::boot_scan_shortcuts();
+        #[cfg(windows)] crate::smtc::netease_control::boot_scan_shortcuts(self.settings.netease_cdp_control);
         if self.toast.as_ref().is_some_and(|(_,at)|self.t-at>TOAST_SECS as f64){self.toast=None;}
         // 跳转后先用本地目标位置显示；播放器回报追上了、换歌了或超时就交还真实位置。
         let seek_done=self.music_seek_ui.as_ref().is_some_and(|(target,title)|{
@@ -6565,6 +6565,7 @@ impl App {
             // 再启动会因调试端口冲突起不来。这里只提示，不自动杀进程。函数内部自带节流。
             #[cfg(windows)]
             if self.media.source.eq_ignore_ascii_case("cloudmusic.exe")
+                && crate::smtc::netease_control::cdp_enabled()
                 && crate::smtc::netease_control::stale_instance_warning() {
                 self.say("网易云有残留进程未退出，可能导致再次启动时失败。请在任务管理器结束所有「NetEase Cloud Music」进程后重新打开。");
             }

@@ -247,6 +247,8 @@ fn apply_internal(source:&str,percent:u32)->bool{
     if crate::smtc::is_qqmusic(source){
         crate::smtc::qq_volume_command(percent)
     }else if source.eq_ignore_ascii_case("cloudmusic.exe"){
+        // CDP 控制默认关：此时不碰应用内音量，交给下面的系统音量会话兜底。
+        if !crate::smtc::netease_control::cdp_enabled() {return false;}
         crate::smtc::netease_control::set_volume(percent)
     }else{
         false

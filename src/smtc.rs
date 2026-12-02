@@ -692,7 +692,6 @@ pub fn seek(seconds:f64,source:&str)->bool {
         music_compat::set("KuGou.exe",music_compat::Item::Seek,if native{music_compat::Support::Ok}else{music_compat::Support::Unavailable("本机跳转接口不可用（较旧版本），改用系统跳转".into())});
         if native{return true;}
     }
-    if source.eq_ignore_ascii_case("cloudmusic.exe") && netease_control::seek(seconds){return true;}
     let _apartment=init_winrt();
     use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager as Manager;
     let session=media_result(Manager::RequestAsync).and_then(|mgr|mgr.GetSessions().ok())
@@ -710,7 +709,15 @@ pub fn seek(seconds:f64,source:&str)->bool {
     let paused_qq=native && session.as_ref().and_then(|s|s.GetPlaybackInfo().ok())
         .and_then(|info|info.PlaybackStatus().ok()).is_some_and(|status|status!=windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing);
     let accepted=(!native || enabled) && session.as_ref().and_then(|s|media_result(||s.TryChangePlaybackPositionAsync((target*10_000_000.0)as i64)))==Some(true);
-    if !native{return accepted;}
+    if !native{
+        // 网易云优先 SMTC（原生或 InfLink 接管后都带时间线）。只有 SMTC 失败、且用户
+        // 显式开启了调试端口控制时，才回退 CDP——默认不去动用户的快捷方式。
+        if accepted {return true;}
+        if source.eq_ignore_ascii_case("cloudmusic.exe")
+            && netease_control::cdp_enabled()
+            && netease_control::seek(seconds){return true;}
+        return accepted;
+    }
     // 依次尝试：系统接口 → QQ 音乐自带的 /seekto 命令 → 点击界面进度条（旧版）。每一级都回读位置确认。
     for stage in 0..3 {
         match stage {

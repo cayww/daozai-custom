@@ -6917,11 +6917,15 @@ impl App {
                                 if ui.button("打开插件目录").clicked(){crate::media_plugin::open_plugins_dir();}
                             });
                         });
-                        settings_label(ui,"调试端口（跳转 / 音量控制）");
+                        settings_label(ui,"调试端口控制（可选）");
                         settings_card(ui,|ui|{
+                            let before=self.settings.netease_cdp_control;
+                            setting_row(ui,"启用 CDP","默认关闭：跳转走 SMTC、音量走系统音量；开启后自动修快捷方式，提供跳转兜底与应用内音量",&mut self.settings.netease_cdp_control);
+                            if before!=self.settings.netease_cdp_control{self.settings.save();}
+                            ui.separator();
                             let fixed=crate::smtc::netease_control::shortcut_fixed();
                             ui.label(egui::RichText::new(if fixed{"快捷方式已带调试端口"}else{"快捷方式还没有调试端口"}).size(12.5).strong());
-                            settings_hint(ui,"拖动播放进度条需要改网易云快捷方式的启动参数；启动岛仔时会自动修复全部快捷方式，重启网易云后生效。只改参数，不动客户端本身。");
+                            settings_hint(ui,"仅在开启 CDP 后，启动岛仔时才会自动修复全部快捷方式；也可手动修复。只改启动参数，不动客户端本身。重启网易云后生效。");
                             ui.separator();
                             if ui.button("修复快捷方式").clicked(){
                                 let count=crate::smtc::netease_control::fix_all_shortcuts();
