@@ -3772,7 +3772,16 @@ impl App {
             && (self.compact_notices() || self.notice.is_none() || self.open);
         let want = plugin_notice_detail || self.hold_open || hover_wants_open || self.open && on_notice || (self.open && self.t<self.forced_open_until) || self.drag_hot || plugin_drop_hovered || volume_dragging || (self.is_editing() && self.open);
         #[cfg(feature="sdk-js")]
-        let want = want || self.plugin_keyboard.is_some() && self.open;
+        let want = {
+            // 插件交互提示：屏幕锁定/录制/全屏/截图排除时清掉，正常时按 30s 过期。
+            // 这段清理不能省——否则浏览器授权请求会永久悬挂，后续交互被卡住。
+            if crate::plugin_status_ui::plugin_actions_blocked(env) || plugin_notice_detail {
+                self.plugins.clear_island_prompts();
+            } else {
+                self.plugins.expire_island_prompts();
+            }
+            want || self.open && (self.plugin_keyboard.is_some() || self.plugins.island_prompt_pending())
+        };
         let was_open = self.open;
         self.morph(want, inside, env.t, dt);
         // 长条收窄后仍认原来的悬停位置，实际点击和滚轮继续按展开面板命中。
