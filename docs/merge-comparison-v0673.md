@@ -70,6 +70,7 @@ CPU/GPU 功耗采集、插件集市与歌词组合样式。
 | `src/quota_ui.rs` | 把测试里写死的过期时间戳换成 `now + 30 天` | **不需要**：定制版该用例用的是 `4102444800`（2100 年），本来就不会过期。 |
 | 上游新增测试（`src/ui_tests.rs` 等） | 4 条新用例 | 已移植 3 条并按定制设计适配（功耗可选/顺序/持久化、无线接收器读数到列表详情常驻、歌词组合样式岛内+展开页）。剩下 `performance_network_presents_upload_first` 未移植：定制版保留「下载优先」的显示顺序，属设计差异。 |
 | `src/bluetooth_ui_tests.rs` | 上游在该文件加了用例 | **该文件在定制仓库里是孤儿**：没有任何模块引用它（`lib.rs` 的 `mod bluetooth_ui` 指向 `bluetooth_ui.rs`），700+ 行测试根本不参与编译，往里加用例也不会运行。相关用例已改放到 `ui_tests.rs`。 |
+| `spike/market.rs`、`spike/market_metrics.rs` | **发布时间排序 / stable 索引元数据**：`PUBLICATIONS_FILE`（`catalog.json.published.json`）、`published_at()`、`MarketSort::Published`，以及 `open_stable_view` 的 stable 端点 | **未采纳**：定制版排序只有「下载量 / 最近更新 / 名称」，也没有发布时间数据。上新提示改用「最近更新」+ `new_listings` 置顶，用户看到的效果一致；stable 端点属 PR 分支体系。 |
 | `src/side_dock.rs`、`spike/pinned.rs` | `display.draw_side` / `pinned_name` / `navigation_icon` | **不适用**：依赖插件画布 API，属 `pr/d3d11-037-*` 分支的接口，定制 `main` 没有。 |
 | `vendor/halo-battery/**` | Python 电量栈全部改动 | **不适用**：定制版已用 `vendor/halo-rust` + `src/bt/*` 的 Rust 实现取代。 |
 
