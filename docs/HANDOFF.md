@@ -1,8 +1,9 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-01 13:16
+> **最后更新**：2026-12-02 12:00
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
-> 仓库内同步副本：`D:\code\daozai-custom\docs\HANDOFF.md`。
+> 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
+> **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
 
 ---
 
@@ -11,7 +12,7 @@
 | 项目 | 当前值 |
 |---|---|
 | **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
-| **源码与工作树** | `D:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
+| **源码与工作树** | `E:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
 | **打包** | 唯一入口 `installer/build-innosetup.ps1 -CargoProfile release|dev-release`，产物在 `dist\`。dev-release 不更新 `RELEASE-*.md` / `updates/latest.json`；是否部署由用户决定。 |
 | **现行正式版** | v1.4.10（2026-12-01 13:16 release 重打包，**本地产物未上传**）：setup `08f6d69fe846e088922d650efcd95377237afc57690a907d9b30062988b11f89`、zip `183ed126a83d0a6b3c0b8f5d8c8ed4bb5adb7be8ff0d538e0fa21efc9bfe042d`（15,026,629 字节）。含 `DAOZAI_GLASS_AA=0` 硬边诊断开关；配置页左侧五类导航 + 右侧固定 430 宽参数卡片；白边亮度 0 时玻璃铺到窗口边缘；无线设备图标跟随主题前景色。bin sha `34f4806858940e935dd17e34ea91ceee6edffdf07e3a0503ebb1c2ddb3307ea`。v1.4.9 已发布 GitHub/Gitee（旧包）。 |
 | **专注设置 ± 透镜修复** | `ctl_glass_ready()` 原先在 `subpage.is_some()` 时整段禁用 GPU 控件，导致专注设置页 ± 按钮只有矢量淡底。拆出 `ctl_glass_ready_for_controls()`（保留皮肤/稳定期/展开状态判断，去掉 subpage 判断）供 `update_ctl_springs()` 与 `glass_controls()` 使用；主体玻璃判定不变。 |
@@ -23,7 +24,7 @@
 | **测试** | 全量 lib 用 `cargo test --locked --release --lib -- --test-threads=1`；正式发版必跑，dev-release 以用户要求为准。 |
 | **历史 / 预览** | 旧液态玻璃预览包、历史 HEAD、历史分支与发布记录见 §7 / §8，不作为现行流程。 |
 
-**一句话**：源码在 `D:\code\daozai-custom`，单 crate，main = 上游 + 全部定制 + 液态玻璃；现行打包只用 `installer/build-innosetup.ps1 -CargoProfile dev-release|release`。历史章节中的旧版本号只作史料，不代表现行流程。
+**一句话**：源码在 `E:\code\daozai-custom`，单 crate，main = 上游 + 全部定制 + 液态玻璃；现行打包只用 `installer/build-innosetup.ps1 -CargoProfile dev-release|release`。历史章节中的旧版本号与 D 盘路径只作史料，不代表现行流程。
 
 ---
 
@@ -57,7 +58,7 @@
 ## 3. 路径与指纹
 
 ```
-D:\code\daozai-custom\                       源码库（main = 液态玻璃已合并）
+E:\code\daozai-custom\                       源码库（main = 上游 + 定制 + 液态玻璃；单 crate，源码在根 src/）
   dz-custom\src\                              Rust 源码
   dz-custom\src\gpu_glass.rs                  液态玻璃核心（WGSL shader + 抓屏 + 组帧）
   dz-custom\src\wgc.rs                        Windows Graphics Capture 封装
@@ -135,7 +136,7 @@ MSYS_NO_PATHCONV=1 DAOZAI_DATA_DIR=D:/code/daozai-custom/merge-work/test-data \
 必须显式指定 profile，可按用户要求跳过全量测试：
 
 ```powershell
-& "D:\code\daozai-custom\installer\build-innosetup.ps1" -CargoProfile dev-release
+& "E:\code\daozai-custom\installer\build-innosetup.ps1" -CargoProfile dev-release
 # 正式发版：把 dev-release 换成 release（默认值）；复用已有产物加 -SkipBuild
 ```
 
