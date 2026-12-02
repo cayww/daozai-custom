@@ -286,6 +286,26 @@ pub fn fix_shortcut(path:&std::path::Path)->Result<String,String>{
     else{Err("修改失败，请检查快捷方式文件".to_string())}
 }
 
+/// 撤销 CDP：把所有网易云快捷方式恢复到没加调试端口的状态。
+/// 优先还原岛仔修改前留下的 `.lnk.bak-cdp` 备份；没有备份的（例如用户自己加的）
+/// 就把命令行参数段清空。返回处理条数。
+pub fn restore_shortcuts()->usize{
+    let mut changed=0usize;
+    let mut cache=FIXED_CACHE.lock().unwrap_or_else(|e|e.into_inner());
+    for path in shortcut_paths(){
+        let backup=path.with_extension("lnk.bak-cdp");
+        let restored=if backup.is_file(){
+            std::fs::read(&backup).ok().and_then(|bytes|std::fs::write(&path,bytes).ok()).is_some()
+        }else{
+            // 没有备份：把命令行参数段写成空串。
+            patch_shortcut(&path,"")
+        };
+        if restored{changed+=1;}
+    }
+    *cache=None;
+    changed
+}
+
 /// 设置页状态：各处的快捷方式是否都带了调试端口参数。
 /// 要遍历桌面文件，结果缓存 2 秒——否则每帧调用都会把整张桌面读一遍。
 pub fn shortcut_fixed()->bool{

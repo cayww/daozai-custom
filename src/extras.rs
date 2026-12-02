@@ -6890,13 +6890,14 @@ impl App {
                             ui.separator();
                             ui.horizontal(|ui|{
                                 let installed=st.state==crate::media_plugin::PluginState::Installed;
+                                let can_uninstall=installed || crate::media_plugin::can_uninstall();
                                 if !installed && ui.button("启用精准进度").clicked() {
                                     match crate::media_plugin::install() {
                                         Ok(msg)=>self.say(msg),
                                         Err(e)=>self.say(format!("启用失败：{e}")),
                                     }
                                 }
-                                if installed && ui.button("卸载").clicked() {
+                                if can_uninstall && ui.button("卸载").clicked() {
                                     match crate::media_plugin::uninstall() {
                                         Ok(msg)=>self.say(msg),
                                         Err(e)=>self.say(format!("卸载失败：{e}")),
@@ -6927,11 +6928,17 @@ impl App {
                             ui.label(egui::RichText::new(if fixed{"快捷方式已带调试端口"}else{"快捷方式还没有调试端口"}).size(12.5).strong());
                             settings_hint(ui,"仅在开启 CDP 后，启动岛仔时才会自动修复全部快捷方式；也可手动修复。只改启动参数，不动客户端本身。重启网易云后生效。");
                             ui.separator();
-                            if ui.button("修复快捷方式").clicked(){
-                                let count=crate::smtc::netease_control::fix_all_shortcuts();
-                                if count==0 {self.say("没找到需要修改的网易云快捷方式，可以在下方手动选择");}
-                                else {self.say(format!("已修复 {count} 个快捷方式，重启网易云后生效"));}
-                            }
+                            ui.horizontal(|ui|{
+                                if ui.button("修复快捷方式").clicked(){
+                                    let count=crate::smtc::netease_control::fix_all_shortcuts();
+                                    if count==0 {self.say("没找到需要修改的网易云快捷方式，可以在下方手动选择");}
+                                    else {self.say(format!("已修复 {count} 个快捷方式，重启网易云后生效"));}
+                                }
+                                if ui.button("撤销调试端口").clicked(){
+                                    let count=crate::smtc::netease_control::restore_shortcuts();
+                                    self.say(if count==0{"没有需要撤销的快捷方式".to_owned()}else{format!("已撤销 {count} 条快捷方式的调试端口，重启网易云后生效")});
+                                }
+                            });
                             ui.horizontal(|ui|{
                                 ui.label(egui::RichText::new("找不到时手动指定：").size(11.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
                                 if ui.button("选择文件").clicked(){

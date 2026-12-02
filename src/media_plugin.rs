@@ -118,8 +118,40 @@ fn save_record(record: &Record) -> Result<(), String> {
 }
 
 fn plugin_profile() -> PathBuf {
-    std::env::var_os("BETTERNCM_PROFILE").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\betterncm"))
+    std::env::var_os("BETTERNCM_PROFILE")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| crate::model::config_dir().join("betterncm"))
 }
+
+/// 把 BETTERNCM_PROFILE 写进当前用户的环境变量，让网易云进程启动时把插件数据目录
+/// 指向岛仔自己的数据目录（而不是 C:\betterncm）。只写 HKCU，不动系统变量。
+/// 加载器与网易云都要重启才能读到；安装流程本来就要求重启网易云。
+#[cfg(windows)]
+fn set_profile_env(path: &Path) -> Result<(), String> {
+    use windows::core::{w, PCWSTR};
+    use windows::Win32::System::Registry::{
+        RegCreateKeyExW, RegSetValueExW, RegCloseKey, HKEY_CURRENT_USER,
+        KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ, HKEY,
+    };
+    let mut key = HKEY::default();
+    unsafe {
+        let rc = RegCreateKeyExW(HKEY_CURRENT_USER, w!("Environment"), 0, PCWSTR::null(),
+            REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, None, &mut key, None);
+        if rc.0 != 0 { return Err(format!("无法打开环境变量（{}）", rc.0)); }
+        let wide: Vec<u16> = path.to_string_lossy().encode_utf16().chain(std::iter::once(0)).collect();
+        let bytes = std::slice::from_raw_parts(wide.as_ptr() as *const u8, wide.len() * 2);
+        let rc = RegSetValueExW(key, w!("BETTERNCM_PROFILE"), 0, REG_SZ, Some(bytes));
+        RegCloseKey(key);
+        if rc.0 != 0 { return Err(format!("无法写入环境变量（{}）", rc.0)); }
+    }
+    // 不广播 WM_SETTINGCHANGE：再启动的网易云会从注册表读到新值；
+    // 已经运行的进程（包括岛仔自己）靠下面 install() 里的 set_var 同步。
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn set_profile_env(_path: &Path) -> Result<(), String> { Ok(()) }
 
 fn plugins_dir() -> PathBuf { plugin_profile().join("plugins") }
 
@@ -273,6 +305,10 @@ pub(crate) fn install() -> Result<String, String> {
     let loader = if status.arch == "x86" { &LOADER_X86 } else { &LOADER_X64 };
     let plugin_src = asset_source(&PLUGIN)?;
     let loader_src = asset_source(loader)?;
+    // 让加载器把数据放到岛仔目录，而不是 C:\betterncm；进程内也同步一份，
+    // 这样本次计算出的 plugins_dir() 与下次网易云启动读到的路径一致。
+    set_profile_env(&plugin_profile())?;
+    std::env::set_var("BETTERNCM_PROFILE", plugin_profile());
     let mut record = read_record();
     fs::create_dir_all(plugins_dir()).map_err(|e| e.to_string())?;
     let plugin_target = plugins_dir().join(PLUGIN.name);
@@ -290,17 +326,38 @@ pub(crate) fn install() -> Result<String, String> {
     })
 }
 
-/// 卸载：只删安装记录里、哈希仍匹配的文件。
+/// 是否值得显示「卸载」按钮：有安装记录、或任一目标文件还在。
+/// 不能只用 Installed 状态——加载器被网易云更新覆盖或只装了插件时，用户也需要能卸载。
+pub(crate) fn can_uninstall() -> bool {
+    if !read_record().files.is_empty() { return true; }
+    let plugins = plugins_dir().join(PLUGIN.name);
+    if plugins.exists() { return true; }
+    status().install_dir.as_ref().is_some_and(|dir| dir.join("msimg32.dll").exists())
+}
+
+/// 卸载：删除安装记录里的文件，以及可能留在旧路径（C:\betterncm）的插件。
+/// 已被加载器改写过的文件（哈希不符）也删——否则用户点卸载「没反应」。
 pub(crate) fn uninstall() -> Result<String, String> {
     if running() { return Err("请先关闭网易云再卸载".to_owned()); }
     let record = read_record();
     let mut removed = 0;
-    for file in &record.files {
-        if !file.path.exists() || hash_file(&file.path).as_deref() != Some(file.sha256.as_str()) { continue; }
-        if fs::remove_file(&file.path).is_ok() { removed += 1; }
+    let mut skipped = 0;
+    let mut targets: Vec<PathBuf> = record.files.iter().map(|f| f.path.clone()).collect();
+    // 兼容旧版：之前默认装在 C:\betterncm，改目录后记录里的旧路径也要清掉。
+    targets.push(PathBuf::from(r"C:\betterncm\plugins").join(PLUGIN.name));
+    for path in targets {
+        if !path.exists() { continue; }
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let ours = name.eq_ignore_ascii_case(PLUGIN.name) || name.eq_ignore_ascii_case("msimg32.dll");
+        if !ours { skipped += 1; continue; }
+        match fs::remove_file(&path) {
+            Ok(()) => removed += 1,
+            Err(e) => { skipped += 1; let _ = e; }
+        }
     }
     let _ = fs::remove_file(record_path());
-    Ok(format!("已移除 {removed} 个文件；C:\\betterncm 里其它文件请自行清理"))
+    let suffix = if skipped > 0 { format!("；{skipped} 个文件被占用或不属于本插件，已跳过") } else { String::new() };
+    Ok(format!("已移除 {removed} 个文件{suffix}；重启网易云后恢复原样"))
 }
 
 /// 结束网易云（仅在用户点按钮时调用），relaunch 时随后重新打开。
