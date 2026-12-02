@@ -28,7 +28,7 @@ impl Picker {
         let ctx=ctx.clone();
         std::thread::spawn(move||{
             #[cfg(windows)] let result=crate::system::avoidance_windows();
-            #[cfg(not(windows))] let result=Err(crate::tr!("应用选择仅支持 Windows", "App selection is available on Windows").into());
+            #[cfg(not(windows))] let result=Err(crate::t!("avoidance.app_selection_is_available_on_windows").into());
             let _=tx.send(result);ctx.request_repaint();
         });
     }
@@ -41,16 +41,16 @@ impl Picker {
         }
     }
     pub(crate) fn settings(&mut self,ui:&mut egui::Ui,settings:&mut Settings) {
-        settings_label(ui,crate::tr!("自动避让", "Auto-avoid apps"));
+        settings_label(ui,crate::t!("avoidance.auto_avoid_apps"));
         settings_card(ui,|ui|{
-            setting_row(ui,crate::tr!("自动避让", "Auto-avoid apps"),crate::tr!("下列应用遮住岛时，岛会收成细线", "Shrink to a thin line when an app listed below covers the island"),&mut settings.browser_minimal);
+            setting_row(ui,crate::t!("avoidance.auto_avoid_apps"),crate::t!("avoidance.shrink_to_a_thin_line_when_an_app_listed_below_c"),&mut settings.browser_minimal);
             ui.add_enabled_ui(settings.browser_minimal,|ui|{
                 ui.separator();
-                setting_row(ui,crate::tr!("常用浏览器", "Popular browsers"),crate::tr!("前台浏览器窗口遮住岛时避让", "Shrink when the active browser window covers the island"),&mut settings.avoid_browsers);
+                setting_row(ui,crate::t!("avoidance.popular_browsers"),crate::t!("avoidance.shrink_when_the_active_browser_window_covers_the"),&mut settings.avoid_browsers);
                 ui.separator();
-                crate::extras::settings_control_row(ui,crate::tr!("自定义应用", "Custom apps"),100.0,|ui|{
+                crate::extras::settings_control_row(ui,crate::t!("avoidance.custom_apps"),100.0,|ui|{
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                        if ui.button(crate::tr!("＋ 添加应用", "+ Add app")).clicked(){self.open=true;self.query.clear();self.refresh(ui.ctx());}
+                        if ui.button(crate::t!("avoidance.add_app")).clicked(){self.open=true;self.query.clear();self.refresh(ui.ctx());}
                     }).response
                 });
                 ui.add_space(6.0);
@@ -73,26 +73,26 @@ impl Picker {
                         ui.painter().text(center,egui::Align2::CENTER_CENTER,"×",crate::theme::font(9.0,crate::theme::W::Regular),ui.visuals().text_color());
                         if remove_button.on_hover_text(crate::tr!("移除 {name}", "Remove {name}";)).clicked(){remove=Some(index);}
                     }
-                    if settings.avoid_apps.is_empty(){ui.add_sized([icon_width,44.0],egui::Label::new(egui::RichText::new(crate::tr!("添加需要自动避让的其他应用", "Add other apps to avoid")).size(11.5).weak()));}
+                    if settings.avoid_apps.is_empty(){ui.add_sized([icon_width,44.0],egui::Label::new(egui::RichText::new(crate::t!("avoidance.add_other_apps_to_avoid")).size(11.5).weak()));}
                 });
                 });
                 });
                 if let Some(index)=remove{settings.avoid_apps.remove(index);}
                 ui.add_space(5.0);
-                ui.label(egui::RichText::new(crate::tr!("切到插件浮窗时，宿主窗口仍遮住岛就会继续避让。", "If a floating tool is open, the island stays hidden while the main app covers it.")).size(11.0).weak());
+                ui.label(egui::RichText::new(crate::t!("avoidance.if_a_floating_tool_is_open_the_island_stays_hidd")).size(11.0).weak());
             });
         });
     }
     fn reason(app:&Candidate,settings:&Settings)->Option<&'static str> {
-        if settings.avoid_browsers && app.browser {Some(crate::tr!("浏览器规则已覆盖", "Covered by the browser rule"))}
-        else if contains_app(&settings.avoid_apps,&app.path){Some(crate::tr!("已添加", "Added"))}else{None}
+        if settings.avoid_browsers && app.browser {Some(crate::t!("avoidance.covered_by_the_browser_rule"))}
+        else if contains_app(&settings.avoid_apps,&app.path){Some(crate::t!("avoidance.added"))}else{None}
     }
     pub(crate) fn dialog(&mut self,ctx:&egui::Context,settings:&mut Settings) {
         if !self.open{return;}
         if let Some(rx)=&self.rx {
             match rx.try_recv() {
                 Ok(result)=>{self.rx=None;match result{Ok(entries)=>self.entries=entries,Err(error)=>self.error=error}},
-                Err(mpsc::TryRecvError::Disconnected)=>{self.rx=None;self.error=crate::tr!("无法读取应用列表，请刷新重试", "Could not read the app list. Refresh to try again.").into();},
+                Err(mpsc::TryRecvError::Disconnected)=>{self.rx=None;self.error=crate::t!("avoidance.could_not_read_the_app_list_refresh_to_try_again").into();},
                 _=>{},
             }
         }
@@ -101,17 +101,17 @@ impl Picker {
             .frame(crate::extras::settings_modal_frame(ctx)).backdrop_color(Color32::from_black_alpha(110)).show(ctx,|ui|{
             ui.visuals_mut().override_text_color=Some(crate::settings_theme::color(ctx,Color32::from_gray(235),Color32::from_gray(30)));
             ui.set_width(410.0);
-            if crate::extras::settings_modal_title(ui,crate::tr!("添加应用", "Add app")){close=true;}
-            ui.label(egui::RichText::new(crate::tr!("选择正在运行的应用，添加后自动记住。", "Choose a running app to remember it.")).size(12.0).weak());
+            if crate::extras::settings_modal_title(ui,crate::t!("avoidance.add_app_2")){close=true;}
+            ui.label(egui::RichText::new(crate::t!("avoidance.choose_a_running_app_to_remember_it")).size(12.0).weak());
             ui.add_space(12.0);
-            ui.add(egui::TextEdit::singleline(&mut self.query).hint_text(crate::tr!("搜索应用或窗口标题", "Search apps or window titles")).desired_width(f32::INFINITY));
+            ui.add(egui::TextEdit::singleline(&mut self.query).hint_text(crate::t!("avoidance.search_apps_or_window_titles")).desired_width(f32::INFINITY));
             ui.add_space(8.0);
             if !self.error.is_empty(){ui.colored_label(ui.visuals().error_fg_color,&self.error);}
-            if self.rx.is_some(){ui.horizontal(|ui|{ui.spinner();ui.label(crate::tr!("正在读取应用…", "Loading apps…"));});}
+            if self.rx.is_some(){ui.horizontal(|ui|{ui.spinner();ui.label(crate::t!("avoidance.loading_apps"));});}
             let query=self.query.trim().to_lowercase();
             let entries:Vec<_>=self.entries.iter().filter(|a|a.name.to_lowercase().contains(&query)||a.title.to_lowercase().contains(&query)).cloned().collect();
             egui::ScrollArea::vertical().id_salt("avoidance-apps").max_height((ctx.content_rect().height()-250.0).clamp(100.0,285.0)).show(ui,|ui|{
-                if entries.is_empty() && self.rx.is_none(){ui.label(crate::tr!("未找到匹配的应用，请先打开应用后刷新。", "No matches. Open the app, then refresh."));}                for app in &entries {
+                if entries.is_empty() && self.rx.is_none(){ui.label(crate::t!("avoidance.no_matches_open_the_app_then_refresh"));}                for app in &entries {
                     let reason=Self::reason(app,settings);
                     let (rect,response)=ui.allocate_exact_size(egui::vec2(ui.available_width(),58.0),egui::Sense::click());
                     if self.selected.as_ref().is_some_and(|p|same_app(p,&app.path)) {
@@ -130,8 +130,8 @@ impl Picker {
             });
             ui.add_space(10.0);
             ui.horizontal(|ui|{
-                ui.label(egui::RichText::new(crate::tr!("没有找到？先打开应用，再", "Missing an app? Open it, then")).size(11.5).weak());
-                if ui.add_enabled(self.rx.is_none(),egui::Button::new(crate::tr!("刷新列表", "Refresh"))).clicked(){self.refresh(ctx);}
+                ui.label(egui::RichText::new(crate::t!("avoidance.missing_an_app_open_it_then")).size(11.5).weak());
+                if ui.add_enabled(self.rx.is_none(),egui::Button::new(crate::t!("avoidance.refresh"))).clicked(){self.refresh(ctx);}
             });
             ui.add_space(12.0);
             // 二次确认：一次添加很多应用，先说清楚数量。
@@ -143,28 +143,28 @@ impl Picker {
                     ui.label(egui::RichText::new(crate::tr!("将把当前列表中 {addable} 个应用全部加入自动避让，确定吗？", "Add all {addable} listed apps to auto-avoid?";)).size(12.5));
                     ui.add_space(6.0);
                     ui.horizontal(|ui|{
-                        if ui.add_sized([88.0,28.0],egui::Button::new(crate::tr!("确定添加", "Confirm"))).clicked(){
+                        if ui.add_sized([88.0,28.0],egui::Button::new(crate::t!("avoidance.confirm"))).clicked(){
                             for app in &entries {
                                 if Self::reason(app,settings).is_none(){settings.avoid_apps.push((app.path.clone(),app.name.clone()));}
                             }
                             self.confirm_all=false;close=true;
                         }
-                        if ui.add_sized([72.0,28.0],egui::Button::new(crate::tr!("再想想", "Go back"))).clicked(){self.confirm_all=false;}
+                        if ui.add_sized([72.0,28.0],egui::Button::new(crate::t!("avoidance.go_back"))).clicked(){self.confirm_all=false;}
                     });
                 });
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
                 let selected=self.entries.iter().find(|a|self.selected.as_ref().is_some_and(|p|same_app(p,&a.path)) && Self::reason(a,settings).is_none());
-                if ui.add_enabled(selected.is_some(),egui::Button::new(crate::tr!("添加", "Add")).min_size(egui::vec2(72.0,30.0))).clicked(){
+                if ui.add_enabled(selected.is_some(),egui::Button::new(crate::t!("avoidance.add")).min_size(egui::vec2(72.0,30.0))).clicked(){
                     let app=selected.unwrap();settings.avoid_apps.push((app.path.clone(),app.name.clone()));close=true;
                 }
                 let addable=entries.iter().filter(|app|Self::reason(app,settings).is_none()).count();
                 let can_add_all=self.rx.is_none() && self.error.is_empty() && addable>0;
                 if !self.confirm_all {
-                    if ui.add_enabled(can_add_all,egui::Button::new(crate::tr!("全部添加", "Add all")).min_size(egui::vec2(80.0,30.0)))
-                        .on_hover_text(crate::tr!("添加当前列表中所有可添加的应用", "Add all available apps in this list")).clicked(){self.confirm_all=true;}
+                    if ui.add_enabled(can_add_all,egui::Button::new(crate::t!("avoidance.add_all")).min_size(egui::vec2(80.0,30.0)))
+                        .on_hover_text(crate::t!("avoidance.add_all_available_apps_in_this_list")).clicked(){self.confirm_all=true;}
                 }
-                if ui.add_sized([72.0,30.0],egui::Button::new(crate::tr!("取消", "Cancel"))).clicked(){if self.confirm_all{self.confirm_all=false;}else{close=true;}}
+                if ui.add_sized([72.0,30.0],egui::Button::new(crate::t!("avoidance.cancel"))).clicked(){if self.confirm_all{self.confirm_all=false;}else{close=true;}}
             });
         });
         if close || response.should_close(){self.open=false;self.confirm_all=false;}

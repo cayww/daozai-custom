@@ -762,8 +762,8 @@ fn channel_status(client:crate::messenger::Messenger)->String{
     match ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(client.adapter().notification_id)).and_then(|notifier|notifier.Setting()){
         Ok(NotificationSetting::Enabled)=>crate::tr!("{name} 系统通知通道可用", "{name} notifications are available";),
         Ok(NotificationSetting::DisabledForApplication)=>crate::tr!("{name} 系统通知已关闭，请在 Windows 通知设置中开启后重新连接", "{name} notifications are off. Enable them in Windows settings and reconnect.";),
-        Ok(NotificationSetting::DisabledForUser)=>crate::tr!("Windows 系统通知已关闭，请开启后重新连接", "Windows notifications are off. Turn them on and reconnect.").into(),
-        Ok(NotificationSetting::DisabledByGroupPolicy)=>crate::tr!("系统策略禁止通知", "System policy blocks notifications").into(),
+        Ok(NotificationSetting::DisabledForUser)=>crate::t!("system.windows_notifications_are_off_turn_them_on_and_r").into(),
+        Ok(NotificationSetting::DisabledByGroupPolicy)=>crate::t!("system.system_policy_blocks_notifications").into(),
         _=>crate::tr!("{name} 系统通知通道未就绪，请检查安装和通知设置后重新连接", "{name} notifications are unavailable. Check the app and its notification settings, then reconnect.";),
     }
 }
@@ -797,7 +797,7 @@ fn connect_inner(ctx:eframe::egui::Context,filter:crate::messenger::Notification
             let _apartment=Apartment;
             if request.get()? != UserNotificationListenerAccessStatus::Allowed {
                 send(Incoming::Revoked);
-                send(Incoming::Status(crate::tr!("Windows 未授予通知读取权限，可在系统设置中调整。", "Windows denied notification access. You can change it in system settings.").into()));
+                send(Incoming::Status(crate::t!("system.windows_denied_notification_access_you_can_chang").into()));
                 return Ok(());
             }
             let listener = UserNotificationListener::Current()?;
@@ -822,7 +822,7 @@ fn connect_inner(ctx:eframe::egui::Context,filter:crate::messenger::Notification
                     Ok(Some((items,count)))
                 }){
                     Ok(Some(items))=>items,
-                    Ok(None)=>{send(Incoming::Revoked);send(Incoming::Status(crate::tr!("通知权限已被关闭", "Notification access was turned off").into()));return Ok(());}
+                    Ok(None)=>{send(Incoming::Revoked);send(Incoming::Status(crate::t!("system.notification_access_was_turned_off").into()));return Ok(());}
                     Err(error)=>{
                         let status=crate::tr!("Windows 通知暂时读取失败：{} · 将自动重试", "Could not read Windows notifications: {} · Retrying automatically";error.code());
                         if status!=last_status{send(Incoming::Status(status.clone()));last_status=status;}
@@ -880,7 +880,7 @@ fn connect_inner(ctx:eframe::egui::Context,filter:crate::messenger::Notification
 }
 
 pub fn pick_files() -> Result<Vec<std::path::PathBuf>> {
-    pick_files_for(crate::tr!("添加文件到置物架", "Add files to the shelf"),true)
+    pick_files_for(crate::t!("system.add_files_to_the_shelf"),true)
 }
 
 pub fn pick_files_for(title:&str,multiple:bool) -> Result<Vec<std::path::PathBuf>> {

@@ -24,10 +24,10 @@ impl Metric {
     ];
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Cpu => "CPU", Self::Gpu => "GPU", Self::Ram => crate::tr!("内存", "RAM"), Self::Vram => crate::tr!("显存", "VRAM"),
-            Self::GpuTemp => crate::tr!("显卡温度", "GPU temp"), Self::Download => crate::tr!("下载", "Download"), Self::Upload => crate::tr!("上传", "Upload"),
-            Self::Read => crate::tr!("磁盘读", "Disk read"), Self::Write => crate::tr!("磁盘写", "Disk write"), Self::CpuTemp => crate::tr!("CPU 温度", "CPU temp"),
-            Self::CpuPower => crate::tr!("CPU 功耗", "CPU power"), Self::GpuPower => crate::tr!("显卡功耗", "GPU power"),
+            Self::Cpu => "CPU", Self::Gpu => "GPU", Self::Ram => crate::t!("performance.ram"), Self::Vram => crate::t!("performance.vram"),
+            Self::GpuTemp => crate::t!("performance.gpu_temp"), Self::Download => crate::t!("performance.download"), Self::Upload => crate::t!("performance.upload"),
+            Self::Read => crate::t!("performance.disk_read"), Self::Write => crate::t!("performance.disk_write"), Self::CpuTemp => crate::t!("performance.cpu_temp"),
+            Self::CpuPower => crate::t!("performance.cpu_power"), Self::GpuPower => crate::t!("performance.gpu_power"),
         }
     }
     pub(crate) const POWER_MASK: u16 = Self::CpuPower.bit() | Self::GpuPower.bit();
@@ -40,8 +40,8 @@ impl Metric {
         match self {
             Self::Download => Some("↓"),
             Self::Upload => Some("↑"),
-            Self::Read => Some(crate::tr!("读", "R")),
-            Self::Write => Some(crate::tr!("写", "W")),
+            Self::Read => Some(crate::t!("performance.r")),
+            Self::Write => Some(crate::t!("performance.w")),
             _ => None,
         }
     }
@@ -127,23 +127,23 @@ impl BarStyle {
     }
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Gauges => crate::tr!("三联环", "Usage rings"),
-            Self::Pulse => crate::tr!("CPU 脉冲", "CPU history"),
-            Self::Network => crate::tr!("上下行", "Network rates"),
-            Self::Dashboard => crate::tr!("综合监测", "Dashboard"),
-            Self::Custom => crate::tr!("自由搭配", "Custom"),
-            Self::Cores => crate::tr!("核心点阵", "CPU cores"),
+            Self::Gauges => crate::t!("performance.usage_rings"),
+            Self::Pulse => crate::t!("performance.cpu_history"),
+            Self::Network => crate::t!("performance.network_rates"),
+            Self::Dashboard => crate::t!("performance.dashboard"),
+            Self::Custom => crate::t!("performance.custom"),
+            Self::Cores => crate::t!("performance.cpu_cores"),
         }
     }
     /// 设置里样式卡片上的一句话概括。
     pub(crate) fn summary(self) -> &'static str {
         match self {
-            Self::Gauges => crate::tr!("CPU、显卡、内存", "CPU, GPU, and RAM"),
-            Self::Pulse => crate::tr!("占用率与负载曲线", "Usage and load history"),
-            Self::Network => crate::tr!("上传与下载速度", "Upload and download"),
-            Self::Dashboard => crate::tr!("负载、网速与磁盘", "CPU, network, and disk"),
-            Self::Custom => crate::tr!("自选指标和顺序", "Choose and order metrics"),
-            Self::Cores => crate::tr!("每个逻辑处理器一列灯", "A bar per logical CPU"),
+            Self::Gauges => crate::t!("performance.cpu_gpu_and_ram"),
+            Self::Pulse => crate::t!("performance.usage_and_load_history"),
+            Self::Network => crate::t!("performance.upload_and_download"),
+            Self::Dashboard => crate::t!("performance.cpu_network_and_disk"),
+            Self::Custom => crate::t!("performance.choose_and_order_metrics"),
+            Self::Cores => crate::t!("performance.a_bar_per_logical_cpu"),
         }
     }
     pub(crate) fn parse(key: &str) -> Self {
@@ -177,12 +177,12 @@ impl View {
     }
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Overview => crate::tr!("总览", "Overview"),
+            Self::Overview => crate::t!("performance.overview"),
             Self::Cpu => "CPU",
-            Self::Gpu => crate::tr!("显卡", "GPU"),
-            Self::Memory => crate::tr!("内存", "RAM"),
-            Self::Disk => crate::tr!("磁盘", "Disk"),
-            Self::Network => crate::tr!("网络", "Network"),
+            Self::Gpu => crate::t!("performance.gpu"),
+            Self::Memory => crate::t!("performance.ram"),
+            Self::Disk => crate::t!("performance.disk"),
+            Self::Network => crate::t!("extras.network"),
         }
     }
     /// 旧版的「趋势 / 明细」等未知取值都回到总览。

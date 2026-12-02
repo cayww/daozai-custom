@@ -338,7 +338,7 @@ fn draw_default(c: &Card, status: &PluginStatus, privacy: &SensitiveValues) {
         c.centered_text(
             TEXT_RIGHT,
             61.0,
-            crate::tr!("设备离线", "Device offline"),
+            crate::t!("plugin_status_ui.device_offline"),
             size::TINY,
             W::Regular,
             theme::GRAY,
@@ -545,7 +545,7 @@ fn draw_layout(
 ) {
     let height = layout_card_height(layout, Some(status));
     if height == 0.0 {
-        draw_message(c, crate::tr!("当前没有可显示的数据", "No data to display"), None, theme::DIM);
+        draw_message(c, crate::t!("plugin_status_ui.no_data_to_display"), None, theme::DIM);
         return;
     }
     let (viewport_x, viewport_width, viewport_height) = layout_viewport(status.canvas.is_some());
@@ -813,7 +813,7 @@ fn draw_state(
         c.centered_text(
             TEXT_RIGHT,
             y,
-            crate::tr!("设备离线", "Device offline"),
+            crate::t!("plugin_status_ui.device_offline"),
             size::TINY,
             W::Regular,
             theme::GRAY,
@@ -968,18 +968,18 @@ fn draw_lines(c: &Card, text: &str, x: f32, y: f32, width: f32, color: Color32) 
 
 fn draw_unavailable(c: &Card, health: StatusHealth) {
     let (name, hint, color) = match health {
-        StatusHealth::Waiting | StatusHealth::Ready => (crate::tr!("等待数据", "Waiting for data"), None, theme::DIM),
+        StatusHealth::Waiting | StatusHealth::Ready => (crate::t!("plugin_status_ui.waiting_for_data"), None, theme::DIM),
         StatusHealth::Unconfigured => {
-            (crate::tr!("等待数据源授权", "Waiting for source authorization"), Some(crate::tr!("可在插件设置中授权读取", "Grant read access in plugin settings")), theme::DIM)
+            (crate::t!("plugin_status_ui.waiting_for_source_authorization"), Some(crate::t!("plugin_status_ui.grant_read_access_in_plugin_settings")), theme::DIM)
         }
         StatusHealth::Offline => (
-            crate::tr!("数据源失联", "Data source unreachable"),
-            Some(crate::tr!("检查已授权的文件或本机接口", "Check the authorized file or local endpoint")),
+            crate::t!("plugin_status_ui.data_source_unreachable"),
+            Some(crate::t!("plugin_status_ui.check_the_authorized_file_or_local_endpoint")),
             theme::ORANGE,
         ),
-        StatusHealth::Stale => (crate::tr!("状态已过期", "Status expired"), None, theme::ORANGE),
-        StatusHealth::Invalid => (crate::tr!("状态数据格式无效", "Invalid status data"), None, theme::ORANGE),
-        StatusHealth::CanvasInvalid => (crate::tr!("插件画面有误", "Plugin display error"), None, theme::ORANGE),
+        StatusHealth::Stale => (crate::t!("plugin_status_ui.status_expired"), None, theme::ORANGE),
+        StatusHealth::Invalid => (crate::t!("plugin_status_ui.invalid_status_data"), None, theme::ORANGE),
+        StatusHealth::CanvasInvalid => (crate::t!("plugin_canvas_ui.plugin_display_error"), None, theme::ORANGE),
     };
     draw_message(c, name, hint, color);
 }

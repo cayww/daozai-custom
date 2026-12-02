@@ -73,7 +73,7 @@ pub struct State {
 
 /// 菜单顺序由项 ID 确定，显示文案跟随界面语言。
 fn labels() -> [&'static str; 6] {
-    [crate::tr!("开机启动", "Launch at startup"), crate::tr!("吉祥物", "Mascot"), crate::tr!("极简刘海", "Minimal notch"), crate::tr!("关于岛仔", "About Daozai"), crate::tr!("退出", "Quit"), crate::tr!("设置…", "Settings…")]
+    [crate::t!("tray.launch_at_startup"), crate::t!("resident_settings.mascot"), crate::t!("tray.minimal_notch"), crate::t!("tray.about_daozai"), crate::t!("tray.quit"), crate::t!("tray.settings")]
 }
 
 struct Ctx {
@@ -203,7 +203,7 @@ fn popup_menu(state: State, autostart: AutostartState) -> windows::core::Result<
     let mut text = labels();
     // 被 Windows 禁用时首项改文案，用户才知道要去系统设置里重新启用。
     if autostart == AutostartState::DisabledByWindows {
-        text[0] = crate::tr!("开机启动（Windows 已禁用）", "Launch at startup (disabled in Windows)");
+        text[0] = crate::t!("tray.launch_at_startup_disabled_in_windows");
     }
     let wide: Vec<Vec<u16>> = text.iter().map(|s| wide(s)).collect();
     unsafe {
@@ -256,7 +256,7 @@ fn about() {
         "Daozai {version}\n\nA desktop island for Windows.\nTo quit, right-click the tray icon and select Quit.";
         version=env!("CARGO_PKG_VERSION")
     ));
-    let title = wide(crate::tr!("关于岛仔", "About Daozai"));
+    let title = wide(crate::t!("tray.about_daozai"));
     unsafe {
         MessageBoxW(
             None,
@@ -631,10 +631,10 @@ fn set_autostart_for(user: HKEY, on: bool) -> Result<(), String> {
             let value = format!("\"{}\" {}", exe.display(), BOOT_ARG);
             let utf16 = wide(&value);
             if utf16.len() > RUN_COMMAND_MAX + 1 {
-                return Err(crate::tr!("程序路径过长，无法设为开机启动", "The app path is too long for Windows startup").into());
+                return Err(crate::t!("tray.the_app_path_is_too_long_for_windows_startup").into());
             }
             let bytes = std::slice::from_raw_parts(utf16.as_ptr() as *const u8, utf16.len() * 2);
-            let key = run_key(user).ok_or_else(|| crate::tr!("无法打开 Windows 启动项", "Could not access Windows startup entries").to_string())?;
+            let key = run_key(user).ok_or_else(|| crate::t!("tray.could_not_access_windows_startup_entries").to_string())?;
             let rc = RegSetValueExW(key, RUN_VALUE, 0, REG_SZ, Some(bytes));
             let _ = RegCloseKey(key);
             if rc.0 != 0 {

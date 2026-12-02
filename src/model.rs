@@ -195,16 +195,16 @@ impl Skin {
         match value { "fluid" => Self::Fluid, "cream" => Self::Cream, "glass_light" => Self::GlassLight, "glass" | "glass_dark" => Self::GlassDark, "liquid_glass" | "liquid" => Self::Liquid, _ => Self::Classic }
     }
     pub fn label(self) -> &'static str {
-        match self { Self::Classic => crate::tr!("经典", "Classic"), Self::Fluid => crate::tr!("悬浮云", "Floating Cloud"), Self::Cream => crate::tr!("奶油", "Cream"), Self::GlassLight => crate::tr!("毛玻璃·浅", "Frosted Light"), Self::GlassDark => crate::tr!("毛玻璃·深", "Frosted Dark"), Self::Liquid => crate::tr!("液态玻璃", "Liquid Glass") }
+        match self { Self::Classic => crate::t!("model.classic"), Self::Fluid => crate::t!("model.floating_cloud"), Self::Cream => crate::t!("model.cream"), Self::GlassLight => crate::t!("model.frosted_light"), Self::GlassDark => crate::t!("model.frosted_dark"), Self::Liquid => crate::t!("model.liquid_glass") }
     }
     pub fn description(self) -> &'static str {
         match self {
-            Self::Classic => crate::tr!("纯黑岛体，与屏幕刘海融为一体，资源占用最低。", "A black island that blends into the screen edge and uses the fewest resources."),
-            Self::Fluid => crate::tr!("半透明灰底随音乐封面换色，光晕跟随鼠标，播放进度带有渐隐光尾。皮肤作者：啵（@hanhb123）。", "A translucent skin tinted by album art, with a cursor glow and a fading progress trail. By @hanhb123."),
-            Self::Cream => crate::tr!("暖白底色配深棕文字和橙色强调，柔和明亮。", "Warm white with dark brown text and orange accents."),
-            Self::GlassLight => crate::tr!("浅色磨砂玻璃，透出身后桌面的颜色，文字为深色；按背景明暗自动调整，保证清晰。", "Light frosted glass with dark text that adapts to the background."),
-            Self::GlassDark => crate::tr!("深色磨砂玻璃，透出身后桌面的颜色，文字为白色；按背景明暗自动调整，保证清晰。", "Dark frosted glass with light text that adapts to the background."),
-            Self::Liquid => crate::tr!("液态玻璃，GPU 物理折射 + 真实桌面底片，自动切深/浅材质，无需开启兼容渲染。皮肤作者：轻九九九（@cayww）", "Liquid glass with GPU refraction and a live desktop backdrop, auto light/dark material, no compatibility rendering needed. By @cayww"),
+            Self::Classic => crate::t!("model.a_black_island_that_blends_into_the_screen_edge"),
+            Self::Fluid => crate::t!("model.a_translucent_skin_tinted_by_album_art_with_a_cu"),
+            Self::Cream => crate::t!("model.warm_white_with_dark_brown_text_and_orange_accen"),
+            Self::GlassLight => crate::t!("model.light_frosted_glass_with_dark_text_that_adapts_t"),
+            Self::GlassDark => crate::t!("model.dark_frosted_glass_with_light_text_that_adapts_t"),
+            Self::Liquid => crate::t!("model.liquid_glass_with_gpu_refraction_and_a_live_desk"),
         }
     }
     pub fn is_glass(self) -> bool { matches!(self, Self::GlassLight | Self::GlassDark) }
@@ -227,12 +227,12 @@ impl IslandShape {
         match value { "pill" => Self::Pill, _ => Self::Notch }
     }
     pub fn label(self) -> &'static str {
-        match self { Self::Notch => crate::tr!("刘海", "Notch"), Self::Pill => crate::tr!("胶囊", "Pill") }
+        match self { Self::Notch => crate::t!("model.notch"), Self::Pill => crate::t!("model.pill") }
     }
     pub fn description(self) -> &'static str {
         match self {
-            Self::Notch => crate::tr!("贴着屏幕顶边，顶部两侧向外柔和过渡，像屏幕刘海。", "A notch with curved shoulders that sit flush with the screen edge."),
-            Self::Pill => crate::tr!("悬浮在屏幕顶边下方，四角圆润，收起时是完整的胶囊。", "A rounded pill that floats just inside the screen edge."),
+            Self::Notch => crate::t!("model.a_notch_with_curved_shoulders_that_sit_flush_wit"),
+            Self::Pill => crate::t!("model.a_rounded_pill_that_floats_just_inside_the_scree"),
         }
     }
 }
@@ -257,7 +257,7 @@ impl Dock {
         match value { "bottom" => Self::Bottom, "left" => Self::Left, "right" => Self::Right, _ => Self::Top }
     }
     pub fn label(self) -> &'static str {
-        match self { Self::Top => crate::tr!("顶部", "Top"), Self::Bottom => crate::tr!("底部", "Bottom"), Self::Left => crate::tr!("左侧", "Left"), Self::Right => crate::tr!("右侧", "Right") }
+        match self { Self::Top => crate::t!("model.top"), Self::Bottom => crate::t!("model.bottom"), Self::Left => crate::t!("model.left"), Self::Right => crate::t!("model.right") }
     }
     pub fn is_side(self) -> bool { matches!(self, Self::Left | Self::Right) }
 }
@@ -1035,10 +1035,10 @@ fn weekday_bit(date: &str) -> Option<u8> {
 /// 「每天」「工作日」「周末」「每周一、三、五」。
 pub fn repeat_label(mask: u8) -> String {
     match mask & REPEAT_ALL {
-        0 => crate::tr!("不重复", "Does not repeat").into(),
-        REPEAT_ALL => crate::tr!("每天", "Daily").into(),
-        REPEAT_WORKDAYS => crate::tr!("工作日", "Weekdays").into(),
-        REPEAT_WEEKEND => crate::tr!("周末", "Weekends").into(),
+        0 => crate::t!("model.does_not_repeat").into(),
+        REPEAT_ALL => crate::t!("model.daily").into(),
+        REPEAT_WORKDAYS => crate::t!("model.weekdays").into(),
+        REPEAT_WEEKEND => crate::t!("model.weekends").into(),
         mask => {
             let days: Vec<&str> = (0..7).filter(|i| mask & (1 << i) != 0).map(|i| weekday_names()[i]).collect();
             crate::tr!("每周{}", "Every {}"; days.join(crate::tr!("、", ", ")))
@@ -1050,9 +1050,9 @@ pub fn repeat_label(mask: u8) -> String {
 pub fn repeat_tag(mask: u8) -> String {
     match mask & REPEAT_ALL {
         0 => String::new(),
-        REPEAT_ALL => crate::tr!("每天", "Daily").into(),
-        REPEAT_WORKDAYS => crate::tr!("工作日", "Weekdays").into(),
-        REPEAT_WEEKEND => crate::tr!("周末", "Weekends").into(),
+        REPEAT_ALL => crate::t!("model.daily").into(),
+        REPEAT_WORKDAYS => crate::t!("model.weekdays").into(),
+        REPEAT_WEEKEND => crate::t!("model.weekends").into(),
         mask => {
             let days: Vec<&str> = (0..7).filter(|i| mask & (1 << i) != 0).map(|i| weekday_names()[i]).collect();
             crate::tr!("周{}", "{}"; days.join(crate::tr!("", "/")))

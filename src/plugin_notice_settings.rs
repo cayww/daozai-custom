@@ -80,14 +80,14 @@ impl App {
 
     pub(crate) fn plugin_notice_settings(&mut self, ui: &mut egui::Ui) {
         let host = &mut self.plugin_notice_host;
-        settings_label(ui, crate::tr!("本机通知来源", "Local notification sources"));
+        settings_label(ui, crate::t!("plugin_notice_settings.local_notification_sources"));
         let mut revoke = None;
         settings_card(ui, |ui| {
             let Some(bridge) = &mut host.bridge else {
                 settings_hint(
                     ui,
                     if host.message.is_empty() {
-                        crate::tr!("本机接入尚未启动", "Local connection has not started")
+                        crate::t!("plugin_notice_settings.local_connection_has_not_started")
                     } else {
                         &host.message
                     },
@@ -96,21 +96,18 @@ impl App {
             };
             settings_hint(
                 ui,
-                crate::tr!(
-                    "接入端可更新状态并接收你在岛上确认的操作。显示通知正文后，可处理接入端发来的审批和提问。",
-                    "Connected apps can update their status and receive actions you confirm on the island. Enable notification previews to handle approval requests and questions."
-                ),
+                crate::t!("plugin_notice_settings.connected_apps_can_update_their_status_and_recei"),
             );
             for source in bridge.sources() {
                 ui.push_id(&source.id, |ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button(crate::tr!("撤销授权", "Revoke access")).clicked() {
+                        if ui.button(crate::t!("plugin_notice_settings.revoke_access")).clicked() {
                             revoke = Some(source.id.clone());
                         }
-                        if ui.button(crate::tr!("复制凭据路径", "Copy credentials path")).clicked() {
+                        if ui.button(crate::t!("plugin_notice_settings.copy_credentials_path")).clicked() {
                             let path = bridge.connection_file(&source.id);
                             ui.ctx().copy_text(path.to_string_lossy().into_owned());
-                            host.message = crate::tr!("已复制凭据文件路径", "Credentials path copied").into();
+                            host.message = crate::t!("plugin_notice_settings.credentials_path_copied").into();
                         }
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                             ui.add(egui::Label::new(&source.name).truncate())
@@ -120,23 +117,23 @@ impl App {
                 });
                 ui.separator();
             }
-            settings_control_row(ui, crate::tr!("来源 ID", "Source ID"), 104.0, |ui| {
+            settings_control_row(ui, crate::t!("plugin_notice_settings.source_id"), 104.0, |ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut host.source_id)
                         .char_limit(64)
-                        .hint_text(crate::tr!("由接入端提供，例如 author.tool", "Source ID, e.g. author.tool")),
+                        .hint_text(crate::t!("plugin_notice_settings.source_id_e_g_author_tool")),
                 )
             });
-            settings_control_row(ui, crate::tr!("显示名称", "Display name"), 104.0, |ui| {
+            settings_control_row(ui, crate::t!("plugin_notice_settings.display_name"), 104.0, |ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut host.source_name)
                         .char_limit(40)
-                        .hint_text(crate::tr!("显示在岛上提醒中", "Name shown in island notifications")),
+                        .hint_text(crate::t!("plugin_notice_settings.name_shown_in_island_notifications")),
                 )
             });
             let ready = !host.source_id.trim().is_empty() && !host.source_name.trim().is_empty();
             if ui
-                .add_enabled(ready, egui::Button::new(crate::tr!("授权来源", "Authorize source")))
+                .add_enabled(ready, egui::Button::new(crate::t!("plugin_notice_settings.authorize_source")))
                 .clicked()
             {
                 host.message =
@@ -144,7 +141,7 @@ impl App {
                         Ok(()) => {
                             host.source_id.clear();
                             host.source_name.clear();
-                            crate::tr!("已授权。将凭据文件路径交给接入端。", "Access granted. Share the credentials file path with the connected app.").into()
+                            crate::t!("plugin_notice_settings.access_granted_share_the_credentials_file_path_w").into()
                         }
                         Err(error) => error,
                     };
@@ -153,7 +150,7 @@ impl App {
                 host.message = match bridge.revoke(&id) {
                     Ok(()) => {
                         revoke = Some(id);
-                        crate::tr!("已撤销授权", "Access revoked").into()
+                        crate::t!("plugin_notice_settings.access_revoked").into()
                     }
                     Err(error) => error,
                 };

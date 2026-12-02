@@ -38,17 +38,17 @@ pub(super) fn tooltip(snapshot: &weather::Snapshot, now: i64, point: egui::Pos2)
 }
 
 pub(super) fn paint(c: &Card, snapshot: &weather::Snapshot, now: i64, t: f32) {
-    let title_w = c.text(26.0, 134.0, crate::tr!("未来 12 小时", "Next 12 hours"), 10.0, W::Semibold, theme::WHITE, H::Left);
-    c.text(394.0, 134.0, crate::tr!("七日预报 ›", "7-day forecast ›"), 9.0, W::Regular, theme::GRAY, H::Right);
+    let title_w = c.text(26.0, 134.0, crate::t!("hourly.next_12_hours"), 10.0, W::Semibold, theme::WHITE, H::Left);
+    c.text(394.0, 134.0, crate::t!("hourly.7_day_forecast"), 9.0, W::Regular, theme::GRAY, H::Right);
     let hours = snapshot.forecast_hours(now);
     let Some(first) = hours.first() else {
-        c.text(209.5, 183.0, crate::tr!("逐小时预报待更新", "Waiting for hourly forecast"), 11.0, W::Regular, theme::GRAY, H::Center);
+        c.text(209.5, 183.0, crate::t!("hourly.waiting_for_hourly_forecast"), 11.0, W::Regular, theme::GRAY, H::Center);
         return;
     };
     let last = hours.last().unwrap();
     let mut event_label_x = 26.0 + title_w + 10.0;
     for sun in snapshot.sun_times.iter().chain(&snapshot.next_sun_times) {
-        for (at, name) in [(sun.sunrise, crate::tr!("日出", "Sunrise")), (sun.sunset, crate::tr!("日落", "Sunset"))] {
+        for (at, name) in [(sun.sunrise, crate::t!("weather_ui.sunrise")), (sun.sunset, crate::t!("weather_ui.sunset"))] {
             if at < now || at < first.at || at > last.at { continue; }
             let x = column(at, first.at);
             let label = format!("{name} {}", sun.clock(at));
@@ -61,8 +61,8 @@ pub(super) fn paint(c: &Card, snapshot: &weather::Snapshot, now: i64, t: f32) {
     let (lo, hi) = hours.iter().filter_map(|h| h.temp).fold((f32::MAX, f32::MIN), |(lo, hi), temp| (lo.min(temp), hi.max(temp)));
     let y_at = |temp: f32| 192.0 - (temp - lo) / (hi - lo).max(1.0) * 12.0;
     c.seg((24.0, 198.0), (395.0, 198.0), 0.6, Color32::from_white_alpha(24));
-    c.text(25.0, 208.0, crate::tr!("降水", "Rain"), 8.5, W::Regular, RAIN, H::Left);
-    c.text(25.0, 219.0, crate::tr!("风力", "Wind"), 8.5, W::Regular, theme::GRAY, H::Left);
+    c.text(25.0, 208.0, crate::t!("hourly.rain"), 8.5, W::Regular, RAIN, H::Left);
+    c.text(25.0, 219.0, crate::t!("hourly.wind_2"), 8.5, W::Regular, theme::GRAY, H::Left);
 
     // 每对连续整点间作平滑插值；不跨过缺失的温度或小时连接折线。
     for pair in hours.windows(2) {
@@ -91,8 +91,8 @@ pub(super) fn paint(c: &Card, snapshot: &weather::Snapshot, now: i64, t: f32) {
     for h in hours {
         let x = column(h.at, first.at);
         let current = h.at <= now && now < h.at + 3600;
-        let label = if current { crate::tr!("现在", "Now").into() }
-            else if h.hour == 0 && h.at > first.at { crate::tr!("明0时", "00h⁺").into() }
+        let label = if current { crate::t!("hourly.now").into() }
+            else if h.hour == 0 && h.at > first.at { crate::t!("hourly.00h").into() }
             else { crate::tr!("{}时", "{:02}h"; h.hour) };
         c.text(x, 147.0, &label, 8.5, if current { W::Semibold } else { W::Regular }, if current { theme::WHITE } else { theme::GRAY }, H::Center);
         if let Some(code) = h.code {

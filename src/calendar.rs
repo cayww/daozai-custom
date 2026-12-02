@@ -104,34 +104,34 @@ impl Provider {
     pub fn guide(self) -> [&'static str; 3] {
         match self {
             Provider::Feishu => [
-                crate::tr!("桌面端右上角头像 → 设置", "In the desktop app, open your profile menu → Settings"),
-                crate::tr!("日历 → CalDAV 同步配置 → 选「其它设备」", "Calendar → CalDAV sync → Other devices"),
-                crate::tr!("点生成，复制用户名和密码填到上面", "Generate the credentials and enter them above"),
+                crate::t!("calendar.in_the_desktop_app_open_your_profile_menu_settin"),
+                crate::t!("calendar.calendar_caldav_sync_other_devices"),
+                crate::t!("calendar.generate_the_credentials_and_enter_them_above"),
             ],
             Provider::DingTalk => [
-                crate::tr!("打开钉钉 → 日历", "In DingTalk, open Calendar"),
-                crate::tr!("日历设置 → 同步至其他日历 / CalDAV", "Calendar settings → Sync to another calendar / CalDAV"),
-                crate::tr!("生成账号，复制用户名和密码填到上面", "Generate the credentials and enter them above"),
+                crate::t!("calendar.in_dingtalk_open_calendar"),
+                crate::t!("calendar.calendar_settings_sync_to_another_calendar_calda"),
+                crate::t!("calendar.generate_the_credentials_and_enter_them_above_2"),
             ],
             Provider::WeCom => [
-                crate::tr!("手机端 工作台 → 日程", "In the mobile app, open Workbench → Schedule"),
-                crate::tr!("右上角「三」→ 日程设置", "Open the menu in the upper right → Schedule settings"),
-                crate::tr!("同步至其他日历（Exchange）→ 复制完整用户名及生成的密码", "Sync to another calendar (Exchange) → Copy the full username and generated password"),
+                crate::t!("calendar.in_the_mobile_app_open_workbench_schedule"),
+                crate::t!("calendar.open_the_menu_in_the_upper_right_schedule_settin"),
+                crate::t!("calendar.sync_to_another_calendar_exchange_copy_the_full"),
             ],
             Provider::ICloud => [
-                crate::tr!("用浏览器打开 account.apple.com，登录 Apple 账户", "Sign in to your Apple Account at account.apple.com"),
-                crate::tr!("登录与安全 → App 专用密码 → 生成一个（名称可填「岛仔」）", "Sign-In and Security → App-Specific Passwords → Generate one for Daozai"),
-                crate::tr!("用户名填 Apple ID 邮箱，密码填刚生成的 App 专用密码", "Enter your Apple Account email and the app-specific password"),
+                crate::t!("calendar.sign_in_to_your_apple_account_at_account_apple_c"),
+                crate::t!("calendar.sign_in_and_security_app_specific_passwords_gene"),
+                crate::t!("calendar.enter_your_apple_account_email_and_the_app_speci"),
             ],
             Provider::Custom => [
-                crate::tr!("服务器填日历服务的 CalDAV 地址，例如 https://example.com/remote.php/dav", "Enter the CalDAV URL, for example https://example.com/remote.php/dav"),
-                crate::tr!("用户名和密码用该服务的账号；支持「应用密码」的建议单独生成一个", "Use your credentials for that service, or generate an app password if available"),
-                crate::tr!("只读同步；岛仔会自动发现账号下所有日历", "Daozai discovers your calendars and syncs them read-only"),
+                crate::t!("calendar.enter_the_caldav_url_for_example_https_example_c"),
+                crate::t!("calendar.use_your_credentials_for_that_service_or_generat"),
+                crate::t!("calendar.daozai_discovers_your_calendars_and_syncs_them_r"),
             ],
             Provider::Exchange => [
-                crate::tr!("服务器填 Exchange 邮件服务器地址，例如 mail.example.com，可向公司 IT 获取", "Enter the Exchange server address from your IT team, for example mail.example.com"),
-                crate::tr!("用户名一般是邮箱，也可能是「域\\用户名」；密码用邮箱密码", "Enter your email or domain\\username, and your mail password"),
-                crate::tr!("只读同步日历；Microsoft 365 / Outlook.com 已不支持密码登录，暂不能连接", "Sync is read-only. Microsoft 365 and Outlook.com no longer support password sign-in for this connection."),
+                crate::t!("calendar.enter_the_exchange_server_address_from_your_it_t"),
+                crate::t!("calendar.enter_your_email_or_domain_username_and_your_mai"),
+                crate::t!("calendar.sync_is_read_only_microsoft_365_and_outlook_com"),
             ],
         }
     }
@@ -305,7 +305,7 @@ pub mod secrets {
     pub fn load(cfg: &super::Config) -> Result<String, String> {
         let entry = keyring::Entry::new(super::SERVICE, &name(cfg))
             .map_err(|e| crate::tr!("凭据管理器不可用：{e}", "Credential Manager unavailable: {e}";))?;
-        entry.get_password().map_err(|_| crate::tr!("没有保存密码", "No saved password").to_string())
+        entry.get_password().map_err(|_| crate::t!("calendar.no_saved_password").to_string())
     }
 
     pub fn delete(cfg: &super::Config) {
@@ -322,10 +322,10 @@ pub mod secrets {
 #[cfg(not(windows))]
 pub mod secrets {
     pub fn save(_cfg: &super::Config, _password: &str) -> Result<(), String> {
-        Err(crate::tr!("仅 Windows 支持凭据管理器", "Credential Manager is available on Windows").into())
+        Err(crate::t!("calendar.credential_manager_is_available_on_windows").into())
     }
     pub fn load(_cfg: &super::Config) -> Result<String, String> {
-        Err(crate::tr!("仅 Windows 支持凭据管理器", "Credential Manager is available on Windows").into())
+        Err(crate::t!("calendar.credential_manager_is_available_on_windows").into())
     }
     pub fn delete(_cfg: &super::Config) {}
 }
@@ -419,13 +419,13 @@ pub struct Failure {
 impl Failure {
     fn status(provider: Provider, code: u16) -> Self {
         let message = match code {
-            401 if provider.custom_server() => crate::tr!("验证账号失败（401），请核对用户名和密码", "Sign-in failed (401). Check your username and password.").to_string(),
+            401 if provider.custom_server() => crate::t!("calendar.sign_in_failed_401_check_your_username_and_passw").to_string(),
             401 => crate::tr!("验证账号失败（401），请核对用户名和{}提供的专用密码", "Sign-in failed (401). Check your username and the app password from {}."; provider.label()),
-            403 => crate::tr!("日历服务器拒绝访问（403），请核对同步地址、专用密码及日历授权", "Access denied (403). Check the calendar URL, app password and calendar permissions.").to_string(),
-            404 => crate::tr!("服务器地址不对（404）", "Calendar server address not found (404)").to_string(),
-            405 => crate::tr!("当前地址不支持日历同步（405），请核对平台提供的 CalDAV 地址", "Calendar sync is unavailable at this address (405). Check the CalDAV URL.").to_string(),
-            407 => crate::tr!("网络需要代理认证（407）", "The proxy requires authentication (407)").to_string(),
-            429 => crate::tr!("请求太频繁（429），稍后再试", "Too many requests (429). Try again later.").to_string(),
+            403 => crate::t!("calendar.access_denied_403_check_the_calendar_url_app_pas").to_string(),
+            404 => crate::t!("calendar.calendar_server_address_not_found_404").to_string(),
+            405 => crate::t!("calendar.calendar_sync_is_unavailable_at_this_address_405").to_string(),
+            407 => crate::t!("calendar.the_proxy_requires_authentication_407").to_string(),
+            429 => crate::t!("calendar.too_many_requests_429_try_again_later").to_string(),
             500..=599 => crate::tr!("服务器出错（{code}），稍后再试", "Server error ({code}). Try again later.";),
             _ => crate::tr!("服务器返回 {code}", "The server returned {code}";),
         };
@@ -473,17 +473,17 @@ enum TransportIssue { Untrusted, Validity, Name, Revoked, Certificate, Tls, Time
 impl TransportIssue {
     fn details(self) -> (&'static str, &'static str) {
         match self {
-            Self::Untrusted => ("certificate_untrusted", crate::tr!("日历服务器证书不受信任，请先在 Windows 中信任服务器证书或其颁发机构", "The calendar server certificate is untrusted. Check certificate trust in Windows.")),
-            Self::Validity => ("certificate_validity", crate::tr!("日历服务器证书不在有效期内，请检查系统时间或联系管理员更新证书", "The calendar certificate is outside its validity period. Check the system clock or contact your administrator.")),
-            Self::Name => ("certificate_name", crate::tr!("日历服务器证书与服务器地址不匹配，请使用证书对应的域名或联系管理员更新证书", "The calendar certificate does not match the server address. Check the address or contact your administrator.")),
-            Self::Revoked => ("certificate_revoked", crate::tr!("日历服务器证书已被吊销，请联系管理员更新证书", "The calendar certificate was revoked. Contact your administrator.")),
-            Self::Certificate => ("certificate_invalid", crate::tr!("日历服务器证书验证失败，请联系管理员检查证书及证书链", "Calendar certificate verification failed. Contact your administrator.")),
-            Self::Tls => ("tls_handshake", crate::tr!("无法与日历服务器建立安全连接（TLS 握手失败），请检查服务器证书和 TLS 配置", "The calendar TLS handshake failed. Check the server certificate and TLS settings.")),
-            Self::Timeout => ("timeout", crate::tr!("日历服务器连接超时，请检查网络或稍后重试", "The calendar connection timed out. Check your network and try again.")),
-            Self::Dns => ("dns", crate::tr!("无法解析日历服务器地址，请核对域名和网络", "Could not resolve the calendar server. Check the domain and your network.")),
-            Self::Refused => ("connection_refused", crate::tr!("日历服务器拒绝连接，请核对服务器端口及服务是否启动", "The calendar server refused the connection. Check its status and port.")),
-            Self::Proxy => ("proxy", crate::tr!("无法连接日历代理服务器，请检查代理配置及认证", "Could not connect to the calendar proxy. Check its settings and authentication.")),
-            Self::Network => ("network", crate::tr!("连不上服务器，检查网络", "Could not reach the server. Check your network.")),
+            Self::Untrusted => ("certificate_untrusted", crate::t!("calendar.the_calendar_server_certificate_is_untrusted_che")),
+            Self::Validity => ("certificate_validity", crate::t!("calendar.the_calendar_certificate_is_outside_its_validity")),
+            Self::Name => ("certificate_name", crate::t!("calendar.the_calendar_certificate_does_not_match_the_serv")),
+            Self::Revoked => ("certificate_revoked", crate::t!("calendar.the_calendar_certificate_was_revoked_contact_you")),
+            Self::Certificate => ("certificate_invalid", crate::t!("calendar.calendar_certificate_verification_failed_contact")),
+            Self::Tls => ("tls_handshake", crate::t!("calendar.the_calendar_tls_handshake_failed_check_the_serv")),
+            Self::Timeout => ("timeout", crate::t!("calendar.the_calendar_connection_timed_out_check_your_net")),
+            Self::Dns => ("dns", crate::t!("calendar.could_not_resolve_the_calendar_server_check_the")),
+            Self::Refused => ("connection_refused", crate::t!("calendar.the_calendar_server_refused_the_connection_check")),
+            Self::Proxy => ("proxy", crate::t!("calendar.could_not_connect_to_the_calendar_proxy_check_it")),
+            Self::Network => ("network", crate::t!("calendar.could_not_reach_the_server_check_your_network")),
         }
     }
 }
@@ -564,7 +564,7 @@ fn agent() -> Result<ureq::Agent, Failure> {
     // 仅日历使用系统证书验证，继承用户已信任的自签证书和私有 CA。
     #[cfg(windows)]
     let builder = builder.tls_connector(std::sync::Arc::new(native_tls::TlsConnector::new()
-        .map_err(|_| Failure::text(crate::tr!("无法初始化日历安全连接，请重启岛仔后重试", "Could not initialize a secure calendar connection. Restart Daozai and try again.")))?));
+        .map_err(|_| Failure::text(crate::t!("calendar.could_not_initialize_a_secure_calendar_connectio")))?));
     Ok(builder.build())
 }
 
@@ -584,7 +584,7 @@ struct DavClient<'a> {
 
 impl<'a> DavClient<'a> {
     fn new(agent: &'a ureq::Agent, cfg: &'a Config, password: &'a str) -> Result<Self, Failure> {
-        let mut base = url::Url::parse(cfg.base().trim()).map_err(|_| Failure::text(crate::tr!("日历服务器地址无效", "Invalid calendar server address")))?;
+        let mut base = url::Url::parse(cfg.base().trim()).map_err(|_| Failure::text(crate::t!("calendar.invalid_calendar_server_address")))?;
         base.set_fragment(None);
         Ok(Self { agent, cfg, password, base, digest_origins: Default::default() })
     }
@@ -592,14 +592,14 @@ impl<'a> DavClient<'a> {
     fn read(&mut self, method: &str, url: &str, depth: &str, body: &str) -> Result<(String, String), Failure> {
         let (xml, final_url) = self.response(method, url, depth, body)?;
         if !roxmltree::Document::parse(&xml).is_ok_and(|doc| doc.root_element().has_tag_name(("DAV:", "multistatus"))) {
-            return Err(Failure::text(crate::tr!("服务器未返回有效的 CalDAV 响应，请核对日历同步地址和登录方式", "The server returned invalid CalDAV data. Check the calendar URL and sign-in method.")));
+            return Err(Failure::text(crate::t!("calendar.the_server_returned_invalid_caldav_data_check_th")));
         }
         Ok((xml, final_url))
     }
 
     /// 返回最终地址，让发现流程按重定向后的地址解析相对路径。
     fn response(&mut self, method: &str, url: &str, depth: &str, body: &str) -> Result<(String, String), Failure> {
-        let mut target = url::Url::parse(url).map_err(|_| Failure::text(crate::tr!("日历地址无效", "Invalid calendar URL")))?;
+        let mut target = url::Url::parse(url).map_err(|_| Failure::text(crate::t!("calendar.invalid_calendar_url")))?;
         let local = self.base.host_str().is_some_and(|host| host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback()));
         for attempt in 0..4 {
             target.set_fragment(None);
@@ -607,20 +607,20 @@ impl<'a> DavClient<'a> {
                 || !target.username().is_empty() || target.password().is_some()
                 || !(target.scheme() == "https" || target.scheme() == "http" && local)
             {
-                return Err(Failure::text(crate::tr!("日历返回了不可信地址，请重新连接", "The calendar returned an untrusted URL. Reconnect and try again.")));
+                return Err(Failure::text(crate::t!("calendar.the_calendar_returned_an_untrusted_url_reconnect")));
             }
             let response = self.request(method, &target, depth, body)?;
             let status = response.status();
             if matches!(status, 301 | 302 | 303 | 307 | 308) && attempt < 3 {
-                target = target.join(response.header("Location").ok_or_else(|| Failure::text(crate::tr!("日历重定向缺少地址", "Calendar redirect is missing a URL")))?)
-                    .map_err(|_| Failure::text(crate::tr!("日历重定向地址无效", "Invalid calendar redirect URL")))?;
+                target = target.join(response.header("Location").ok_or_else(|| Failure::text(crate::t!("calendar.calendar_redirect_is_missing_a_url")))?)
+                    .map_err(|_| Failure::text(crate::t!("calendar.invalid_calendar_redirect_url")))?;
             } else if status >= 300 {
                 return Err(Failure::status(self.cfg.provider, status).at_url(&target));
             } else {
                 return response.into_string().map(|xml| (xml, target.to_string())).map_err(|e| Failure::transport(&e));
             }
         }
-        Err(Failure::text(crate::tr!("日历重定向次数过多", "Too many calendar redirects")))
+        Err(Failure::text(crate::t!("calendar.too_many_calendar_redirects")))
     }
 
     fn request(&mut self, method: &str, target: &url::Url, depth: &str, body: &str) -> Result<ureq::Response, Failure> {
@@ -648,8 +648,8 @@ impl<'a> DavClient<'a> {
         let headers = unauthorized.all("WWW-Authenticate");
         let challenge_failure = |error| {
             let (kind, message) = match error {
-                digest::ChallengeError::Malformed => ("auth_invalid", crate::tr!("日历服务器返回的 Digest 认证信息无效（401）", "The calendar server returned invalid Digest authentication data (401)")),
-                digest::ChallengeError::Unsupported => ("auth_unsupported", crate::tr!("日历服务器要求的认证方式暂不支持（401）", "The calendar server requires an unsupported sign-in method (401)")),
+                digest::ChallengeError::Malformed => ("auth_invalid", crate::t!("calendar.the_calendar_server_returned_invalid_digest_auth")),
+                digest::ChallengeError::Unsupported => ("auth_unsupported", crate::t!("calendar.the_calendar_server_requires_an_unsupported_sign")),
             };
             Failure { status: Some(401), kind, ..Failure::text(message) }.at_url(target)
         };
@@ -743,7 +743,7 @@ impl ReadReport {
         if self.failed>0{parts.push(crate::tr!("{} 处日历读取失败", "Calendar reads failed: {}";self.failed));}
         if self.invalid>0{parts.push(crate::tr!("{} 条日程无法解析", "Events that could not be read: {}";self.invalid));}
         if self.unsupported>0{parts.push(crate::tr!("{} 条待办等非日程记录已跳过", "Tasks and other non-events skipped: {}";self.unsupported));}
-        if self.limited{parts.push(crate::tr!("已达到读取上限，结果可能不完整", "The read limit was reached. Some results may be missing.").into());}
+        if self.limited{parts.push(crate::t!("calendar.the_read_limit_was_reached_some_results_may_be_m").into());}
         if !parts.is_empty(){if let Some(issue)=&self.issue{parts.push(issue.clone());}}
         parts.join("；")
     }
@@ -808,18 +808,18 @@ fn fetch_range(cfg: &Config, password: &str, lo: chrono::DateTime<chrono::Utc>, 
     let mut client = DavClient::new(&agent, cfg, password)?;
     // 每次都发现全部日历：已保存的地址可能指向空日历，会遮蔽同一账号下的其他日历。
     // 逐个查询，单个日历失败不影响其他日历，全部失败才报错。
-    let (calendars,mut report)=discover_calendars(&mut client).map_err(|e|e.at_stage(crate::tr!("查找日历", "Finding calendars")))?;
-    let href=calendars.first().cloned().ok_or_else(||Failure::text(crate::tr!("没有找到可读取的日历", "No readable calendars found")))?;
+    let (calendars,mut report)=discover_calendars(&mut client).map_err(|e|e.at_stage(crate::t!("calendar.finding_calendars")))?;
+    let href=calendars.first().cloned().ok_or_else(||Failure::text(crate::t!("calendar.no_readable_calendars_found")))?;
     let mut events=Vec::new();
     let mut first_error=None;
     let mut ok=false;
     for collection in &calendars {
         match fetch_collection(&mut client,collection,lo,hi) {
             Ok(found)=>{ok=true;events.extend(found.events);report.merge(found.report);}
-            Err(error)=>{report.failed+=1;report.status=report.status.or(error.status);let error=error.at_stage(crate::tr!("读取日程", "Reading events"));report.problem(error.message.clone());first_error.get_or_insert(error);}
+            Err(error)=>{report.failed+=1;report.status=report.status.or(error.status);let error=error.at_stage(crate::t!("calendar.reading_events"));report.problem(error.message.clone());first_error.get_or_insert(error);}
         }
     }
-    if !ok {return Err(first_error.unwrap_or_else(||Failure::text(crate::tr!("没有找到日历", "No calendar found"))).with_report(report));}
+    if !ok {return Err(first_error.unwrap_or_else(||Failure::text(crate::t!("calendar.no_calendar_found"))).with_report(report));}
     events.sort_by_key(|m|m.start);
     let mut seen=std::collections::HashSet::new();events.retain(|m|seen.insert(dedupe_key(m)));
     Ok(Fetched{href,events,report})
@@ -851,7 +851,7 @@ fn fetch_collection(client:&mut DavClient<'_>,href:&str,lo:chrono::DateTime<chro
         xml=client.read("REPORT",&collection_url,"1",&body)?.0;
         has_data=calendar_data(&xml).iter().any(|data|!data.trim().is_empty());
         if !has_data && report_status_error(&xml).is_none() {
-            return Err(Failure::text(crate::tr!("服务器未返回日程内容，请检查日历读取权限", "No event data returned. Check calendar read permissions.")));
+            return Err(Failure::text(crate::t!("calendar.no_event_data_returned_check_calendar_read_permi")));
         }
     }
     let ParsedEvents{events,mut report}=parse_events_in_range(&xml,lo,hi);
@@ -864,12 +864,12 @@ fn fetch_collection(client:&mut DavClient<'_>,href:&str,lo:chrono::DateTime<chro
 }
 
 fn report_resource_refs(xml:&str,href:&str)->Result<String,Failure> {
-    let base=url::Url::parse(href).map_err(|_|Failure::text(crate::tr!("日历地址无效", "Invalid calendar URL")))?;
+    let base=url::Url::parse(href).map_err(|_|Failure::text(crate::t!("calendar.invalid_calendar_url")))?;
     let mut refs=String::new();
     for (resource,is_calendar,_) in responses(xml) {
-        let target=base.join(&resource).map_err(|_|Failure::text(crate::tr!("日程地址无效", "Invalid event URL")))?;
+        let target=base.join(&resource).map_err(|_|Failure::text(crate::t!("calendar.invalid_event_url")))?;
         if target.origin()!=base.origin() || !target.username().is_empty() || target.password().is_some() {
-            return Err(Failure::text(crate::tr!("日历返回了不可信地址，请重新连接", "The calendar returned an untrusted URL. Reconnect and try again.")));
+            return Err(Failure::text(crate::t!("calendar.the_calendar_returned_an_untrusted_url_reconnect")));
         }
         if is_calendar || target.path().trim_end_matches('/')==base.path().trim_end_matches('/') {continue;}
         let escaped=target[url::Position::BeforePath..url::Position::AfterQuery].replace('&',"&amp;").replace('<',"&lt;").replace('>',"&gt;");
@@ -898,7 +898,7 @@ fn discover_calendars(client: &mut DavClient<'_>) -> Result<(Vec<String>,ReadRep
     if add_slash {
         // 兼容此前为用户填写的集合地址补斜杠的行为。
         let mut collection = base.clone();
-        collection.path_segments_mut().map_err(|_| Failure::text(crate::tr!("日历地址无效", "Invalid calendar URL")))?.push("");
+        collection.path_segments_mut().map_err(|_| Failure::text(crate::t!("calendar.invalid_calendar_url")))?.push("");
         if let Some(calendar) = discover_at(client, collection.as_str(), "1")? {
             return Ok(calendar);
         }
@@ -914,7 +914,7 @@ fn discover_calendars(client: &mut DavClient<'_>) -> Result<(Vec<String>,ReadRep
             }
         }
     }
-    Err(fallback_error.unwrap_or_else(|| Failure::text(crate::tr!("没有找到日历，请确认这个账号能在客户端里同步日程", "No calendar found. Check if this account can sync events in its own app."))))
+    Err(fallback_error.unwrap_or_else(|| Failure::text(crate::t!("calendar.no_calendar_found_check_if_this_account_can_sync"))))
 }
 
 fn discover_at(client:&mut DavClient<'_>,start:&str,depth:&str)->Result<Option<(Vec<String>,ReadReport)>,Failure>{
@@ -957,7 +957,7 @@ fn discover_at(client:&mut DavClient<'_>,start:&str,depth:&str)->Result<Option<(
     }
     if !queue.is_empty(){report.limited=true;}
     report.calendars=found.len();
-    if found.is_empty(){if let Some(error)=first_error{Err(error.with_report(report))}else if report.limited{Err(Failure::text(crate::tr!("日历服务发现次数过多，请重新连接", "Too many calendar discovery requests. Reconnect and try again.")).with_report(report))}else{Ok(None)}}else{Ok(Some((found,report)))}
+    if found.is_empty(){if let Some(error)=first_error{Err(error.with_report(report))}else if report.limited{Err(Failure::text(crate::t!("calendar.too_many_calendar_discovery_requests_reconnect_a")).with_report(report))}else{Ok(None)}}else{Ok(Some((found,report)))}
 }
 
 // ---------------------------------------------------------------- XML
@@ -1032,7 +1032,7 @@ fn calendar_collections(xml:&str,base:&str)->Vec<String>{
 
 #[cfg(test)]
 fn discover(agent:&ureq::Agent,cfg:&Config,password:&str)->Result<String,Failure>{
-    discover_calendars(&mut DavClient::new(agent,cfg,password)?)?.0.into_iter().next().ok_or_else(||Failure::text(crate::tr!("没有找到日历", "No calendar found")))
+    discover_calendars(&mut DavClient::new(agent,cfg,password)?)?.0.into_iter().next().ok_or_else(||Failure::text(crate::t!("calendar.no_calendar_found")))
 }
 
 /// 只选择日历集合或已有的 UUID 兼容路径，不能把主目录/收件箱当成日历。
@@ -1087,7 +1087,7 @@ pub fn events_from_ics(ics: &str, lo: chrono::DateTime<chrono::Utc>, hi: chrono:
 }
 
 pub fn inspect_ics(ics:&str,lo:chrono::DateTime<chrono::Utc>,hi:chrono::DateTime<chrono::Utc>)->Result<ParsedEvents,String>{
-    if !ical_lines(ics).iter().any(|line|matches!(line.as_str(),"BEGIN:VCALENDAR"|"BEGIN:VEVENT")){return Err(crate::tr!("不是有效的日历文件（.ics）", "Invalid calendar file (.ics)").into());}
+    if !ical_lines(ics).iter().any(|line|matches!(line.as_str(),"BEGIN:VCALENDAR"|"BEGIN:VEVENT")){return Err(crate::t!("calendar.invalid_calendar_file_ics").into());}
     let escaped = ics.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     let xml = format!("<d:response><c:calendar-data>{escaped}</c:calendar-data></d:response>");
     Ok(parse_events_in_range(&xml,lo,hi))
@@ -1182,7 +1182,7 @@ fn parse_events_in_range(xml:&str,lo:chrono::DateTime<chrono::Utc>,hi:chrono::Da
             "END:VEVENT"=>if let Some(body)=body.take(){blocks.push(body);},
             _=>if let Some(body)=&mut body{body.push_str(&line);body.push('\n');},
         }}
-        if body.is_some(){report.invalid+=1;report.problem(crate::tr!("日程内容不完整", "Incomplete event data"));}
+        if body.is_some(){report.invalid+=1;report.problem(crate::t!("calendar.incomplete_event_data"));}
     }
     let field=|body:&str,name:&str|{
         let mut nested=0;
@@ -1200,7 +1200,7 @@ fn parse_events_in_range(xml:&str,lo:chrono::DateTime<chrono::Utc>,hi:chrono::Da
         let valid_start=cancelled(body)||!crate::mail::meetings_of(&format!("BEGIN:VEVENT\n{body}END:VEVENT")).is_empty();
         if id.contains("RANGE=")||at.is_none()||!valid_start{
             if let Some(uid)=field(body,"UID"){invalid_series.insert(uid);}
-            report.problem(crate::tr!("部分重复日程的修改规则或时间暂无法解析", "Some recurring event exceptions could not be read"));
+            report.problem(crate::t!("calendar.some_recurring_event_exceptions_could_not_be_rea"));
         }else{overrides.insert((field(body,"UID").unwrap_or_default(),at.unwrap()));}
     }}
     let mut events=Vec::new();
@@ -1218,7 +1218,7 @@ fn parse_events_in_range(xml:&str,lo:chrono::DateTime<chrono::Utc>,hi:chrono::Da
         if field(&body,"UID").is_some_and(|uid|invalid_series.contains(&uid)){report.invalid+=1;continue;}
         if cancelled(&body){report.cancelled+=1;continue;}
         let Some(base)=crate::mail::meetings_of(&format!("BEGIN:VEVENT\n{body}END:VEVENT")).into_iter().next()else{
-            report.invalid+=1;report.problem(crate::tr!("部分日程的时间或时区无法解析", "Some event times or time zones could not be read"));continue;
+            report.invalid+=1;report.problem(crate::t!("calendar.some_event_times_or_time_zones_could_not_be_read"));continue;
         };
         if field(&body,"RECURRENCE-ID").is_some()||field(&body,"RRULE").is_none(){
             if (field(&body,"RECURRENCE-ID").is_some()||!overrides.contains(&(field(&body,"UID").unwrap_or_default(),base.start))) && !add_event(base,&mut report){break;}
@@ -1229,7 +1229,7 @@ fn parse_events_in_range(xml:&str,lo:chrono::DateTime<chrono::Utc>,hi:chrono::Da
             if line.starts_with("BEGIN:"){nested+=1;continue;}if line.starts_with("END:"){nested-=1;continue;}
             if nested==0 && matches!(line.split([';',':']).next(),Some("DTSTART"|"RRULE"|"RDATE"|"EXDATE")){rules.push(line);}
         }
-        let Ok(set)=rules.join("\n").parse::<rrule::RRuleSet>()else{report.invalid+=1;report.problem(crate::tr!("部分日程的重复规则无法解析", "Some event recurrence rules could not be read"));continue;};
+        let Ok(set)=rules.join("\n").parse::<rrule::RRuleSet>()else{report.invalid+=1;report.problem(crate::t!("calendar.some_event_recurrence_rules_could_not_be_read"));continue;};
         // 畸形/第三方日历可能出现 DTEND < DTSTART：用 saturating_sub 避免负时长，
         // 并过滤掉展开后仍然倒挂的实例，防止污染排序与窗口过滤。
         let duration=base.end.map_or(0,|end|end.saturating_sub(base.start));
@@ -1241,7 +1241,7 @@ fn parse_events_in_range(xml:&str,lo:chrono::DateTime<chrono::Utc>,hi:chrono::Da
             let start=date.timestamp();if overrides.contains(&(uid.clone(),start)){continue;}
             let mut event=base.clone();event.start=start;
             event.end=base.end.and_then(|end|start.checked_add(end.saturating_sub(base.start))).filter(|&end|end>=start);
-            event.at=date.with_timezone(&chrono::Local).format(if event.all_day{crate::tr!("%m-%d 全天", "%b %d · All day")}else{"%m-%d %H:%M"}).to_string();
+            event.at=date.with_timezone(&chrono::Local).format(if event.all_day{crate::t!("calendar.b_d_all_day")}else{"%m-%d %H:%M"}).to_string();
             if !add_event(event,&mut report){break 'blocks;}
         }
     }

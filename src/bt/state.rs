@@ -18,7 +18,7 @@ impl DeviceKind {
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum BatterySource {Windows,Gatt,UsbReceiver,AirPods}
 impl BatterySource {
-    pub fn label(self)->&'static str {match self {Self::Windows=>crate::tr!("Windows 设备电量", "Windows device battery"),Self::Gatt=>crate::tr!("蓝牙电池服务", "Bluetooth Battery Service"),Self::UsbReceiver=>crate::tr!("2.4G 接收器", "2.4 GHz receiver"),Self::AirPods=>crate::tr!("AirPods 蓝牙广播", "AirPods broadcast")}}
+    pub fn label(self)->&'static str {match self {Self::Windows=>crate::t!("state.windows_device_battery"),Self::Gatt=>crate::t!("state.bluetooth_battery_service"),Self::UsbReceiver=>crate::t!("state.2_4_ghz_receiver"),Self::AirPods=>crate::t!("state.airpods_broadcast")}}
 }
 
 #[derive(Clone,Debug,PartialEq,Eq)]

@@ -28,10 +28,10 @@ fn picker_cell(c: &Card, (x,y,width,height): (f32,f32,f32,f32), id: impl std::ha
 
 fn picker_entry(c: &Card, end: bool, date: bool, y: f32) -> bool {
     let (x, width, label) = match (end,date) {
-        (false,true) => (180.0,26.0,crate::tr!("选择开始日期", "Choose start date")),
-        (true,true) => (180.0,26.0,crate::tr!("选择结束日期", "Choose end date")),
-        (false,false) => (258.0,22.0,crate::tr!("选择开始时间", "Choose start time")),
-        (true,false) => (258.0,22.0,crate::tr!("选择结束时间", "Choose end time")),
+        (false,true) => (180.0,26.0,crate::t!("calendar_editor.choose_start_date")),
+        (true,true) => (180.0,26.0,crate::t!("calendar_editor.choose_end_date")),
+        (false,false) => (258.0,22.0,crate::t!("calendar_editor.choose_start_time")),
+        (true,false) => (258.0,22.0,crate::t!("calendar_editor.choose_end_time")),
     };
     let response = c.hit(x,y,width,23.0,("calendar-picker-entry",end,date)).on_hover_text(label);
     if response.hovered() { c.fill(x+2.0,y+2.0,width-4.0,19.0,5.0,theme::BTN_HOVER); }
@@ -77,25 +77,25 @@ impl Picker {
     /// 返回是否继续显示选择器，确认时仅回填对应输入框。
     fn draw(&mut self, c: &Card, draft: &mut Draft) -> bool {
         let title = match self {
-            Self::Date {end:false,..} => crate::tr!("开始日期", "Start date"),
-            Self::Date {end:true,..} => crate::tr!("结束日期", "End date"),
-            Self::Time {end:false,..} => crate::tr!("开始时间", "Start time"),
-            Self::Time {end:true,..} => crate::tr!("结束时间", "End time"),
+            Self::Date {end:false,..} => crate::t!("calendar_editor.start_date"),
+            Self::Date {end:true,..} => crate::t!("calendar_editor.end_date"),
+            Self::Time {end:false,..} => crate::t!("calendar_editor.start_time"),
+            Self::Time {end:true,..} => crate::t!("calendar_editor.end_time"),
         };
         c.centered_text(43.0,20.0,title,13.0,W::Semibold,theme::WHITE,H::Left);
         match self {
             Self::Date {end,month} => {
-                if picker_button(c,306.0,64.0,"calendar-date-cancel",crate::tr!("取消", "Cancel"),theme::BTN) { return false; }
+                if picker_button(c,306.0,64.0,"calendar-date-cancel",crate::t!("avoidance.cancel"),theme::BTN) { return false; }
                 let date = if *end {&mut draft.end_date} else {&mut draft.start_date};
                 let selected = NaiveDate::parse_from_str(date.trim(),"%Y-%m-%d").ok();
-                let mut choice = picker_button(c,214.0,53.0,"calendar-date-today",crate::tr!("今天", "Today"),theme::BTN).then(||Local::now().date_naive());
+                let mut choice = picker_button(c,214.0,53.0,"calendar-date-today",crate::t!("calendar_editor.today"),theme::BTN).then(||Local::now().date_naive());
                 if picker_button(c,43.0,26.0,"calendar-date-prev","‹",theme::BTN) {
                     *month = month.checked_sub_months(Months::new(1)).unwrap_or(*month);
                 }
                 if picker_button(c,164.0,26.0,"calendar-date-next","›",theme::BTN) {
                     *month = month.checked_add_months(Months::new(1)).unwrap_or(*month);
                 }
-                c.centered_text(116.5,49.5,&month.format(crate::tr!("%Y年%-m月", "%b %Y")).to_string(),11.0,W::Semibold,theme::WHITE,H::Center);
+                c.centered_text(116.5,49.5,&month.format(crate::t!("calendar_editor.b_y")).to_string(),11.0,W::Semibold,theme::WHITE,H::Center);
                 let week_labels=if crate::locale::is_english() {["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]} else {["一","二","三","四","五","六","日"]};
                 for (i,day) in week_labels.into_iter().enumerate() {
                     c.centered_text(65.5+47.0*i as f32,74.0,day,9.0,W::Regular,theme::GRAY,H::Center);
@@ -118,12 +118,12 @@ impl Picker {
                 c.fill(111.0,65.0,192.0,112.0,10.0,theme::CARD);
                 c.fill(120.0,108.0,174.0,26.0,6.0,PICKER_SELECTED);
                 c.centered_text(207.0,121.0,":",16.0,W::Semibold,theme::WHITE,H::Center);
-                let hour = time_wheel(c,124.0,crate::tr!("小时", "Hours"),time.hour(),24,&mut wheels[0]);
-                let minute = time_wheel(c,208.0,crate::tr!("分钟", "Minutes"),time.minute(),60,&mut wheels[1]);
+                let hour = time_wheel(c,124.0,crate::t!("calendar_editor.hours"),time.hour(),24,&mut wheels[0]);
+                let minute = time_wheel(c,208.0,crate::t!("calendar_editor.minutes"),time.minute(),60,&mut wheels[1]);
                 *time = NaiveTime::from_hms_opt(hour,minute,0).unwrap();
                 let footer = c.shifted(0.0,149.0);
-                if picker_button(&footer,224.0,64.0,"calendar-time-cancel",crate::tr!("取消", "Cancel"),theme::BTN) { return false; }
-                if picker_button(&footer,298.0,72.0,"calendar-time-save",crate::tr!("完成", "Done"),PICKER_SELECTED) {
+                if picker_button(&footer,224.0,64.0,"calendar-time-cancel",crate::t!("avoidance.cancel"),theme::BTN) { return false; }
+                if picker_button(&footer,298.0,72.0,"calendar-time-save",crate::t!("calendar_editor.done"),PICKER_SELECTED) {
                     let field = if *end {&mut draft.end_time} else {&mut draft.start_time};
                     *field = time.format("%H:%M").to_string();
                     draft.error.clear();
@@ -196,12 +196,12 @@ impl App {
             if let Err(error)=local_calendar::save(&entries){return error;}
             self.calendar.local=entries;
         }
-        let mut note=if added>0{crate::tr!("已导入 {added} 个日程", "Events imported: {added}";)}else{crate::tr!("没有新增日程", "No new events").into()};
+        let mut note=if added>0{crate::tr!("已导入 {added} 个日程", "Events imported: {added}";)}else{crate::t!("calendar_editor.no_new_events").into()};
         if duplicates>0{note.push_str(&crate::tr!("；{duplicates} 个已存在已跳过", ". Duplicates skipped: {duplicates}";));}
         if capacity>0{note.push_str(&crate::tr!("；已达到 5000 个本机日程上限，{capacity} 个未导入", ". Reached the 5,000 local event limit. Skipped: {capacity}";));}
         if report.outside>0{note.push_str(&crate::tr!("；{count} 个超出导入范围（过去 30 天至未来一年）", ". Outside the import window (past 30 days to next year): {count}"; count=report.outside));}
         if report.cancelled>0{note.push_str(&crate::tr!("；{count} 个已取消日程未导入", ". Canceled events skipped: {count}"; count=report.cancelled));}
-        let separator=crate::tr!("；", ". ");
+        let separator=crate::t!("calendar_editor.text");
         let warning=report.warning();if !warning.is_empty(){note.push_str(separator);note.push_str(&warning);}
         if !errors.is_empty(){if !note.is_empty(){note.push_str(separator);}note.push_str(&errors.join(separator));}
         if !cfg!(test){crate::resources::append_log(&crate::model::config_dir().join("diagnostics"),"calendar.log",&format!("{} source=ics files={} received={} imported={added} duplicates={duplicates} capacity={capacity} outside={} invalid={} unsupported={} file_errors={} limited={}",chrono::Utc::now().timestamp(),files.len(),report.received,report.outside,report.invalid,report.unsupported,errors.len(),report.limited));}
@@ -232,15 +232,15 @@ impl App {
             return;
         }
         let accent=Color32::from_rgb(82,162,255);
-        c.centered_text(43.0,20.0,if d.uid.is_some(){crate::tr!("编辑日程", "Edit event")}else{crate::tr!("新建日程", "New event")},13.0,W::Semibold,theme::WHITE,H::Left);
+        c.centered_text(43.0,20.0,if d.uid.is_some(){crate::t!("calendar_editor.edit_event")}else{crate::t!("calendar_editor.new_event")},13.0,W::Semibold,theme::WHITE,H::Left);
         // 图钉占用右侧时，将说明放到表单末行，给时间和图钉留出空间。
         if self.hold_slot<1.0 {
-            c.faded(1.0-self.hold_slot).centered_text(370.0,20.0,crate::tr!("仅保存在本机", "Saved on this device"),9.0,W::Regular,theme::GRAY,H::Right);
+            c.faded(1.0-self.hold_slot).centered_text(370.0,20.0,crate::t!("calendar_editor.saved_on_this_device"),9.0,W::Regular,theme::GRAY,H::Right);
         }
         if self.hold_slot>0.0 {
-            c.faded(self.hold_slot).centered_text(370.0,172.0,crate::tr!("仅保存在本机", "Saved on this device"),9.0,W::Regular,theme::GRAY,H::Right);
+            c.faded(self.hold_slot).centered_text(370.0,172.0,crate::t!("calendar_editor.saved_on_this_device"),9.0,W::Regular,theme::GRAY,H::Right);
         }
-        for (label,y) in [(crate::tr!("名称", "Title"),49.0),(crate::tr!("开始", "Start"),82.0),(crate::tr!("结束", "End"),114.0),(crate::tr!("提醒", "Alert"),147.0)]{c.centered_text(43.0,y,label,10.0,W::Regular,theme::GRAY,H::Left);}
+        for (label,y) in [(crate::t!("calendar_editor.title"),49.0),(crate::t!("calendar_editor.start"),82.0),(crate::t!("calendar_editor.end"),114.0),(crate::t!("calendar_editor.alert"),147.0)]{c.centered_text(43.0,y,label,10.0,W::Regular,theme::GRAY,H::Left);}
         for (x,y,w) in [(86.0,38.0,284.0),(86.0,71.0,120.0),(86.0,103.0,120.0)]{c.fill(x,y,w,23.0,6.0,theme::CARD);}
         if !d.all_day {for y in [71.0,103.0]{c.fill(214.0,y,66.0,23.0,6.0,theme::CARD);}}
         let (all_day,b)=paint::material_capsule(c,294.0,72.0,76.0,21.0,"calendar-editor-all-day",
@@ -251,9 +251,9 @@ impl App {
             b.fill(294.0,72.0,76.0,21.0,10.5,Color32::from_white_alpha(28));
             paint::chrome_since(c,from);
         }
-        b.centered_text(332.0,82.5,if d.all_day{crate::tr!("✓ 全天", "✓ All day")}else{crate::tr!("全天", "All day")},10.0,W::Regular,if glassy && d.all_day {accent}else{theme::WHITE},H::Center);
+        b.centered_text(332.0,82.5,if d.all_day{crate::t!("calendar_editor.all_day")}else{crate::t!("calendar_editor.all_day_2")},10.0,W::Regular,if glassy && d.all_day {accent}else{theme::WHITE},H::Center);
         if all_day.clicked(){d.all_day=!d.all_day;d.error.clear();}
-        if d.all_day {c.centered_text(214.0,114.0,crate::tr!("包含结束当天", "Includes end date"),8.5,W::Regular,theme::GRAY,H::Left);}
+        if d.all_day {c.centered_text(214.0,114.0,crate::t!("calendar_editor.includes_end_date"),8.5,W::Regular,theme::GRAY,H::Left);}
         for (end,y) in [(false,71.0),(true,103.0)] {
             if picker_entry(c,end,true,y) {
                 let field=if end {&d.end_date} else {&d.start_date};
@@ -266,7 +266,7 @@ impl App {
                 d.picker=Some(Picker::Time {end,time,wheels:[WheelInput::default();2]});
             }
         }
-        let options=if d.all_day{vec![(None,crate::tr!("不提醒", "None")),(Some(0),crate::tr!("当天 09:00", "At 09:00"))]}else{vec![(None,crate::tr!("不提醒", "None")),(Some(0),crate::tr!("准时", "On time")),(Some(5),crate::tr!("提前5分", "5 min early")),(Some(15),crate::tr!("提前15分", "15 min early")),(Some(30),crate::tr!("提前30分", "30 min early"))]};
+        let options=if d.all_day{vec![(None,crate::t!("calendar_editor.none")),(Some(0),crate::t!("calendar_editor.at_09_00"))]}else{vec![(None,crate::t!("calendar_editor.none")),(Some(0),crate::t!("calendar_editor.on_time")),(Some(5),crate::t!("calendar_editor.5_min_early")),(Some(15),crate::t!("calendar_editor.15_min_early")),(Some(30),crate::t!("calendar_editor.30_min_early"))]};
         let width=if d.all_day{126.0}else{54.0};
         for (i,(value,label)) in options.into_iter().enumerate(){
             let x=86.0+i as f32*(width+3.0);let on=if d.all_day{d.reminder.is_some()==value.is_some()}else{d.reminder==value};
@@ -281,25 +281,25 @@ impl App {
             b.centered_text(x+width/2.0,146.5,label,8.4,W::Regular,if glassy && on {accent}else{theme::WHITE},H::Center);
             if r.clicked(){d.reminder=value;}
         }
-        let message=if d.error.is_empty(){crate::tr!("日期 年-月-日 · 时间 时:分", "Date YYYY-MM-DD · Time HH:MM")}else{&d.error};
+        let message=if d.error.is_empty(){crate::t!("calendar_editor.date_yyyy_mm_dd_time_hh_mm")}else{&d.error};
         c.centered_text(86.0,172.0,&c.fit(message,9.0,W::Regular,284.0-if crate::locale::is_english(){92.0*self.hold_slot}else{68.0*self.hold_slot}),9.0,W::Regular,if d.error.is_empty(){theme::GRAY}else{theme::RED},H::Left);
         let mut delete=false;
         if d.uid.is_some(){
             let (r,b)=paint::material_capsule(c,43.0,188.0,82.0,22.0,"calendar-editor-delete",theme::BTN,theme::BTN_HOVER,
                 glass(0.16));
-            b.centered_text(84.0,199.0,if d.confirm_delete{crate::tr!("确认删除", "Confirm delete")}else{crate::tr!("删除日程", "Delete event")},9.5,W::Regular,theme::RED,H::Center);
+            b.centered_text(84.0,199.0,if d.confirm_delete{crate::t!("calendar_editor.confirm_delete")}else{crate::t!("calendar_editor.delete_event")},9.5,W::Regular,theme::RED,H::Center);
             if r.clicked(){if d.confirm_delete{delete=true;}else{d.confirm_delete=true;}}
         }
         let (cancel,b)=paint::material_capsule(c,224.0,188.0,64.0,22.0,"calendar-editor-cancel",theme::BTN,theme::BTN_HOVER,
             glass(0.16));
-        b.centered_text(256.0,199.0,crate::tr!("取消", "Cancel"),10.0,W::Regular,theme::WHITE,H::Center);
+        b.centered_text(256.0,199.0,crate::t!("avoidance.cancel"),10.0,W::Regular,theme::WHITE,H::Center);
         let (save,b)=paint::material_capsule(c,298.0,188.0,72.0,22.0,"calendar-editor-save",accent,Color32::from_rgb(110,180,255),
             glass(0.55));
         if glassy {
             let (hover,_)=c.hover_t(&save);
             b.fill(298.0,188.0,72.0,22.0,11.0,paint::alpha(accent,0.42+hover*0.16));
         }
-        b.centered_text(334.0,199.0,crate::tr!("保存到本机", "Save locally"),10.0,W::Semibold,theme::WHITE,H::Center);
+        b.centered_text(334.0,199.0,crate::t!("calendar_editor.save_locally"),10.0,W::Semibold,theme::WHITE,H::Center);
         if delete{self.delete_calendar_editor();}else if cancel.clicked(){self.calendar.draft=None;}else if save.clicked(){self.save_calendar_editor();}
     }
     pub(crate) fn calendar_editor_inputs(&mut self,ui:&mut egui::Ui,origin:egui::Pos2,cmds:&mut Vec<Cmd>){

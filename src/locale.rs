@@ -41,6 +41,7 @@ pub fn set(language: Language) {
     ENGLISH.store(english, Ordering::Relaxed);
     #[cfg(test)]
     ENGLISH.set(english);
+    // t! 直接读上面的 ENGLISH 状态选择 locale，无需 rust-i18n 的全局 locale。
 }
 
 pub fn is_english() -> bool {
@@ -62,4 +63,19 @@ macro_rules! tr {
             format!($chinese, $($args)*)
         }
     };
+}
+
+#[cfg(test)]
+mod i18n_tests {
+    #[test]
+    fn external_locale_lookup_and_locale_switch() {
+        // 外部 YAML 表按语言查表；fallback 到中文源语言。
+        super::set(super::Language::Chinese);
+        assert_eq!(crate::t!("app.focus_time"), "专注时间");
+        super::set(super::Language::English);
+        assert_eq!(crate::t!("app.focus_time"), "Focus time");
+        // 缺失 key 回退中文（key 本身）
+        assert_eq!(crate::t!("app.no_such_key"), "app.no_such_key");
+        super::set(super::Language::Chinese);
+    }
 }

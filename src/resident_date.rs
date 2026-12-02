@@ -59,7 +59,7 @@ impl ResidentDay {
             ResidentDate::LunarOnly => lunar_calendar::for_date(date).map(Self::LunarOnly),
             ResidentDate::Gregorian | ResidentDate::Lunar => {
                 let short = format!("{}/{}", date.month(), date.day());
-                let label = date.format(crate::tr!("%-m月%-d日", "%b %-d")).to_string();
+                let label = date.format(crate::t!("calendar_ui.b_d")).to_string();
                 if mode == ResidentDate::Lunar {
                     if let Some(lunar) = lunar_calendar::for_date(date) {
                         return Some(Self::Combined {

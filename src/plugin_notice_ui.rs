@@ -163,7 +163,7 @@ impl App {
                     }
                 } else {
                     let generic = status || self.plugin_notice_ui.find(&source, &id).is_some_and(|notice| notice.title.is_some());
-                    self.messenger_unavailable(if generic { crate::tr!("暂时无法执行操作", "Action is currently unavailable") } else { crate::tr!("暂时无法打开会话", "Unable to open conversation") });
+                    self.messenger_unavailable(if generic { crate::t!("plugin_notice_ui.action_is_currently_unavailable") } else { crate::t!("plugin_notice_ui.unable_to_open_conversation") });
                 }
             }
         }
@@ -259,9 +259,9 @@ impl App {
         let caption_width = if session && preview { 84.0 } else if session || preview { 154.0 } else { 223.0 };
         c.centered_text(42.0, 30.0, &c.fit(caption, 10.5, W::Regular, caption_width), 10.5, W::Regular, theme::GRAY, H::Left);
         let open = session && button(c, 204.0, 10.0, 64.0, action_label(notice, false), ("notice-banner-open", source, id));
-        let details_label = if notice.title.is_some() { crate::tr!("查看详情", "Details") } else { crate::tr!("查看回复", "View reply") };
+        let details_label = if notice.title.is_some() { crate::t!("plugin_notice_ui.details") } else { crate::t!("plugin_notice_ui.view_reply") };
         let details = preview && button(c, if session { 132.0 } else { 204.0 }, 10.0, 66.0, details_label, ("notice-banner-body", source, id));
-        let close = button(c, 274.0, 10.0, 47.0, crate::tr!("关闭", "Close"), ("notice-banner-close", source, id));
+        let close = button(c, 274.0, 10.0, 47.0, crate::t!("plugin_notice_ui.close"), ("notice-banner-close", source, id));
         if close {
             self.notice = None;
         } else if details {
@@ -314,7 +314,7 @@ impl App {
             let id = ("plugin-stack", &notice.source);
             let hit = if horizontal { c.hit(start, 0.0, end - start, BAR_H, id) } else { c.hit(0.0, start, 32.0, end - start, id) };
             let multiple_notices = self.plugin_notice_ui.entries().filter(|(item, _)| item.source == notice.source).take(2).count() > 1;
-            let label = if multiple_sources || multiple_notices { crate::tr!("展开查看提醒与状态", "Open notifications and status").into() } else { format!("{} · {}", notice.name, notice_title(notice, status)) };
+            let label = if multiple_sources || multiple_notices { crate::t!("plugin_notice_ui.open_notifications_and_status").into() } else { format!("{} · {}", notice.name, notice_title(notice, status)) };
             if hit.on_hover_text(label).clicked() {
                 if multiple_sources || multiple_notices {
                     expand = true;
@@ -340,7 +340,7 @@ impl App {
         source_icon(c, 24.0, 27.0, &notice.name);
         let heading = format!("{} · {}", notice.name, notice_title(notice, status));
         c.centered_text(43.0, 27.0, &c.fit(&heading, size::TITLE, W::Semibold, 220.0), size::TITLE, W::Semibold, theme::WHITE, H::Left);
-        let close = button(c, 364.0, 15.0, 42.0, crate::tr!("关闭", "Close"), "plugin-detail-close");
+        let close = button(c, 364.0, 15.0, 42.0, crate::t!("plugin_notice_ui.close"), "plugin-detail-close");
         let open = notice.session.is_some() && button(c, 287.0, 15.0, 70.0, action_label(notice, status), "plugin-detail-open");
         if self.settings.notification_preview && notice.interaction.is_some() && !close && !open {
             self.draw_plugin_notice_interaction(c, cmds);
@@ -349,9 +349,9 @@ impl App {
         c.fill(15.0, 46.0, 389.0, 144.0, 9.0, theme::CARD);
         let rect = c.rect(27.0, 55.0, 365.0, 127.0);
         let body = if !self.settings.notification_preview {
-            crate::tr!("通知正文已隐藏", "Notification body is hidden")
+            crate::t!("plugin_notice_ui.notification_body_is_hidden")
         } else if notice.markdown.trim().is_empty() {
-            if notice.title.is_some() { crate::tr!("暂无详情", "No details available") } else { crate::tr!("没有可预览的回复正文", "No reply to preview") }
+            if notice.title.is_some() { crate::t!("plugin_notice_ui.no_details_available") } else { crate::t!("plugin_notice_ui.no_reply_to_preview") }
         } else {
             &notice.markdown
         };
@@ -473,14 +473,14 @@ fn hide_content(notice: &mut Completion) {
 fn notice_title(notice: &Completion, status: bool) -> &str {
     match notice.title.as_deref() {
         Some(title) if !title.is_empty() => title,
-        _ if status => crate::tr!("当前状态", "Current status"),
-        Some(_) => crate::tr!("收到新通知", "New notification"),
-        None => crate::tr!("本轮已结束", "Run finished"),
+        _ if status => crate::t!("plugin_notice_ui.current_status"),
+        Some(_) => crate::t!("plugin_notice_ui.new_notification"),
+        None => crate::t!("plugin_notice_ui.run_finished"),
     }
 }
 
 fn action_label(notice: &Completion, status: bool) -> &str {
-    notice.action_label.as_deref().unwrap_or(if status { crate::tr!("执行操作", "Run action") } else if notice.title.is_some() { crate::tr!("打开", "Open") } else { crate::tr!("回会话", "Go to chat") })
+    notice.action_label.as_deref().unwrap_or(if status { crate::t!("plugin_notice_ui.run_action") } else if notice.title.is_some() { crate::t!("plugin_notice_ui.open") } else { crate::t!("plugin_notice_ui.go_to_chat") })
 }
 
 fn button(c: &Card, x: f32, y: f32, width: f32, text: &str, id: impl std::hash::Hash + std::fmt::Debug) -> bool {
@@ -502,7 +502,7 @@ fn draw_markdown(ui: &mut egui::Ui, text: &str) {
     let mut code = false;
     for (index, line) in text.lines().enumerate() {
         if index == 128 {
-            ui.label(crate::tr!("其余内容已省略", "Remaining content omitted"));
+            ui.label(crate::t!("plugin_notice_ui.remaining_content_omitted"));
             break;
         }
         let line = line.trim_end();

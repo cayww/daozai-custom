@@ -28,7 +28,7 @@ impl Mode {
         match self {
             Self::Workspace => "Workspace 暂无可读取额度",
             Self::WorkspaceDenied => "组织未开放访问",
-            Self::Enterprise => crate::tr!("企业共享额度", "Shared enterprise quota"),
+            Self::Enterprise => crate::t!("antigravity_quota.shared_enterprise_quota"),
             Self::Cloud => "Google Cloud 按量计费",
             Self::ApiKey => "API Key 模式",
         }

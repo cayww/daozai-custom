@@ -597,7 +597,7 @@ fn draw_static(
             c.centered_text(
                 local.x,
                 local.y,
-                crate::tr!("插件画面有误", "Plugin display error"),
+                crate::t!("plugin_canvas_ui.plugin_display_error"),
                 12.0,
                 W::Regular,
                 theme::DIM,

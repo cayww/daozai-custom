@@ -18,9 +18,9 @@ impl crate::app::App {
             if !order.contains(item) { order.push(item.clone()); }
         }
         ui.horizontal(|ui|{
-            ui.label(RichText::new(crate::tr!("常驻顺序", "Status item order")).color(ui.visuals().text_color()));
+            ui.label(RichText::new(crate::t!("resident_settings.status_item_order")).color(ui.visuals().text_color()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                if ui.small_button(crate::tr!("恢复默认", "Reset")).clicked(){
+                if ui.small_button(crate::t!("extras.reset")).clicked(){
                     self.settings.resident_order.clear();
                     order=default;
                     ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
@@ -110,8 +110,8 @@ impl crate::app::App {
                 }
             }
             let label=|slot|match slot{
-                CLOCK if day.is_some()=>if clock.is_some(){crate::tr!("时间和日期", "Time and date")}else{crate::tr!("日期", "Date")},
-                CLOCK=>crate::tr!("时间", "Time"),BATTERY=>crate::tr!("电脑电量", "Computer Battery"),WEATHER=>crate::tr!("天气", "Weather"),QUOTA=>crate::tr!("AI 额度", "AI usage"),MUSIC=>crate::tr!("音乐", "Music"),FOCUS=>crate::tr!("专注", "Focus"),PERFORMANCE=>crate::tr!("系统性能", "System performance"),BLUETOOTH=>crate::tr!("无线设备电量", "Wireless Battery Levels"),_=>crate::tr!("吉祥物", "Mascot")};
+                CLOCK if day.is_some()=>if clock.is_some(){crate::t!("resident_settings.time_and_date")}else{crate::t!("resident_settings.date")},
+                CLOCK=>crate::t!("extras.time"),BATTERY=>crate::t!("extras.computer_battery"),WEATHER=>crate::t!("resident_settings.weather"),QUOTA=>crate::t!("resident_settings.ai_usage"),MUSIC=>crate::t!("resident_settings.music"),FOCUS=>crate::t!("extras.focus"),PERFORMANCE=>crate::t!("resident_settings.system_performance"),BLUETOOTH=>crate::t!("resident_settings.wireless_battery_levels"),_=>crate::t!("resident_settings.mascot")};
             for (index,slot) in entries {
                 let item=&order[index];
                 #[cfg(feature="sdk-js")]
@@ -203,7 +203,7 @@ impl crate::app::App {
                 self.settings.resident_order=order;
                 ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
             }
-            ui.painter().text(Pos2::new(visible.center().x,stage.bottom()-22.0),egui::Align2::CENTER_CENTER,crate::tr!("按住组件左右拖动", "Drag items left or right"),theme::font(11.0,W::Regular),Color32::from_gray(160));
+            ui.painter().text(Pos2::new(visible.center().x,stage.bottom()-22.0),egui::Align2::CENTER_CENTER,crate::t!("resident_settings.drag_items_left_or_right"),theme::font(11.0,W::Regular),Color32::from_gray(160));
         };
         if scroll {
             egui::ScrollArea::horizontal().id_salt("resident-strip").show(ui,draw_strip);
@@ -211,6 +211,6 @@ impl crate::app::App {
             draw_strip(ui);
         }
         ui.add_space(8.0);
-        ui.label(RichText::new(crate::tr!("灰色图标为暂未显示的组件；位置会保留。", "Hidden items appear gray and retain their position.")).size(11.0).color(ui.visuals().weak_text_color()));
+        ui.label(RichText::new(crate::t!("resident_settings.hidden_items_appear_gray_and_retain_their_positi")).size(11.0).color(ui.visuals().weak_text_color()));
     }
 }

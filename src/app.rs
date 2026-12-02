@@ -813,8 +813,8 @@ pub(crate) enum Phase {
 impl Phase {
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Phase::Focus => crate::tr!("专注时间", "Focus time"),
-            Phase::Rest => crate::tr!("休息", "Break"),
+            Phase::Focus => crate::t!("app.focus_time"),
+            Phase::Rest => crate::t!("app.break"),
         }
     }
 }
@@ -1878,7 +1878,7 @@ impl App {
             focus_streak_days:focus_streak,
             status_live:Vec::new(),
             island_status:Default::default(),
-            listener_status: crate::tr!("尚未连接", "Not connected").into(),
+            listener_status: crate::t!("app.not_connected").into(),
             notification_bell_until: 0.0, notification_bell_at: -10.0, notice: None, hud_notice: None, hud_alpha: 0.0, notice_width:Spring::new(0.0,CLOSE.0,CLOSE.1), notice_details:false, pending_messengers:Vec::new(), messenger_scroll:0.0, alerts: Default::default(), history: Default::default(), pending: vec![],
             todo_first: 0, todo_scroll_max: 0, todo_choosing: false, pet: Default::default(), last_drink: None,
             toast: None, toast_below: false, toast_align: false,
@@ -1946,7 +1946,7 @@ impl App {
     }
 
     pub(crate) fn code_copied(&mut self, _code:&str) {
-        self.say(crate::tr!("验证码已复制", "Code copied"));
+        self.say(crate::t!("app.code_copied"));
         self.toast_below = true;
     }
 
@@ -2067,7 +2067,7 @@ impl App {
             }
             mail::Event::Test { account, ok, note } => {
                 self.mail.testing = None;
-                let detail = if ok { crate::tr!("连接成功", "Connected").to_string() } else { note };
+                let detail = if ok { crate::t!("app.connected").to_string() } else { note };
                 let detail = if detail.chars().count() > 120 {
                     format!("{}…", detail.chars().take(120).collect::<String>())
                 } else {
@@ -2101,7 +2101,7 @@ impl App {
                     return;
                 }
                 let Some(cfg) = config else {
-                    self.calendar.note = crate::tr!("服务器没有返回日历地址", "The server did not return a calendar URL").into();
+                    self.calendar.note = crate::t!("app.the_server_did_not_return_a_calendar_url").into();
                     self.calendar.note_error = true;
                     return;
                 };
@@ -2692,7 +2692,7 @@ impl App {
         if let Some(name)=names.get(page) {return name;}
         #[cfg(feature="sdk-js")]
         if let Some((_,name))=self.status_pages.get(page-PAGE_NAMES.len()) {return name;}
-        crate::tr!("页面管理", "Pages")
+        crate::t!("app.pages")
     }
 
     fn active_page_shortcut_colors(&self) -> Option<&std::collections::BTreeMap<String, [u8; 3]>> {
@@ -2772,10 +2772,10 @@ impl App {
             }
             crate::sdk_spike::local::PinnedPrimary::Action { action, label } => {
                 let feedback=match self.plugins.submit_pinned_action(ctx,id,&action,&label) {
-                    PinnedActionResult::Copied => Some(crate::tr!("已复制", "Copied")),
-                    PinnedActionResult::Opened => Some(crate::tr!("已打开链接", "Link opened")),
-                    PinnedActionResult::Queued => Some(crate::tr!("执行中…", "Running…")),
-                    PinnedActionResult::Unavailable => Some(crate::tr!("此操作暂不可用", "Action unavailable")),
+                    PinnedActionResult::Copied => Some(crate::t!("app.copied")),
+                    PinnedActionResult::Opened => Some(crate::t!("app.link_opened")),
+                    PinnedActionResult::Queued => Some(crate::t!("app.running")),
+                    PinnedActionResult::Unavailable => Some(crate::t!("app.action_unavailable")),
                     PinnedActionResult::NeedsPage => None,
                 };
                 if let Some(message)=feedback {
@@ -3024,8 +3024,8 @@ impl App {
         let title=lyrics.is_none();
         let text=if let Some((_,line))=&current {line.to_owned()}
             else if let Some(lyrics)=lyrics {
-                if lyrics.index_at(self.lyric_position()).is_none() {crate::tr!("前奏", "Intro").to_owned()}
-                else {crate::tr!("间奏", "Interlude").to_owned()}
+                if lyrics.index_at(self.lyric_position()).is_none() {crate::t!("app.intro").to_owned()}
+                else {crate::t!("app.interlude").to_owned()}
             } else {self.media.title.trim().to_owned()};
         let ink=if current.is_some()||title{theme::WHITE}else{theme::GRAY};
         // 先算好再进闭包，避免闭包捕获 &self 与后面的可变借用冲突。
@@ -5985,7 +5985,7 @@ impl App {
                 let left=hd.max(150.0).max(left);let right=(hc+clock_w*fit).min(303.0).min(right);
                 if right>left {
                     // Windows 没有「抓手」光标，Grab 会变成四向箭头；保持普通箭头，改用岛体内的把手提示。
-                    let response=base.hit_drag(left,4.0,right-left,26.0,"island-position").on_hover_text(crate::tr!("按住拖动位置", "Drag to move"));
+                    let response=base.hit_drag(left,4.0,right-left,26.0,"island-position").on_hover_text(crate::t!("app.drag_to_move"));
                     let (_,press)=base.hover_t(&response);
                     // 停留才显现：划过（< 0.3 s）什么都不出现；先露出把手，再慢慢浮起底色；按下立即到位，移开快速淡出。
                     let dwell=(if response.hovered() {self.t-*self.grip_hover_since.get_or_insert(self.t)}else{self.grip_hover_since=None;0.0}) as f32;
@@ -6312,7 +6312,7 @@ impl App {
         let button=button.faded(alpha);
         let button=if visible && alpha>0.8 {button}else{button.ghost()};
         let response=button.hit(354.0,5.0,25.0,26.0,"hold-open")
-            .on_hover_text(if self.hold_open {crate::tr!("取消保持展开", "Unpin open")}else{crate::tr!("保持展开", "Keep open")})
+            .on_hover_text(if self.hold_open {crate::t!("app.unpin_open")}else{crate::t!("app.keep_open")})
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         if response.clicked() {
             self.hold_open=!self.hold_open;
@@ -6717,8 +6717,8 @@ impl App {
                 self.pomo.remaining = self.phase_secs(next);
                 self.pomo.running = false;
                 let reminder = match next {
-                    Phase::Focus => crate::tr!("该专注时间了", "Time to focus"),
-                    Phase::Rest => crate::tr!("该休息了", "Time for a break"),
+                    Phase::Focus => crate::t!("app.time_to_focus"),
+                    Phase::Rest => crate::t!("app.time_for_a_break"),
                 };
                 self.alert("专注计时", reminder, 1, true);
             }
@@ -6734,7 +6734,7 @@ impl App {
         // 专注阶段不打断，等专注结束（通常正好进入休息）再提醒。
         let focusing = self.pomo.running && self.pomo.phase == Phase::Focus;
         if self.module_on(WATER_PAGE) && self.settings.sit_remind && !self.health_pending[HealthReminder::Sit as usize] && !focusing && self.remind_window(env) && self.t >= self.sit_due() {
-            self.alert(SIT_TITLE, crate::tr!("起来走走，休息一下", "Get up and take a short walk"), 2, true);
+            self.alert(SIT_TITLE, crate::t!("app.get_up_and_take_a_short_walk"), 2, true);
         }
         let now = format!("{} {}", env.today, env.clock.get(..5).unwrap_or("00:00"));
         let todo_on=self.module_on(TODO_PAGE);
@@ -7027,8 +7027,8 @@ impl App {
             }else{failed+=1;}
         }
         let message=if added==0 && failed==0 {
-            if duplicate==1{crate::tr!("该文件已在置物架中", "This file is already on the shelf").into()}else{crate::tr!("这些文件已在置物架中", "These files are already on the shelf").into()}
-        }else if added==0 && duplicate==0 {crate::tr!("文件不存在或无法访问", "File missing or inaccessible").into()}
+            if duplicate==1{crate::t!("app.this_file_is_already_on_the_shelf").into()}else{crate::t!("app.these_files_are_already_on_the_shelf").into()}
+        }else if added==0 && duplicate==0 {crate::t!("app.file_missing_or_inaccessible").into()}
         else {
             let mut parts=Vec::new();
             if added>0{parts.push(crate::tr!("已添加 {added} 个文件", "Files added: {added}";));}
@@ -7053,7 +7053,7 @@ impl App {
             .margin(egui::Margin::ZERO)
             .text_color(theme::WHITE)
             .font(theme::font(size::BODY, W::Regular))
-            .hint_text(egui::RichText::new(crate::tr!("要做点什么？回车保存", "Add a task and press Enter")).color(theme::DIM).font(theme::font(size::BODY, W::Regular)))
+            .hint_text(egui::RichText::new(crate::t!("app.add_a_task_and_press_enter")).color(theme::DIM).font(theme::font(size::BODY, W::Regular)))
             .desired_width(rect.width());
         let resp = ui.put(rect, te);
         let first_focus=!self.todo_input_focused;

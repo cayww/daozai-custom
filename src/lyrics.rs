@@ -98,9 +98,9 @@ pub enum FetchError {
 impl FetchError {
     pub fn label(&self)->&'static str {
         match self {
-            Self::Unavailable(_)=>crate::tr!("暂未获取歌词，请重试", "Lyrics unavailable. Try again."),
-            Self::NotFound=>crate::tr!("未找到匹配歌词", "No matching lyrics found"),
-            Self::InvalidResponse(_)=>crate::tr!("歌词响应异常", "Invalid lyrics response"),
+            Self::Unavailable(_)=>crate::t!("lyrics.lyrics_unavailable_try_again"),
+            Self::NotFound=>crate::t!("lyrics.no_matching_lyrics_found"),
+            Self::InvalidResponse(_)=>crate::t!("lyrics.invalid_lyrics_response"),
             Self::IncompleteMetadata=>"播放器未提供完整歌曲信息",
         }
     }

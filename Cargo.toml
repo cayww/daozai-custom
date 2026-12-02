@@ -7,6 +7,11 @@ description = "岛仔：Windows 顶部的桌面伙伴与信息岛"
 repository = "https://github.com/cayww/daozai-custom"
 default-run = "daozai"
 
+[package.metadata.i18n]
+available-locales = ["zh-CN", "en"]
+default-locale = "zh-CN"
+load-path = "locales"
+
 [lib]
 name = "daozai"
 path = "src/lib.rs"
@@ -63,6 +68,7 @@ ureq = { path = "vendor/ureq" }
 # Pin all egui crates to upstream main commit 90431d9.
 
 [dependencies]
+rust-i18n = "4"
 eframe = { git = "https://github.com/emilk/egui.git", rev = "90431d979ab1faae2de6d9f736e9d33ca0d31956", default-features = false, features = ["glow", "default_fonts", "system_fonts"] }
 egui = { git = "https://github.com/emilk/egui.git", rev = "90431d979ab1faae2de6d9f736e9d33ca0d31956", features = ["rayon", "monochrome_emoji_fonts"] }
 log = "0.4"

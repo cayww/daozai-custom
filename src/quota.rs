@@ -46,7 +46,7 @@ pub struct Discovery {pub added:usize,pub notes:Vec<String>}
 pub(crate) const ZCODE_RECONNECT:&str="请用 GLM Coding Plan 套餐 Key 重新连接。ZCode 体验额度可在官方客户端查看。";
 impl Discovery {
     pub fn message(&self)->String{
-        let mut text=if self.added>0{crate::tr!("新增 {} 个账号", "Added {} accounts";self.added)}else{crate::tr!("未发现新的本机账号", "No new local accounts found").into()};
+        let mut text=if self.added>0{crate::tr!("新增 {} 个账号", "Added {} accounts";self.added)}else{crate::t!("quota.no_new_local_accounts_found").into()};
         if !self.notes.is_empty(){text.push_str("；");text.push_str(&self.notes.join("；"));}text
     }
 }
@@ -58,9 +58,9 @@ impl Provider {
     pub fn name(self) -> &'static str { match self {Self::Codex=>"Codex",Self::Claude=>"Claude",Self::Kimi=>"Kimi",Self::GrokBot=>"Grok Bot",Self::Gemini=>"Gemini",Self::ZCode=>"ZCode",Self::WorkBuddy=>"WorkBuddy",Self::DeepSeek=>"DeepSeek",Self::OpenCodeGo=>"OpenCode Go",Self::MiniMax=>"MiniMax",Self::Glm=>"GLM",Self::NewApi=>"New API",Self::OneApi=>"One API",Self::Sub2Api=>"Sub2API",Self::Kiro=>"Kiro",Self::Doubao=>"豆包",Self::RelayGeneral=>"通用余额",Self::RelayCustom=>"自定义查询",Self::Antigravity=>"Antigravity"} }
     pub(crate) fn display_name(self) -> &'static str {
         match self {
-            Self::Doubao => crate::tr!("豆包", "Doubao"),
-            Self::RelayGeneral => crate::tr!("通用余额", "General balance"),
-            Self::RelayCustom => crate::tr!("自定义查询", "Custom query"),
+            Self::Doubao => crate::t!("quota.doubao"),
+            Self::RelayGeneral => crate::t!("quota.general_balance"),
+            Self::RelayCustom => crate::t!("quota.custom_query"),
             _ => self.name(),
         }
     }
@@ -74,7 +74,7 @@ pub enum Accent { #[default] Brand, Violet, Orange, Blue, Cyan, Pink, Gold, Gree
 impl Accent {
     pub const ALL:[Self;8]=[Self::Brand,Self::Violet,Self::Orange,Self::Blue,Self::Cyan,Self::Pink,Self::Gold,Self::Green];
     pub fn key(self)->&'static str{match self{Self::Brand=>"brand",Self::Violet=>"violet",Self::Orange=>"orange",Self::Blue=>"blue",Self::Cyan=>"cyan",Self::Pink=>"pink",Self::Gold=>"gold",Self::Green=>"green"}}
-    pub fn label(self)->&'static str{match self{Self::Brand=>crate::tr!("跟随厂商", "Service color"),Self::Violet=>crate::tr!("蓝紫", "Violet"),Self::Orange=>crate::tr!("暖橙", "Orange"),Self::Blue=>crate::tr!("湛蓝", "Blue"),Self::Cyan=>crate::tr!("青蓝", "Cyan"),Self::Pink=>crate::tr!("玫红", "Pink"),Self::Gold=>crate::tr!("金黄", "Gold"),Self::Green=>crate::tr!("翠绿", "Green")}}
+    pub fn label(self)->&'static str{match self{Self::Brand=>crate::t!("quota.service_color"),Self::Violet=>crate::t!("quota.violet"),Self::Orange=>crate::t!("quota.orange"),Self::Blue=>crate::t!("quota.blue"),Self::Cyan=>crate::t!("quota.cyan"),Self::Pink=>crate::t!("quota.pink"),Self::Gold=>crate::t!("quota.gold"),Self::Green=>crate::t!("quota.green")}}
     fn parse(key:&str)->Self{Self::ALL.into_iter().find(|c|c.key()==key).unwrap_or_default()}
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -110,13 +110,13 @@ impl RelayIcon {
 
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Key => crate::tr!("默认钥匙", "Default key"),
-            Self::Layers => crate::tr!("叠层", "Layers"),
-            Self::Plane => crate::tr!("纸飞机", "Paper plane"),
-            Self::Bolt => crate::tr!("闪电", "Lightning"),
-            Self::Link => crate::tr!("连接", "Link"),
-            Self::Arrows => crate::tr!("双向箭头", "Two arrows"),
-            Self::Box => crate::tr!("方盒", "Box"),
+            Self::Key => crate::t!("quota.default_key"),
+            Self::Layers => crate::t!("quota.layers"),
+            Self::Plane => crate::t!("quota.paper_plane"),
+            Self::Bolt => crate::t!("quota.lightning"),
+            Self::Link => crate::t!("quota.link"),
+            Self::Arrows => crate::t!("quota.two_arrows"),
+            Self::Box => crate::t!("quota.box"),
         }
     }
 }

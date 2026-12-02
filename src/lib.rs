@@ -5,6 +5,30 @@
 //! - `model` / `lyrics` / `smtc` / `icons`：数据、歌词、系统媒体、文件图标
 //! - `native` / `tray`：仅 Windows 的窗口区域、命中穿透与托盘
 
+// 外部 YAML 翻译表：编译时嵌入，运行时按 locale 查表。fallback 到中文（源语言）。
+rust_i18n::i18n!("locales", fallback = "zh-CN");
+
+/// 按当前语言取译文，返回 &'static str（译文来自编译期嵌入的静态表）。
+/// 查不到时返回 key 本身（中文文案当 key，天然可读的 fallback）。
+#[doc(hidden)]
+pub fn _tr(key: &'static str) -> &'static str {
+    use std::borrow::Cow;
+    // 用 locale.rs 的语言状态（测试下是 thread_local，互不干扰），不依赖 rust-i18n 的全局 locale。
+    let locale = if crate::locale::is_english() { "en" } else { "zh-CN" };
+    match crate::_rust_i18n_try_translate(locale, key) {
+        Some(Cow::Borrowed(s)) => s,
+        // Owned 只可能来自格式化变量（本宏不传变量），理论不可达；泄漏以保证 'static。
+        Some(Cow::Owned(s)) => Box::leak(s.into_boxed_str()),
+        None => key,
+    }
+}
+
+/// 兼容旧 tr! 调用形态的查表宏：忽略第二参数（英文，仅作历史对照），按 key 查表。
+#[macro_export]
+macro_rules! t {
+    ($key:literal) => { $crate::_tr($key) };
+}
+
 #[cfg(feature="sdk-js")]
 #[path="local_plugins_root.rs"]
 pub mod local_plugins_root;

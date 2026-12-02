@@ -10,7 +10,7 @@ pub(super) fn connect(host: &str, port: u16, use_windows_proxy: bool) -> Result<
     if !use_windows_proxy {
         return connect_tcp((host, port)).map_err(|error| crate::tr!("无法连接 {host}：{error}", "Could not connect to {host}: {error}";));
     }
-    let proxy = windows_proxy().ok_or(crate::tr!("未检测到可用的 Windows 手动 HTTP 代理，请检查系统代理设置", "No manual HTTP proxy was found. Check your Windows proxy settings."))?;
+    let proxy = windows_proxy().ok_or(crate::t!("mail_proxy.no_manual_http_proxy_was_found_check_your_window"))?;
     connect_via_proxy(host, port, &proxy, PROXY_HANDSHAKE_TIMEOUT)
 }
 
@@ -25,7 +25,7 @@ fn windows_proxy() -> Option<String> {
 fn connect_tcp(endpoint: impl ToSocketAddrs) -> io::Result<TcpStream> {
     let addresses: Vec<_> = endpoint.to_socket_addrs()?.collect();
     let deadline = Instant::now() + TCP_CONNECT_TIMEOUT;
-    let mut last_error = io::Error::new(io::ErrorKind::AddrNotAvailable, crate::tr!("没有可用的网络地址", "No network addresses available"));
+    let mut last_error = io::Error::new(io::ErrorKind::AddrNotAvailable, crate::t!("mail_proxy.no_network_addresses_available"));
     for (index, address) in addresses.iter().enumerate() {
         let remaining = time_left(deadline)?;
         let timeout = remaining / (addresses.len() - index) as u32;
@@ -38,15 +38,15 @@ fn connect_tcp(endpoint: impl ToSocketAddrs) -> io::Result<TcpStream> {
 }
 
 fn connect_via_proxy(host: &str, port: u16, proxy: &str, handshake_timeout: Duration) -> Result<TcpStream, String> {
-    let proxy = url::Url::parse(proxy).map_err(|_| crate::tr!("Windows 系统代理地址无效", "Invalid Windows proxy address"))?;
+    let proxy = url::Url::parse(proxy).map_err(|_| crate::t!("mail_proxy.invalid_windows_proxy_address"))?;
     if proxy.scheme() != "http" {
-        return Err(crate::tr!("邮箱目前支持 HTTP 类型的 Windows 系统代理", "Mail supports HTTP proxies only").into());
+        return Err(crate::t!("mail_proxy.mail_supports_http_proxies_only").into());
     }
     if !proxy.username().is_empty() || proxy.password().is_some() {
-        return Err(crate::tr!("邮箱目前不支持代理认证", "Mail does not support proxy authentication").into());
+        return Err(crate::t!("mail_proxy.mail_does_not_support_proxy_authentication").into());
     }
     if proxy.host().is_none() || proxy.path() != "/" || proxy.query().is_some() || proxy.fragment().is_some() {
-        return Err(crate::tr!("Windows 系统代理地址无效", "Invalid Windows proxy address").into());
+        return Err(crate::t!("mail_proxy.invalid_windows_proxy_address").into());
     }
     let connection_error = |error| crate::tr!("无法连接 Windows 系统代理：{error}", "Could not connect to the Windows proxy: {error}";);
     let addresses = proxy.socket_addrs(|| None).map_err(connection_error)?;
@@ -62,7 +62,7 @@ fn time_left(deadline: Instant) -> io::Result<Duration> {
 
 fn handshake_error(error: io::Error) -> String {
     if matches!(error.kind(), io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock) {
-        crate::tr!("Windows 系统代理握手超时", "The Windows proxy handshake timed out").into()
+        crate::t!("mail_proxy.the_windows_proxy_handshake_timed_out").into()
     } else {
         crate::tr!("Windows 系统代理握手失败：{error}", "Windows proxy handshake failed: {error}";)
     }
@@ -77,7 +77,7 @@ fn http_connect(stream: &mut TcpStream, host: &str, port: u16, timeout: Duration
         stream.set_write_timeout(Some(remaining)).map_err(handshake_error)?;
         let sent = stream.write(pending).map_err(handshake_error)?;
         if sent == 0 {
-            return Err(crate::tr!("Windows 系统代理未接收 CONNECT 请求", "The Windows proxy did not accept the CONNECT request").into());
+            return Err(crate::t!("mail_proxy.the_windows_proxy_did_not_accept_the_connect_req").into());
         }
         pending = &pending[sent..];
     }
@@ -102,12 +102,12 @@ fn http_connect(stream: &mut TcpStream, host: &str, port: u16, timeout: Duration
         match status.filter(|_| matches!(version, b"HTTP/1.0" | b"HTTP/1.1")) {
             Some(200..=299) => return Ok(()),
             Some(100 | 102..=199) => header.clear(),
-            Some(407) => return Err(crate::tr!("Windows 系统代理需要认证（407）", "The Windows proxy requires authentication (407)").into()),
+            Some(407) => return Err(crate::t!("mail_proxy.the_windows_proxy_requires_authentication_407").into()),
             Some(status) => return Err(crate::tr!("Windows 系统代理拒绝连接（{status}）", "The Windows proxy refused the connection ({status})";)),
-            None => return Err(crate::tr!("Windows 系统代理响应无效", "Invalid response from the Windows proxy").into()),
+            None => return Err(crate::t!("mail_proxy.invalid_response_from_the_windows_proxy").into()),
         }
     }
-    Err(crate::tr!("Windows 系统代理响应头过长", "The Windows proxy response headers are too long").into())
+    Err(crate::t!("mail_proxy.the_windows_proxy_response_headers_are_too_long").into())
 }
 
 #[cfg(test)]
