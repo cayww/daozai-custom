@@ -66,8 +66,14 @@ pub fn observe(ctx:eframe::egui::Context,initial:Snapshot,input:Option<crate::in
         loop {
             let identity=crate::input::State::identity();
             let changed=identity.map(|state|(state.context,state.layout))!=current.input.map(|state|(state.context,state.layout));
-            if changed || crate::input::switch_recent() || input_at.ready(std::time::Duration::from_secs(1)){
-                current.input=crate::input::State::read();input_at=crate::poll_clock::PollClock::now();
+            // [daozai-custom] 切换授权随本次采样一起送达（见 Observation::input_switch）：
+            // main.rs 用它在消费时刻判断 manual，避免快速连按时 clear() 误清下一次授权。
+            // 这里必须把按键钩子记录的窗口时间写进 observation，否则 manual 恒为 false、中英文提示永不弹。
+            let switch = crate::input::switch_recent();
+            if changed || switch || input_at.ready(std::time::Duration::from_secs(1)){
+                current.input=crate::input::State::read();
+                current.input_switch = switch;
+                input_at=crate::poll_clock::PollClock::now();
             }
             if sampled.ready(std::time::Duration::from_millis(500)){
                 current.system=Snapshot::read();current.fullscreen=fullscreen();sampled=crate::poll_clock::PollClock::now();
