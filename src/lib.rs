@@ -75,6 +75,7 @@ pub mod child_process;
 mod settings_window;
 #[cfg(windows)]
 mod settings_pages;
+mod settings_widgets;
 pub mod bt;
 mod bluetooth_ui;
 pub mod calendar;

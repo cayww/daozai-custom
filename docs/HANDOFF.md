@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-03 23:45
+> **最后更新**：2026-12-04 00:15
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -13,7 +13,7 @@
 |---|---|
 | **状态总线图标规范化 + 胶囊瘦身 + MAA 去特例（2026-12-03 19:55，main `d6ee0cb0`/`8209928e`）** | 状态条目一律带图标：`icon` 贴图优先，否则 `island_status::Glyph` 内建矢量（下载/AI 终端/MAA 网格/通用菱形）；圆环图标居中（`badge>1` 计数移到环外右下角），胶囊图标固定在内部最前面、文字左对齐跟在后面；胶囊底色按显示顺序轮转淡色透明红/绿/蓝，深色衬底保证浅色壁纸白字可读。代码 `src/island_status.rs`、`src/paint/icons.rs`、`src/app.rs`；规范同步 `~/.workbuddy/skills/daozai-custom-build/references/status-bus.md`。见 §7.0zzzzz-ax。 |
 | **状态总线自测包（dev-release，2026-12-03 20:02 重打，未部署）** | setup `Daozai-Setup-v1.4.12-x64.exe` 15,512,083 B，sha256 `9e4e63a367f7d730d196023415344454446700e87f8a042c21f1e4cda7ca5faa`；zip `Daozai-v1.4.12-windows-x64.zip` 18,842,598 B，sha256 `392885e718b4753a54e5a8b0255e42907b3cd192c60ff25c6836e0f4d9109e62`；打包 exe `target/dev-release/daozai.exe` sha256 前 16 `28146e8c26acaf77`。已含 §7.0zzzzz-az MAA 去特例；未改 `RELEASE-*.md` / `updates/latest.json`。 |
-| **解耦分支 `refactor/decouple`（2026-12-03 23:45）** | 用户要求单开分支解耦，首选切片「页面注册表」已落地：新增 `src/page_registry.rs` 收拢页常量/页名/快捷键/tab 映射/设置 tab 常量，`app.rs` 与 `extras.rs` 改为再导出，消除两者双向依赖；`settings_pages/pages.rs`、`paint/icons.rs`、`diagnostics_tool.rs`、`model.rs` 直接引用注册表。见 §7.0zzzzz-ca。 |
+| **解耦分支 `refactor/decouple`（2026-12-04 00:15）** | 用户要求单开分支解耦。切片 1「页面注册表」与切片 2「设置 UI 原语」已落地：`src/page_registry.rs` 收拢页面元数据；`src/settings_widgets.rs` 收拢 31 项设置 widget，`extras.rs` 再导出兼容。已生成思维导图 `C:\Users\cay\WorkBuddy\2026-12-03-17-36-06\岛仔重构结构.xmind`。见 §7.0zzzzz-ca / §7.0zzzzz-cb。 |
 | **手机在无线设备页恢复显示（2026-12-03 22:55，未打包）** | 用户反馈连了手机但岛仔不显示设备。根因不是本地移除没干净：`3a15484a`/`c1751c73` 按要求移除了岛顶手机电量环，但上游 `f8e30948` (#404，随 v0.6.73/74 合入) 又把手机从无线设备列表过滤了。最终修法：回退上游 #404 对手机的过滤，让蓝牙手机端点回到无线设备页并参与电量读取（不依赖 Phone Link）；岛顶手机环仍保持移除。见 §7.0zzzzz-bc。 |
 | **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
 | **源码与工作树** | `E:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
@@ -3189,3 +3189,15 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 验证：`cargo check --locked --tests` 通过；`page_registry` 2 passed；页面相关 69 passed / 1 failed / 1 ignored。全量 `cargo test --locked --release --lib -- --test-threads=1` = **1787 passed / 1 failed / 145 ignored**；唯一失败仍是基线既有 `page_order_drag_applies_on_release_and_saves`（已在 `c600bd59` 干净 worktree 复现）。
 
 **仅在分支 `refactor/decouple`，未合并 main、未打包、未部署。** 后续切片按优先级：设置 UI 原语抽取 → PageView 三件套（draw/title/height）→ 状态快照 → 最后才动 App 与 GPU/渲染核心。
+
+### 7.0zzzzz-cb 解耦第二步：设置 UI 原语抽取（2026-12-04 00:15，分支 `refactor/decouple`）
+
+用户说「继续」，并要求同步产出一份「思维导图类似的东西」说明重构后项目结构。
+
+实现：
+- 新增 `src/settings_widgets.rs`：从 `extras.rs` 机械搬出 31 项（805 行）纯 widget / 常量——`switch`、`setting_row(_locked/_text)`、`resident_setting_row`、`settings_segmented`、`settings_control_row(_right)`、`setting_number`、`number_stepper`、`time_stepper`、`setting_choices`、`settings_hint/card/label/separator/state_chip/advanced/apply_style/modal_frame/modal_title/toggle_chip/page_icon`、`island_size_slider`，以及 `SETTINGS_LABEL_W`、`SETTINGS_SWITCH_W`、`SETTINGS_ROW_GAP`、`PAGE_VISIBILITY_ACTION_WIDTH`、`TIME_RANGE_HOURS_W`、`TIME_RANGE_CLOCK_W`。
+- `settings_widgets.rs` 只依赖 `egui` / `settings_theme` / `page_registry` / i18n，不依赖 `App`；`settings_page_icon()` 内的 `use crate::app::*` 改为 `use crate::page_registry::*`。
+- `extras.rs` 顶部 `pub(crate) use crate::settings_widgets::*;`，17 个 `settings_pages/*` 的 `use crate::extras::*` 无需改动。设置页按钮宽度等常量也随原语搬走。
+- 用户可查看的思维导图：`C:\Users\cay\WorkBuddy\2026-12-03-17-36-06\岛仔重构结构.xmind`，7 个分支：外壳层、元数据与注册（已做）、页面视图层（待做）、子状态层（待做）、纯逻辑层、测试层、重构进度。
+
+验证：`cargo check --locked --tests` 通过；设置相关 54 passed / 0 failed / 4 ignored；全量 `cargo test --locked --release --lib -- --test-threads=1` = **1787 passed / 1 failed / 145 ignored**，唯一失败仍是基线既有 `page_order_drag_applies_on_release_and_saves`。未打包、未部署、未合并 main。
