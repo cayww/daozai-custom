@@ -5710,6 +5710,11 @@ impl App {
         for d in &mut self.dots {
             d.step(dt);
         }
+        // [daozai-custom] status_dots 之前只设 target 从不 step，插件页的当前点
+        // pos 永远停在 4，切过去不会像内置页那样拉长。
+        for d in &mut self.status_dots {
+            d.step(dt);
+        }
     }
 
     // ---------------------------------------------------------------
@@ -6395,7 +6400,14 @@ impl App {
         };
         let dot_w=|page:usize|->f32 {
             if page<PAGE_NAMES.len() { self.dots[page].pos }
-            else { #[cfg(feature="sdk-js")]{self.status_dots.get(page-PAGE_NAMES.len()).map_or(4.0,|d|d.pos)} #[cfg(not(feature="sdk-js"))]{4.0} }
+            else {
+                // 弹簧还没建好时按上游的兜底：当前页画 16，其余画 4。
+                #[cfg(feature="sdk-js")]
+                { self.status_dots.get(page-PAGE_NAMES.len())
+                    .map_or(if page==self.page {16.0}else{4.0}, |d|d.pos) }
+                #[cfg(not(feature="sdk-js"))]
+                { if page==self.page {16.0}else{4.0} }
+            }
         };
         // [daozai-custom] 快捷行模式原来固定只画 PAGE_NAMES.len() 个点：插件状态页
         // 增加后窗口只是滑动、点数不增。放开到实际页数（面板宽度决定上限 12）。
