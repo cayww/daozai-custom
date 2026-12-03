@@ -1,13 +1,22 @@
 #![allow(dead_code)]
 //! 设置、通知队列与岛仔表情。
 use crate::app::{
-    App, Cmd, Ctl, Env, NotificationSound, Phase, HUD_TRACK_W, HUD_TRACK_X, HUD_W, PAGE_NAMES,
+    App, Cmd, Ctl, Env, NotificationSound, Phase, HUD_TRACK_W, HUD_TRACK_X, HUD_W,
 };
+use crate::page_registry::PAGE_NAMES;
 use crate::paint::{Card, H};
 use crate::settings_theme::color as settings_color;
 use crate::theme::{self, size, W};
 use eframe::egui::{self, Color32, Rect};
 use std::borrow::Cow;
+
+// 设置分页序号与 tab→page 映射已移到 page_registry；这里再导出，保持既有调用点不变。
+pub(crate) use crate::page_registry::{
+    settings_tab_module, SETTINGS_BOTTOM_ROWS, SETTINGS_TAB_APPEARANCE, SETTINGS_TAB_CUSTOM,
+    SETTINGS_TAB_PAGES, SETTINGS_TAB_PERFORMANCE, SETTINGS_TAB_POSITION, SETTINGS_TAB_WIRELESS,
+};
+#[cfg(feature = "sdk-js")]
+pub(crate) use crate::page_registry::{SETTINGS_TAB_PLUGIN_DETAIL, SETTINGS_TAB_PLUGINS};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum AlertSource {
@@ -4892,26 +4901,6 @@ pub(crate) fn settings_card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) 
             add(ui);
         });
 }
-/// 设置分页对应的功能模块（页面序号）；常规、通知、关于、页面管理不属于任何模块。
-#[cfg_attr(not(test), allow(dead_code))] // 由设置页 UI 测试覆盖
-pub(crate) fn settings_tab_module(tab: usize) -> Option<usize> {
-    use crate::app::*;
-    match tab {
-        1 => Some(MUSIC_PAGE),
-        2 => Some(FOCUS_PAGE),
-        3 => Some(WATER_PAGE),
-        4 => Some(TODO_PAGE),
-        5 => Some(SHELF_PAGE),
-        7 => Some(MAIL_PAGE),
-        8 => Some(CALENDAR_PAGE),
-        11 => Some(QUOTA_PAGE),
-        12 => Some(WEATHER_PAGE),
-        SETTINGS_TAB_PERFORMANCE => Some(PERFORMANCE_PAGE),
-        16 => Some(crate::app::BLUETOOTH_PAGE),
-        _ => None,
-    }
-}
-
 pub(crate) fn settings_label(ui: &mut egui::Ui, text: &str) {
     let ctx = &ui.ctx().clone();
     ui.add_space(13.0);
@@ -5161,20 +5150,6 @@ pub(crate) fn setting_choices(ui: &mut egui::Ui, title: &str, value: &mut u32, v
         settings_segmented(ui, value, &options, 62.0);
     });
 }
-/// 设置页分页序号。旧序号保持不变（岛上入口、测试都按序号跳转），新增外观与位置两页。
-pub(crate) const SETTINGS_TAB_PAGES: usize = 10;
-pub(crate) const SETTINGS_TAB_WIRELESS: usize = 16;
-pub(crate) const SETTINGS_TAB_APPEARANCE: usize = 13;
-pub(crate) const SETTINGS_TAB_POSITION: usize = 14;
-/// 系统性能（与上游 v0.6.70 编号一致）。
-pub(crate) const SETTINGS_TAB_PERFORMANCE: usize = 15;
-/// 本地定制页：手机连接/浏览器下载/MAA/液态玻璃配置集中于此。
-/// 放在最后（关于之后），不占用上游 15=系统性能 的编号。
-pub(crate) const SETTINGS_TAB_CUSTOM: usize = 19;
-#[cfg(feature="sdk-js")]
-pub(crate) const SETTINGS_TAB_PLUGINS: usize = 17;
-#[cfg(feature="sdk-js")]
-pub(crate) const SETTINGS_TAB_PLUGIN_DETAIL: usize = 18;
 /// 侧栏：一项就是一页，不再有页内子标签。专注与健康（2、3）、待办与置物（4、5）各合成一页；关于固定左下角。
 /// 第四列是这一项之前的分组标题。[daozai-custom] 用 t! 而非裸中文，英文界面下侧栏也能切换语言。
 fn settings_groups() -> Vec<(&'static str, usize, usize, &'static str)> {
@@ -5202,10 +5177,6 @@ fn settings_groups() -> Vec<(&'static str, usize, usize, &'static str)> {
     groups.push((crate::t!("settings_sidebar.custom_integrations"), SETTINGS_TAB_CUSTOM, SETTINGS_TAB_CUSTOM, ""));
     groups
 }
-/// 侧栏固定在底部的行数：插件、关于、自定义与集成（无 sdk-js 时插件不编译）。
-/// 其余功能项放进可滚动区，对齐上游设置侧栏的交互。
-const SETTINGS_BOTTOM_ROWS: usize = 2 + if cfg!(feature="sdk-js") { 1 } else { 0 };
-
 /// 分页标题；合并页（3→2、5→4）显示合并后的名字。
 fn settings_tab_title(tab: usize) -> &'static str {
     settings_groups().into_iter()

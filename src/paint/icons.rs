@@ -317,7 +317,7 @@ pub fn pencil(c: &Card, cx: f32, cy: f32, size: f32, color: Color32) {
 /// 常驻顺序预览条里用的细线缩略图标（上游 v0.6.73 的 page_shortcut_icon）。
 /// 尺寸约 12×12，比 canvas 大图标更紧凑；预览条空间有限时用这个。
 pub fn page_shortcut_icon(c: &Card, page: usize, x: f32, y: f32, color: Color32) {
-    use crate::app::{BLUETOOTH_PAGE, CALENDAR_PAGE, FOCUS_PAGE, MAIL_PAGE, MUSIC_PAGE, PERFORMANCE_PAGE, QUOTA_PAGE, SHELF_PAGE, TODO_PAGE, WATER_PAGE, WEATHER_PAGE};
+    use crate::page_registry::{BLUETOOTH_PAGE, CALENDAR_PAGE, FOCUS_PAGE, MAIL_PAGE, MUSIC_PAGE, PERFORMANCE_PAGE, QUOTA_PAGE, SHELF_PAGE, TODO_PAGE, WATER_PAGE, WEATHER_PAGE};
 
     let c = c.shifted(x, y);
     let stroke = 1.15;

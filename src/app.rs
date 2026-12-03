@@ -19,6 +19,15 @@ use crate::theme::{self, size, W};
 use eframe::egui::{self, Color32, Pos2, Rect, Vec2};
 use std::cell::RefCell;
 
+// 页面元数据统一放在 page_registry；这里再导出，保持既有 `crate::app::*` 调用点不变。
+pub use crate::page_registry::{
+    BLUETOOTH_PAGE, CALENDAR_PAGE, FOCUS_PAGE, MAIL_PAGE, MUSIC_PAGE, PAGE_NAMES, PAGE_SETTINGS_TABS,
+    QUOTA_PAGE, SHELF_PAGE, TODO_PAGE, WATER_PAGE, WEATHER_PAGE,
+};
+pub(crate) use crate::page_registry::{
+    PAGE_NAMES_ENGLISH, PAGE_SHORTCUT_KEYS, PERFORMANCE_PAGE,
+};
+
 // 自研 winit 渲染循环不会替 egui 执行 PlatformOutput::commands 里的 OpenUrl
 // （egui_winit 只处理光标/剪贴板）。hyperlink_to / ctx.open_url 产生的地址先放这里，
 // 外壳每帧取走并交给系统默认浏览器，保证设置页里的反馈链接可用。
@@ -72,20 +81,11 @@ const NAV_ARROW_X: f32 = 21.0;
 const NAV_ARROW_HIT_RADIUS: f32 = 13.0;
 #[cfg(feature="sdk-js")]
 pub(crate) const STATUS_BODY_MARGIN: f32 = NAV_ARROW_X + NAV_ARROW_HIT_RADIUS + 4.0;
-pub const MUSIC_PAGE: usize = 0;
 /// 收起态视频与音乐槽同为 14 点，不再加宽；展开态「返回视频页」仍保留宽命中区。
 pub(crate) const VIDEO_HIT_W: f32 = 132.0;
-pub const FOCUS_PAGE: usize = 1;
-pub const WATER_PAGE: usize = 2;
 /// 久坐提醒的标题（通知按钮据此区分喝水提醒）。
 pub const SIT_TITLE: &str = "该起来活动了";
 
-pub const SHELF_PAGE: usize = 3;
-pub const TODO_PAGE: usize = 4;
-pub const MAIL_PAGE: usize = 5;
-pub const QUOTA_PAGE: usize = 6;
-pub const CALENDAR_PAGE: usize = 7;
-pub const WEATHER_PAGE: usize = 8;
 pub(crate) const WEATHER_H: f32 = 232.0;
 pub(crate) const CALENDAR_H: f32 = 216.0;
 pub const BAR_W: f32 = 163.0; // 收起药丸宽
@@ -168,17 +168,6 @@ fn pill_shadow(painter:&egui::Painter,rect:Rect,radius:f32,strength:f32){
         painter.rect_filled(r,radius+d,Color32::from_black_alpha((255.0*a*strength) as u8));
     }
 }
-pub(crate) const PAGE_NAMES: [&str; 11] = ["音乐", "专注", "健康", "置物架", "待办", "邮箱", "AI 额度", "日程", "天气", "系统性能", "无线设备"];
-/// 上游 v0.6.70 性能页（第 10 页，常驻栏性能槽引用；暂不加入 PAGE_NAMES 岛体主界面）。
-pub(crate) const PERFORMANCE_PAGE: usize = 9;
-pub const BLUETOOTH_PAGE: usize = 10;
-const PAGE_NAMES_ENGLISH: [&str; PAGE_NAMES.len()] = ["Music", "Focus", "Health", "Shelf", "Tasks", "Mail", "AI Usage", "Calendar", "Weather", "Performance", "Wireless"];
-pub(crate) const PAGE_SHORTCUT_KEYS: [&str; 11] = [
-    "music", "focus", "health", "shelf", "tasks", "mail", "quota", "calendar", "weather",
-    "performance", "wireless",
-];
-pub(crate) const PAGE_SETTINGS_TABS: [usize; 11] = [1,2,3,5,4,7,11,8,12,crate::extras::SETTINGS_TAB_PERFORMANCE,crate::extras::SETTINGS_TAB_WIRELESS];
-
 // ---------- 动效参数 ----------
 /// 等待超过这个时长才做「轻微胀大」反馈；更短的等待保持静止，
 /// 否则弹簧刚鼓一点就被展开打断，反而更突兀。

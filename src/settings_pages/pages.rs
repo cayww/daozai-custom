@@ -3,7 +3,8 @@
 
 use eframe::egui;
 use egui::Color32;
-use crate::app::{App, Cmd, PAGE_NAMES};
+use crate::app::{App, Cmd};
+use crate::page_registry::{PAGE_NAMES, PAGE_SETTINGS_TABS};
 use crate::extras::*;
 #[allow(unused_imports)]
 use crate::extras::{
@@ -68,7 +69,7 @@ impl crate::app::App {
                 ui.allocate_ui(egui::vec2((ui.available_width()-jump_w-ui.spacing().item_spacing.x).max(160.0),40.0),|ui|{
                     ui.add_enabled_ui(can_change,|ui|{setting_row(ui,PAGE_NAMES[page],descriptions[page],&mut visible);});
                 });
-                if ui.add_sized([jump_w,26.0],egui::Button::new(egui::RichText::new(crate::t!("extras.settings_arrow")).size(12.0)).frame(false)).on_hover_text(format!("打开「{}」设置",PAGE_NAMES[page])).clicked(){jump=Some(crate::app::PAGE_SETTINGS_TABS[page]);}
+                if ui.add_sized([jump_w,26.0],egui::Button::new(egui::RichText::new(crate::t!("extras.settings_arrow")).size(12.0)).frame(false)).on_hover_text(format!("打开「{}」设置",PAGE_NAMES[page])).clicked(){jump=Some(PAGE_SETTINGS_TABS[page]);}
             })).inner.response;
             if let Some(payload)=row.dnd_hover_payload::<PageDrag>() {
                 if payload.0!=page {

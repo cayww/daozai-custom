@@ -97,6 +97,7 @@ pub mod clipboard;
 pub mod side_dock;
 mod task_picker;
 pub mod model;
+pub mod page_registry;
 pub mod island_status;
 pub mod maa;
 pub mod locale;

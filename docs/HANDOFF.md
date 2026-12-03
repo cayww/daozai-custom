@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-03 22:55
+> **最后更新**：2026-12-03 23:45
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -13,6 +13,7 @@
 |---|---|
 | **状态总线图标规范化 + 胶囊瘦身 + MAA 去特例（2026-12-03 19:55，main `d6ee0cb0`/`8209928e`）** | 状态条目一律带图标：`icon` 贴图优先，否则 `island_status::Glyph` 内建矢量（下载/AI 终端/MAA 网格/通用菱形）；圆环图标居中（`badge>1` 计数移到环外右下角），胶囊图标固定在内部最前面、文字左对齐跟在后面；胶囊底色按显示顺序轮转淡色透明红/绿/蓝，深色衬底保证浅色壁纸白字可读。代码 `src/island_status.rs`、`src/paint/icons.rs`、`src/app.rs`；规范同步 `~/.workbuddy/skills/daozai-custom-build/references/status-bus.md`。见 §7.0zzzzz-ax。 |
 | **状态总线自测包（dev-release，2026-12-03 20:02 重打，未部署）** | setup `Daozai-Setup-v1.4.12-x64.exe` 15,512,083 B，sha256 `9e4e63a367f7d730d196023415344454446700e87f8a042c21f1e4cda7ca5faa`；zip `Daozai-v1.4.12-windows-x64.zip` 18,842,598 B，sha256 `392885e718b4753a54e5a8b0255e42907b3cd192c60ff25c6836e0f4d9109e62`；打包 exe `target/dev-release/daozai.exe` sha256 前 16 `28146e8c26acaf77`。已含 §7.0zzzzz-az MAA 去特例；未改 `RELEASE-*.md` / `updates/latest.json`。 |
+| **解耦分支 `refactor/decouple`（2026-12-03 23:45）** | 用户要求单开分支解耦，首选切片「页面注册表」已落地：新增 `src/page_registry.rs` 收拢页常量/页名/快捷键/tab 映射/设置 tab 常量，`app.rs` 与 `extras.rs` 改为再导出，消除两者双向依赖；`settings_pages/pages.rs`、`paint/icons.rs`、`diagnostics_tool.rs`、`model.rs` 直接引用注册表。见 §7.0zzzzz-ca。 |
 | **手机在无线设备页恢复显示（2026-12-03 22:55，未打包）** | 用户反馈连了手机但岛仔不显示设备。根因不是本地移除没干净：`3a15484a`/`c1751c73` 按要求移除了岛顶手机电量环，但上游 `f8e30948` (#404，随 v0.6.73/74 合入) 又把手机从无线设备列表过滤了。最终修法：回退上游 #404 对手机的过滤，让蓝牙手机端点回到无线设备页并参与电量读取（不依赖 Phone Link）；岛顶手机环仍保持移除。见 §7.0zzzzz-bc。 |
 | **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
 | **源码与工作树** | `E:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
@@ -3171,3 +3172,20 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 验证：手机端点测试 `phone_records_stay_in_wireless_devices_and_battery_targets` 通过。全量 `cargo test --locked --release --lib -- --test-threads=1` = **1785 passed / 1 failed / 145 ignored**；唯一失败仍是基线既有 `page_order_drag_applies_on_release_and_saves`（已在 `c600bd59` 干净 worktree 复现）。
 
 23:15 按最终方案重打 dev-release 自测包覆盖本地 `dist\`（B 方案的 22:58 包已作废）：setup `Daozai-Setup-v1.4.12-x64.exe` 15,470,311 B，sha256 `6b40e4241683881839f113b11c14cb58a5e50f20c984defa32e97c9211371c69`；zip `Daozai-v1.4.12-windows-x64.zip` 18,957,397 B，sha256 `94424d570bf34e0fa94a1e3b080a3e0a30d9bdfb17afafc4c72c87e6ba212e1d`。**这只是本地自测包，已发布的 v1.4.12 双端附件仍是 §7.0zzzzz-bb 的正式包，不含本修复**；是否发新版由用户决定。未部署。
+
+### 7.0zzzzz-ca 解耦第一步：页面注册表（2026-12-03 23:45，分支 `refactor/decouple`）
+
+用户要求整个项目解耦，先单开分支 `refactor/decouple`（从 `main` 的 `b907963a` 切出），并选择最低风险切片「页面注册表」先做。
+
+现状盘点（只读分析）：`src/` 约 5.94 万行，`app.rs` 7300 行 / `App` 268 字段 / 20+ 个跨文件 `impl App`，`extras.rs` 6260 行，`ui_tests.rs` 11408 行 / 478 测试。页面常量、页名、快捷键、设置 tab 映射分散在 `app.rs` / `extras.rs` / `model.rs`，且 `PAGE_SETTINGS_TABS` 引用 `extras::SETTINGS_TAB_*`、`settings_tab_module()` 又 `use crate::app::*`，形成双向依赖；新增一个内置页要改 8~11 处。
+
+实现：
+- 新增 `src/page_registry.rs`：`BUILTIN_PAGE_COUNT=11`、所有页常量、`PAGE_NAMES` / 英文 / 快捷键 / `PAGE_SETTINGS_TABS`、所有 `SETTINGS_TAB_*`、`SETTINGS_BOTTOM_ROWS`、`settings_tab_module()` 与 `page_*()` 查询函数；纯数据/纯映射，不依赖 app/extras。
+- `app.rs` 删除本地定义，改为 `pub use` / `pub(crate) use` 注册表项，既有 `crate::app::*` 调用点不变。
+- `extras.rs` 删除 `settings_tab_module()` 和 tab 常量，改为从注册表再导出；`settings_groups()` 等继续用再导出名。
+- `settings_pages/pages.rs`、`paint/icons.rs` 改成直接 `use crate::page_registry::...`；`diagnostics_tool.rs` 用 `BUILTIN_PAGE_COUNT`；`model.rs` 三个页面数组长度改用常量。
+- 新增 2 个注册表测试：元数据长度一致且 `page → tab → module` 可往返；非功能 tab 无映射。
+
+验证：`cargo check --locked --tests` 通过；`page_registry` 2 passed；页面相关 69 passed / 1 failed / 1 ignored。全量 `cargo test --locked --release --lib -- --test-threads=1` = **1787 passed / 1 failed / 145 ignored**；唯一失败仍是基线既有 `page_order_drag_applies_on_release_and_saves`（已在 `c600bd59` 干净 worktree 复现）。
+
+**仅在分支 `refactor/decouple`，未合并 main、未打包、未部署。** 后续切片按优先级：设置 UI 原语抽取 → PageView 三件套（draw/title/height）→ 状态快照 → 最后才动 App 与 GPU/渲染核心。

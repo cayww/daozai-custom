@@ -220,7 +220,7 @@ mod archive {
     fn settings(text: &str) -> (Vec<&str>, Vec<&str>) {
         use crate::model::{Dock, IslandShape, Skin};
         // 定制版仍为 9 页；上游改为 11 页后用 BLUETOOTH_PAGE+1，这里按本地实际页数。
-        const PAGE_COUNT: usize = crate::app::PAGE_NAMES.len();
+        const PAGE_COUNT: usize = crate::page_registry::BUILTIN_PAGE_COUNT;
         let mut display = Vec::new();
         let mut features = Vec::new();
         for line in text.lines() {

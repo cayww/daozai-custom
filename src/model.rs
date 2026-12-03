@@ -434,9 +434,9 @@ pub struct Settings {
     pub browser_minimal: bool,
     pub avoid_browsers: bool,
     pub avoid_apps: Vec<(String,String)>,
-    pub visible_pages: [bool; 11],
-    pub hidden_settings_pages: [bool; 11],
-    pub page_order: [usize; 11],
+    pub visible_pages: [bool; crate::page_registry::BUILTIN_PAGE_COUNT],
+    pub hidden_settings_pages: [bool; crate::page_registry::BUILTIN_PAGE_COUNT],
+    pub page_order: [usize; crate::page_registry::BUILTIN_PAGE_COUNT],
     /// 快捷切换图标（页面管理插件提供）。
     // 以插件 ID 保存位置。数字表示该插件前面的内置页面数量。
     pub(crate) plugin_page_order: Vec<(String, usize)>,
