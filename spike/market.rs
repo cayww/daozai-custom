@@ -651,6 +651,10 @@ fn decode_zip(raw: &[u8], allow_material: bool) -> Result<Package> {
         return Err(fail("插件 ZIP 包含重复或无效文件"));
     }
     let manifest = Manifest::decode(&zip_text(&mut zip, "plugin.json", MANIFEST_LIMIT)?)?;
+    // [daozai-custom] 材质包走上游 wgpu/D3D12 栈，定制版暂时一律不收。
+    if super::material_plugin_blocked(&manifest) {
+        return Err(fail("定制版暂时屏蔽材质插件（D3D12 渲染栈）"));
+    }
     supported(&manifest, allow_material)?;
     let canvas = manifest.has_capability("status.canvas");
     let font = manifest.has_capability("appearance.font");
