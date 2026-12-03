@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-03 19:55
+> **最后更新**：2026-12-03 20:30
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -11,12 +11,13 @@
 
 | 项目 | 当前值 |
 |---|---|
-| **状态总线图标规范化 + 胶囊瘦身 + MAA 去特例（2026-12-03 19:55，main 待提交，自测包待重打）** | 状态条目一律带图标：`icon` 贴图优先，否则 `island_status::Glyph` 内建矢量（下载/AI 终端/MAA 网格/通用菱形）；圆环图标居中（`badge>1` 计数移到环外右下角），胶囊图标固定在内部最前面、文字左对齐跟在后面；胶囊底色按显示顺序轮转淡色透明红/绿/蓝，深色衬底保证浅色壁纸白字可读。代码 `src/island_status.rs`、`src/paint/icons.rs`、`src/app.rs`；规范同步 `~/.workbuddy/skills/daozai-custom-build/references/status-bus.md`。见 §7.0zzzzz-ax。 |
+| **状态总线图标规范化 + 胶囊瘦身 + MAA 去特例（2026-12-03 19:55，main `d6ee0cb0`/`8209928e`）** | 状态条目一律带图标：`icon` 贴图优先，否则 `island_status::Glyph` 内建矢量（下载/AI 终端/MAA 网格/通用菱形）；圆环图标居中（`badge>1` 计数移到环外右下角），胶囊图标固定在内部最前面、文字左对齐跟在后面；胶囊底色按显示顺序轮转淡色透明红/绿/蓝，深色衬底保证浅色壁纸白字可读。代码 `src/island_status.rs`、`src/paint/icons.rs`、`src/app.rs`；规范同步 `~/.workbuddy/skills/daozai-custom-build/references/status-bus.md`。见 §7.0zzzzz-ax。 |
 | **状态总线自测包（dev-release，2026-12-03 20:02 重打，未部署）** | setup `Daozai-Setup-v1.4.12-x64.exe` 15,512,083 B，sha256 `9e4e63a367f7d730d196023415344454446700e87f8a042c21f1e4cda7ca5faa`；zip `Daozai-v1.4.12-windows-x64.zip` 18,842,598 B，sha256 `392885e718b4753a54e5a8b0255e42907b3cd192c60ff25c6836e0f4d9109e62`；打包 exe `target/dev-release/daozai.exe` sha256 前 16 `28146e8c26acaf77`。已含 §7.0zzzzz-az MAA 去特例；未改 `RELEASE-*.md` / `updates/latest.json`。 |
 | **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
 | **源码与工作树** | `E:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
 | **打包** | 唯一入口 `installer/build-innosetup.ps1 -CargoProfile release|dev-release`，产物在 `dist\`。dev-release 不更新 `RELEASE-*.md` / `updates/latest.json`；是否部署由用户决定。 |
-| **现行正式版** | v1.4.11（2026-12-02 已发布双端）：setup `2b918db1629408d0fec2f8231abf857b8cb3728db67bf8a4273b29671c6d1125`（13,196,843 B）、zip `60d61554c9aa7ca3359e78c492e0407b0c0b08b8c52c531e28387caa29a717e6`（15,200,600 B）。GitHub `https://github.com/cayww/daozai-custom/releases/tag/v1.4.11`（Release `465814202`）、Gitee `https://gitee.com/ireinasuki/daozai-custom/releases/tag/v1.4.11`（Release `1395651`），两端各 4 附件（setup/zip/扩展/RELEASE-1.4.11.md），哈希核对一致、匿名下载通过。完整合入上游 v0.6.73 + halo Rust 组件对齐 1.19.7（38 项协议）；文案用上游链接代替逐条列举。已修 `updates/latest.json` 尾巴多一个 `}` 的坏 JSON。未部署安装。 |
+| **本地正式版待发布 v1.4.12（2026-12-03 20:25）** | 用户要求按当前版本出 release 包并用已有 `RELEASE-1.4.12.md` 文案。打包前停掉岛仔 PID 28564；`installer/build-innosetup.ps1 -CargoProfile release` 构建通过。setup `Daozai-Setup-v1.4.12-x64.exe` 15,788,484 B，sha256 `c2013c637fc7f6560247c860d056f607b82a308a4ff0723e27f8c7d1066040c9`；zip `Daozai-v1.4.12-windows-x64.zip` 18,270,021 B，sha256 `7dbf39e3f1ddf8c837997605609ad9acb2911b82e546cda569da1db3a810ef82`；release exe `target/release/daozai.exe` sha256 前 16 `bd965f3fce4c032c`。`RELEASE-1.4.12.md` 与 `updates/latest.json` 已对齐最终哈希/大小，并补一条状态总线说明。**未上传 GitHub/Gitee、未部署、未打 tag**。见 §7.0zzzzz-ba。 |
+| **上一个已发布正式版** | v1.4.11（2026-12-02 已发布双端）：setup `2b918db1629408d0fec2f8231abf857b8cb3728db67bf8a4273b29671c6d1125`（13,196,843 B）、zip `60d61554c9aa7ca3359e78c492e0407b0c0b08b8c52c531e28387caa29a717e6`（15,200,600 B）。GitHub `https://github.com/cayww/daozai-custom/releases/tag/v1.4.11`（Release `465814202`）、Gitee `https://gitee.com/ireinasuki/daozai-custom/releases/tag/v1.4.11`（Release `1395651`），两端各 4 附件（setup/zip/扩展/RELEASE-1.4.11.md），哈希核对一致、匿名下载通过。完整合入上游 v0.6.73 + halo Rust 组件对齐 1.19.7（38 项协议）；文案用上游链接代替逐条列举。已修 `updates/latest.json` 尾巴多一个 `}` 的坏 JSON。未部署安装。 |
 | **电量组件独立通道** | Gitee `ireinasuki/daozai-halo-plugins` 已发 `wireless-battery-v1.4.5`（Release `1395659`，exe `1,116,160 B` sha `a808361222ae34d72db9532098da4865adda6d9a7d35016bb2f2f8ca2911ca50`），master 的 `wireless-battery/component.json` 已同步 1.4.5；匿名下载哈希一致。用户可在无线设置点「检查组件更新」。 |
 | **下版待发：下载镜像测速** | 提交 `945ac2e0`：`src/updates.rs` 的 `download()` 前加 `pick_download_url()`，并发 Range 探测直连 + 3 镜像（ghfast.top/gh-proxy.com/ghproxy.net）选最快；直连 ≤600ms 直接用、最多等 4s；只加速 github.com、Gitee 直链不动；不传 token 给镜像、sha256 校验不变。修掉旧 `61954e4` 实现验 MZ 头但 asset 是 zip（PK 头）导致探测从没生效的 bug。**用户明确选「只留源码，等下版」——此改动不在已发布的 1.4.11 包里，下个版本打包才生效**；全量 1727 passed。 |
 | **专注设置 ± 透镜修复** | `ctl_glass_ready()` 原先在 `subpage.is_some()` 时整段禁用 GPU 控件，导致专注设置页 ± 按钮只有矢量淡底。拆出 `ctl_glass_ready_for_controls()`（保留皮肤/稳定期/展开状态判断，去掉 subpage 判断）供 `update_ctl_springs()` 与 `glass_controls()` 使用；主体玻璃判定不变。 |
@@ -3119,3 +3120,18 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 验证：状态相关 43 passed / 0 failed / 1 ignored。全量 `cargo test --locked --release --lib -- --test-threads=1` = **1785 passed / 1 failed / 145 ignored**；唯一失败仍是基线既有 `page_order_drag_applies_on_release_and_saves`（已在 `c600bd59` 干净 worktree 复现）。
 
 20:02 重打 dev-release 覆盖 19:32 旧包：setup sha256 `9e4e63a367f7d730d196023415344454446700e87f8a042c21f1e4cda7ca5faa`（15,512,083 B），zip sha256 `392885e718b4753a54e5a8b0255e42907b3cd192c60ff25c6836e0f4d9109e62`（18,842,598 B）。未部署。
+
+### 7.0zzzzz-ba v1.4.12 本地正式版打包（2026-12-03 20:25，未上传/未部署）
+
+用户要求「release 打包，就当前版本，已有 `RELEASE-1.4.12.md` 文案」。流程：
+- 打包前停掉运行中的岛仔 PID 28564（`C:\Program Files (x86)\DaozaiCustom\daozai.exe`）。
+- 唯一入口 `installer/build-innosetup.ps1 -CargoProfile release`，从 PowerShell 调用。第一次后台调用被 ISCC 的 `PrivilegesRequired=admin` 警告误判为失败；第二次带 `*>&1 | Tee-Object` 前台执行成功（日志 `merge-work/release-build-20261203.log`）。Inno Setup 7 报 `Successful compile`，产物校验通过。
+- 产物与哈希（已与 `dist\SHA256SUMS.txt` 交叉核对）：
+  - setup `Daozai-Setup-v1.4.12-x64.exe` 15,788,484 B，sha256 `c2013c637fc7f6560247c860d056f607b82a308a4ff0723e27f8c7d1066040c9`（前 16 `c2013c637fc7f656`）
+  - zip `Daozai-v1.4.12-windows-x64.zip` 18,270,021 B，sha256 `7dbf39e3f1ddf8c837997605609ad9acb2911b82e546cda569da1db3a810ef82`（前 16 `7dbf39e3f1ddf8c8`）
+  - 扩展 `Daozai-BrowserExtension.zip` 457,826 B，sha256 `26f60d4495200594055fb987afc7a56e0e14a3e0ddbe4dc7da4fa60ddb036b52`（未变）
+  - release exe `target\release\daozai.exe` 28,752,384 B，sha256 前 16 `bd965f3fce4c032c`
+- `RELEASE-1.4.12.md`：沿用已有文案，补一条状态总线改动，并把下载表哈希替换为最终正式包哈希。
+- `updates/latest.json`：version 保持 v1.4.12，size/sha256 对齐最终 zip，notes 补状态总线摘要；已用 `ConvertFrom-Json -Encoding utf8` 验证合法。
+- 全量测试（最终代码上）1785 passed / 1 failed / 145 ignored；唯一失败 `page_order_drag_applies_on_release_and_saves` 是基线既有问题（已在 `c600bd59` 干净 worktree 复现），与本次改动无关。
+- **未上传 GitHub/Gitee、未打 tag、未部署安装**；用户桌面岛仔在打包前已停。是否发布双端由用户决定。

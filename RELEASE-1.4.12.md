@@ -16,13 +16,14 @@
 - **渲染与依赖**：egui 升级到 0.38，并清理随之冗余的代码；暂时屏蔽使用 D3D12 的材质插件。
 - **更新检查**：移除第三方 GitHub 下载代理镜像，GitHub 慢或连不上时回退 Gitee，校验方式不变。
 - **单实例**：互斥锁与托盘类名恢复为 Daozai，与上游版本保持互斥。
+- **状态总线**：常驻状态统一带图标（圆环居中、胶囊前置），胶囊按顺序使用淡红/淡绿/淡蓝底色并缩小一档；下载进度从左往右填满胶囊；MAA 不再强制圆环，按可用宽度决定形态。
 
 ## 下载
 
 | 文件                               | SHA-256 |
 | -------------------------------- | ------- |
-| `Daozai-Setup-v1.4.12-x64.exe`   | `2d4ef6bf4443d07920dbea9e254c725d4e25c0b7e9e92e921ff05aae4183852f` |
-| `Daozai-v1.4.12-windows-x64.zip` | `7b9d817ae3382e772d94f8ed5d655e91a1b5357327259e3341767cd9b510ad63` |
+| `Daozai-Setup-v1.4.12-x64.exe`   | `c2013c637fc7f6560247c860d056f607b82a308a4ff0723e27f8c7d1066040c9` |
+| `Daozai-v1.4.12-windows-x64.zip` | `7dbf39e3f1ddf8c837997605609ad9acb2911b82e546cda569da1db3a810ef82` |
 | `Daozai-BrowserExtension.zip`    | `26f60d4495200594055fb987afc7a56e0e14a3e0ddbe4dc7da4fa60ddb036b52` |
 
 完整校验清单见 `SHA256SUMS.txt`。
