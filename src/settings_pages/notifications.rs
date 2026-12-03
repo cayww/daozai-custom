@@ -114,5 +114,9 @@ impl crate::app::App {
         });
         if close || modal.should_close() {ui.ctx().data_mut(|d|d.remove::<bool>(connect_id));}
     }
+    // [daozai-custom] 对齐上游 v0.6.74：消息提醒页补「本机通知来源」整块
+    // （来源列表 + 来源 ID/显示名称授权 + 撤销授权）。模块早已存在，此前没在这里调用。
+    #[cfg(windows)]
+    self.plugin_notice_settings(ui);
     }
 }
