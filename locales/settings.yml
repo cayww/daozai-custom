@@ -1404,3 +1404,11 @@ resident_settings.weather:
 resident_settings.wireless_battery_levels:
   zh-CN: "无线设备电量"
   en: "Wireless Battery Levels"
+
+extras.click_a_pinned_metric_to_open_performance:
+  zh-CN: "点击常驻指标打开性能页"
+  en: "Click a metric to open Performance"
+
+extras.feature_page_is_off:
+  zh-CN: "功能页已关闭"
+  en: "This feature is off"

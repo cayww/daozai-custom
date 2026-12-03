@@ -28,10 +28,14 @@ impl crate::app::App {
             crate::t!("extras.show_this_computer_s_battery_level_hidden_if_it"),
             &mut self.settings.show_battery);
         ui.separator();
-        setting_row(ui,crate::t!("extras.weather"),crate::t!("extras.weather_icon_and_temperature_click_to_open_t_desc"),&mut self.settings.show_weather);
+        resident_setting_row(ui,crate::t!("extras.weather"),crate::t!("extras.weather_icon_and_temperature_click_to_open_t_desc"),self.module_on(crate::app::WEATHER_PAGE),&mut self.settings.show_weather);
+        ui.separator();
+        resident_setting_row(ui,crate::t!("resident_settings.wireless_battery_levels"),crate::t!("extras.show_when_collapsed_up_to_two_devices_desc"),self.module_on(crate::app::BLUETOOTH_PAGE),&mut self.settings.show_bluetooth);
+        ui.separator();
+        ui.add_enabled_ui(self.module_on(crate::app::PERFORMANCE_PAGE),|ui|setting_row(ui,crate::t!("resident_settings.system_performance"),crate::t!("extras.click_a_pinned_metric_to_open_performance"),&mut self.settings.show_performance));
         ui.separator();
         let before=self.quota.config.compact;
-        setting_row(ui,crate::t!("extras.ai_usage"),crate::t!("extras.pinned_accounts_workbuddy_credits_first_deep_desc"),&mut self.quota.config.compact);
+        resident_setting_row(ui,crate::t!("extras.ai_usage"),crate::t!("extras.pinned_accounts_workbuddy_credits_first_deep_desc"),self.module_on(crate::app::QUOTA_PAGE),&mut self.quota.config.compact);
         if before!=self.quota.config.compact {self.quota.config.save();}
     });
     // [daozai-custom] 对齐上游 v0.6.74：插件设置块（输入状态灯/常驻组件等）是独立分组，

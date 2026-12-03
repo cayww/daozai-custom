@@ -4271,6 +4271,13 @@ pub(crate) fn page_visibility_action(ui:&mut egui::Ui,on:bool,hidden:bool,can_di
 }
 
 /// 开关行：左侧标题 + 说明（宽度固定、自动换行），右侧开关，长说明也不会把开关挤出卡片。
+/// [daozai-custom] 对齐上游：功能页关闭时禁用开关并显示「功能页已关闭」。
+pub(crate) fn resident_setting_row(ui: &mut egui::Ui, title: &str, description: &str, module_on: bool, value: &mut bool) {
+    ui.add_enabled_ui(module_on, |ui| {
+        setting_row(ui, title, if module_on { description } else { crate::t!("extras.feature_page_is_off") }, value);
+    });
+}
+
 pub(crate) fn setting_row(ui: &mut egui::Ui, title: &str, description: &str, value: &mut bool) {
     let ctx = &ui.ctx().clone();
     ui.add_space(2.0);
