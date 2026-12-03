@@ -184,6 +184,10 @@ impl Shell {
             minimal: app.settings.minimal,
         });
         diagnostics::startup("初始化通知监听");
+        // [daozai-custom] 对齐上游 v0.6.74：本机通知来源的桥要在这里启动，
+        // 否则设置页「本机通知来源」永远显示「本机接入尚未启动」。
+        #[cfg(windows)]
+        app.start_plugin_notices(&egui_ctx);
         #[cfg(windows)]
         let incoming=if app.settings.read_notifications {match daozai::system::connect_with_settings(egui_ctx.clone(),&app.settings){Ok(rx)=>Some(rx),Err(e)=>{app.listener_status=format!("Windows 无法读取通知：{}",e.code());None}}}else{None};
         // 音频、网络与输入法查询由后台完成，避免首帧等待系统服务。
@@ -425,6 +429,9 @@ impl Shell {
     /// 岛仔 UI 绘制主体（eframe 与新 winit 自绘循环共用）。
     fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        // [daozai-custom] 对齐上游 v0.6.74：每帧收取本机接入端发来的事件（状态/审批/提问）。
+        #[cfg(windows)]
+        self.app.poll_plugin_notices();
         let update_start=Instant::now();
         let frame_start=Instant::now();
         // DAOZAI_FRAME_TRACE：把前置段再细分，定位动画帧到底耗在哪一段。
