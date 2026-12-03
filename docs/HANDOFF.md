@@ -12,7 +12,7 @@
 | 项目 | 当前值 |
 |---|---|
 | **状态总线图标规范化 + 胶囊瘦身（2026-12-03 19:25，main 待提交，自测包待重打）** | 状态条目一律带图标：`icon` 贴图优先，否则 `island_status::Glyph` 内建矢量（下载/AI 终端/MAA 网格/通用菱形）；圆环图标居中（`badge>1` 计数移到环外右下角），胶囊图标固定在内部最前面、文字左对齐跟在后面；胶囊底色按显示顺序轮转淡色透明红/绿/蓝，深色衬底保证浅色壁纸白字可读。代码 `src/island_status.rs`、`src/paint/icons.rs`、`src/app.rs`；规范同步 `~/.workbuddy/skills/daozai-custom-build/references/status-bus.md`。见 §7.0zzzzz-ax。 |
-| **状态总线自测包（dev-release，2026-12-03 18:30，未部署）** | setup `Daozai-Setup-v1.4.12-x64.exe` 15,578,028 B，sha256 `7923633d852df20dab87f59eca4cd1d9b13880efd2af46a9e072afb6be2a246b`；zip `Daozai-v1.4.12-windows-x64.zip` 18,950,170 B，sha256 `0f062d14d553b32fc26832babe15dbb131e5984b7d65e26cfca04828e41d1326`；打包 exe `target/dev-release/daozai.exe` sha256 前 16 `2f1d152deac49f12`。未改 `RELEASE-*.md` / `updates/latest.json`。 |
+| **状态总线自测包（dev-release，2026-12-03 19:32 重打，未部署）** | setup `Daozai-Setup-v1.4.12-x64.exe` 15,577,676 B，sha256 `0ed62c9ad483ed9e7939bf4027c7c9cb640bc36f43ec45197a0d9d9599be77be`；zip `Daozai-v1.4.12-windows-x64.zip` 18,949,972 B，sha256 `9ec96f2312d0db3ebfd7e48215b113781b1e248c2e83617fdf3ae58fbb3da391`；打包 exe `target/dev-release/daozai.exe` sha256 前 16 `4b0291af6bce3e99`。已含 §7.0zzzzz-ay 胶囊瘦身与进度填满；未改 `RELEASE-*.md` / `updates/latest.json`。 |
 | **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
 | **源码与工作树** | `E:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
 | **打包** | 唯一入口 `installer/build-innosetup.ps1 -CargoProfile release|dev-release`，产物在 `dist\`。dev-release 不更新 `RELEASE-*.md` / `updates/latest.json`；是否部署由用户决定。 |
@@ -3084,13 +3084,13 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 验证：状态相关测试 42 passed / 0 failed / 1 ignored；新增 UI 测试单独通过。全量 `cargo test --locked --release --lib -- --test-threads=1` = **1784 passed / 1 failed / 145 ignored**（唯一失败 `ui_tests::page_order_drag_applies_on_release_and_saves`，断言拖拽后顺序未变；已在干净基线 worktree `c600bd59` 上单独复现同样失败，确认与本轮状态总线改动无关）。
 
 **dev-release 自测包（2026-12-03 18:30）**：用户要求出包。打包前停掉运行中的岛仔（PID 8228，路径 `C:\Program Files (x86)\DaozaiCustom\daozai.exe`）；唯一入口 `installer/build-innosetup.ps1 -CargoProfile dev-release`，从 PowerShell 调用，构建双 bin + halo 后 ISCC 7 编译通过。产物在 `dist\`：
-- setup `Daozai-Setup-v1.4.12-x64.exe` 15,578,028 B，sha256 `7923633d852df20dab87f59eca4cd1d9b13880efd2af46a9e072afb6be2a246b`（前 16 `7923633d852df20d`）
-- zip `Daozai-v1.4.12-windows-x64.zip` 18,950,170 B，sha256 `0f062d14d553b32fc26832babe15dbb131e5984b7d65e26cfca04828e41d1326`（前 16 `0f062d14d553b32f`）
+- setup `Daozai-Setup-v1.4.12-x64.exe` 15,577,676 B，sha256 `0ed62c9ad483ed9e7939bf4027c7c9cb640bc36f43ec45197a0d9d9599be77be`（前 16 `0ed62c9ad483ed9e`）—— 19:32 按 §7.0zzzzz-ay 重打后覆盖 18:30 产物
+- zip `Daozai-v1.4.12-windows-x64.zip` 18,949,972 B，sha256 `9ec96f2312d0db3ebfd7e48215b113781b1e248c2e83617fdf3ae58fbb3da391`（前 16 `9ec96f2312d0db3e`）
 - 扩展 `Daozai-BrowserExtension.zip` 457,826 B，sha256 `26f60d4495200594055fb987afc7a56e0e14a3e0ddbe4dc7da4fa60ddb036b52`
-- 打包用 `target\dev-release\daozai.exe` 31,250,944 B，sha256 前 16 `2f1d152deac49f12`；`dist\SHA256SUMS.txt` 三件套哈希与上面一致。
+- 打包用 `target\dev-release\daozai.exe` 31,250,432 B，sha256 前 16 `4b0291af6bce3e99`；`dist\SHA256SUMS.txt` 三件套哈希与上面一致。
 未改 `RELEASE-*.md` / `updates/latest.json`，未部署、未替换运行中的 exe（打包前已停进程，未重启旧版，用户可自行安装或启动）。
 
-### 7.0zzzzz-ay 胶囊瘦身 + 下载进度填满（2026-12-03 19:25，未打包）
+### 7.0zzzzz-ay 胶囊瘦身 + 下载进度填满（2026-12-03 19:25，main `c5562b85`，dev-release 已重打）
 
 用户对刚出的自测包反馈：下载的胶囊不要底部进度条，改成进度慢慢填满整颗胶囊；所有胶囊形态缩小 1/3；字体缩小、笔画收细。
 
@@ -3101,3 +3101,5 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 测试：新增 `download_capsule_progress_fills_whole_chip`，用 `ClippedShape::clip_rect` 验证 50% 进度填满约一半胶囊宽度、填充高度等于胶囊高度；既有胶囊配色测试的缩放阈值同步调整。
 
 验证：状态相关测试 43 passed / 0 failed / 1 ignored；进度填充测试单独通过。全量 `cargo test --locked --release --lib -- --test-threads=1` = **1785 passed / 1 failed / 145 ignored**；唯一失败仍是基线既有 `page_order_drag_applies_on_release_and_saves`（已在 `c600bd59` 干净 worktree 复现）。规范文档 `~/.workbuddy/skills/daozai-custom-build/references/status-bus.md` §3.1 已同步。
+
+19:32 按用户前一轮的出包需求重打 dev-release（`installer/build-innosetup.ps1 -CargoProfile dev-release`），覆盖 18:30 的旧包：setup sha256 `0ed62c9ad483ed9e7939bf4027c7c9cb640bc36f43ec45197a0d9d9599be77be`，zip sha256 `9ec96f2312d0db3ebfd7e48215b113781b1e248c2e83617fdf3ae58fbb3da391`。未部署。
