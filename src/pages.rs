@@ -77,12 +77,12 @@ impl App {
     fn copy_clip(&mut self, clip: &crate::clipboard::Clip, _cmds: &mut Vec<Cmd>) {
         if let Some(meta) = &clip.image {
             #[cfg(windows)]
-            self.say(if crate::clipboard::copy_history_image(meta) { "已复制图片" } else { "复制失败，请重试" });
+            self.say(if crate::clipboard::copy_history_image(meta) { "已复制图片" } else { crate::t!("pages.copy_failed_try_again") });
             #[cfg(not(windows))]
             { let _ = meta; self.say(crate::t!("pages.copy_failed_try_again")); }
         } else {
             #[cfg(windows)]
-            self.say(if crate::clipboard::copy_history(&clip.text) { "已复制" } else { "复制失败，请重试" });
+            self.say(if crate::clipboard::copy_history(&clip.text) { crate::t!("app.copied") } else { crate::t!("pages.copy_failed_try_again") });
             #[cfg(not(windows))]
             _cmds.push(Cmd::Copy(clip.text.clone()));
         }
@@ -233,7 +233,7 @@ impl App {
         // 视频页不画「词」和音乐应用音量：网页媒体没有歌词，也没有对应的应用内音量通道。
         let lyrics=if video {
             let (button,card)=btn(74.0,26.0,"m-open-tab",Ctl::Lyric);
-            card.text(74.0,y+4.0,"打开",9.5,W::Semibold,ic,H::Center);
+            card.text(74.0,y+4.0,crate::t!("local_ui.open"),9.5,W::Semibold,ic,H::Center);
             if c.live && has && button.on_hover_text(crate::t!("pages.jump_to_the_playing_browser_window")).clicked(){
                 if crate::system::focus_browser_tab(&np.title){self.say(crate::t!("pages.switched_to_the_playing_browser_window"));}
                 else{self.say(crate::t!("pages.could_not_switch_to_the_browser_window_click"));}
@@ -306,7 +306,7 @@ impl App {
             } else {
                 capsule(c,279.0,108.0,68.0,20.0,"m-island-lyrics",if on {Color32::from_gray(39)}else{Color32::from_gray(22)},Color32::from_gray(47))
             };
-            button_card.text(313.0,122.0,"岛上歌词",10.0,W::Semibold,if on {theme::WHITE}else{theme::GRAY},H::Center);
+            button_card.text(313.0,122.0,crate::t!("extras.lyrics_on_the_island"),10.0,W::Semibold,if on {theme::WHITE}else{theme::GRAY},H::Center);
             if button.on_hover_text(if on {"关闭收起时的歌词"}else{"收起时显示当前歌词"}).clicked() {                self.settings.island_lyrics=!self.settings.island_lyrics;
                 self.settings.save();
             }
@@ -474,7 +474,7 @@ impl App {
     pub(crate) fn page_focus(&mut self, c: &Card, header: &Card, _env: &Env) {
         let glassy=self.glassy();
         if header.hit(90.0,8.0,42.0,21.0,"focus-settings").on_hover_text("专注设置").clicked(){self.open_settings_category(2);}
-        header.text(111.0,23.0,"设置",10.5,W::Regular,theme::GRAY,H::Center);        let (rx, ry, rr) = (79.0, 74.0, 32.0);
+        header.text(111.0,23.0,crate::t!("local_ui.settings"),10.5,W::Regular,theme::GRAY,H::Center);        let (rx, ry, rr) = (79.0, 74.0, 32.0);
         let frac = self.ring_shown.pos.clamp(0.0, 1.0);
         let run = c.ui.ctx().animate_bool_with_time(egui::Id::unique("pomo-run"), self.pomo.running, 0.3);
         let resting=self.pomo.phase!=Phase::Focus;
@@ -529,7 +529,7 @@ impl App {
             self.reset_spin.target += TAU;
         }
 
-        for (phase,label,x,width,id) in [(Phase::Focus,"专注",148.0,88.0,"f-focus"),(Phase::Rest,"休息",292.0,88.0,"f-rest")] {            let selected=self.pomo.phase==phase;
+        for (phase,label,x,width,id) in [(Phase::Focus,crate::t!("extras.focus"),148.0,88.0,"f-focus"),(Phase::Rest,crate::t!("app.break"),292.0,88.0,"f-rest")] {            let selected=self.pomo.phase==phase;
             let accent=if phase==Phase::Focus{theme::RED_TOP}else{theme::SOFT_GREEN};
             let ctl=if phase==Phase::Focus {Ctl::Focus} else {Ctl::Rest};
             // 上游原仓库（upstream/main:src/pages.rs）的按钮底色：选中混强调色 22%，未选中中性 BTN。
@@ -1055,10 +1055,10 @@ impl App {
             let mut delete=remove.clicked();
             if show_hint {remove.on_hover_text(crate::t!("pages.remove_from_the_shelf_and_keep_the_original_file"));}
             r.context_menu(|ui|{
-                if ui.button("打开").clicked(){if p.exists(){cmds.push(Cmd::Open(p.clone()));}}
-                if ui.button("在文件夹中显示").clicked(){cmds.push(Cmd::Reveal(p.clone()));}
-                if ui.button("复制完整路径").clicked(){cmds.push(Cmd::Copy(p.display().to_string()));}
-                if ui.button("从置物架移除").clicked(){delete=true;}                self.shelf_menu_rect=Some(egui::Frame::menu(ui.style()).widget_rect(ui.min_rect()));
+                if ui.button(crate::t!("local_ui.open")).clicked(){if p.exists(){cmds.push(Cmd::Open(p.clone()));}}
+                if ui.button(crate::t!("page_content.reveal_in_folder")).clicked(){cmds.push(Cmd::Reveal(p.clone()));}
+                if ui.button(crate::t!("page_content.copy_full_path")).clicked(){cmds.push(Cmd::Copy(p.display().to_string()));}
+                if ui.button(crate::t!("page_content.remove_from_shelf")).clicked(){delete=true;}                self.shelf_menu_rect=Some(egui::Frame::menu(ui.style()).widget_rect(ui.min_rect()));
             });
             if delete { self.shelf.remove(p); self.icons.remove(p); self.shelf_x.remove(p); self.shelf_born.remove(p); self.shelf_first=self.shelf_first.min(self.shelf.items.len().saturating_sub(5)); }
             else if r.clicked() { if p.exists(){cmds.push(Cmd::Open(p.clone()));} else {self.say(crate::t!("pages.file_moved_or_deleted_you_can_remove_it_from_the"));} }
@@ -1529,8 +1529,8 @@ impl App {
                 if reminder_clicked {self.open_task_reminder(i);}
                 let mut edit_this=false;
                 r.context_menu(|ui|{
-                    if ui.button("编辑与提醒…").clicked(){edit_this=true;}
-                    if ui.button("取消提醒").clicked(){self.todos.items[i].due=None;self.todos.save();}                });
+                    if ui.button(crate::t!("page_content.edit_and_remind")).clicked(){edit_this=true;}
+                    if ui.button(crate::t!("page_content.cancel_reminder")).clicked(){self.todos.items[i].due=None;self.todos.save();}                });
                 if edit_this {self.open_task_dialog(i);}
                 if delete {
                     self.todos.items.remove(i);
@@ -1697,11 +1697,11 @@ impl App {
         let all_count=self.mail.recent.iter().filter(|m| in_scope(m)&&self.mail_account_match(m)).count();
         let unread=self.mail.recent.iter().filter(|m|in_scope(m)&&self.mail_account_match(m)&&self.mail_seen(m,Folder::Inbox)==Some(false)).count();
         if trash{
-            c.text(list_x+6.0,47.0,&format!("{} {}",if self.settings.mail_sync_operations{"回收站"}else{"本机回收站"},self.mail.manage.trash.iter().filter(|m| in_scope(m)&&self.mail_account_match(m)).count()),10.5,W::Semibold,theme::WHITE,H::Left);
+            c.text(list_x+6.0,47.0,&format!("{} {}",if self.settings.mail_sync_operations{crate::t!("pages.trash")}else{"本机回收站"},self.mail.manage.trash.iter().filter(|m| in_scope(m)&&self.mail_account_match(m)).count()),10.5,W::Semibold,theme::WHITE,H::Left);
             // 回收站同样遵守账号筛选，这里补上同一个选框。
             let filter_label=match &self.mail.manage.account_filter{
                 Some(email)=>Self::mail_account_label(email),
-                None=>"全部账号".to_string(),
+                None=>crate::t!("pages.all_accounts_2").to_string(),
             };
             let (hit_acct,b_acct)=if glassy && self.ctl_on_gpu(Ctl::MailAccount) {
                 // 透镜由着色器出（真折射），这里只留命中区、悬停反馈和文字。
@@ -1870,7 +1870,7 @@ impl App {
             for (i,email) in std::iter::once(None).chain(accounts.iter().map(Some)).enumerate(){
                 let y=54.0+17.0*i as f32;
                 let selected=match (&current,email){(None,None)=>true,(Some(a),Some(b))=>a.eq_ignore_ascii_case(b),_=>false};
-                let label=match email{Some(e)=>e.clone(),None=>"全部账号".to_string()};
+                let label=match email{Some(e)=>e.clone(),None=>crate::t!("pages.all_accounts_2").to_string()};
                 let item_hit=c.hit(acct_x,y,menu_w,17.0,("mail-account-pick",i));
                 if item_hit.hovered(){c.fill(acct_x+2.0,y+1.0,menu_w-4.0,15.0,5.0,Color32::from_gray(52));}
                 if item_hit.clicked(){pick=Some(email.cloned());}

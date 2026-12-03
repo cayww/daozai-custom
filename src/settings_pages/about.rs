@@ -42,7 +42,7 @@ impl crate::app::App {
             if ui.link("CC BY 4.0").clicked(){self.pending.push(Cmd::OpenUrl("https://creativecommons.org/licenses/by/4.0/".into()));ui.ctx().request_repaint();}
         });
     });
-    settings_label(ui,"关于岛仔");
+    settings_label(ui,crate::t!("tray.about_daozai"));
     settings_card(ui,|ui| about_upstream(ui,&mut self.pending));
     }
 }

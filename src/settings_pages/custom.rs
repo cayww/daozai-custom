@@ -20,16 +20,16 @@ impl crate::app::App {
     // 上面选分类、下面只显示该分类的配置项（与液态玻璃配置页同一套交互）。
     // 液态玻璃与交互已移到「外观」页（SETTINGS_TAB_APPEARANCE）。
     settings_segmented(ui,&mut self.custom_cfg_tab,&[
-        (0u8,"网易云音乐"),(1u8,"手机"),(2u8,"浏览器"),(3u8,"MAA"),(4u8,"AI 会话")
+        (0u8,crate::t!("custom_page.netease_cloud_music")),(1u8,crate::t!("custom_page.phone")),(2u8,crate::t!("custom_page.browser")),(3u8,"MAA"),(4u8,"AI 会话")
     ],76.0);
     ui.add_space(6.0);
     match self.custom_cfg_tab {
     0 => {
     // ---- 网易云音乐 ----
-    settings_label(ui,"网易云音乐");
+    settings_label(ui,crate::t!("custom_page.netease_cloud_music"));
     // 精准进度：BetterNCM 加载器 + InfLink-rs 接管 SMTC，让时间线带准确进度。
     // 与下面的调试端口（CDP 跳转/音量）共存，互不替代。
-    settings_label(ui,"精准进度（SMTC 时间线）");
+    settings_label(ui,crate::t!("custom_page.precise_progress"));
     settings_card(ui,|ui|{
         let st=crate::media_plugin::status();
         let (color_light,color_dark)=match st.state {
@@ -41,10 +41,10 @@ impl crate::app::App {
         if !st.version.is_empty() {
             ui.label(egui::RichText::new(format!("网易云 {} · {}",st.version,st.arch)).size(11.5).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
         }
-        if st.running { settings_hint(ui,"网易云正在运行：安装前需先关闭，安装后重启生效"); }
-        if st.legacy_conflict { settings_hint(ui,"检测到旧版 InfLink 插件，请先手动卸载再安装"); }
-        if !st.tested && st.supported { settings_hint(ui,"此网易云版本未经插件作者测试，可能不兼容"); }
-        settings_hint(ui,"让网易云通过系统媒体控制上报精确播放进度（每秒更新，10ms 精度），拖动进度条后歌词能立刻跟上。加载器与插件随安装包附带，均经 SHA-256 校验；这是第三方 GPL-3.0 软件，仅随包分发、岛仔不链接其代码。");
+        if st.running { settings_hint(ui,crate::t!("custom_page.netease_running_hint")); }
+        if st.legacy_conflict { settings_hint(ui,crate::t!("custom_page.old_inflink_hint")); }
+        if !st.tested && st.supported { settings_hint(ui,crate::t!("custom_page.netease_untested_hint")); }
+        settings_hint(ui,crate::t!("custom_page.precise_progress_desc"));
         ui.separator();
         ui.horizontal(|ui|{
             let installed=st.state==crate::media_plugin::PluginState::Installed;
@@ -52,34 +52,34 @@ impl crate::app::App {
             // 否则两个按钮并存，用户点了卸载反而把加载器删了。
             let can_uninstall=st.state!=crate::media_plugin::PluginState::LoaderOnly
                 && (installed || crate::media_plugin::can_uninstall());
-            if !installed && ui.button("启用精准进度").clicked() {
+            if !installed && ui.button(crate::t!("custom_page.enable_precise_progress")).clicked() {
                 match crate::media_plugin::install() {
                     Ok(msg)=>self.say(msg),
                     Err(e)=>self.say(format!("启用失败：{e}")),
                 }
             }
-            if can_uninstall && ui.button("卸载").clicked() {
+            if can_uninstall && ui.button(crate::t!("custom_page.uninstall")).clicked() {
                 match crate::media_plugin::uninstall() {
                     Ok(msg)=>self.say(msg),
                     Err(e)=>self.say(format!("卸载失败：{e}")),
                 }
             }
-            if st.running && ui.button("关闭网易云").clicked() {
+            if st.running && ui.button(crate::t!("custom_page.close_netease")).clicked() {
                 match crate::media_plugin::close_netease(false) {
                     Ok(())=>self.say(crate::t!("extras.netease_cloud_music_closed")),
                     Err(e)=>self.say(format!("关闭失败：{e}")),
                 }
             }
-            if installed && !st.running && ui.button("启动网易云").clicked() {
+            if installed && !st.running && ui.button(crate::t!("custom_page.start_netease")).clicked() {
                 match crate::media_plugin::close_netease(true) {
                     Ok(())=>self.say(crate::t!("extras.netease_cloud_music_started")),
                     Err(e)=>self.say(format!("启动失败：{e}")),
                 }
             }
-            if ui.button("打开插件目录").clicked(){crate::media_plugin::open_plugins_dir();}
+            if ui.button(crate::t!("custom_page.open_plugins_dir")).clicked(){crate::media_plugin::open_plugins_dir();}
         });
     });
-    settings_label(ui,"调试端口控制（可选）");
+    settings_label(ui,crate::t!("custom_page.debug_port_control"));
     settings_card(ui,|ui|{
         let before=self.settings.netease_cdp_control;
         setting_row(ui,crate::t!("extras.enable_cdp"),crate::t!("extras.off_by_default_jump_via_smtc_and_volume_via_desc"),&mut self.settings.netease_cdp_control);
@@ -87,22 +87,22 @@ impl crate::app::App {
         ui.separator();
         let fixed=crate::smtc::netease_control::shortcut_fixed();
         ui.label(egui::RichText::new(if fixed{"快捷方式已带调试端口"}else{"快捷方式还没有调试端口"}).size(12.5).strong());
-        settings_hint(ui,"仅在开启 CDP 后，启动岛仔时才会自动修复全部快捷方式；也可手动修复。只改启动参数，不动客户端本身。重启网易云后生效。");
+        settings_hint(ui,crate::t!("custom_page.debug_port_desc"));
         ui.separator();
         ui.horizontal(|ui|{
-            if ui.button("修复快捷方式").clicked(){
+            if ui.button(crate::t!("custom_page.repair_shortcuts")).clicked(){
                 let count=crate::smtc::netease_control::fix_all_shortcuts();
                 if count==0 {self.say(crate::t!("extras.no_netease_cloud_music_shortcut_to_modify_wa"));}
                 else {self.say(format!("已修复 {count} 个快捷方式，重启网易云后生效"));}
             }
-            if ui.button("撤销调试端口").clicked(){
+            if ui.button(crate::t!("custom_page.revoke_debug_port")).clicked(){
                 let count=crate::smtc::netease_control::restore_shortcuts();
                 self.say(if count==0{"没有需要撤销的快捷方式".to_owned()}else{format!("已撤销 {count} 条快捷方式的调试端口，重启网易云后生效")});
             }
         });
         ui.horizontal(|ui|{
             ui.label(egui::RichText::new(crate::t!("extras.specify_manually_if_not_found")).size(11.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
-            if ui.button("选择文件").clicked(){
+            if ui.button(crate::t!("custom_page.choose_file")).clicked(){
                 match crate::system::pick_files_for("选择网易云快捷方式",false){
                     Ok(files)=>if let Some(path)=files.first(){
                         match crate::smtc::netease_control::fix_shortcut(path){
@@ -119,9 +119,9 @@ impl crate::app::App {
     }
     1 => {
     // ---- 手机（连接状态 + 手机功能）----
-    settings_label(ui,"手机");
-    settings_hint(ui,"先在「连接状态」里配对手机，再到「手机功能」里开关通知转发；手机电量在「无线设备」页查看。");
-    settings_label(ui,"连接状态");
+    settings_label(ui,crate::t!("custom_page.phone"));
+    settings_hint(ui,crate::t!("custom_page.phone_intro"));
+    settings_label(ui,crate::t!("custom_page.connection_status"));
     settings_card(ui,|ui|{
         // 连接状态：直接读手机连接卡片，不经电量开关。
         let (linked, device) = phone_link_snapshot();
@@ -149,13 +149,13 @@ impl crate::app::App {
                 let _ = std::process::Command::new(prog).arg(arg).spawn();
             }
         }
-        settings_hint(ui, "用 Windows 内置的「手机连接」配对手机：打开后按提示扫码连接。手机连接的通知本身会按普通通知上岛；含验证码的短信会单独显示为验证码卡片。手机电量在「无线设备」页查看。");
+        settings_hint(ui, crate::t!("custom_page.phone_connect_desc"));
     });
-    settings_label(ui,"手机功能");
+    settings_label(ui,crate::t!("custom_page.phone_features"));
     settings_card(ui,|ui|{
         ui.label(egui::RichText::new(crate::t!("extras.phone_notifications_appear_as_regular_notice")).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
         ui.separator();
-        ui.label(egui::RichText::new("手机 App 名单：检测到新 App 通知时自动加入并默认开启，这里只需取消勾选即可静音。也可直接改 %APPDATA%\\DaozaiCustom\\phone-apps.json。").size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
+        ui.label(egui::RichText::new(crate::t!("custom_page.phone_app_list")).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
         let before_phone_apps=self.phone_apps.items.clone();
         for (name,label,allow) in &mut self.phone_apps.items {
             let title=if label==name {name.clone()} else {format!("{} · {}",label,name)};
@@ -166,20 +166,20 @@ impl crate::app::App {
     }
     2 => {
     // ---- 浏览器（安装 + 下载提示 + 工作原理）----
-    settings_label(ui,"浏览器");
-    settings_label(ui,"安装");
+    settings_label(ui,crate::t!("custom_page.browser"));
+    settings_label(ui,crate::t!("market_browse_ui.install"));
     settings_card(ui,|ui|{
         { let uictx=ui.ctx().clone(); bridge_card_body(self,&uictx,ui); }
     });
-    settings_label(ui,"下载提示");
+    settings_label(ui,crate::t!("custom_page.download_alerts"));
     settings_card(ui,|ui|{
         let before=self.browser_prefs.clone();
         setting_number(ui,"完成提示时长",&mut self.browser_prefs.done_seconds,3,60,crate::t!("local_ui.sec"),1.0);
-        setting_number(ui,"进度显示门槛",&mut self.browser_prefs.min_progress_mb,0,500," MB",1.0);
-        settings_hint(ui,"完成提示停留时长；小于门槛的文件只提示完成，不给进度");
+        setting_number(ui,crate::t!("custom_page.progress_threshold"),&mut self.browser_prefs.min_progress_mb,0,500," MB",1.0);
+        settings_hint(ui,crate::t!("custom_page.progress_threshold_desc"));
         if before!=self.browser_prefs{self.browser_prefs.save();}
     });
-    settings_label(ui,"工作原理");
+    settings_label(ui,crate::t!("custom_page.how_it_works"));
     settings_card(ui,|ui|{
         ui.label(egui::RichText::new(crate::t!("extras.the_browser_extension_sends_download_events")).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
     });
@@ -195,7 +195,7 @@ impl crate::app::App {
     let log_path=self.maa_log_path();
     let log_ready=log_path.as_ref().is_some_and(|p|p.is_file());
 
-    settings_label(ui,"状态");
+    settings_label(ui,crate::t!("custom_page.status"));
     settings_card(ui,|ui|{
         let (text,light,dark)=if !maa_on {
             ("未对接：勾选通知里的 MAA，或在下方指定 MAA 程序".to_string(),Color32::from_gray(120),Color32::from_gray(160))
@@ -212,13 +212,13 @@ impl crate::app::App {
             ui.label(egui::RichText::new(format!("日志：{}",path.display())).size(11.5).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
         }
         if !maa_on {
-            settings_hint(ui,"勾选通知里的 MAA，或直接在下方指定程序");
+            settings_hint(ui,crate::t!("custom_page.maa_tip"));
         } else if !log_ready {
-            settings_hint(ui,"没找到 debug\\asst.log，请指定 MAA 目录");
+            settings_hint(ui,crate::t!("custom_page.maa_log_missing"));
         }
     });
 
-    settings_label(ui,"上岛提醒");
+    settings_label(ui,crate::t!("custom_page.island_alert"));
     settings_card(ui,|ui|{
         ui.add_enabled_ui(maa_on,|ui|{
             let before=self.maa_prefs.clone();
@@ -231,48 +231,48 @@ impl crate::app::App {
             setting_row(ui,crate::t!("extras.task_error"),crate::t!("extras.notify_when_a_task_fails_or_is_interrupted_desc"),&mut self.maa_prefs.notify_error);
             ui.separator();
             setting_number(ui,"提示停留",&mut self.maa_prefs.seconds,4,30,crate::t!("local_ui.sec"),1.0);
-            settings_hint(ui,"任务提示和普通通知一样弹卡片");
+            settings_hint(ui,crate::t!("custom_page.task_alert_desc"));
             if before!=self.maa_prefs{self.maa_prefs.save();}
         });
     });
 
-    settings_label(ui,"路径");
+    settings_label(ui,crate::t!("custom_page.path"));
     settings_card(ui,|ui|{
         // 这里不能用 maa_on 禁用：没对接时正是要靠它选程序来启用。
         {
             let before=self.maa_prefs.clone();
-            settings_control_row(ui,"MAA 程序",80.0,|ui|{
+            settings_control_row(ui,crate::t!("custom_page.maa_program"),80.0,|ui|{
                 ui.horizontal(|ui|{
                     let field=(ui.available_width()-70.0).max(90.0);
                     ui.add_sized([field,24.0],egui::TextEdit::singleline(&mut self.maa_prefs.exe_path)
                         .align(egui::Align2::LEFT_CENTER).hint_text("留空自动识别（MAA.exe）"));
-                    if ui.button("选择…").clicked(){self.pending.push(Cmd::PickMaaExe);}
+                    if ui.button(crate::t!("custom_page.choose")).clicked(){self.pending.push(Cmd::PickMaaExe);}
                 }).response
             });
-            settings_hint(ui,"留空则用通知名单里的 MAA");
+            settings_hint(ui,crate::t!("custom_page.maa_empty_hint"));
             ui.separator();
-            settings_control_row(ui,"日志目录",80.0,|ui|{
+            settings_control_row(ui,crate::t!("custom_page.log_dir"),80.0,|ui|{
                 ui.horizontal(|ui|{
                     let field=(ui.available_width()-70.0).max(90.0);
                     ui.add_sized([field,24.0],egui::TextEdit::singleline(&mut self.maa_prefs.log_dir)
                         .align(egui::Align2::LEFT_CENTER).hint_text("留空自动识别（<MAA目录>\\debug）"));
-                    if ui.button("选择…").clicked(){self.pending.push(Cmd::PickMaaLogDir);}
+                    if ui.button(crate::t!("custom_page.choose")).clicked(){self.pending.push(Cmd::PickMaaLogDir);}
                 }).response
             });
-            settings_hint(ui,"留空自动识别（MAA 程序旁的 debug 目录）");
+            settings_hint(ui,crate::t!("custom_page.log_dir_empty_hint"));
             if before!=self.maa_prefs{self.maa_prefs.save();}
         }
     });
     }
     4 => {
     // ---- AI 会话（Claude Code / Codex）----
-    settings_label(ui,"AI 会话与审批");
+    settings_label(ui,crate::t!("custom_page.ai_sessions"));
     settings_card(ui,|ui|{
         let before=self.settings.agent_hooks_enabled;
         setting_row(ui,crate::t!("extras.enable_agent_hooks"),crate::t!("extras.install_a_hook_into_claude_code_codex_config_desc"),&mut self.settings.agent_hooks_enabled);
         if before!=self.settings.agent_hooks_enabled{self.settings.save();}
         ui.separator();
-        if ui.button("安装 / 更新 hooks").clicked(){
+        if ui.button(crate::t!("custom_page.install_hooks")).clicked(){
             match crate::agent_approval::start() {
                 Ok(_)=>{
                     let (port,token)=crate::agent_approval::credentials();
@@ -284,16 +284,16 @@ impl crate::app::App {
                 Err(e)=>self.say(format!("审批服务启动失败：{e}")),
             }
         }
-        if ui.button("卸载 hooks").clicked(){
+        if ui.button(crate::t!("custom_page.uninstall_hooks")).clicked(){
             let mut n=0;
             match crate::agent_session::uninstall_claude_hooks(){Ok(c)=>n+=c,Err(e)=>self.say(format!("Claude 卸载失败：{e}"))}
             match crate::agent_session::uninstall_codex_hooks(){Ok(c)=>n+=c,Err(e)=>self.say(format!("Codex 卸载失败：{e}"))}
             self.say(format!("已清理 {n} 处 hooks"));
         }
         ui.separator();
-        settings_hint(ui,"只装状态 hook 不会产生审批；审批开关在 enabled 时才把请求交给岛上，超时 120 秒自动交还终端，不会卡住 AI。token 只存本地，端点只监听 127.0.0.1。");
+        settings_hint(ui,crate::t!("custom_page.hooks_desc"));
     });
-    settings_label(ui,"会话状态");
+    settings_label(ui,crate::t!("custom_page.session_status"));
     settings_card(ui,|ui|{
         let statuses=crate::agent_session::read_statuses();
         if statuses.is_empty(){ui.label(crate::t!("extras.no_sessions"));}
@@ -305,7 +305,7 @@ impl crate::app::App {
             });
         }
         ui.separator();
-        settings_hint(ui,"下列工具只有只读状态（读它们自己的会话日志），没有审批接口：");
+        settings_hint(ui,crate::t!("custom_page.readonly_tools"));
         for st in crate::agent_readonly::statuses(){
             ui.horizontal(|ui|{
                 ui.label(egui::RichText::new(st.agent.label()).size(12.0).strong());
@@ -315,7 +315,7 @@ impl crate::app::App {
             if !st.title.is_empty(){ui.label(egui::RichText::new(st.title).size(11.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));}
         }
     });
-    settings_label(ui,"待审批");
+    settings_label(ui,crate::t!("custom_page.pending_approval"));
     settings_card(ui,|ui|{
         let pending=crate::agent_approval::service().map(|s|s.pending()).unwrap_or_default();
         if pending.is_empty(){ui.label(crate::t!("extras.no_pending_approval_requests"));}
@@ -323,10 +323,10 @@ impl crate::app::App {
             ui.label(egui::RichText::new(format!("{} · {}",match req.agent{crate::agent_approval::Agent::ClaudeCode=>"Claude Code",crate::agent_approval::Agent::Codex=>"Codex"},req.tool_name)).size(12.5).strong());
             ui.label(egui::RichText::new(&req.summary).size(11.5).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
             ui.horizontal(|ui|{
-                if ui.button("允许").clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Allow));}
-                if ui.button("本次会话允许").clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::AllowAlways));}
-                if ui.button("拒绝").clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Deny));}
-                if ui.button("终端里处理").clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Terminal));}
+                if ui.button(crate::t!("custom_page.allow")).clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Allow));}
+                if ui.button(crate::t!("custom_page.allow_session")).clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::AllowAlways));}
+                if ui.button(crate::t!("custom_page.deny")).clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Deny));}
+                if ui.button(crate::t!("custom_page.handle_in_terminal")).clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Terminal));}
             });
             ui.separator();
         }

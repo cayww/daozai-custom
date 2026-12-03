@@ -1544,3 +1544,311 @@ sp_pages.performance_metrics:
 sp_pages.bluetooth_devices:
   zh-CN: "蓝牙设备与接收器"
   en: "Bluetooth devices and receivers"
+
+custom_page.netease_cloud_music:
+  zh-CN: "网易云音乐"
+  en: "NetEase Cloud Music"
+
+custom_page.phone:
+  zh-CN: "手机"
+  en: "Phone"
+
+custom_page.browser:
+  zh-CN: "浏览器"
+  en: "Browser"
+
+custom_page.precise_progress:
+  zh-CN: "精准进度（SMTC 时间线）"
+  en: "Precise progress (SMTC timeline)"
+
+custom_page.netease_running_hint:
+  zh-CN: "网易云正在运行：安装前需先关闭，安装后重启生效"
+  en: "NetEase Cloud Music is running. Close it before installing; restart it afterwards."
+
+custom_page.old_inflink_hint:
+  zh-CN: "检测到旧版 InfLink 插件，请先手动卸载再安装"
+  en: "An older InfLink plugin was found. Uninstall it manually before installing."
+
+custom_page.netease_untested_hint:
+  zh-CN: "此网易云版本未经插件作者测试，可能不兼容"
+  en: "This NetEase Cloud Music version has not been tested by the plugin author and may be incompatible."
+
+custom_page.precise_progress_desc:
+  zh-CN: "让网易云通过系统媒体控制上报精确播放进度（每秒更新，10ms 精度），拖动进度条后歌词能立刻跟上。加载器与插件随安装包附带，均经 SHA-256 校验；这是第三方 GPL-3.0 软件，仅随包分发、岛仔不链接其代码。"
+  en: "Lets NetEase Cloud Music report exact playback progress through Windows Media Control (updated every second, 10 ms precision), so lyrics catch up immediately after seeking. The loader and plugin ship with the installer and are SHA-256 verified. This is third-party GPL-3.0 software, distributed only as a bundled file; Daozai does not link against its code."
+
+custom_page.enable_precise_progress:
+  zh-CN: "启用精准进度"
+  en: "Enable precise progress"
+
+custom_page.uninstall:
+  zh-CN: "卸载"
+  en: "Uninstall"
+
+custom_page.close_netease:
+  zh-CN: "关闭网易云"
+  en: "Close NetEase Cloud Music"
+
+custom_page.start_netease:
+  zh-CN: "启动网易云"
+  en: "Start NetEase Cloud Music"
+
+custom_page.open_plugins_dir:
+  zh-CN: "打开插件目录"
+  en: "Open plugins folder"
+
+custom_page.debug_port_control:
+  zh-CN: "调试端口控制（可选）"
+  en: "Debug port control (optional)"
+
+custom_page.debug_port_desc:
+  zh-CN: "仅在开启 CDP 后，启动岛仔时才会自动修复全部快捷方式；也可手动修复。只改启动参数，不动客户端本身。重启网易云后生效。"
+  en: "Shortcuts are repaired automatically at Daozai startup only when CDP is enabled. You can also repair them manually. Only launch arguments are changed; the client itself is untouched. Takes effect after restarting NetEase Cloud Music."
+
+custom_page.repair_shortcuts:
+  zh-CN: "修复快捷方式"
+  en: "Repair shortcuts"
+
+custom_page.revoke_debug_port:
+  zh-CN: "撤销调试端口"
+  en: "Remove debug port"
+
+custom_page.choose_file:
+  zh-CN: "选择文件"
+  en: "Choose file"
+
+custom_page.phone_intro:
+  zh-CN: "先在「连接状态」里配对手机，再到「手机功能」里开关通知转发；手机电量在「无线设备」页查看。"
+  en: "Pair your phone under Connection Status first, then toggle notification forwarding under Phone Features. Phone battery levels are shown on the Wireless Devices page."
+
+custom_page.connection_status:
+  zh-CN: "连接状态"
+  en: "Connection status"
+
+custom_page.phone_connect_desc:
+  zh-CN: "用 Windows 内置的「手机连接」配对手机：打开后按提示扫码连接。手机连接的通知本身会按普通通知上岛；含验证码的短信会单独显示为验证码卡片。手机电量在「无线设备」页查看。"
+  en: "Pair your phone with the built-in Windows Phone Link app and scan the QR code when prompted. Phone Link notifications appear on the island like regular alerts; SMS messages containing verification codes are shown as dedicated code cards. Phone battery levels are shown on the Wireless Devices page."
+
+custom_page.phone_features:
+  zh-CN: "手机功能"
+  en: "Phone features"
+
+custom_page.phone_app_list:
+  zh-CN: "手机 App 名单：检测到新 App 通知时自动加入并默认开启，这里只需取消勾选即可静音。也可直接改 %APPDATA%\\DaozaiCustom\\phone-apps.json。"
+  en: "Phone app list: new apps are added automatically and enabled when a notification is first seen. Uncheck an app here to mute it. You can also edit %APPDATA%\\DaozaiCustom\\phone-apps.json directly."
+
+custom_page.download_alerts:
+  zh-CN: "下载提示"
+  en: "Download alerts"
+
+custom_page.progress_threshold:
+  zh-CN: "进度显示门槛"
+  en: "Progress threshold"
+
+custom_page.progress_threshold_desc:
+  zh-CN: "完成提示停留时长；小于门槛的文件只提示完成，不给进度"
+  en: "How long the completion alert stays visible. Files smaller than the threshold only show a completion alert, without progress."
+
+custom_page.how_it_works:
+  zh-CN: "工作原理"
+  en: "How it works"
+
+custom_page.status:
+  zh-CN: "状态"
+  en: "Status"
+
+custom_page.maa_tip:
+  zh-CN: "勾选通知里的 MAA，或直接在下方指定程序"
+  en: "Enable MAA in the notification list, or specify the program below."
+
+custom_page.maa_log_missing:
+  zh-CN: "没找到 debug\\asst.log，请指定 MAA 目录"
+  en: "debug\\asst.log was not found. Please specify the MAA directory."
+
+custom_page.island_alert:
+  zh-CN: "上岛提醒"
+  en: "Island alert"
+
+custom_page.task_alert_desc:
+  zh-CN: "任务提示和普通通知一样弹卡片"
+  en: "Task alerts appear as cards like regular notifications."
+
+custom_page.path:
+  zh-CN: "路径"
+  en: "Path"
+
+custom_page.maa_program:
+  zh-CN: "MAA 程序"
+  en: "MAA program"
+
+custom_page.choose:
+  zh-CN: "选择…"
+  en: "Choose…"
+
+custom_page.maa_empty_hint:
+  zh-CN: "留空则用通知名单里的 MAA"
+  en: "Leave empty to use MAA from the notification list."
+
+custom_page.log_dir:
+  zh-CN: "日志目录"
+  en: "Log folder"
+
+custom_page.log_dir_empty_hint:
+  zh-CN: "留空自动识别（MAA 程序旁的 debug 目录）"
+  en: "Leave empty to detect automatically (the debug folder next to the MAA executable)."
+
+custom_page.ai_sessions:
+  zh-CN: "AI 会话与审批"
+  en: "AI sessions and approvals"
+
+custom_page.install_hooks:
+  zh-CN: "安装 / 更新 hooks"
+  en: "Install / update hooks"
+
+custom_page.uninstall_hooks:
+  zh-CN: "卸载 hooks"
+  en: "Uninstall hooks"
+
+custom_page.hooks_desc:
+  zh-CN: "只装状态 hook 不会产生审批；审批开关在 enabled 时才把请求交给岛上，超时 120 秒自动交还终端，不会卡住 AI。token 只存本地，端点只监听 127.0.0.1。"
+  en: "Installing only the status hook will not create approval requests. Requests are forwarded to the island only when approval is enabled; after 120 seconds they automatically return to the terminal so the AI never stalls. Tokens are stored locally only and the endpoint listens on 127.0.0.1 only."
+
+custom_page.session_status:
+  zh-CN: "会话状态"
+  en: "Session status"
+
+custom_page.readonly_tools:
+  zh-CN: "下列工具只有只读状态（读它们自己的会话日志），没有审批接口："
+  en: "The following tools provide read-only status (from their own session logs) and have no approval interface:"
+
+custom_page.pending_approval:
+  zh-CN: "待审批"
+  en: "Pending approval"
+
+custom_page.allow:
+  zh-CN: "允许"
+  en: "Allow"
+
+custom_page.allow_session:
+  zh-CN: "本次会话允许"
+  en: "Allow for this session"
+
+custom_page.deny:
+  zh-CN: "拒绝"
+  en: "Deny"
+
+custom_page.handle_in_terminal:
+  zh-CN: "终端里处理"
+  en: "Handle in terminal"
+
+appearance_page.configure_liquid_glass:
+  zh-CN: "配置液态玻璃"
+  en: "Configure liquid glass"
+
+appearance_page.liquid_glass_hint:
+  zh-CN: "折射、色散、投影、休眠等液态玻璃专属参数，弹窗里调"
+  en: "Refraction, chromatic aberration, shadows, idle behaviour and other liquid-glass settings, in a dialog."
+
+appearance_page.island_interaction:
+  zh-CN: "岛体交互"
+  en: "Island interaction"
+
+appearance_page.open_animation:
+  zh-CN: "展开动效"
+  en: "Open animation"
+
+appearance_page.hover_delay:
+  zh-CN: "悬停触发延时"
+  en: "Hover delay"
+
+appearance_page.hover_delay_hint:
+  zh-CN: "悬停多久后展开；80–120 ms 可避开鼠标划过"
+  en: "How long to hover before expanding; 80–120 ms avoids accidental mouse passes."
+
+quota_ui_page.add_account:
+  zh-CN: "＋ 添加账号"
+  en: "＋ Add account"
+
+quota_ui_page.discover_accounts:
+  zh-CN: "识别本机账号"
+  en: "Detect local accounts"
+
+quota_ui_page.reconnect:
+  zh-CN: "重新连接"
+  en: "Reconnect"
+
+quota_ui_page.site_type:
+  zh-CN: "站点类型"
+  en: "Site type"
+
+quota_ui_page.auto_detect_recommended:
+  zh-CN: "自动识别（推荐）"
+  en: "Auto-detect (recommended)"
+
+quota_ui_page.note:
+  zh-CN: "备注"
+  en: "Note"
+
+quota_ui_page.note_hint:
+  zh-CN: "例如：个人、工作、备用"
+  en: "For example: personal, work, backup"
+
+quota_ui_page.user_id:
+  zh-CN: "用户 ID"
+  en: "User ID"
+
+quota_ui_page.user_id_hint:
+  zh-CN: "站点个人资料中的数字 ID"
+  en: "Numeric ID from your site profile"
+
+quota_ui_page.google_email:
+  zh-CN: "Google 邮箱"
+  en: "Google email"
+
+quota_ui_page.google_email_hint:
+  zh-CN: "可选：指定要连接的 Google 邮箱"
+  en: "Optional: Google account to connect"
+
+quota_ui_page.local_usage_json:
+  zh-CN: "本地用量 JSON 文件"
+  en: "Local usage JSON file"
+
+quota_ui_page.login_json:
+  zh-CN: "登录 JSON 文件"
+  en: "Login JSON file"
+
+quota_ui_page.choose_claude_usage:
+  zh-CN: "选择 Claude 本地用量记录"
+  en: "Choose a Claude local usage record"
+
+quota_ui_page.choose_login_file:
+  zh-CN: "选择该账号的登录文件"
+  en: "Choose this account's login file"
+
+page_content.reveal_in_folder:
+  zh-CN: "在文件夹中显示"
+  en: "Show in folder"
+
+page_content.copy_full_path:
+  zh-CN: "复制完整路径"
+  en: "Copy full path"
+
+page_content.remove_from_shelf:
+  zh-CN: "从置物架移除"
+  en: "Remove from shelf"
+
+page_content.edit_and_remind:
+  zh-CN: "编辑与提醒…"
+  en: "Edit and remind…"
+
+page_content.cancel_reminder:
+  zh-CN: "取消提醒"
+  en: "Cancel reminder"
+
+codex_live_page.back_to_session:
+  zh-CN: "回到会话"
+  en: "Back to session"
+
+codex_live_page.approve_once:
+  zh-CN: "同意本次"
+  en: "Approve once"

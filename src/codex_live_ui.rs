@@ -149,7 +149,7 @@ impl Panel {
                         .small()
                         .color(theme::GRAY),
                 );
-                if ui.small_button("回到会话").clicked() {
+                if ui.small_button(crate::t!("codex_live_page.back_to_session")).clicked() {
                     let _ = crate::sdk_spike::codex_tasks::open_thread(&request.thread_id);
                 }
             });
@@ -308,10 +308,10 @@ fn title(text: &str) -> RichText {
 }
 
 fn approval_buttons(ui: &mut Ui, can_approve: bool, can_deny: bool) -> Option<Reply> {
-    if can_deny && ui.button("拒绝").clicked() {
+    if can_deny && ui.button(crate::t!("custom_page.deny")).clicked() {
         return Some(Reply::Deny);
     }
-    if can_approve && ui.button("同意本次").clicked() {
+    if can_approve && ui.button(crate::t!("codex_live_page.approve_once")).clicked() {
         return Some(Reply::Approve);
     }
     if !can_approve {

@@ -32,8 +32,8 @@ impl crate::app::App {
         // 注意 is_glass() 只含毛玻璃浅/深，不含 Liquid，这里必须用 Skin::Liquid 判断。
         if self.settings.skin==Skin::Liquid {
             ui.horizontal(|ui|{
-                if ui.button("配置液态玻璃").clicked(){self.liquid_cfg_open=!self.liquid_cfg_open;}
-                settings_hint(ui,"折射、色散、投影、休眠等液态玻璃专属参数，弹窗里调");
+                if ui.button(crate::t!("appearance_page.configure_liquid_glass")).clicked(){self.liquid_cfg_open=!self.liquid_cfg_open;}
+                settings_hint(ui,crate::t!("appearance_page.liquid_glass_hint"));
             });
         }
         if self.settings.skin.is_glass() {
@@ -87,14 +87,14 @@ impl crate::app::App {
     // ===== 岛体交互（所有皮肤通用）=====
     // 从「自定义与集成」搬来：展开动效/悬停延时对所有皮肤生效，与液态玻璃无关。
     // 「配置液态玻璃」按钮已移到上面的「岛体外观」卡（皮肤与形状之间）。
-    settings_label(ui,"岛体交互");
+    settings_label(ui,crate::t!("appearance_page.island_interaction"));
     settings_card(ui,|ui|{
         let anims:Vec<(crate::model::OpenAnim,&str)>=crate::model::OpenAnim::ALL.iter().map(|a|(*a,a.label())).collect();
-        settings_control_row_right(ui,"展开动效",|ui|{settings_segmented(ui,&mut self.settings.open_anim,&anims,52.0);});
+        settings_control_row_right(ui,crate::t!("appearance_page.open_animation"),|ui|{settings_segmented(ui,&mut self.settings.open_anim,&anims,52.0);});
         settings_hint(ui,self.settings.open_anim.description());
         ui.separator();
-        setting_number(ui,"悬停触发延时",&mut self.settings.hover_delay_ms,0,500," ms",10.0);
-        settings_hint(ui,"悬停多久后展开；80–120 ms 可避开鼠标划过");
+        setting_number(ui,crate::t!("appearance_page.hover_delay"),&mut self.settings.hover_delay_ms,0,500," ms",10.0);
+        settings_hint(ui,crate::t!("appearance_page.hover_delay_hint"));
     });
     }
 }
