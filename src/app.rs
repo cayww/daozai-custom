@@ -5746,16 +5746,16 @@ impl App {
         // 它没有队列比例时也统一走 24px 圆环，文字与详情仍进 tooltip。
         status.id == "maa" || status.progress.is_some()
     }
-    /// 状态胶囊的"理想宽度"（内容全展开）。中文按 11px/字，夹在 48~上限之间。
+    /// 状态胶囊的"理想宽度"（内容全展开）。胶囊整体比圆环紧凑，中文按 7.5px/字估。
     fn status_preferred_width(status: &crate::island_status::Status) -> f32 {
-        // AI 会话胶囊带简略标题：按 text + detail 估宽，上限放宽到 200px。
+        // AI 会话胶囊带简略标题：按 text + detail 估宽，上限也按比例收窄。
         let label = if status.id.starts_with("agent-") && !status.detail.is_empty() {
             format!("{} · {}", status.text, status.detail)
         } else { status.text.clone() };
         let chars = label.chars().count() as f32;
-        // 每条状态都有图标（外部贴图或内建矢量），左侧固定留出图标位置。
-        let max = if status.id.starts_with("agent-") { 200.0 } else { 160.0 };
-        (chars * 11.0 + 24.0 + 15.0).clamp(48.0, max)
+        // 每条状态都有图标：图标位 10px + 文字左右留白 16px。
+        let max = if status.id.starts_with("agent-") { 134.0 } else { 107.0 };
+        (chars * 7.5 + 26.0).clamp(40.0, max)
     }
 
     /// 旧静态宽度：带进度或 MAA 仍返回环宽。仅保留给既有测试与静态调用；
@@ -6171,31 +6171,34 @@ impl App {
                             let hit=c.hit(x,5.0,w,20.0,("status-ring",status.key()));
                             let _=crate::quota_ui::bar_tooltip(hit,tip);
                         } else {
-                            // 胶囊：深色衬底保证浅色壁纸上白字可读，上面叠淡色透明状态底色。
+                            // 胶囊整体缩小 1/3：深色衬底保证浅色壁纸上白字可读，上面叠淡色透明底色。
+                            let (cy,ch,cr)=(15.0,15.0,7.5);
+                            let top=cy-ch/2.0;
                             let shade=if self.glassy() {
                                 if self.liquid_k>0.5 {152u8}else{116u8}
                             } else {205u8};
-                            c.fill(x,4.0,w,22.0,11.0,Color32::from_rgba_unmultiplied(24,27,33,shade));
-                            c.fill(x,4.0,w,22.0,11.0,Self::status_chip_tint(idx));
-                            if self.glassy() {crate::paint::glass_chip(&c,x,4.0,w,22.0,11.0,0.12);}
+                            c.fill(x,top,w,ch,cr,Color32::from_rgba_unmultiplied(24,27,33,shade));
+                            c.fill(x,top,w,ch,cr,Self::status_chip_tint(idx));
+                            if self.glassy() {crate::paint::glass_chip(&c,x,top,w,ch,cr,0.10);}
+                            // 进度不再画底部细条，而是按百分比从左往右慢慢填满整颗胶囊。
                             if let Some(p)=progress.filter(|p|*p>0.0) {
-                                let fillc=c.clipped(x,4.0,(w*p).max(1.0),22.0);
-                                fillc.fill(x,21.0,w,3.0,1.5,tone);
+                                let fillc=c.clipped(x,top,(w*p).max(1.0),ch);
+                                fillc.fill(x,top,w,ch,cr,tone);
                             }
-                            // 图标固定在胶囊内部最前面，后面才是具体内容。
+                            // 图标固定在胶囊内部最前面，后面才是内容；字号与笔画同步收细。
                             if let Some(tex)=icon_tex {
                                 let uv=Rect::from_min_max(Pos2::ZERO,Pos2::new(1.0,1.0));
                                 c.painter.add(egui::epaint::RectShape::filled(
-                                    c.rect(x+5.0,9.0,12.0,12.0),3.0*c.s,Color32::WHITE).with_texture(tex.id(),uv));
+                                    c.rect(x+4.0,cy-4.5,9.0,9.0),2.5*c.s,Color32::WHITE).with_texture(tex.id(),uv));
                             } else {
-                                crate::paint::status_glyph(&c,glyph,x+11.0,15.0,11.0,theme::WHITE);
+                                crate::paint::status_glyph(&c,glyph,x+8.5,cy,9.0,theme::WHITE);
                             }
                             let label=if status.id.starts_with("agent-") && !status.detail.is_empty() {
                                 format!("{} · {}",status.text,status.detail)
                             } else {status.text.clone()};
-                            let label=c.fit(&label,10.5,W::Semibold,(w-24.0).max(18.0));
-                            c.centered_text(x+19.0,15.0,&label,10.5,W::Semibold,theme::WHITE,H::Left);
-                            let hit=c.hit(x,4.0,w,22.0,("status-chip",status.key()));
+                            let label=c.fit(&label,9.0,W::Regular,(w-18.0).max(14.0));
+                            c.centered_text(x+15.0,cy,&label,9.0,W::Regular,theme::WHITE,H::Left);
+                            let hit=c.hit(x,top,w,ch,("status-chip",status.key()));
                             let _=crate::quota_ui::bar_tooltip(hit,tip);
                         }
                         x+=w+6.0;

@@ -11323,7 +11323,7 @@ fn status_capsules_use_indexed_red_green_blue_tints(){
         egui::Color32::from_rgba_unmultiplied(96,178,250,56),
     ] {
         assert!(h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Rect(r)
-            if r.fill==tint && r.rect.width()>30.0 && r.rect.height()>9.0)),
+            if r.fill==tint && r.rect.width()>18.0 && r.rect.height()>6.0)),
             "三条状态胶囊应依次使用淡红/淡绿/淡蓝底色");
     }
     for text in ["状态一","状态二","状态三"] {
@@ -11338,7 +11338,30 @@ fn status_capsules_use_indexed_red_green_blue_tints(){
         egui::Shape::Text(t) if t.galley.text()=="状态一" => Some(t.visual_bounding_rect()),
         _=>None,
     }).unwrap();
-    assert!(first_text.left()-first_chip.left()>7.0,"图标应占据胶囊内部最前面，文字排在它后面");
+    assert!(first_text.left()-first_chip.left()>5.0,"图标应占据胶囊内部最前面，文字排在它后面");
+}
+
+#[test]
+fn download_capsule_progress_fills_whole_chip(){
+    let _g = ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h = H::new();
+    h.app.status_live=vec![crate::island_status::Status {
+        id:"dl".into(), text:"下载 · a.zip".into(), detail:String::new(), seconds:0.0,
+        progress:Some(0.5), color:"blue".into(), click:String::new(), priority:3,
+        ttl:0.0, icon:String::new(), badge:None, banner_only:false, paused:false,
+    }];
+    h.frame(vec![]);
+    let tone=crate::extras::status_color("blue");
+    let chip=h.shapes.iter().find_map(|s|match &s.shape {
+        egui::Shape::Rect(r) if r.fill==egui::Color32::from_rgba_unmultiplied(24,27,33,205) && r.rect.height()>6.0 => Some(r.rect),
+        _=>None,
+    }).expect("应画出深色衬底胶囊");
+    let (fill,clip)=h.shapes.iter().find_map(|s|match &s.shape {
+        egui::Shape::Rect(r) if r.fill==tone && r.rect.height()>6.0 => Some((r.rect,s.clip_rect)),
+        _=>None,
+    }).expect("应画出状态色进度填充");
+    assert!((fill.height()-chip.height()).abs()<0.6,"进度应从底部细条改为填满胶囊高度");
+    assert!((clip.width()-chip.width()*0.5).abs()<2.0,"50% 进度应填满约一半胶囊宽度");
 }
 
 #[test]
