@@ -33,8 +33,10 @@ impl crate::app::App {
         let before=self.quota.config.compact;
         setting_row(ui,crate::t!("extras.ai_usage"),crate::t!("extras.pinned_accounts_workbuddy_credits_first_deep_desc"),&mut self.quota.config.compact);
         if before!=self.quota.config.compact {self.quota.config.save();}
-        #[cfg(feature="sdk-js")] self.plugins.settings(ui,"pages",true);
     });
+    // [daozai-custom] 对齐上游 v0.6.74：插件设置块（输入状态灯/常驻组件等）是独立分组，
+    // 不塞进「岛上显示」卡片里。
+    #[cfg(feature="sdk-js")] self.plugins.settings(ui,"pages",true);
     settings_label(ui,crate::t!("extras.feature_pages"));
     settings_card(ui,|ui|{
         #[cfg(feature="sdk-js")]
