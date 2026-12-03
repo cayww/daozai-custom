@@ -3168,4 +3168,6 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 测试：`phone_link_parse_battery_from_companion_card`、`phone_link_device_shows_in_wireless_page_without_resident_ring`（后者通过注入 `phone_link_cache` 验证合成条目和岛顶仍无环）。
 - `~/.workbuddy/skills/daozai-custom-build/references/pitfalls.md` 新增 #35 记录这条链路。
 
-验证：手机相关 3 passed / 0 failed。全量 `cargo test --locked --release --lib -- --test-threads=1` = **1787 passed / 1 failed / 145 ignored**；唯一失败仍是基线既有 `page_order_drag_applies_on_release_and_saves`（已在 `c600bd59` 干净 worktree 复现）。未打包、未部署。
+验证：手机相关 3 passed / 0 failed。全量 `cargo test --locked --release --lib -- --test-threads=1` = **1787 passed / 1 failed / 145 ignored**；唯一失败仍是基线既有 `page_order_drag_applies_on_release_and_saves`（已在 `c600bd59` 干净 worktree 复现）。
+
+22:58 出了 dev-release 自测包覆盖本地 `dist\`（打包前停岛仔 PID 39064）：setup `Daozai-Setup-v1.4.12-x64.exe` 15,506,007 B，sha256 `da66b44a7614faec417bf1f5f8bff21ee4e3751ec821dcfe3e46f165eee3e698`；zip `Daozai-v1.4.12-windows-x64.zip` 18,829,226 B，sha256 `ef3c75137ecf0fcd673ca4b667f110f5c3d10361cd9482194b3c3453c733fc16`。**这只是本地自测包，已发布的 v1.4.12 双端附件仍是 §7.0zzzzz-bb 的正式包，不含本修复**；是否发新版由用户决定。未部署。
