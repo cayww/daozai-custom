@@ -6397,7 +6397,9 @@ impl App {
             if page<PAGE_NAMES.len() { self.dots[page].pos }
             else { #[cfg(feature="sdk-js")]{self.status_dots.get(page-PAGE_NAMES.len()).map_or(4.0,|d|d.pos)} #[cfg(not(feature="sdk-js"))]{4.0} }
         };
-        let max_slots = if shortcuts { PAGE_NAMES.len() } else { 40 };
+        // [daozai-custom] 快捷行模式原来固定只画 PAGE_NAMES.len() 个点：插件状态页
+        // 增加后窗口只是滑动、点数不增。放开到实际页数（面板宽度决定上限 12）。
+        let max_slots = if shortcuts { (PAGE_NAMES.len() + self.status_pages.len()).min(12) } else { 40 };
         let current = all_pages.iter().position(|&page|page==self.page).unwrap_or_default();
         let start = current.saturating_sub(max_slots/2).min(all_pages.len().saturating_sub(max_slots));
         let pages = &all_pages[start..(start+max_slots).min(all_pages.len())];
