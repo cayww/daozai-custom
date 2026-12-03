@@ -278,6 +278,72 @@ pub fn pencil(c: &Card, cx: f32, cy: f32, size: f32, color: Color32) {
     c.poly(&[(cx - s * 0.40, cy + s * 0.42), (cx - s * 0.30, cy + s * 0.14), (cx - s * 0.12, cy + s * 0.32)], color);
 }
 
+/// 常驻顺序预览条里用的细线缩略图标（上游 v0.6.73 的 page_shortcut_icon）。
+/// 尺寸约 12×12，比 canvas 大图标更紧凑；预览条空间有限时用这个。
+pub fn page_shortcut_icon(c: &Card, page: usize, x: f32, y: f32, color: Color32) {
+    use crate::app::{BLUETOOTH_PAGE, CALENDAR_PAGE, FOCUS_PAGE, MAIL_PAGE, MUSIC_PAGE, PERFORMANCE_PAGE, QUOTA_PAGE, SHELF_PAGE, TODO_PAGE, WATER_PAGE, WEATHER_PAGE};
+
+    let c = c.shifted(x, y);
+    let stroke = 1.15;
+    let line = |a, b| c.seg(a, b, stroke, color);
+    let path = |points: &[(f32, f32)]| c.path(points, stroke, color);
+    let outline = |x, y, w, h| c.stroke(x, y, w, h, 1.0, stroke, color);
+
+    match page {
+        MUSIC_PAGE => note(&c, 0.0, 0.0, 12.0, color),
+        FOCUS_PAGE => {
+            c.ring(0.0, 1.0, 4.6, stroke, color);
+            line((-1.8, -5.8), (1.8, -5.8));
+            line((0.0, -5.8), (0.0, -3.8));
+            path(&[(0.0, -1.5), (0.0, 1.0), (1.7, 2.1)]);
+        }
+        WATER_PAGE => droplet(&c, 0.0, 0.0, 11.0, color),
+        SHELF_PAGE => {
+            outline(-5.2, -1.8, 10.4, 6.7);
+            outline(-6.0, -5.0, 12.0, 3.2);
+            line((-1.4, 0.5), (1.4, 0.5));
+        }
+        TODO_PAGE => {
+            outline(-4.4, -4.8, 8.8, 10.0);
+            line((-1.8, -5.4), (1.8, -5.4));
+            check(&c, 0.0, 0.2, 4.0, 1.0, stroke, color);
+        }
+        MAIL_PAGE => {
+            outline(-6.0, -4.2, 12.0, 8.4);
+            path(&[(-5.6, -3.5), (0.0, 0.8), (5.6, -3.5)]);
+        }
+        QUOTA_PAGE => path(&[
+            (0.0, -5.8), (1.6, -1.6), (5.8, 0.0), (1.6, 1.6),
+            (0.0, 5.8), (-1.6, 1.6), (-5.8, 0.0), (-1.6, -1.6), (0.0, -5.8),
+        ]),
+        CALENDAR_PAGE => {
+            outline(-5.2, -4.2, 10.4, 9.7);
+            line((-5.2, -1.3), (5.2, -1.3));
+            line((-2.5, -5.5), (-2.5, -3.0));
+            line((2.5, -5.5), (2.5, -3.0));
+            c.circle(-2.1, 1.6, 0.65, color);
+            c.circle(0.0, 1.6, 0.65, color);
+            c.circle(2.1, 1.6, 0.65, color);
+        }
+        WEATHER_PAGE => {
+            c.ring(0.0, 0.0, 2.8, stroke, color);
+            for i in 0..8 {
+                let (sin, cos) = (i as f32 * TAU / 8.0).sin_cos();
+                line((cos * 4.4, sin * 4.4), (cos * 6.0, sin * 6.0));
+            }
+        }
+        PERFORMANCE_PAGE => {
+            outline(-5.8, -4.6, 11.6, 9.2);
+            path(&[(-4.1, 0.5), (-2.2, 0.5), (-1.0, -2.3), (1.0, 2.4), (2.0, 0.2), (4.1, 0.2)]);
+        }
+        BLUETOOTH_PAGE => {
+            path(&[(0.0, -6.0), (4.0, -2.9), (-3.8, 3.2)]);
+            path(&[(0.0, -6.0), (0.0, 6.0), (4.0, 2.9), (-3.8, -3.2)]);
+        }
+        _ => outline(-5.5, -4.5, 11.0, 9.0),
+    }
+}
+
 /// 勾：`t` 0..1 逐笔画出。
 pub fn check(c: &Card, cx: f32, cy: f32, s: f32, t: f32, width: f32, color: Color32) {
     let a = (cx - s * 0.45, cy + s * 0.02);
@@ -484,3 +550,34 @@ pub fn clipboard_glyph(c: &Card, cx: f32, cy: f32, size: f32, color: Color32, sh
     }
 }
 
+
+#[cfg(test)]
+mod page_shortcut_icon_tests {
+    #[test]
+    fn page_shortcut_icon_covers_all_pages_in_upstream_v0_6_74() {
+        // [daozai-custom] 对齐上游 v0.6.74：缩略图标必须覆盖所有页面分支。
+        let src = include_str!("icons.rs");
+        assert!(src.contains("pub fn page_shortcut_icon"), "缺缩略图标函数");
+        for page in [
+            "MUSIC_PAGE", "FOCUS_PAGE", "WATER_PAGE", "SHELF_PAGE", "TODO_PAGE",
+            "MAIL_PAGE", "QUOTA_PAGE", "CALENDAR_PAGE", "WEATHER_PAGE",
+            "PERFORMANCE_PAGE", "BLUETOOTH_PAGE",
+        ] {
+            assert!(src.contains(page), "缩略图标缺页面分支: {}", page);
+        }
+    }
+
+    #[test]
+    fn resident_preview_uses_thin_icon_not_canvas_icon() {
+        // [daozai-custom] 预览条里无线设备必须用细线缩略图标，不是 canvas 大图标。
+        let src = include_str!("../resident_settings.rs");
+        assert!(
+            src.contains("paint::page_shortcut_icon(&c,crate::app::BLUETOOTH_PAGE,x,15.0,theme::WHITE)"),
+            "预览条蓝牙图标必须走 page_shortcut_icon"
+        );
+        assert!(
+            !src.contains("draw_shortcut_icon"),
+            "预览条不该再用 canvas 大图标 draw_shortcut_icon"
+        );
+    }
+}

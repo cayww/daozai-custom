@@ -533,6 +533,10 @@ extras.good_work:
   zh-CN: "做得不错，继续保持"
   en: "Good work!"
 
+extras.gregorian_only:
+  zh-CN: "仅公历"
+  en: "Gregorian Only"
+
 extras.hidden:
   zh-CN: "不显示"
   en: "Hidden"
@@ -677,9 +681,17 @@ extras.logged_amount_ml:
   zh-CN: "已记录 %{amount} ml"
   en: "Logged %{amount} mL"
 
+extras.lunar_both:
+  zh-CN: "公历＋农历"
+  en: "Both"
+
 extras.low_battery:
   zh-CN: "电量偏低"
   en: "Low Battery"
+
+extras.lunar_only:
+  zh-CN: "仅农历"
+  en: "Lunar Only"
 
 extras.lunch_break:
   zh-CN: "午休时间"
@@ -816,6 +828,10 @@ extras.notify_when_a_task_fails_or_is_interrupted_desc:
 extras.notify_when_auto_recruit_rolls_a_4_star_or_h_desc:
   zh-CN: "自动公招刷出 4 星以上 tag 时提示"
   en: "Notify when auto-recruit rolls a 4-star-or-higher tag"
+
+extras.off:
+  zh-CN: "关闭"
+  en: "Off"
 
 extras.off_by_default_jump_via_smtc_and_volume_via_desc:
   zh-CN: "默认关闭：跳转走 SMTC、音量走系统音量；开启后自动修快捷方式，提供跳转兜底与应用内音量"
@@ -1048,6 +1064,10 @@ extras.show_alerts_when_plugged_in_fully_charged_or_low:
 extras.show_codes_while_hidden:
   zh-CN: "避让时弹出验证码"
   en: "Show Codes While Hidden"
+
+extras.show_date:
+  zh-CN: "日期常驻"
+  en: "Show Date"
 
 extras.show_notification_text:
   zh-CN: "显示通知正文"

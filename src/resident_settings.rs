@@ -165,12 +165,8 @@ impl crate::app::App {
                     BLUETOOTH if wireless_width>0.0=>self.draw_wireless_bar(&c,cx,&layout),
                     BLUETOOTH=>{
                         c.ring(x,15.0,9.0,2.0,theme::GRAY);
-                        crate::plugin_canvas_ui::draw_shortcut_icon(
-                            &c.painter,
-                            c.rect_unsnapped(x - 9.0, 6.0, 18.0, 18.0),
-                            crate::app::BLUETOOTH_PAGE,
-                            theme::WHITE,
-                        );
+                        // [daozai-custom] 对齐上游：预览条用细线缩略图标，不是 canvas 大图标。
+                        paint::page_shortcut_icon(&c,crate::app::BLUETOOTH_PAGE,x,15.0,theme::WHITE);
                     },
                     QUOTA if count>0=>self.draw_quota_bar(&c,cx,&layout),
                     QUOTA=>{c.ring(x,15.0,10.0,2.0,theme::GRAY);c.text(x,18.0,"AI",7.0,W::Bold,theme::WHITE,H::Center);},

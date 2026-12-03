@@ -42,6 +42,26 @@ impl crate::app::App {
         if self.settings.clock_period==2 {settings_hint(ui,crate::t!("extras.detailed_labels_include_early_morning_morning_no"));}
         ui.separator();
         setting_row(ui,crate::t!("extras.show_seconds"),crate::t!("extras.show_time_as_14_32_08_desc"),&mut self.settings.clock_seconds);
+        // [daozai-custom] 对齐上游：日期常驻（收起时与时钟并排显示的日期）。
+        ui.separator();
+        let mut date_modes=|ui:&mut egui::Ui|{
+            use crate::model::ResidentDate;
+            let modes=[
+                (ResidentDate::Off,crate::t!("extras.off")),
+                (ResidentDate::LunarOnly,crate::t!("extras.lunar_only")),
+                (ResidentDate::Gregorian,crate::t!("extras.gregorian_only")),
+                (ResidentDate::Lunar,crate::t!("extras.lunar_both")),
+            ];
+            if settings_segmented(ui,&mut self.settings.resident_date,&modes,52.0) {
+                ctx.request_repaint_of(egui::ViewportId::ROOT);
+            }
+        };
+        if ui.available_width()<360.0 {
+            ui.label(crate::t!("extras.show_date"));
+            date_modes(ui);
+        } else {
+            settings_control_row_right(ui,crate::t!("extras.show_date"),date_modes);
+        }
     });
     settings_label(ui,crate::t!("extras.startup"));
     settings_card(ui,|ui|{
@@ -75,5 +95,53 @@ impl crate::app::App {
             });
         }
     });
+    }
+}
+
+#[cfg(test)]
+mod resident_date_tests {
+    use crate::model::ResidentDate;
+
+    #[test]
+    fn general_page_renders_resident_date_control() {
+        // [daozai-custom] 对齐上游：通用页「时间日期格式」卡片必须有「日期常驻」控件。
+        let src = include_str!("general.rs");
+        assert!(src.contains("resident_date"), "通用页必须读写 settings.resident_date");
+        assert!(src.contains("extras.show_date"), "必须有日期常驻标题 key");
+        for key in ["extras.off", "extras.lunar_only", "extras.gregorian_only", "extras.lunar_both"] {
+            assert!(src.contains(key), "日期常驻选项缺 key: {}", key);
+        }
+        // 上游用窄屏分支（<360px 时标题换行），本地也要保留该布局逻辑。
+        assert!(src.contains("available_width()<360.0"), "窄屏下标题应换行显示");
+    }
+
+    #[test]
+    fn resident_date_i18n_keys_exist_in_settings_table() {
+        // [daozai-custom] 5 个新 key 必须在翻译表里，且中英文都非空。
+        let yml = include_str!("../../locales/settings.yml");
+        for key in [
+            "extras.show_date:", "extras.off:", "extras.lunar_only:",
+            "extras.gregorian_only:", "extras.lunar_both:",
+        ] {
+            assert!(yml.contains(key), "翻译表缺 key: {}", key);
+        }
+        assert!(yml.contains("日期常驻"), "缺中文：日期常驻");
+        assert!(yml.contains("Show Date"), "缺英文：Show Date");
+        assert!(yml.contains("公历＋农历"), "缺中文：公历＋农历");
+        assert!(yml.contains("Lunar Only"), "缺英文：Lunar Only");
+    }
+
+    #[test]
+    fn resident_date_round_trips_all_modes() {
+        // [daozai-custom] 日期常驻的 4 档必须能正确存/读 settings.txt。
+        for (mode, key) in [
+            (ResidentDate::Off, "off"),
+            (ResidentDate::Gregorian, "gregorian"),
+            (ResidentDate::LunarOnly, "lunar-only"),
+            (ResidentDate::Lunar, "lunar"),
+        ] {
+            assert_eq!(mode.key(), key);
+            assert_eq!(ResidentDate::parse(key), mode);
+        }
     }
 }
