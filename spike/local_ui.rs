@@ -231,6 +231,15 @@ pub(crate) fn plugin_tag(ui: &mut egui::Ui) {
     small_tag(ui, crate::t!("local_ui.plugin"));
 }
 
+/// 侧栏插件行右端固定的「插件」标签：不占布局宽度，只裁掉同名文本的右边界。
+/// 对齐上游 `settings_sidebar_row(..., plugin: Some(id), ...)`。
+pub(crate) fn sidebar_plugin_tag(ui: &egui::Ui, row: egui::Rect) {
+    let (galley, fg, bg) = tag_style(ui, crate::t!("local_ui.plugin"));
+    let size = galley.size() + egui::vec2(12.0, 2.0);
+    let center = egui::pos2(row.right() - 7.0 - size.x / 2.0, row.center().y);
+    paint_tag(ui, egui::Rect::from_center_size(center, size), galley, fg, bg);
+}
+
 /// 名称旁的小标签，例如「官方」「验收样例」「插件」。高度贴着文字，不撑高标题行。
 fn small_tag(ui: &mut egui::Ui, label: &str) {
     let (galley, fg, bg) = tag_style(ui, label);

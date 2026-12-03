@@ -5888,8 +5888,13 @@ impl App {
                                 ui.label(egui::RichText::new(section).size(11.0).color(color));
                                 ui.add_space(3.0);
                             }
+                            self.settings_sidebar_builtin(ui,(name,start,end),row_h,row_gap);
+                        }
+                        // [daozai-custom] 对齐上游：插件独立设置页排在内置功能页之后。
+                        // 上游按 ordered_pages(page_order) 排，默认插件页在末尾；
+                        // 原来这段挂在「功能」标题下，所以新插件会出现在音乐上面。
                             #[cfg(feature="sdk-js")]
-                            if section=="功能" {
+                            {
                                 for (id,name) in &plugin_pages {
                                     let selected=self.settings_tab==SETTINGS_TAB_PLUGIN_DETAIL
                                         && self.settings_plugin.as_ref()==Some(id);
@@ -5918,7 +5923,11 @@ impl App {
                                         }else{
                                             settings_color(&ctx,Color32::from_gray(225),Color32::from_gray(55))
                                         };
-                                        ui.painter().with_clip_rect(rect.shrink2(egui::vec2(5.0,0.0))).text(
+                                        // 上游侧栏插件行右端有「插件」小标签；文本裁剪相应让出 38px。
+                                        let mut text_clip=rect.shrink2(egui::vec2(5.0,0.0));
+                                        text_clip.max.x-=38.0;
+                                        crate::local_plugins::sidebar_plugin_tag(ui,rect);
+                                        ui.painter().with_clip_rect(text_clip).text(
                                             egui::pos2(rect.left()+40.0,rect.center().y),egui::Align2::LEFT_CENTER,name,
                                             egui::FontId::proportional(13.0),color);
                                         response
@@ -5930,8 +5939,6 @@ impl App {
                                     ui.add_space(row_gap);
                                 }
                             }
-                            self.settings_sidebar_builtin(ui,(name,start,end),row_h,row_gap);
-                        }
                     });
                 ui.add_space(4.0);
                 ui.painter().hline(ui.max_rect().x_range().shrink(4.0),ui.cursor().top(),egui::Stroke::new(1.0,
