@@ -122,19 +122,19 @@ impl crate::app::App {
         if self.mail.form.provider==crate::mail::Provider::Custom {
             settings_control_row(ui,crate::t!("sp_mail.imap_host"),80.0,|ui|{ui.text_edit_singleline(&mut self.mail.form.custom.host)});
             settings_control_row(ui,crate::t!("sp_mail.tls_port"),80.0,|ui|{ui.add(egui::DragValue::new(&mut self.mail.form.custom.port).range(1..=65535))});
-            settings_control_row(ui,crate::t!("sp_mail.username"),80.0,|ui|{ui.add(egui::TextEdit::singleline(&mut self.mail.form.custom.username).align(egui::Align2::LEFT_CENTER).hint_text(crate::t!("sp_mail.leave_blank_to_use_your_email_address")))});
+            settings_control_row(ui,crate::t!("sp_mail.username"),80.0,|ui|{ui.add(egui::TextEdit::singleline(&mut self.mail.form.custom.username).hint_text(crate::t!("sp_mail.leave_blank_to_use_your_email_address")))});
         }
         if !microsoft{
         let input_width=(ui.available_width()-56.0-48.0-2.0*ui.spacing().item_spacing.x).max(100.0);
         settings_control_row(ui,crate::t!("local_ui.mail"),56.0,|ui|{
-            ui.add_sized([input_width,30.0],egui::TextEdit::singleline(&mut self.mail.form.email).align(egui::Align2::LEFT_CENTER).hint_text(crate::t!("sp_mail.enter_email_address")))
+            ui.add_sized([input_width,30.0],egui::TextEdit::singleline(&mut self.mail.form.email).hint_text(crate::t!("sp_mail.enter_email_address")))
         });
         let target=crate::mail::Account{custom:(self.mail.form.provider==crate::mail::Provider::Custom).then(||self.mail.form.custom.clone()),email:self.mail.form.email.clone(),provider:self.mail.form.provider,use_windows_proxy:self.mail.form.use_windows_proxy,enabled:true};
         let unsupported=target.endpoint().err().as_deref()==Some(crate::mail::MICROSOFT_UNSUPPORTED);
         if unsupported{ui.add(egui::Label::new(crate::mail::MICROSOFT_UNSUPPORTED).wrap());}
         ui.add_enabled_ui(!unsupported,|ui|{
         settings_control_row(ui,crate::t!("sp_mail.app_password"),56.0,|ui|{
-            let field=ui.add_sized([input_width,30.0],egui::TextEdit::singleline(&mut self.mail.form.password).align(egui::Align2::LEFT_CENTER).password(!self.mail.form.show).hint_text(crate::t!("sp_mail.enter_mail_app_password")));
+            let field=ui.add_sized([input_width,30.0],egui::TextEdit::singleline(&mut self.mail.form.password).password(!self.mail.form.show).hint_text(crate::t!("sp_mail.enter_mail_app_password")));
             if ui.add_sized([48.0,30.0],egui::Button::new(if self.mail.form.show{crate::t!("sp_calendar.hide")}else{crate::t!("local_ui.display")})).clicked(){self.mail.form.show=!self.mail.form.show;}
             field
         });

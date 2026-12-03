@@ -115,7 +115,7 @@ impl crate::app::App {
         ui.horizontal_top(|ui|{
             ui.allocate_ui_with_layout(egui::vec2(50.0,18.0),egui::Layout::left_to_right(egui::Align::Center),|ui|{ui.set_min_size(egui::vec2(50.0,18.0));ui.label(egui::RichText::new(crate::t!("extras.server")).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));});
             if self.calendar.form.provider.custom_server(){
-                ui.add_sized([ui.available_width(),22.0],egui::TextEdit::singleline(&mut self.calendar.form.server).align(egui::Align2::LEFT_CENTER)
+                ui.add_sized([ui.available_width(),22.0],egui::TextEdit::singleline(&mut self.calendar.form.server)
                     .hint_text(egui::RichText::new(self.calendar.form.provider.server_hint()).color(settings_color(ui.ctx(),Color32::from_gray(155),Color32::from_gray(100)))));
             }else{
                 ui.add(egui::Label::new(egui::RichText::new(self.calendar.form.provider.server()).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(205),Color32::from_gray(55)))).wrap());
@@ -127,7 +127,7 @@ impl crate::app::App {
         let input_width=(ui.available_width()-50.0-48.0-2.0*ui.spacing().item_spacing.x).max(80.0);
             ui.horizontal(|ui|{
                 ui.allocate_ui_with_layout(egui::vec2(50.0,30.0),egui::Layout::left_to_right(egui::Align::Center),|ui|{ui.set_min_size(egui::vec2(50.0,30.0));ui.label(egui::RichText::new(crate::t!("extras.username")).size(13.0).color(settings_color(ui.ctx(),Color32::from_gray(210),Color32::from_gray(55))));});
-                let user=ui.add_sized([input_width,30.0],egui::TextEdit::singleline(&mut self.calendar.form.username).align(egui::Align2::LEFT_CENTER)
+                let user=ui.add_sized([input_width,30.0],egui::TextEdit::singleline(&mut self.calendar.form.username)
                     .hint_text(egui::RichText::new(crate::t!("extras.enter_a_username_or_paste_account_details")).color(settings_color(ui.ctx(),Color32::from_gray(155),Color32::from_gray(100)))));
                 if user.changed(){
                     let pasted=self.calendar.form.username.clone();
@@ -142,7 +142,7 @@ impl crate::app::App {
             ui.add_space(5.0);
             ui.horizontal(|ui|{
                 ui.allocate_ui_with_layout(egui::vec2(50.0,30.0),egui::Layout::left_to_right(egui::Align::Center),|ui|{ui.set_min_size(egui::vec2(50.0,30.0));ui.label(egui::RichText::new(crate::t!("extras.password")).size(13.0).color(settings_color(ui.ctx(),Color32::from_gray(210),Color32::from_gray(55))));});
-                ui.add_sized([input_width,30.0],egui::TextEdit::singleline(&mut self.calendar.form.password).align(egui::Align2::LEFT_CENTER)
+                ui.add_sized([input_width,30.0],egui::TextEdit::singleline(&mut self.calendar.form.password)
                     .password(!self.calendar.form.show).hint_text(egui::RichText::new(crate::t!("extras.enter_the_password_generated_by_the_platform")).color(settings_color(ui.ctx(),Color32::from_gray(155),Color32::from_gray(100)))));
                 if ui.add_sized([48.0,30.0],egui::Button::new(if self.calendar.form.show{crate::t!("sp_calendar.hide")}else{crate::t!("local_ui.display")})).clicked(){self.calendar.form.show=!self.calendar.form.show;}
             });

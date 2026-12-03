@@ -3343,7 +3343,7 @@ impl App {
         let name = ui.put(
             Rect::from_min_size(origin + egui::vec2(97.0, 35.0), egui::vec2(260.0, 17.0)),
             egui::TextEdit::singleline(&mut d.text)
-                .align(egui::Align2::LEFT_CENTER)
+                
                 .id(egui::Id::unique("task-name-edit"))
                 .frame(egui::Frame::NONE)
                 .font(theme::font(11.5, W::Regular)),
