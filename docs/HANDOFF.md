@@ -3134,4 +3134,5 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - `RELEASE-1.4.12.md`：沿用已有文案，补一条状态总线改动，并把下载表哈希替换为最终正式包哈希。
 - `updates/latest.json`：version 保持 v1.4.12，size/sha256 对齐最终 zip，notes 补状态总线摘要；已用 `ConvertFrom-Json -Encoding utf8` 验证合法。
 - 全量测试（最终代码上）1785 passed / 1 failed / 145 ignored；唯一失败 `page_order_drag_applies_on_release_and_saves` 是基线既有问题（已在 `c600bd59` 干净 worktree 复现），与本次改动无关。
+- 20:34 用户指出发布说明漏了网易云与 AI 对话：`RELEASE-1.4.12.md` 在当前（用户同时精简过的）版本上补两条——网易云 InfLink-rs 精准进度插件 / SMTC 优先 / CDP 默认关闭，AI 对话 Claude Code/Codex 等会话状态与审批；`updates/latest.json` notes 同步。**只改文案与清单，二进制未变，包哈希不变**。
 - **未上传 GitHub/Gitee、未打 tag、未部署安装**；用户桌面岛仔在打包前已停。是否发布双端由用户决定。
