@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-02 12:35
+> **最后更新**：2026-12-03 18:05
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -11,6 +11,7 @@
 
 | 项目 | 当前值 |
 |---|---|
+| **状态总线图标规范化（2026-12-03 18:05，未打包）** | 状态条目一律带图标：`icon` 贴图优先，否则 `island_status::Glyph` 内建矢量（下载/AI 终端/MAA 网格/通用菱形）；圆环图标居中（`badge>1` 计数移到环外右下角），胶囊图标固定在内部最前面、文字左对齐跟在后面；胶囊底色按显示顺序轮转淡色透明红/绿/蓝，深色衬底保证浅色壁纸白字可读。代码 `src/island_status.rs`、`src/paint/icons.rs`、`src/app.rs`；规范同步 `~/.workbuddy/skills/daozai-custom-build/references/status-bus.md`。见 §7.0zzzzz-ax。 |
 | **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
 | **源码与工作树** | `E:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
 | **打包** | 唯一入口 `installer/build-innosetup.ps1 -CargoProfile release|dev-release`，产物在 `dist\`。dev-release 不更新 `RELEASE-*.md` / `updates/latest.json`；是否部署由用户决定。 |
@@ -3058,3 +3059,25 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - **坑**：Gitee 上传附件端点是 `POST /releases/{id}/attach_files` + multipart（`file` 字段），**不是** `/assets`（那个返回 404 HTML）；token 用 header `Authorization: token <token>`。GitHub 上传端点才是 `/releases/{id}/assets{?name}` + `Content-Type: application/octet-stream`。GitHub release 创建/asset 上传没有 MCP 工具，走 REST API + 本机 git credential；Gitee token 也在 `git credential fill`（host=gitee.com）。
 - **临时文件**：`release148.json` / `gitee-*.json` / `ga-*.txt` 等已删，工作树干净。
 - **未部署**：用户桌面运行的仍是旧版 PID 5936；是否替换部署目录由用户决定。
+
+### 7.0zzzzz-ax 状态总线图标规范化（2026-12-03 18:05，未打包/未部署）
+
+用户要求「重新规范状态总线」：所有状态都要有图标；圆环形态图标显示在圆环中间；胶囊形态图标显示在胶囊内部最前面、后面跟具体内容；多条胶囊底色统一用淡色透明红/绿/蓝（第 1 条红、第 2 条绿、第 3 条蓝）。
+
+实现：
+- `src/island_status.rs` 新增 `Glyph` 枚举与 `Status::glyph()`：`dl` / `dl-*` / `badge==1` → 下载；`agent-*` → 终端 `>_`；`maa` → 2×2 网格；其它 → 菱形微光。`icon` 字段变为可选贴图，贴图优先、内建图标兜底，保证每条状态必有图标。
+- `src/paint/icons.rs` 新增 `status_glyph()`，四种矢量图标共用一套尺寸参数（圆环 9px / 胶囊 11px）。
+- `src/app.rs` 统一两种形态的绘制：
+  - 圆环：环中心恒为图标；`badge>1` 的多任务计数改画在环外右下角（小深色圆底 + 白字），不再占中心。
+  - 胶囊：深色衬底（液态玻璃 `rgba(24,27,33,152/116)`，其它皮肤 `205`）+ 淡色透明底色 + 液态玻璃高光；图标固定在 `x+11`，文字从 `x+19` 左对齐；进度改画底部 3px 状态色条。
+  - 底色按显示顺序轮转 `rgba(242,96,96,56)` / `rgba(96,224,136,56)` / `rgba(96,178,250,56)`，与 `status.color` 解耦；状态色只留给进度条/进度环。
+  - `status_preferred_width()` 现在为每条状态固定留 15px 图标位（之前只有外部贴图才留）。
+- 规范文档同步：`~/.workbuddy/skills/daozai-custom-build/references/status-bus.md` §1/§2/§3/§5，`references/pitfalls.md` 新增 #34（`Color32` 通道值是预乘的，半透明色断言别直接比原值）。
+- 测试：新增 `every_status_has_a_glyph`、`capsule_tints_cycle_red_green_blue`、`status_capsules_use_indexed_red_green_blue_tints`（同时断言文字起点在图标之后）。
+
+坑：
+- `Color32::from_rgba_unmultiplied` 不是 const fn，不能放进 `const [Color32; 3]`，改成 `match` 返回。
+- `Color32::r()/g()/b()` 返回预乘值，`from_rgba_unmultiplied(242,96,96,56).r()` 是 53 而不是 242；单测直接比较整个 `Color32` 才对。
+- UI 测试里 `Card` 会按 0.5 缩放绘制，胶囊高度断言要用缩放后的 11px，不能用 22px。
+
+验证：状态相关测试 42 passed / 0 failed / 1 ignored；新增 UI 测试单独通过。全量 `cargo test --locked --release --lib -- --test-threads=1` = **1784 passed / 1 failed / 145 ignored**（唯一失败 `ui_tests::page_order_drag_applies_on_release_and_saves`，断言拖拽后顺序未变；已在干净基线 worktree `c600bd59` 上单独复现同样失败，确认与本轮状态总线改动无关）。未打包、未部署（用户桌面进程仍是旧版，是否打包/替换由用户决定）。

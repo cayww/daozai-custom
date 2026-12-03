@@ -4,6 +4,7 @@
 //! 从 `paint.rs` 拆出来，让画布/文字与图标库各自独立演进。
 
 use super::{alpha, gpu_preview_disc, mix, Card, H};
+use crate::island_status::Glyph;
 use crate::theme::{self, W};
 use eframe::egui::{self, Color32, Stroke};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
@@ -45,6 +46,41 @@ pub fn download(c: &Card, cx: f32, cy: f32, color: Color32, k: f32) {
         color,
     );
     c.seg((cx - 4.0 * k, cy + 5.4 * k), (cx + 4.0 * k, cy + 5.4 * k), sw * 0.95, color);
+}
+
+/// 状态总线的内建矢量图标。`size` 是图标总高（px），`color` 由调用方按环/胶囊决定。
+/// 圆环中心用 9~10，胶囊内部最前面用 11~12。
+pub fn status_glyph(c: &Card, glyph: Glyph, cx: f32, cy: f32, size: f32, color: Color32) {
+    let s = size / 12.0;
+    match glyph {
+        Glyph::Download => download(c, cx, cy, color, size / 13.0),
+        Glyph::Agent => {
+            // 终端提示符 `>_`：AI 会话在跑/等审批。
+            c.seg((cx - 4.0 * s, cy - 3.0 * s), (cx + 0.5 * s, cy), 1.5 * s, color);
+            c.seg((cx + 0.5 * s, cy), (cx - 4.0 * s, cy + 3.0 * s), 1.5 * s, color);
+            c.seg((cx + 1.0 * s, cy + 3.6 * s), (cx + 5.0 * s, cy + 3.6 * s), 1.5 * s, color);
+        }
+        Glyph::Task => {
+            // 2×2 网格：MAA 的批量任务。
+            for dx in [-2.8 * s, 2.8 * s] {
+                for dy in [-2.8 * s, 2.8 * s] {
+                    c.fill(cx + dx - 1.25 * s, cy + dy - 1.25 * s, 2.5 * s, 2.5 * s, 0.6 * s, color);
+                }
+            }
+        }
+        Glyph::Spark => {
+            // 菱形微光：外部透传状态的通用图标，比色点更像「图标」。
+            c.poly(
+                &[
+                    (cx, cy - 5.0 * s),
+                    (cx + 3.6 * s, cy),
+                    (cx, cy + 5.0 * s),
+                    (cx - 3.6 * s, cy),
+                ],
+                color,
+            );
+        }
+    }
 }
 
 /// 电池环：充电绿色 + 闪电；低电量红色；否则灰色并显示百分比弧。

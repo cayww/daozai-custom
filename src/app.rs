@@ -257,6 +257,7 @@ mod pill_still_tests {
 mod status_layout_tests {
     use super::App;
     use crate::island_status::Status;
+    use eframe::egui::Color32;
     fn status(id:&str,text:&str,priority:i32,progress:Option<f64>)->Status {
         Status{id:id.into(),text:text.into(),detail:String::new(),seconds:0.0,progress,
             color:"blue".into(),click:String::new(),priority,ttl:0.0,icon:String::new(),
@@ -275,6 +276,15 @@ mod status_layout_tests {
         assert_eq!(App::status_item_width(&status("x","长标题长标题",0,Some(0.5))),App::STATUS_RING_W);
         let text=App::status_item_width(&status("x","短",0,None));
         assert!(text>App::STATUS_RING_W && text<=160.0);
+    }
+
+    #[test]
+    fn capsule_tints_cycle_red_green_blue(){
+        let tints:Vec<_>=(0..4).map(App::status_chip_tint).collect();
+        assert_eq!(tints[0],Color32::from_rgba_unmultiplied(242,96,96,56));
+        assert_eq!(tints[1],Color32::from_rgba_unmultiplied(96,224,136,56));
+        assert_eq!(tints[2],Color32::from_rgba_unmultiplied(96,178,250,56));
+        assert_eq!(tints[3],tints[0]);
     }
 
     #[test]
@@ -5722,6 +5732,15 @@ impl App {
     // ---------------------------------------------------------------
     /// 带进度的状态改画成窄进度环，文字改为悬停提示；无进度仍是文字胶囊。
     pub(crate) const STATUS_RING_W: f32 = 24.0;
+    /// 胶囊底色按显示顺序轮转：第 1 条淡红、第 2 条淡绿、第 3 条淡蓝。
+    /// 只做淡色透明层，深色衬底保证浅色壁纸上白字仍可读。
+    fn status_chip_tint(index: usize) -> Color32 {
+        match index % 3 {
+            0 => Color32::from_rgba_unmultiplied(242, 96, 96, 56),
+            1 => Color32::from_rgba_unmultiplied(96, 224, 136, 56),
+            _ => Color32::from_rgba_unmultiplied(96, 178, 250, 56),
+        }
+    }
     pub(crate) fn status_ring_mode(status: &crate::island_status::Status) -> bool {
         // MAA 的中文任务名最长可达 160px：超宽常驻条上再叠性能列时容易挤占/越界。
         // 它没有队列比例时也统一走 24px 圆环，文字与详情仍进 tooltip。
@@ -5734,10 +5753,9 @@ impl App {
             format!("{} · {}", status.text, status.detail)
         } else { status.text.clone() };
         let chars = label.chars().count() as f32;
-        // 有图标时左侧要留出图标位置。
-        let icon_pad = if status.icon.is_empty() { 0.0 } else { 15.0 };
+        // 每条状态都有图标（外部贴图或内建矢量），左侧固定留出图标位置。
         let max = if status.id.starts_with("agent-") { 200.0 } else { 160.0 };
-        (chars * 11.0 + 24.0 + icon_pad).clamp(48.0, max)
+        (chars * 11.0 + 24.0 + 15.0).clamp(48.0, max)
     }
 
     /// 旧静态宽度：带进度或 MAA 仍返回环宽。仅保留给既有测试与静态调用；
@@ -6102,7 +6120,8 @@ impl App {
         if self.pomo.running && compact_alpha>0.004 {
             crate::focus_bar::draw(&base.faded(compact_alpha),local_cx+layout.x[bar::FOCUS].unwrap(),15.0,self.t,&self.pomo,self.phase_secs(self.pomo.phase),false);
         }
-        // 状态总线：最多 3 条。带进度的画窄进度环（文字进 tooltip），其余仍是文字胶囊。
+        // 状态总线：最多 3 条。每条都必须有图标——圆环画在中心，胶囊画在内部最前面。
+        // 胶囊底色按显示顺序统一用淡色透明红/绿/蓝；状态色只留给进度条与进度环。
         if let Some(slot)=layout.status {
             if let Some(center)=layout.x[slot] {
                 let statuses=self.statuses_for_render();
@@ -6115,7 +6134,7 @@ impl App {
                     for (idx,status) in statuses.iter().take(3).enumerate() {
                         let w=render_widths[idx];
                         let tone=crate::extras::status_color(&status.color);
-                        // 暂停只改变进度环颜色；中心下载图标/数字保持原来的蓝色调。
+                        // 暂停只改变进度环颜色；中心图标保持原来的色调。
                         let ring_tone=if status.paused {crate::extras::status_color("amber")}else{tone};
                         let progress=status.progress.filter(|v|v.is_finite())
                             .map(|v|v.clamp(0.0,1.0) as f32);
@@ -6124,6 +6143,9 @@ impl App {
                                 .get(c.ui.ctx(),std::path::Path::new(&status.icon))
                                 .and_then(|p|p.image)
                         };
+                        let glyph=status.glyph();
+                        let tip=if status.detail.is_empty() {status.text.clone()}
+                            else {format!("{}\n{}",status.text,status.detail)};
                         if render_rings[idx] {
                             let cx=x+w/2.0;
                             let (cy,r,stroke)=(15.0,7.0,2.0);
@@ -6132,63 +6154,49 @@ impl App {
                                 let start=-std::f32::consts::FRAC_PI_2;
                                 c.arc(cx,cy,r,start,start+std::f32::consts::TAU*p,stroke,ring_tone);
                             }
-                            if let Some(n)=status.badge.filter(|n|*n>1) {
-                                c.centered_text(cx,cy,&n.to_string(),9.5,W::Semibold,tone,H::Center);
-                            } else if status.id=="dl" || status.badge==Some(1) {
-                                crate::paint::download(&c,cx,cy,tone,0.52);
-                            } else if let Some(tex)=icon_tex {
+                            // 环中心恒是图标：外部贴图优先，否则用内建矢量图标。
+                            if let Some(tex)=icon_tex {
                                 let uv=Rect::from_min_max(Pos2::ZERO,Pos2::new(1.0,1.0));
                                 c.painter.add(egui::epaint::RectShape::filled(
                                     c.rect(cx-5.0,cy-5.0,10.0,10.0),2.5*c.s,Color32::WHITE).with_texture(tex.id(),uv));
                             } else {
-                                c.circle(cx,cy,2.5,tone);
+                                crate::paint::status_glyph(&c,glyph,cx,cy,9.0,ring_tone);
                             }
-                            let tip=if status.detail.is_empty() {status.text.clone()}
-                                else {format!("{}\n{}",status.text,status.detail)};
+                            // 多任务计数挪到环外右下角，不再占住中心图标。
+                            if let Some(n)=status.badge.filter(|n|*n>1) {
+                                let (bx,by)=(cx+7.0,cy+7.0);
+                                c.circle(bx,by,5.0,Color32::from_rgba_unmultiplied(24,27,33,230));
+                                c.centered_text(bx,by,&n.to_string(),7.5,W::Bold,theme::WHITE,H::Center);
+                            }
                             let hit=c.hit(x,5.0,w,20.0,("status-ring",status.key()));
                             let _=crate::quota_ui::bar_tooltip(hit,tip);
                         } else {
-                            // AI 会话状态：按皮肤差异化，并带会话简略（detail）。
-                            let ai=status.id.starts_with("agent-");
-                            if ai {
-                                if self.glassy() {
-                                    // 液态玻璃：浅色壁纸上玻璃片几乎透明，先垫一层深色衬底保证白字可读，
-                                    // 再叠玻璃高光；深色壁纸时衬底淡一些，保留通透感。
-                                    let shade=if self.liquid_k>0.5{172}else{96};
-                                    c.fill(x,4.0,w,22.0,11.0,Color32::from_rgba_unmultiplied(24,27,33,shade));
-                                    crate::paint::glass_chip(&c,x,4.0,w,22.0,11.0,0.14);
-                                } else {
-                                    // 非玻璃皮肤：统一的深色底 + 状态色描边，浅色皮肤上也清晰。
-                                    c.fill(x,4.0,w,22.0,11.0,Color32::from_rgba_unmultiplied(30,33,40,215));
-                                    c.stroke(x,4.0,w,22.0,11.0,1.0,Color32::from_rgba_unmultiplied(tone.r(),tone.g(),tone.b(),160));
-                                }
-                                c.circle(x+9.0,15.0,2.6,tone);
-                                let label=if status.detail.is_empty(){status.text.clone()}
-                                    else{format!("{} · {}",status.text,status.detail)};
-                                c.centered_text(x+15.0,15.0,&c.fit(&label,10.5,W::Semibold,w-21.0),10.5,W::Semibold,theme::WHITE,H::Left);
-                                let tip=if status.detail.is_empty(){status.text.clone()}
-                                    else{format!("{}\n{}",status.text,status.detail)};
-                                let hit=c.hit(x,4.0,w,22.0,("status-agent",status.key()));
-                                let _=crate::quota_ui::bar_tooltip(hit,tip);
-                            } else {
-                                c.fill(x,5.0,w,20.0,10.0,Color32::from_gray(36));
-                                if let Some(p)=progress.filter(|p|*p>0.0) {
-                                    let fillc=c.clipped(x,5.0,(w*p).max(1.0),20.0);
-                                    fillc.fill(x,5.0,w,20.0,10.0,tone);
-                                }
-                                if let Some(tex)=icon_tex {
-                                    let fitted=c.fit(&status.text,10.5,W::Regular,(w-28.0).max(20.0));
-                                    let text_w=c.text_w(&fitted,10.5,W::Regular);
-                                    let start=x+((w-20.0-text_w).max(0.0))/2.0;
-                                    let uv=Rect::from_min_max(Pos2::ZERO,Pos2::new(1.0,1.0));
-                                    c.painter.add(egui::epaint::RectShape::filled(
-                                        c.rect(start,7.0,16.0,16.0),4.0*c.s,Color32::WHITE).with_texture(tex.id(),uv));
-                                    c.centered_text(start+20.0,15.0,&fitted,10.5,W::Regular,theme::WHITE,H::Left);
-                                } else {
-                                    c.circle(x+8.0,15.0,2.5,tone);
-                                    c.centered_text(x+14.0,15.0,&c.fit(&status.text,10.5,W::Regular,w-20.0),10.5,W::Regular,theme::WHITE,H::Left);
-                                }
+                            // 胶囊：深色衬底保证浅色壁纸上白字可读，上面叠淡色透明状态底色。
+                            let shade=if self.glassy() {
+                                if self.liquid_k>0.5 {152u8}else{116u8}
+                            } else {205u8};
+                            c.fill(x,4.0,w,22.0,11.0,Color32::from_rgba_unmultiplied(24,27,33,shade));
+                            c.fill(x,4.0,w,22.0,11.0,Self::status_chip_tint(idx));
+                            if self.glassy() {crate::paint::glass_chip(&c,x,4.0,w,22.0,11.0,0.12);}
+                            if let Some(p)=progress.filter(|p|*p>0.0) {
+                                let fillc=c.clipped(x,4.0,(w*p).max(1.0),22.0);
+                                fillc.fill(x,21.0,w,3.0,1.5,tone);
                             }
+                            // 图标固定在胶囊内部最前面，后面才是具体内容。
+                            if let Some(tex)=icon_tex {
+                                let uv=Rect::from_min_max(Pos2::ZERO,Pos2::new(1.0,1.0));
+                                c.painter.add(egui::epaint::RectShape::filled(
+                                    c.rect(x+5.0,9.0,12.0,12.0),3.0*c.s,Color32::WHITE).with_texture(tex.id(),uv));
+                            } else {
+                                crate::paint::status_glyph(&c,glyph,x+11.0,15.0,11.0,theme::WHITE);
+                            }
+                            let label=if status.id.starts_with("agent-") && !status.detail.is_empty() {
+                                format!("{} · {}",status.text,status.detail)
+                            } else {status.text.clone()};
+                            let label=c.fit(&label,10.5,W::Semibold,(w-24.0).max(18.0));
+                            c.centered_text(x+19.0,15.0,&label,10.5,W::Semibold,theme::WHITE,H::Left);
+                            let hit=c.hit(x,4.0,w,22.0,("status-chip",status.key()));
+                            let _=crate::quota_ui::bar_tooltip(hit,tip);
                         }
                         x+=w+6.0;
                     }

@@ -11307,6 +11307,41 @@ fn maa_status_uses_compact_ring_even_without_task_queue_progress(){
     assert_eq!(h.app.status_total_width(),App::STATUS_RING_W,"超宽常驻条下圆环宽度仍固定 24px");
 }
 #[test]
+fn status_capsules_use_indexed_red_green_blue_tints(){
+    let _g = ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h = H::new();
+    let make=|id:&str,text:&str| crate::island_status::Status {
+        id:id.into(), text:text.into(), detail:String::new(), seconds:0.0, progress:None,
+        color:"blue".into(), click:String::new(), priority:1, ttl:0.0, icon:String::new(),
+        badge:None, banner_only:false, paused:false,
+    };
+    h.app.status_live=vec![make("ext-1","状态一"),make("ext-2","状态二"),make("ext-3","状态三")];
+    h.frame(vec![]);
+    for tint in [
+        egui::Color32::from_rgba_unmultiplied(242,96,96,56),
+        egui::Color32::from_rgba_unmultiplied(96,224,136,56),
+        egui::Color32::from_rgba_unmultiplied(96,178,250,56),
+    ] {
+        assert!(h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Rect(r)
+            if r.fill==tint && r.rect.width()>30.0 && r.rect.height()>9.0)),
+            "三条状态胶囊应依次使用淡红/淡绿/淡蓝底色");
+    }
+    for text in ["状态一","状态二","状态三"] {
+        assert!(h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()==text)),
+            "胶囊图标后仍应显示具体内容：{text}");
+    }
+    let first_chip=h.shapes.iter().find_map(|s|match &s.shape {
+        egui::Shape::Rect(r) if r.fill==egui::Color32::from_rgba_unmultiplied(242,96,96,56) => Some(r.rect),
+        _=>None,
+    }).unwrap();
+    let first_text=h.shapes.iter().find_map(|s|match &s.shape {
+        egui::Shape::Text(t) if t.galley.text()=="状态一" => Some(t.visual_bounding_rect()),
+        _=>None,
+    }).unwrap();
+    assert!(first_text.left()-first_chip.left()>7.0,"图标应占据胶囊内部最前面，文字排在它后面");
+}
+
+#[test]
 fn todo_wrap_shows_two_lines_without_shifting_actions_to_another_item(){
     let _guard=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let mut h=H::new();

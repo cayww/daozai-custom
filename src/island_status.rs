@@ -10,6 +10,7 @@
 //!
 //! 字段：`id`（缺省用 text 当 key）、`text` 标题、`detail` 副标题、`seconds`（0 = 默认 8 秒）、
 //! `progress`（0~1，卡片底部进度条）、`color`（red/green/blue/amber/gray 白名单）、
+//! `icon`（可选图标路径；未填时按 `id` 自动选内建矢量图标）、
 //! `click`（copy:文本 / url:链接 / file:路径 / action:动作，动作白名单，不执行任意命令）、
 //! `priority`（越大越靠前，同值保持文件顺序，最多显示 3 条）、
 //! `ttl`（Unix 时间戳，到点自动撤下；0 = 不过期，适合「写完就不用再管」的脚本）。
@@ -36,9 +37,9 @@ pub struct Status {
     #[serde(default)] pub priority: i32,
     /// 绝对过期时间（Unix 秒）；0 = 不过期。脚本写一次即可，到点自动撤下。
     #[serde(default)] pub ttl: f64,
-    /// 图标来源（exe / 图片路径）；非空时胶囊左侧画该图标而不是色点。
+    /// 图标来源（exe / 图片路径）；非空时优先画该贴图，否则用 [`Glyph`] 内建矢量图标。
     #[serde(default)] pub icon: String,
-    /// 进度环中心的计数角标；>1 时画数字，==1 时画业务图标。
+    /// 计数角标；>1 时画在圆环外右下角，==1 时表示走业务图标。圆环中心恒为图标。
     #[serde(default)] pub badge: Option<u32>,
     /// 只弹一次横幅，不进入常驻状态区（用于下载完成/取消的终态通知）。
     #[serde(default)] pub banner_only: bool,
@@ -46,10 +47,37 @@ pub struct Status {
     #[serde(default)] pub paused: bool,
 }
 
+/// 没有外部贴图时使用的内建状态图标。每条状态都必须有图标：
+/// 圆环画在中心，胶囊画在内部最前面。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Glyph {
+    /// 下载（id 为 dl / dl-* 或 badge==1 的业务图标）。
+    Download,
+    /// AI 会话（id 以 agent- 开头）。
+    Agent,
+    /// 自动化任务（MAA）。
+    Task,
+    /// 其它外部状态；不用按 id 硬编码，统一用中性图标。
+    Spark,
+}
+
 impl Status {
     /// 同一 id 的覆写/续期/撤下都靠这个 key。
     pub fn key(&self) -> String {
         if self.id.is_empty() { self.text.clone() } else { self.id.clone() }
+    }
+
+    /// 外部 `icon` 缺省时的矢量图标。按用途分类，不按具体文字硬编码。
+    pub fn glyph(&self) -> Glyph {
+        if self.id == "dl" || self.id.starts_with("dl-") || self.badge == Some(1) {
+            Glyph::Download
+        } else if self.id.starts_with("agent-") {
+            Glyph::Agent
+        } else if self.id == "maa" {
+            Glyph::Task
+        } else {
+            Glyph::Spark
+        }
     }
 }
 
@@ -178,6 +206,15 @@ mod tests {
         let (list, _) = parse(r#"[{"id":"a","text":"A"},{"id":"b","text":"B","priority":5},{"id":"c","text":"C","priority":5}]"#, &mut seen).unwrap();
         let ids: Vec<&str> = list.iter().map(|s|s.id.as_str()).collect();
         assert_eq!(ids, vec!["b", "c", "a"]);
+    }
+
+    #[test]
+    fn every_status_has_a_glyph(){
+        let parse_one=|raw:&str| -> Status { serde_json::from_str(raw).unwrap() };
+        assert_eq!(parse_one(r#"{"id":"dl","text":"下载"}"#).glyph(),Glyph::Download);
+        assert_eq!(parse_one(r#"{"id":"agent-claudeCode","text":"Claude"}"#).glyph(),Glyph::Agent);
+        assert_eq!(parse_one(r#"{"id":"maa","text":"MAA"}"#).glyph(),Glyph::Task);
+        assert_eq!(parse_one(r#"{"id":"obs","text":"直播中"}"#).glyph(),Glyph::Spark);
     }
 
     #[test]
