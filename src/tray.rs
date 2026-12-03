@@ -63,7 +63,7 @@ const STARTUP_APPROVED_RUN: PCWSTR =
     w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run");
 /// 启动项命令的最大长度（Unicode 字符数），与注册表对 Run 值的实际上限一致。
 const RUN_COMMAND_MAX: usize = 260;
-const MUTEX_NAME: PCWSTR = w!("Local\\Daozai.SingleInstance");
+const MUTEX_NAME: PCWSTR = w!("Local\\DaozaiCustom.SingleInstance");
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct State {
@@ -396,7 +396,7 @@ impl Tray {
                     return;
                 };
                 let hinst = HINSTANCE(module.0);
-                let class = w!("DaozaiTray");
+                let class = w!("DaozaiCustomTray");
                 let wc = WNDCLASSW {
                     style: WNDCLASS_STYLES(0),
                     lpfnWndProc: Some(wndproc),
@@ -735,6 +735,14 @@ mod tests {
     }
 
     #[test]
+    fn custom_build_uses_separate_mutex_and_tray_class() {
+        // [daozai-custom] 必须与上游 Daozai.SingleInstance / DaozaiTray 不同，
+        // 否则定制版与上游版无法同时打开，不能对照设置页 UI。
+        let mutex = unsafe { MUTEX_NAME.to_string() }.unwrap();
+        assert!(mutex.contains("DaozaiCustom"), "mutex 必须是定制版专用: {}", mutex);
+        assert!(!mutex.contains("Daozai.SingleInstance"), "不能与上游共用 mutex: {}", mutex);
+    }
+    #[test]
     fn labels_follow_the_interface_language() {
         assert_eq!(labels(), ["开机启动", "吉祥物", "极简刘海", "关于岛仔", "退出", "设置…"]);
         crate::locale::set(crate::locale::Language::English);
@@ -775,7 +783,7 @@ fn request_existing_window(hwnd:HWND,action:Activation)->bool {unsafe{
 }}
 
 pub fn activate_existing(action:Activation)->bool {unsafe{
-    let Ok(tray)=FindWindowW(w!("DaozaiTray"),PCWSTR::null()) else{return false;};
+    let Ok(tray)=FindWindowW(w!("DaozaiCustomTray"),PCWSTR::null()) else{return false;};
     let Ok(window)=FindWindowW(PCWSTR::null(),w!("岛仔")) else{return false;};
     let(mut tray_pid,mut window_pid)=(0,0);
     GetWindowThreadProcessId(tray,Some(&mut tray_pid));
