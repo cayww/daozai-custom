@@ -127,9 +127,9 @@ impl crate::app::App {
         let (linked, device) = phone_link_snapshot();
         // 手机电量在「无线设备」页展示，此处只显示连接状态与设备名。
         let status_text = if linked {
-            if device.is_empty() { "已连接".to_string() } else { format!("已连接：{device}") }
+            if device.is_empty() { crate::t!("bluetooth_ui.connected").to_string() } else { format!("已连接：{device}") }
         } else {
-            "未连接".to_string()
+            crate::t!("mail.disconnected").to_string()
         };
         let (light, dark) = if linked {
             (Color32::from_rgb(46,125,50), Color32::from_rgb(129,199,132))
@@ -174,7 +174,7 @@ impl crate::app::App {
     settings_label(ui,"下载提示");
     settings_card(ui,|ui|{
         let before=self.browser_prefs.clone();
-        setting_number(ui,"完成提示时长",&mut self.browser_prefs.done_seconds,3,60," 秒",1.0);
+        setting_number(ui,"完成提示时长",&mut self.browser_prefs.done_seconds,3,60,crate::t!("local_ui.sec"),1.0);
         setting_number(ui,"进度显示门槛",&mut self.browser_prefs.min_progress_mb,0,500," MB",1.0);
         settings_hint(ui,"完成提示停留时长；小于门槛的文件只提示完成，不给进度");
         if before!=self.browser_prefs{self.browser_prefs.save();}
@@ -230,7 +230,7 @@ impl crate::app::App {
             ui.separator();
             setting_row(ui,crate::t!("extras.task_error"),crate::t!("extras.notify_when_a_task_fails_or_is_interrupted_desc"),&mut self.maa_prefs.notify_error);
             ui.separator();
-            setting_number(ui,"提示停留",&mut self.maa_prefs.seconds,4,30," 秒",1.0);
+            setting_number(ui,"提示停留",&mut self.maa_prefs.seconds,4,30,crate::t!("local_ui.sec"),1.0);
             settings_hint(ui,"任务提示和普通通知一样弹卡片");
             if before!=self.maa_prefs{self.maa_prefs.save();}
         });
@@ -309,7 +309,7 @@ impl crate::app::App {
         for st in crate::agent_readonly::statuses(){
             ui.horizontal(|ui|{
                 ui.label(egui::RichText::new(st.agent.label()).size(12.0).strong());
-                let text=if st.active>0{format!("{} 个会话运行中",st.active)}else{"空闲".to_owned()};
+                let text=if st.active>0{format!("{} 个会话运行中",st.active)}else{crate::t!("performance_ui.free").to_owned()};
                 ui.label(egui::RichText::new(text).size(11.5).color(if st.active>0{Color32::from_rgb(46,125,50)}else{Color32::from_gray(130)}));
             });
             if !st.title.is_empty(){ui.label(egui::RichText::new(st.title).size(11.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));}

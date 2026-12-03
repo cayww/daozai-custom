@@ -16,7 +16,7 @@ use crate::settings_theme::color as settings_color;
 
 impl crate::app::App {
     pub(crate) fn tab_wireless(&mut self, ui: &mut egui::Ui) {
-    let on=self.settings_feature_header(ui,crate::app::BLUETOOTH_PAGE,"查看蓝牙电量和 2.4G 接收器状态",|_,_|{});
+    let on=self.settings_feature_header(ui,crate::app::BLUETOOTH_PAGE,crate::t!("sp_wireless.bluetooth_battery_levels_and_2_4_ghz_receiver_status"),|_,_|{});
     #[cfg(feature="sdk-js")]
     self.plugins.wireless_settings(ui, &self.wireless_enhancement, on);
     ui.add_enabled_ui(on,|ui|{

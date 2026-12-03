@@ -29,7 +29,7 @@ impl crate::app::App {
     });
     #[cfg(feature="sdk-js")]
     self.plugins.settings(ui,"calendar",on);
-    settings_label(ui,"日历账号");
+    settings_label(ui,crate::t!("sp_calendar.calendar_account"));
     let mut import=false;
     settings_card(ui,|ui|{
     if let Some(cfg)=self.calendar.config.clone(){
@@ -41,8 +41,8 @@ impl crate::app::App {
                 ui.painter().text(rect.center(),egui::Align2::CENTER_CENTER,cfg.provider.label().chars().next().unwrap_or('日'),egui::FontId::proportional(13.0),Color32::WHITE);
                 ui.vertical(|ui|{
                     ui.spacing_mut().item_spacing.y=2.0;
-                    ui.label(egui::RichText::new(format!("{} · 最后同步 {}",cfg.provider.label(),if self.calendar.last_sync.is_empty(){"—".to_string()}else{self.calendar.last_sync.clone()})).size(13.0).color(settings_color(ui.ctx(),Color32::WHITE,Color32::from_rgb(30,34,41))));
-                    ui.label(egui::RichText::new(if self.calendar.connected{format!("● 已连接 · 未来 24 小时 {n} 个日程")}else if self.calendar.failures==0{"● 正在连接…".into()}else{format!("● 上次连接失败 · 已知 {n} 个日程")}).size(11.5).color(if self.calendar.connected{settings_color(ui.ctx(),Color32::from_rgb(120,220,160),Color32::from_rgb(24,121,64))}else{settings_color(ui.ctx(),Color32::from_rgb(240,180,110),Color32::from_rgb(145,89,12))}));
+                    ui.label(egui::RichText::new(crate::t!("sp_calendar.last_synced", arg0 = cfg.provider.label(), arg1 = if self.calendar.last_sync.is_empty(){"—".to_string()}else{self.calendar.last_sync.clone()})).size(13.0).color(settings_color(ui.ctx(),Color32::WHITE,Color32::from_rgb(30,34,41))));
+                    ui.label(egui::RichText::new(if self.calendar.connected{crate::t!("sp_calendar.connected_events", arg0 = n)}else if self.calendar.failures==0{crate::t!("sp_calendar.connecting").into()}else{crate::t!("sp_calendar.failed_known_events", arg0 = n)}).size(11.5).color(if self.calendar.connected{settings_color(ui.ctx(),Color32::from_rgb(120,220,160),Color32::from_rgb(24,121,64))}else{settings_color(ui.ctx(),Color32::from_rgb(240,180,110),Color32::from_rgb(145,89,12))}));
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
                     if ui.add_enabled(!self.calendar.testing,egui::Button::new(crate::t!("extras.disconnect"))).clicked(){self.pending.push(Cmd::CalendarForget);}
@@ -55,9 +55,9 @@ impl crate::app::App {
                     else if feed.month.loaded==Some(self.calendar.view.month){crate::t!("extras.events", arg0 = self.calendar.view.month.format("%Y-%m"), arg1 = if feed.month.warning.is_empty(){crate::t!("extras.synced")}else{crate::t!("extras.loaded")}, arg2 = feed.month.events.len())}
                     else {String::new()};
                 if !status.is_empty(){ui.add(egui::Label::new(egui::RichText::new(status).size(12.0)).wrap());}
-                if !feed.month.warning.is_empty(){ui.add(egui::Label::new(egui::RichText::new(format!("本月部分日程未同步：{}",feed.month.warning)).size(12.0).color(settings_color(ui.ctx(),Color32::from_rgb(238,181,91),Color32::from_rgb(139,88,12)))).wrap());}
+                if !feed.month.warning.is_empty(){ui.add(egui::Label::new(egui::RichText::new(crate::t!("sp_calendar.some_events_not_synced", arg0 = feed.month.warning)).size(12.0).color(settings_color(ui.ctx(),Color32::from_rgb(238,181,91),Color32::from_rgb(139,88,12)))).wrap());}
             }
-            if !self.calendar.warning.is_empty(){ui.add(egui::Label::new(egui::RichText::new(format!("同步提示：{}",self.calendar.warning)).size(12.0).color(settings_color(ui.ctx(),Color32::from_rgb(238,181,91),Color32::from_rgb(139,88,12)))).wrap());}
+            if !self.calendar.warning.is_empty(){ui.add(egui::Label::new(egui::RichText::new(crate::t!("sp_calendar.sync_notice", arg0 = self.calendar.warning)).size(12.0).color(settings_color(ui.ctx(),Color32::from_rgb(238,181,91),Color32::from_rgb(139,88,12)))).wrap());}
             if !self.calendar.error.is_empty(){
                 ui.add(egui::Label::new(egui::RichText::new(&self.calendar.error).size(12.0).color(settings_color(ui.ctx(),Color32::from_rgb(240,96,96),Color32::from_rgb(184,34,34)))).wrap());
             }
@@ -83,8 +83,8 @@ impl crate::app::App {
         let modal=egui::Modal::new(add_id.with("modal")).frame(settings_modal_frame(ui.ctx())).backdrop_color(Color32::from_black_alpha(110)).show(ui.ctx(),|ui|{
         ui.set_width(460.0);
         ui.spacing_mut().item_spacing.y=6.0;
-        settings_apply_style(ui);if settings_modal_title(ui,"添加日历"){close=true;}
-        settings_label(ui,"选择日历平台");
+        settings_apply_style(ui);if settings_modal_title(ui,crate::t!("sp_calendar.add_calendar")){close=true;}
+        settings_label(ui,crate::t!("sp_calendar.calendar_provider"));
         egui::Frame::new().fill(settings_color(ui.ctx(),Color32::from_rgb(29,29,31),Color32::from_rgb(236,239,244))).corner_radius(8.0).inner_margin(3).show(ui,|ui|{
             ui.set_min_width(ui.available_width());
             ui.spacing_mut().item_spacing.x=2.0;
@@ -144,11 +144,11 @@ impl crate::app::App {
                 ui.allocate_ui_with_layout(egui::vec2(50.0,30.0),egui::Layout::left_to_right(egui::Align::Center),|ui|{ui.set_min_size(egui::vec2(50.0,30.0));ui.label(egui::RichText::new(crate::t!("extras.password")).size(13.0).color(settings_color(ui.ctx(),Color32::from_gray(210),Color32::from_gray(55))));});
                 ui.add_sized([input_width,30.0],egui::TextEdit::singleline(&mut self.calendar.form.password).align(egui::Align2::LEFT_CENTER)
                     .password(!self.calendar.form.show).hint_text(egui::RichText::new(crate::t!("extras.enter_the_password_generated_by_the_platform")).color(settings_color(ui.ctx(),Color32::from_gray(155),Color32::from_gray(100)))));
-                if ui.add_sized([48.0,30.0],egui::Button::new(if self.calendar.form.show{"隐藏"}else{"显示"})).clicked(){self.calendar.form.show=!self.calendar.form.show;}
+                if ui.add_sized([48.0,30.0],egui::Button::new(if self.calendar.form.show{crate::t!("sp_calendar.hide")}else{crate::t!("local_ui.display")})).clicked(){self.calendar.form.show=!self.calendar.form.show;}
             });
         });
         ui.add_space(7.0);
-        let guide=if self.calendar.form.guide_open{"如何获取用户名和密码？（点击收起）"}else{"如何获取用户名和密码？"};
+        let guide=if self.calendar.form.guide_open{crate::t!("sp_calendar.how_do_i_get_my_username_and_password")}else{crate::t!("sp_calendar.how_do_i_get_my_username_and_password_2")};
         if ui.link(egui::RichText::new(guide).color(settings_color(ui.ctx(),Color32::from_rgb(120,185,245),Color32::from_rgb(26,100,177)))).clicked(){self.calendar.form.guide_open=!self.calendar.form.guide_open;}
         if self.calendar.form.guide_open{
             ui.add_space(4.0);

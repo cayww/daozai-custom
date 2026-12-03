@@ -16,7 +16,7 @@ use crate::settings_theme::color as settings_color;
 
 impl crate::app::App {
     pub(crate) fn tab_tasks(&mut self, ui: &mut egui::Ui) {
-    let on=self.settings_feature_header(ui,crate::app::TODO_PAGE,"任务清单与到期提醒",|_,_|{});
+    let on=self.settings_feature_header(ui,crate::app::TODO_PAGE,crate::t!("sp_pages.task_lists_and_due_alerts"),|_,_|{});
     #[cfg(feature="sdk-js")]
     self.plugins.settings(ui,"tasks",on);
     ui.add_space(12.0);

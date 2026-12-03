@@ -16,7 +16,7 @@ use crate::settings_theme::color as settings_color;
 
 impl crate::app::App {
     pub(crate) fn tab_performance(&mut self, ui: &mut egui::Ui) {
-    let on=self.settings_feature_header(ui,crate::app::PERFORMANCE_PAGE,"查看硬件负载和实时吞吐量",|_,_|{});
+    let on=self.settings_feature_header(ui,crate::app::PERFORMANCE_PAGE,crate::t!("sp_performance.hardware_load_and_throughput_in_real_time"),|_,_|{});
     ui.add_enabled_ui(on,|ui|self.performance_settings(ui));
     }
 }

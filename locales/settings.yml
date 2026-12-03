@@ -1412,3 +1412,135 @@ extras.click_a_pinned_metric_to_open_performance:
 extras.feature_page_is_off:
   zh-CN: "功能页已关闭"
   en: "This feature is off"
+
+sp_calendar.calendar_account:
+  zh-CN: "日历账号"
+  en: "Calendar Account"
+
+sp_calendar.connecting:
+  zh-CN: "● 正在连接…"
+  en: "● Connecting…"
+
+sp_calendar.add_calendar:
+  zh-CN: "添加日历"
+  en: "Add Calendar"
+
+sp_calendar.calendar_provider:
+  zh-CN: "选择日历平台"
+  en: "Calendar Provider"
+
+sp_calendar.hide:
+  zh-CN: "隐藏"
+  en: "Hide"
+
+sp_calendar.how_do_i_get_my_username_and_password:
+  zh-CN: "如何获取用户名和密码？（点击收起）"
+  en: "How do I get my username and password? ▴"
+
+sp_calendar.how_do_i_get_my_username_and_password_2:
+  zh-CN: "如何获取用户名和密码？"
+  en: "How do I get my username and password?"
+
+sp_mail.imap_host:
+  zh-CN: "IMAP 主机"
+  en: "IMAP Host"
+
+sp_mail.tls_port:
+  zh-CN: "TLS 端口"
+  en: "TLS Port"
+
+sp_mail.username:
+  zh-CN: "登录用户名"
+  en: "Username"
+
+sp_mail.leave_blank_to_use_your_email_address:
+  zh-CN: "留空使用邮箱地址"
+  en: "Leave blank to use your email address"
+
+sp_mail.enter_email_address:
+  zh-CN: "输入邮箱地址"
+  en: "Enter email address"
+
+sp_mail.app_password:
+  zh-CN: "授权码"
+  en: "App Password"
+
+sp_mail.enter_mail_app_password:
+  zh-CN: "输入邮箱授权码"
+  en: "Enter mail app password"
+
+sp_mail.enter_an_email_address:
+  zh-CN: "请先填邮箱地址"
+  en: "Enter an email address."
+
+sp_mail.enter_an_app_password_or_authorization_code:
+  zh-CN: "请先填授权码（不是邮箱登录密码）"
+  en: "Enter an app password or authorization code."
+
+sp_mail.save_and_connect:
+  zh-CN: "保存并开始监控"
+  en: "Save and Connect"
+
+sp_notifications.open_from_the_tray:
+  zh-CN: "托盘一键唤起"
+  en: "Open from the Tray"
+
+sp_notifications.click_an_alert_to_open_wechat_when_it_is_in_the_syst:
+  zh-CN: "微信缩在托盘时，点提醒直接唤起微信"
+  en: "Click an alert to open WeChat when it is in the system tray"
+
+sp_pages.temporarily_hold_files:
+  zh-CN: "临时收纳文件位置"
+  en: "Temporarily hold files"
+
+sp_pages.task_lists_and_due_alerts:
+  zh-CN: "任务清单与到期提醒"
+  en: "Task lists and due alerts"
+
+sp_pages.mail_summaries_and_verification_codes:
+  zh-CN: "邮件摘要与验证码"
+  en: "Mail summaries and verification codes"
+
+sp_pages.remaining_ai_usage_and_account_switching:
+  zh-CN: "Agent 剩余额度和账号切换"
+  en: "Remaining AI usage and account switching"
+
+sp_performance.hardware_load_and_throughput_in_real_time:
+  zh-CN: "查看硬件负载和实时吞吐量"
+  en: "Hardware load and throughput in real time"
+
+sp_wireless.bluetooth_battery_levels_and_2_4_ghz_receiver_status:
+  zh-CN: "查看蓝牙电量和 2.4G 接收器状态"
+  en: "Bluetooth battery levels and 2.4 GHz receiver status"
+
+sp_calendar.last_synced:
+  zh-CN: "%{arg0} · 最后同步 %{arg1}"
+  en: "%{arg0} · Last synced %{arg1}"
+
+sp_calendar.connected_events:
+  zh-CN: "● 已连接 · 未来 24 小时 %{arg0} 个日程"
+  en: "● Connected · %{arg0} events in the next 24 hours"
+
+sp_calendar.failed_known_events:
+  zh-CN: "● 上次连接失败 · 已知 %{arg0} 个日程"
+  en: "● Last connection failed · %{arg0} known events"
+
+sp_calendar.some_events_not_synced:
+  zh-CN: "本月部分日程未同步：%{arg0}"
+  en: "Some events this month did not sync: %{arg0}"
+
+sp_calendar.sync_notice:
+  zh-CN: "同步提示：%{arg0}"
+  en: "Sync notice: %{arg0}"
+
+sp_mail.testing_connection:
+  zh-CN: "%{arg0}：正在测试连接…"
+  en: "%{arg0}: Testing connection…"
+
+sp_pages.performance_metrics:
+  zh-CN: "CPU、GPU、内存等实时指标"
+  en: "Live CPU, GPU, and memory metrics"
+
+sp_pages.bluetooth_devices:
+  zh-CN: "蓝牙设备与接收器"
+  en: "Bluetooth devices and receivers"

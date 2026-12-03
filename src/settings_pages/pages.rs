@@ -45,7 +45,7 @@ impl crate::app::App {
     settings_card(ui,|ui|{
         #[cfg(feature="sdk-js")]
         if self.plugins.page_shortcut_settings(ui,&mut self.settings.show_page_shortcuts,&mut self.settings.hide_page_arrows) { ui.separator(); }
-        let descriptions=["播放控制与同步歌词","番茄钟与休息计时","喝水与久坐提醒","临时收纳文件位置","任务清单与到期提醒","邮件摘要与验证码","Agent 剩余额度和账号切换","月历、邮件邀请与工作日程","当地天气与七日预报","CPU、GPU、内存等实时指标","蓝牙设备与接收器"];
+        let descriptions=[crate::t!("extras.playback_controls_and_synced_lyrics"),crate::t!("extras.pomodoro_and_break_timers"),crate::t!("extras.hydration_and_stand_up_alerts"),crate::t!("sp_pages.temporarily_hold_files"),crate::t!("sp_pages.task_lists_and_due_alerts"),crate::t!("sp_pages.mail_summaries_and_verification_codes"),crate::t!("sp_pages.remaining_ai_usage_and_account_switching"),crate::t!("extras.calendar_email_invitations_and_work_events"),crate::t!("extras.local_weather_and_a_seven_day_forecast"),crate::t!("sp_pages.performance_metrics"),crate::t!("sp_pages.bluetooth_devices")];
         ui.label(egui::RichText::new(crate::t!("extras.drag_the_handle_on_the_left_to_reorder_disab")).size(11.5).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
         #[derive(Clone)]
         struct PageDrag(usize);

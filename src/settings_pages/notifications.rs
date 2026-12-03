@@ -52,7 +52,7 @@ impl crate::app::App {
         ui.add_enabled_ui(master,|ui|{
             setting_row(ui,crate::t!("extras.wechat"),crate::t!("extras.detects_taskbar_flashes_without_reading_contacts"),&mut self.settings.wechat_notifications);
             if self.settings.wechat_notifications {
-                sub(ui,"托盘一键唤起","微信缩在托盘时，点提醒直接唤起微信",&mut self.settings.wechat_tray_open);
+                sub(ui,crate::t!("sp_notifications.open_from_the_tray"),crate::t!("sp_notifications.click_an_alert_to_open_wechat_when_it_is_in_the_syst"),&mut self.settings.wechat_tray_open);
             }
             if master && !self.messenger_status(crate::app::Messenger::Wechat).is_empty(){settings_hint(ui,&self.messenger_status(crate::app::Messenger::Wechat));}
             ui.separator();
