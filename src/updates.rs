@@ -547,7 +547,7 @@ fn rate_limit_delay(error: &ureq::Error) -> Option<Duration> {
 
 /// 带条件请求头的检查：ETag / Last-Modified 命中时 GitHub 返回 304，
 /// 未改动的响应不消耗主要配额（官方建议）。头部随结果一起回传并落盘。
-fn check_with_headers(headers: CheckHeaders) -> (Result<Option<Release>, String>, CheckHeaders) {
+fn check_github_with_headers(headers: CheckHeaders) -> (Result<Option<Release>, String>, CheckHeaders) {
     let mut out = headers.clone();
     let agent = match http_agent_builder() { Ok(builder) => builder.build(), Err(message) => return (Err(message), out) };
     let mut request = agent.get(API)
@@ -576,8 +576,22 @@ fn check_with_headers(headers: CheckHeaders) -> (Result<Option<Release>, String>
     (release_info(&value, env!("CARGO_PKG_VERSION")), out)
 }
 
+/// GitHub 检查超过这个耗时就当「网慢」，改用 Gitee 清单（下载链接也跟着换成 Gitee 附件）。
+const SLOW_CHECK_MS: u128 = 1200;
+
+/// UI 实际走这个入口：GitHub 慢或失败时回退 Gitee，ETag/Last-Modified 仍按 GitHub 的落盘。
+fn check_with_headers(headers: CheckHeaders) -> (Result<Option<Release>, String>, CheckHeaders) {
+    let started = Instant::now();
+    let (result, out) = check_github_with_headers(headers);
+    if started.elapsed().as_millis() <= SLOW_CHECK_MS { return (result, out); }
+    match check_gitee() {
+        Ok(release) => (Ok(release), out),
+        Err(_) => (result, out),
+    }
+}
+
 fn check() -> Result<Option<Release>, String> {
-    check_sources(check_github, check_gitee)
+    check_with_headers(CheckHeaders::default()).0
 }
 
 fn check_sources(
@@ -732,55 +746,20 @@ fn installer_script() -> Vec<u8> {
     bytes
 }
 
-// GitHub Release 下载镜像。国内直连可能很慢，用 Range 预请求并发探测直连+镜像，
-// 选最快的那个下载；sha256 校验不变，镜像篡改过不了。Token 不传给镜像。
-// 只有 github.com 的直链才走镜像；Gitee 直链直接下载。
-const MIRRORS: [&str; 3] = ["https://ghfast.top", "https://gh-proxy.com", "https://ghproxy.net"];
-const DIRECT_PREFER_MS: u128 = 600;
-const PROBE_DEADLINE_MS: u128 = 4000;
-
-/// Range 探测一个下载源：取前 4 字节验 zip 魔数（PK\x03\x04）。
-/// 206=支持 Range；200=镜像忽略 Range 返回整包（只读 4 字节就断流）。
-/// 返回耗时（毫秒）；失败返回 None。
-fn probe_source(url: &str) -> Option<u128> {
-    let started = Instant::now();
-    let response = http_agent_builder().ok()?.timeout(Duration::from_secs(5)).build()
-        .get(url).set("Range", "bytes=0-3").call().ok()?;
-    let status = response.status();
-    if status != 200 && status != 206 { return None; }
-    let mut head = [0u8; 4];
-    let got = response.into_reader().read(&mut head).ok()?;
-    if got < 4 || head[0] != b'P' || head[1] != b'K' { return None; }
-    Some(started.elapsed().as_millis())
-}
-
-/// 选最快的下载源。直连在 DIRECT_PREFER_MS 内响应就直接用（避免每次都白等镜像）；
-/// 否则等最多 PROBE_DEADLINE_MS 收集并发探测结果，取最快。全失败回退直链。
-fn pick_download_url(original: &str) -> String {
-    if !original.starts_with("https://github.com/") { return original.to_owned(); }
-    let mut candidates: Vec<String> = MIRRORS.iter().map(|m| format!("{m}/{original}")).collect();
-    candidates.push(original.to_owned());
-    let (tx, rx) = mpsc::channel::<(String, u128)>();
-    for url in candidates {
-        let tx = tx.clone();
-        std::thread::spawn(move || { if let Some(ms) = probe_source(&url) { let _ = tx.send((url, ms)); } });
-    }
-    drop(tx);
-    let deadline = Instant::now() + Duration::from_millis(PROBE_DEADLINE_MS as u64);
-    let mut best: Option<(String, u128)> = None;
-    loop {
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() { break; }
-        match rx.recv_timeout(remaining) {
-            Ok((url, ms)) => {
-                let direct = url == original;
-                if direct && ms <= DIRECT_PREFER_MS { return url; } // 直连够快，立即定
-                if best.as_ref().is_none_or(|(_, best_ms)| ms < *best_ms) { best = Some((url, ms)); }
-            }
-            Err(_) => break,
-        }
-    }
-    best.map(|(url, _)| url).unwrap_or_else(|| original.to_owned())
+// [daozai-custom] 不再使用 ghfast.top / gh-proxy.com / ghproxy.net 等第三方 GitHub 代理。
+// 检查阶段 GitHub 慢或连不上就切 Gitee 清单；下载阶段 GitHub 附件失败再用同一 tag
+// 的 Gitee 附件重试。两边必须是同一个 ZIP、同一个 SHA-256。
+fn download_one(package: &Package, work: &std::path::Path, tx: &mpsc::Sender<Event>, cancel: &AtomicBool) -> Result<PathBuf, DownloadError> {
+    let response = http_agent_builder().map_err(DownloadError::source)?.build()
+        .get(&package.url).call().map_err(|_| DownloadError::source("连接下载服务器失败，请检查网络或代理，请重试"))?;
+    if !response.get_url().starts_with("https://") { return Err(DownloadError::local("更新下载未使用安全连接")); }
+    let mut input = response.into_reader();
+    let mut output = std::fs::File::create(work.join("update.zip")).map_err(|_| DownloadError::local("无法保存更新包"))?;
+    transfer_checked(&mut input, &mut output, package, cancel, |progress| { let _ = tx.send(Event::Progress(progress)); })?;
+    std::fs::write(work.join("apply.ps1"), installer_script()).map_err(|_| DownloadError::local("无法准备更新程序"))?;
+    std::fs::write(work.join("hash.txt"), &package.hash).map_err(|_| DownloadError::local("无法保存校验信息"))?;
+    if cancel.load(Ordering::Relaxed) { return Err(DownloadError::canceled()); }
+    Ok(work.to_path_buf())
 }
 
 fn download(release: &Release, tx: &mpsc::Sender<Event>, cancel: &AtomicBool) -> Result<PathBuf, String> {
@@ -788,29 +767,21 @@ fn download(release: &Release, tx: &mpsc::Sender<Event>, cancel: &AtomicBool) ->
     let root = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).ok_or(crate::t!("updates.could_not_find_the_update_cache_folder"))?.join("Daozai/Updates");
     let work = root.join(format!("{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos()));
     std::fs::create_dir_all(&work).map_err(|_| crate::t!("updates.could_not_create_the_update_cache"))?;
-    let result = (|| {
-        // 并发探测直连+镜像，选最快；镜像只加速 github.com，Gitee 直链原样下载。
-        let url = pick_download_url(&package.url);
-        let response = http_agent_builder()?.build()
-            .get(&url).call().map_err(|_| "连接下载服务器失败，请检查网络或代理，请重试")?;
-        if !response.get_url().starts_with("https://") { return Err("更新下载未使用安全连接".into()); }
-        let mut input = response.into_reader();
-        let mut output = std::fs::File::create(work.join("update.zip")).map_err(|_| "无法保存更新包")?;
-        transfer(&mut input, &mut output, package, cancel, |progress| { let _ = tx.send(Event::Progress(progress)); })?;
-        std::fs::write(work.join("apply.ps1"), installer_script()).map_err(|_| "无法准备更新程序")?;
-        std::fs::write(work.join("version.txt"), release.version.trim_start_matches('v')).map_err(|_| "无法保存更新信息")?;
-        std::fs::write(work.join("hash.txt"), &package.hash).map_err(|_| "无法保存校验信息")?;
-        if cancel.load(Ordering::Relaxed) { return Err("下载已取消".into()); }
-        Ok(work.clone())
-    })();
+    std::fs::write(work.join("version.txt"), release.version.trim_start_matches('v')).map_err(|_| "无法保存更新信息".to_owned())?;
+    let result = if package.url.starts_with("https://github.com/") {
+        let gitee_package = Package { url: gitee_zip(&release.version), size: package.size, hash: package.hash.clone() };
+        download_sources(false, cancel,
+            || download_one(package, &work, tx, cancel),
+            || download_one(&gitee_package, &work, tx, cancel))
+    } else {
+        download_one(package, &work, tx, cancel)
+    };
     if result.is_err() { let _ = std::fs::remove_dir_all(&work); }
-    result
+    result.map_err(|error| error.message)
 }
 
 #[derive(Debug)]
 struct DownloadError {
-    // 仅 __upstream_tests_off__ 下的镜像回退测试读取。
-    #[allow(dead_code)]
     can_retry: bool,
     message: String,
 }
@@ -821,7 +792,6 @@ impl DownloadError {
     fn canceled() -> Self { Self::local(crate::t!("updates.download_canceled")) }
 }
 
-#[cfg(all(test, feature="__upstream_tests_off__"))]
 fn download_sources<T>(
     mirror_only: bool, cancel: &AtomicBool,
     github: impl FnOnce() -> Result<T, DownloadError>,
@@ -961,12 +931,6 @@ mod auto_update_tests {
 
 #[cfg(all(test, feature="__upstream_tests_off__"))]
 mod tests {
-    #[test]
-    fn mirror_probe_only_applies_to_github_urls() {
-        let gitee = "https://gitee.com/ireinasuki/daozai-custom/releases/download/v1.4.11/x.zip";
-        assert_eq!(super::pick_download_url(gitee), gitee);
-    }
-
     #[test]
     fn falls_back_for_check_failure_but_not_for_a_valid_no_update() {
         assert!(super::check_sources(|| Ok(None), || panic!("valid GitHub result must not query Gitee")).unwrap().is_none());
