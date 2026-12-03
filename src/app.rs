@@ -3267,13 +3267,7 @@ impl App {
             }
             if self.page==TODO_PAGE && self.plugins.has_card(){return PH+46.0;}
         }
-        if self.page==PERFORMANCE_PAGE {crate::performance_ui::PAGE_H}
-        else if self.page==BLUETOOTH_PAGE {194.0}
-        else if self.page==CALENDAR_PAGE {CALENDAR_H}
-        else if self.page==WEATHER_PAGE {WEATHER_H}
-        else if self.page==6{176.0}
-        else if self.page==5&&self.mail.open_uid.is_some(){236.0}
-        else {PH}
+        crate::page_view::view(self.page).map_or(PH, |view| (view.height)(self))
     }
 
     // ---------------------------------------------------------------
@@ -6308,24 +6302,8 @@ impl App {
             return;
         }
         let base = 25.0;
-        let (a, b, col) = match page {
-            0 | CALENDAR_PAGE => return,
-            1 => ("番茄", "专注", theme::RED_TOP),
-            // 健康页的标题由页面自己画（「健康提醒」+ 喝水/久坐分段切换）。
-            2 => return,
-            // 置物架的标题就是「置物架 | 剪贴板」分栏，由页面自己画。
-            3 => return,
-            4 => ("待办", "清单", theme::GREEN),
-            5 => ("邮箱", "", theme::CYAN),
-            6 => ("AI", "额度", theme::SOFT_GREEN),
-            8 if self.weather.solar_open => ("日出", "日落", theme::YELLOW),
-            PERFORMANCE_PAGE => ("系统", "性能", crate::performance_ui::CPU_COLOR),
-            8 => ("当地", "天气", theme::CYAN),
-            // 无线设备详情页自带「‹ 无线 设备」标题，这里必须让位，否则两套字叠在一起。
-            BLUETOOTH_PAGE if self.wireless_focus.is_some() && self.wireless_devices.len() > 1 => return,
-            BLUETOOTH_PAGE => ("无线", "设备", theme::CYAN),
-            _ => ("岛仔", "设置", theme::WHITE),
-        };
+        let view = crate::page_view::view(page).unwrap_or_else(crate::page_view::fallback_view);
+        let Some((a, b, col)) = (view.title)(self, c) else { return; };
         let wa = c.text(15.0, base, a, size::TITLE, W::Bold, theme::WHITE, H::Left);
         if !b.is_empty() {
             c.text(15.0 + wa + 1.5, base, b, size::TITLE, W::Bold, col, H::Left);
@@ -6583,27 +6561,8 @@ impl App {
             }
             return;
         }
-        match page {
-            0 => if self.video_page(){self.page_video(c, env, cmds)}else{self.page_music(c, env, cmds)},
-            1 => self.page_focus(c, header, env),
-            2 => self.page_water(c, header, env),
-            3 => self.page_shelf(c, header, env, cmds),
-            4 => {
-                self.page_todo(c, env, cmds);
-                #[cfg(feature="sdk-js")]
-                if self.plugins.has_card() && self.plugins.card(c) {
-                    self.settings_tab=PAGE_SETTINGS_TABS[TODO_PAGE];
-                    self.open_settings();
-                }
-            },
-            5 => self.page_mail(c, env, cmds),
-            6 => self.page_quota(c),
-            8 => self.page_weather(c,env,cmds),
-            PERFORMANCE_PAGE => self.page_performance(c),
-            BLUETOOTH_PAGE => self.page_wireless(c,env),
-            CALENDAR_PAGE => self.page_calendar(c,header,env),
-            _ => self.page_settings(c),
-        }
+        let view = crate::page_view::view(page).unwrap_or_else(crate::page_view::fallback_view);
+        (view.draw)(self, c, header, env, cmds);
     }
 
     fn toast_layer(&mut self, c: &Card, base_y:f32)->Option<Rect> {

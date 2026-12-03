@@ -5426,3 +5426,58 @@ fn phone_link_parse_device(text: &str) -> Option<String> {
     }
     None
 }
+
+pub(crate) fn settings_page_icon(page: usize) -> egui::ImageSource<'static> {
+    use crate::page_registry::*;
+    let (name, bytes): (&str, &'static [u8]) = match page {
+        MUSIC_PAGE => (
+            "music",
+            include_bytes!("../assets/settings-icons/system/music.svg"),
+        ),
+        FOCUS_PAGE => (
+            "focus",
+            include_bytes!("../assets/settings-icons/system/focus.svg"),
+        ),
+        WATER_PAGE => (
+            "health",
+            include_bytes!("../assets/settings-icons/system/health.svg"),
+        ),
+        SHELF_PAGE => (
+            "shelf",
+            include_bytes!("../assets/settings-icons/system/shelf.svg"),
+        ),
+        TODO_PAGE => (
+            "tasks",
+            include_bytes!("../assets/settings-icons/system/tasks.svg"),
+        ),
+        MAIL_PAGE => (
+            "mail",
+            include_bytes!("../assets/settings-icons/system/mail.svg"),
+        ),
+        QUOTA_PAGE => (
+            "quota",
+            include_bytes!("../assets/settings-icons/system/quota.svg"),
+        ),
+        CALENDAR_PAGE => (
+            "calendar",
+            include_bytes!("../assets/settings-icons/system/calendar.svg"),
+        ),
+        // [daozai-custom] 对齐上游：这两页原来落到 `_` 分支被当成天气，页头大图标错了。
+        PERFORMANCE_PAGE => (
+            "performance",
+            include_bytes!("../assets/settings-icons/system/performance.svg"),
+        ),
+        BLUETOOTH_PAGE => (
+            "wireless",
+            include_bytes!("../assets/device-icons/bluetooth-linear.svg"),
+        ),
+        _ => (
+            "weather",
+            include_bytes!("../assets/settings-icons/system/weather.svg"),
+        ),
+    };
+    egui::ImageSource::Bytes {
+        uri: format!("bytes://settings-header-{name}.svg").into(),
+        bytes: bytes.into(),
+    }
+}

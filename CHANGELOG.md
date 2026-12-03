@@ -9,6 +9,8 @@
 - 回退上游 #404 对手机的过滤：手机蓝牙端点重新出现在无线设备页并参与电量读取；岛仔常驻栏仍不显示手机电量环。这样不依赖 Phone Link，没装/没连 Phone Link 的手机也能在无线设备页看到电量。
 - 解耦第一步（`refactor/decouple` 分支）：新增 `page_registry.rs` 作为页面元数据单一事实源，页常量、页名、快捷键、设置 tab 映射与侧栏常量不再在 `app.rs` / `extras.rs` 之间双向引用。
 - 解耦第二步：新增 `settings_widgets.rs`，把 31 项设置 UI 原语（开关、行、卡片、分段控件、数字步进器、弹窗样式等）从 `extras.rs` 搬出，`extras.rs` 再导出保持设置页调用点不变。
+- 解耦第三步：新增 `page_view.rs`，用 `PageView` 表统一内置页的 `draw / title / content_height`，`render_page()`、`page_title()`、`page_content_height()` 不再各写一条 `match`；页面实现仍暂留在原文件，下一步再搬。
+- 解耦第四步：页面域目录化，`page_registry.rs` / `page_view.rs` 收进 `src/page/`，根模块用 `pub use` 保持 `crate::page_registry` / `crate::page_view` 旧路径可用。
 
 ## 正式版 1.4.11（2026-12-02）
 
