@@ -1,0 +1,97 @@
+//! [daozai-custom] 设置页解耦：页面管理。
+//! 从 extras.rs::settings_ui 机械搬运，行为不变。插件 UI 调用点随本页一起搬入。
+
+use eframe::egui;
+use egui::Color32;
+use crate::app::{App, Cmd, PAGE_NAMES};
+use crate::extras::*;
+#[allow(unused_imports)]
+use crate::extras::{
+    setting_number, number_stepper, setting_choices, settings_advanced, switch,
+    settings_toggle_chip, settings_separator, island_size_slider, bridge_card_body,
+    phone_link_snapshot, phone_link_installed,
+    TIME_RANGE_HOURS_W, TIME_RANGE_CLOCK_W,
+};
+use crate::settings_theme::color as settings_color;
+
+impl crate::app::App {
+    pub(crate) fn tab_pages(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    ui.label(egui::RichText::new(crate::t!("extras.choose_which_pages_and_status_items_to_show")).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
+    // 岛上显示：收起时的常驻内容在这里统一排序和开关；岛上歌词属于音乐的显示方式，在音乐页设置。
+    settings_label(ui,crate::t!("extras.island_display"));
+    settings_card(ui,|ui|{
+        self.resident_order_settings(ui);
+        ui.separator();
+        setting_row(ui,crate::t!("extras.time"),crate::t!("extras.time_stays_visible_in_the_expanded_header"),&mut self.settings.show_clock);
+        ui.separator();
+        setting_row(ui,crate::t!("extras.computer_battery"),
+            crate::t!("extras.show_this_computer_s_battery_level_hidden_if_it"),
+            &mut self.settings.show_battery);
+        ui.separator();
+        setting_row(ui,crate::t!("extras.weather"),crate::t!("extras.weather_icon_and_temperature_click_to_open_t_desc"),&mut self.settings.show_weather);
+        ui.separator();
+        let before=self.quota.config.compact;
+        setting_row(ui,crate::t!("extras.ai_usage"),crate::t!("extras.pinned_accounts_workbuddy_credits_first_deep_desc"),&mut self.quota.config.compact);
+        if before!=self.quota.config.compact {self.quota.config.save();}
+        #[cfg(feature="sdk-js")] self.plugins.settings(ui,"pages",true);
+    });
+    settings_label(ui,crate::t!("extras.feature_pages"));
+    settings_card(ui,|ui|{
+        #[cfg(feature="sdk-js")]
+        if self.plugins.page_shortcut_settings(ui,&mut self.settings.show_page_shortcuts,&mut self.settings.hide_page_arrows) { ui.separator(); }
+        let descriptions=["播放控制与同步歌词","番茄钟与休息计时","喝水与久坐提醒","临时收纳文件位置","任务清单与到期提醒","邮件摘要与验证码","Agent 剩余额度和账号切换","月历、邮件邀请与工作日程","当地天气与七日预报","CPU、GPU、内存等实时指标","蓝牙设备与接收器"];
+        ui.label(egui::RichText::new(crate::t!("extras.drag_the_handle_on_the_left_to_reorder_disab")).size(11.5).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
+        #[derive(Clone)]
+        struct PageDrag(usize);
+        let mut movement=None;
+        let mut jump=None;
+        let row_w=ui.available_width();
+        for (index,page) in self.settings.page_order.into_iter().enumerate() {
+            if index>0 {ui.separator();}
+            let mut visible=self.settings.visible_pages[page];
+            let can_change=!visible || self.settings.visible_pages.iter().filter(|enabled|**enabled).count()>1;
+            let row=ui.push_id(("page-order",page),|ui|ui.horizontal(|ui|{
+                ui.set_max_width(row_w);
+                let (rect,handle)=ui.allocate_exact_size(egui::vec2(20.0,40.0),egui::Sense::drag());
+                for x in [-3.0,3.0] {for y in [-6.0,0.0,6.0] {
+                    ui.painter().circle_filled(rect.center()+egui::vec2(x,y),1.4,settings_color(ui.ctx(),Color32::from_gray(155),Color32::from_gray(100)));
+                }}
+                handle.on_hover_cursor(egui::CursorIcon::Grab).dnd_set_drag_payload(PageDrag(page));
+                // 每行右侧「设置 ›」直接跳到这个功能的设置页，开关仍在最右。
+                let jump_w=58.0;
+                ui.allocate_ui(egui::vec2((ui.available_width()-jump_w-ui.spacing().item_spacing.x).max(160.0),40.0),|ui|{
+                    ui.add_enabled_ui(can_change,|ui|{setting_row(ui,PAGE_NAMES[page],descriptions[page],&mut visible);});
+                });
+                if ui.add_sized([jump_w,26.0],egui::Button::new(egui::RichText::new(crate::t!("extras.settings_arrow")).size(12.0)).frame(false)).on_hover_text(format!("打开「{}」设置",PAGE_NAMES[page])).clicked(){jump=Some(crate::app::PAGE_SETTINGS_TABS[page]);}
+            })).inner.response;
+            if let Some(payload)=row.dnd_hover_payload::<PageDrag>() {
+                if payload.0!=page {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                    let y=if self.settings.page_order.iter().position(|p|*p==payload.0).unwrap()<index {row.rect.bottom()}else{row.rect.top()};
+                    ui.painter().line_segment([egui::pos2(row.rect.left(),y),egui::pos2(row.rect.right(),y)],egui::Stroke::new(2.0,Color32::from_rgb(70,150,255)));
+                }
+            }
+            if let Some(payload)=row.dnd_release_payload::<PageDrag>() {movement=Some((payload.0,index));}
+            if visible!=self.settings.visible_pages[page] {self.set_page_visible(page,visible);}
+        }
+        if let Some(tab)=jump {self.settings_tab=tab;}
+        if let Some((page,to))=movement {
+            let from=self.settings.page_order.iter().position(|p|*p==page).unwrap();
+            if from<to {self.settings.page_order[from..=to].rotate_left(1);}
+            else {self.settings.page_order[to..=from].rotate_right(1);}
+        }
+        if self.settings.visible_pages.iter().filter(|enabled|**enabled).count()==1 {
+            ui.add_space(5.0);
+            ui.label(egui::RichText::new(crate::t!("extras.keep_at_least_one_page_2")).size(11.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
+        }
+    });
+    #[cfg(feature="sdk-js")]
+    {
+        let plugin_ids:Vec<String>=self.plugins.status_page_preferences()
+            .map(|(id,_,_,_)|id.to_owned()).collect();
+        for id in plugin_ids {
+            if let Some(route)=self.plugins.status_page_settings(ui,&id) {self.apply_plugin_navigation(route);}
+        }
+    }
+    }
+}

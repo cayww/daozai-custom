@@ -73,6 +73,8 @@ pub mod app;
 pub mod messenger;
 pub mod child_process;
 mod settings_window;
+#[cfg(windows)]
+mod settings_pages;
 pub mod bt;
 mod bluetooth_ui;
 pub mod calendar;
