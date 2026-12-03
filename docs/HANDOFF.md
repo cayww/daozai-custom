@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-03 20:30
+> **最后更新**：2026-12-03 20:55
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -16,7 +16,7 @@
 | **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
 | **源码与工作树** | `E:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
 | **打包** | 唯一入口 `installer/build-innosetup.ps1 -CargoProfile release|dev-release`，产物在 `dist\`。dev-release 不更新 `RELEASE-*.md` / `updates/latest.json`；是否部署由用户决定。 |
-| **本地正式版待发布 v1.4.12（2026-12-03 20:25）** | 用户要求按当前版本出 release 包并用已有 `RELEASE-1.4.12.md` 文案。打包前停掉岛仔 PID 28564；`installer/build-innosetup.ps1 -CargoProfile release` 构建通过。setup `Daozai-Setup-v1.4.12-x64.exe` 15,788,484 B，sha256 `c2013c637fc7f6560247c860d056f607b82a308a4ff0723e27f8c7d1066040c9`；zip `Daozai-v1.4.12-windows-x64.zip` 18,270,021 B，sha256 `7dbf39e3f1ddf8c837997605609ad9acb2911b82e546cda569da1db3a810ef82`；release exe `target/release/daozai.exe` sha256 前 16 `bd965f3fce4c032c`。`RELEASE-1.4.12.md` 与 `updates/latest.json` 已对齐最终哈希/大小，并补一条状态总线说明。**未上传 GitHub/Gitee、未部署、未打 tag**。见 §7.0zzzzz-ba。 |
+| **v1.4.12 已发布双端（2026-12-03 20:55）** | 用户要求按当前版本出 release 包并用已有 `RELEASE-1.4.12.md` 文案。打包前停掉岛仔 PID 28564；`installer/build-innosetup.ps1 -CargoProfile release` 构建通过。setup `Daozai-Setup-v1.4.12-x64.exe` 15,788,484 B，sha256 `c2013c637fc7f6560247c860d056f607b82a308a4ff0723e27f8c7d1066040c9`；zip `Daozai-v1.4.12-windows-x64.zip` 18,270,021 B，sha256 `7dbf39e3f1ddf8c837997605609ad9acb2911b82e546cda569da1db3a810ef82`；release exe `target/release/daozai.exe` sha256 前 16 `bd965f3fce4c032c`。`RELEASE-1.4.12.md` 与 `updates/latest.json` 已对齐最终哈希/大小，并补一条状态总线说明。已打 annotated tag `v1.4.12`（`7977ad17`），main/tag 已推 GitHub `cayww/daozai-custom` 与 Gitee `ireinasuki/daozai-custom`（Gitee master 同步）。GitHub Release `467730518`、Gitee Release `1402843`，两端各 4 附件（setup/zip/扩展/RELEASE-1.4.12.md），匿名下载校验通过（zip 18,270,021 B，Gitee zip sha256 与本地一致）。**未部署安装**。见 §7.0zzzzz-ba / §7.0zzzzz-bb。 |
 | **上一个已发布正式版** | v1.4.11（2026-12-02 已发布双端）：setup `2b918db1629408d0fec2f8231abf857b8cb3728db67bf8a4273b29671c6d1125`（13,196,843 B）、zip `60d61554c9aa7ca3359e78c492e0407b0c0b08b8c52c531e28387caa29a717e6`（15,200,600 B）。GitHub `https://github.com/cayww/daozai-custom/releases/tag/v1.4.11`（Release `465814202`）、Gitee `https://gitee.com/ireinasuki/daozai-custom/releases/tag/v1.4.11`（Release `1395651`），两端各 4 附件（setup/zip/扩展/RELEASE-1.4.11.md），哈希核对一致、匿名下载通过。完整合入上游 v0.6.73 + halo Rust 组件对齐 1.19.7（38 项协议）；文案用上游链接代替逐条列举。已修 `updates/latest.json` 尾巴多一个 `}` 的坏 JSON。未部署安装。 |
 | **电量组件独立通道** | Gitee `ireinasuki/daozai-halo-plugins` 已发 `wireless-battery-v1.4.5`（Release `1395659`，exe `1,116,160 B` sha `a808361222ae34d72db9532098da4865adda6d9a7d35016bb2f2f8ca2911ca50`），master 的 `wireless-battery/component.json` 已同步 1.4.5；匿名下载哈希一致。用户可在无线设置点「检查组件更新」。 |
 | **下版待发：下载镜像测速** | 提交 `945ac2e0`：`src/updates.rs` 的 `download()` 前加 `pick_download_url()`，并发 Range 探测直连 + 3 镜像（ghfast.top/gh-proxy.com/ghproxy.net）选最快；直连 ≤600ms 直接用、最多等 4s；只加速 github.com、Gitee 直链不动；不传 token 给镜像、sha256 校验不变。修掉旧 `61954e4` 实现验 MZ 头但 asset 是 zip（PK 头）导致探测从没生效的 bug。**用户明确选「只留源码，等下版」——此改动不在已发布的 1.4.11 包里，下个版本打包才生效**；全量 1727 passed。 |
@@ -3136,4 +3136,18 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 全量测试（最终代码上）1785 passed / 1 failed / 145 ignored；唯一失败 `page_order_drag_applies_on_release_and_saves` 是基线既有问题（已在 `c600bd59` 干净 worktree 复现），与本次改动无关。
 - 20:34 用户指出发布说明漏了网易云与 AI 对话：`RELEASE-1.4.12.md` 在当前（用户同时精简过的）版本上补两条——网易云 InfLink-rs 精准进度插件 / SMTC 优先 / CDP 默认关闭，AI 对话 Claude Code/Codex 等会话状态与审批；`updates/latest.json` notes 同步。**只改文案与清单，二进制未变，包哈希不变**。
 - 20:37 用户指出「审批好像还没有完全做完」：核对 `docs/plugins/codex-tasks.md` / `deepseek-harness.md`，确认现在只支持共享会话的部分单次命令/文件操作审批；范围授权、密文问题、计划审阅仍回原客户端；本机 Hook-only 的 Codex 待审批只能回原客户端处理；WorkBuddy/CodeBuddy/Kimi 等只读会话不支持审批。已把 `RELEASE-1.4.12.md` 的 AI 对话条改为「审批提醒 + 部分单次命令/文件操作审批，范围授权与密文问题回原会话」，`updates/latest.json` notes 同步为「部分审批」。二进制与包哈希仍不变。
-- **未上传 GitHub/Gitee、未打 tag、未部署安装**；用户桌面岛仔在打包前已停。是否发布双端由用户决定。
+- 后续用户继续精简了发布说明（删掉状态总线条），已提交 `7977ad17 docs: 精简 1.4.12 发布说明`，并以该提交打 tag / 发布。
+- **已上传 GitHub/Gitee，未部署安装**；用户桌面岛仔在打包前已停。详见 §7.0zzzzz-bb。
+
+### 7.0zzzzz-bb v1.4.12 双端发布（2026-12-03 20:55）
+
+用户只说「上传」，按既有 1.4.11 流程发布当前正式包。
+
+- 提交并打标签：final HEAD `7977ad17`（用户精简发布说明后的状态）；annotated tag `v1.4.12` 指向该提交。
+- 推送：
+  - GitHub `origin`（`cayww/daozai-custom`）：`main` + tag `v1.4.12`（`dddc65cf..7977ad17`）。
+  - Gitee `gitee`（`ireinasuki/daozai-custom`）：`main`、`master`（HEAD→master）、tag `v1.4.12`。
+- GitHub Release：REST API 创建，Release id `467730518`，URL `https://github.com/cayww/daozai-custom/releases/tag/v1.4.12`，非 draft / 非 prerelease，正文取 `RELEASE-1.4.12.md`。4 附件 id：setup `827151568`、zip `827152474`、扩展 `827153193`、RELEASE `827153287`。匿名验证 release 页 200、zip 下载 200 且 18,270,021 B。后续再次下载算哈希时遇到 GitHub TLS/连接重置（本地与 Gitee 侧哈希已核对一致），不影响发布结果。
+- Gitee Release：REST API `POST /api/v5/repos/ireinasuki/daozai-custom/releases` 创建，Release id `1402843`，4 附件 id `3963138` / `3963147` / `3963148` / `3963149`。匿名下载 setup 15,788,484 B、zip 18,270,021 B，zip sha256 `7dbf39e3f1ddf8c837997605609ad9acb2911b82e546cda569da1db3a810ef82` 与本地一致。Gitee 未带 token 的 release 详情 API 触发限流 403，页面与下载正常。
+- 坑：本机没有 `gh`，GitHub 走 `git credential fill` 取 token + REST API；Gitee 上传端点是 `/releases/{id}/attach_files` + multipart `file` 字段，header `Authorization: token <token>`，不是 `/assets`。
+- **未部署安装**；用户桌面岛仔仍停在打包前的停止状态。
