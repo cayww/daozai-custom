@@ -768,7 +768,7 @@ impl App {
             }
             BarStyle::Gauges | BarStyle::Dashboard => {
                 let dashboard = style == BarStyle::Dashboard;
-                let left_edge = x - style.width(self.live_performance_metrics(), order) / 2.;
+                let left_edge = x - style.width(self.settings.performance_visible_metrics(), order) / 2.;
                 if dashboard {
                     self.plot(c, |s| s.cpu, [left_edge, 8., 26., 14.], 16., 100., CPU_COLOR, 1.4, 0.35, false, false);
                     for (j, rates) in Metric::RATE_PAIRS.into_iter().enumerate() {
@@ -1503,7 +1503,7 @@ impl App {
 
     /// 设置里的样式缩略：一段岛身，里面直接画常驻样式本身，宽的样式整体缩小。
     fn performance_style_preview(&self, ui: &egui::Ui, style: BarStyle, rect: egui::Rect, order: &[Metric]) {
-        let mask = self.live_performance_metrics();
+        let mask = self.settings.performance_visible_metrics();
         let width = style.width(mask, order).max(40.);
         let body_w = width + 18.;
         let scale = (rect.width() / body_w).min(1.);
