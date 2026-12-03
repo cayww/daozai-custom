@@ -2943,6 +2943,14 @@ mod tests {
         assert_eq!(phone_link_snapshot(),(false,String::new()));
         assert!(!phone_link_installed());
     }
+
+    #[test]
+    fn phone_link_parse_battery_from_companion_card(){
+        let card=phone_link_decode_escapes(r#"{"speak":"Xiaomi 17 Pro Max - 已连接到你的电脑","body":[{"text":"76%"}]}"#);
+        assert_eq!(phone_link_parse_linked(&card),Some(true));
+        assert_eq!(phone_link_parse_battery(&card),Some(76));
+        assert_eq!(phone_link_parse_battery(r#"{"text":"未知"}"#),None);
+    }
     #[test]
     fn island_size_drag_commits_only_on_release() {
         let ctx = egui::Context::default();
@@ -6206,17 +6214,24 @@ pub(crate) fn phone_link_installed() -> bool {
 
 /// 返回 (是否已连接, 设备名)。测试构建不读真实手机数据，保证布局测试确定性。
 pub(crate) fn phone_link_snapshot() -> (bool, String) {
+    let (linked, device, _) = phone_link_snapshot_full();
+    (linked, device)
+}
+
+/// 返回 (是否已连接, 设备名, 电量百分比)。供无线设备页合成手机条目。
+pub(crate) fn phone_link_snapshot_full() -> (bool, String, Option<u8>) {
     #[cfg(test)]
-    return (false, String::new());
+    return (false, String::new(), None);
     #[cfg(not(test))]
     {
-        let Some(base) = std::env::var_os("LOCALAPPDATA") else { return (false, String::new()); };
+        let Some(base) = std::env::var_os("LOCALAPPDATA") else { return (false, String::new(), None); };
         let path = std::path::PathBuf::from(base).join(PHONE_CARD_RELATIVE);
-        let Ok(text) = std::fs::read_to_string(&path) else { return (false, String::new()); };
+        let Ok(text) = std::fs::read_to_string(&path) else { return (false, String::new(), None); };
         let plain = phone_link_decode_escapes(&text);
         let linked = phone_link_parse_linked(&plain).unwrap_or(false);
         let device = phone_link_parse_device(&plain).unwrap_or_default();
-        (linked, device)
+        let battery = phone_link_parse_battery(&plain);
+        (linked, device, battery)
     }
 }
 
@@ -6255,6 +6270,17 @@ fn phone_link_parse_device(text: &str) -> Option<String> {
     for caps in re.captures_iter(text) {
         let value = caps[1].to_owned();
         if !value.contains('%') && !value.trim().is_empty() { return Some(value); }
+    }
+    None
+}
+
+/// 手机连接卡片的电量文本形如 `"text":"76%"`，取第一个合法百分比。
+fn phone_link_parse_battery(text: &str) -> Option<u8> {
+    let re = regex::Regex::new(r#""text"\s*:\s*"(\d{1,3})%""#).ok()?;
+    for caps in re.captures_iter(text) {
+        if let Ok(level) = caps[1].parse::<u8>() {
+            if level <= 100 { return Some(level); }
+        }
     }
     None
 }
