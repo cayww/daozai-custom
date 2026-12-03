@@ -1613,8 +1613,6 @@ pub struct App {
     pub(crate) resident_power: (Option<u8>,bool),
     /// 手机连接上报的电量；与本机电量各自独立，互不影响。
     pub(crate) phone_resident: (Option<u8>,bool),
-    /// 手机连接卡片快照缓存（2 秒刷新一次），供无线设备页合成手机条目。
-    pub(crate) phone_link_cache: Option<(std::time::Instant,bool,String,Option<u8>)>,
     /// 手机连接电量读取器（本地文件轮询）。
     #[allow(dead_code)]
     pub wechat_status:String,
@@ -1939,7 +1937,7 @@ impl App {
             wireless_fx: Default::default(), wireless_alerted: Default::default(), wireless_seen_at: Default::default(),
             weather_source,
             updates: crate::updates::State::load(model::config_dir().join("update-check.json"), auto_update_at_start),
-            resident: Default::default(), resident_power:(None,false), phone_resident:(None,false), phone_link_cache:None, 
+            resident: Default::default(), resident_power:(None,false), phone_resident:(None,false), 
         }
     }
 
@@ -2479,26 +2477,6 @@ impl App {
         self.wireless_devices = env.bt.clone();
         if self.module_on(BLUETOOTH_PAGE) {
             self.wireless_devices.extend(env.receivers.iter().cloned());
-            // 上游 #404 把手机蓝牙端点排除出无线设备列表；这里从 Phone Link
-            // 连接卡片合成一条手机设备，保留「手机在无线设备页看电量」的体验，
-            // 同时不恢复岛仔常驻栏的手机电量环（按用户要求已移除）。
-            let refresh = self.phone_link_cache.as_ref()
-                .is_none_or(|(at,_,_,_)| at.elapsed() >= Duration::from_secs(2));
-            if refresh {
-                let (linked,name,pct) = crate::extras::phone_link_snapshot_full();
-                self.phone_link_cache = Some((std::time::Instant::now(),linked,name,pct));
-            }
-            if let Some((_,linked,name,pct)) = &self.phone_link_cache {
-                if *linked && !self.wireless_devices.iter().any(|d| d.kind==crate::bt::DeviceKind::Phone) {
-                    self.wireless_devices.push(crate::bt::Device{
-                        id:"phone-link".into(),
-                        name:if name.is_empty(){"手机".into()}else{name.clone()},
-                        battery:*pct,
-                        kind:crate::bt::DeviceKind::Phone,
-                        ..Default::default()
-                    });
-                }
-            }
         }
         if self.wireless_focus.as_ref().is_some_and(|id| !self.wireless_devices.iter().any(|d| &d.id == id)) {
             self.wireless_focus = None;

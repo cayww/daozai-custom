@@ -11307,20 +11307,6 @@ fn maa_status_uses_capsule_without_id_special_case(){
     assert!(h.app.status_total_width()>App::STATUS_RING_W,"预算够时 MAA 也应显示胶囊，不再恒为圆环");
 }
 #[test]
-fn phone_link_device_shows_in_wireless_page_without_resident_ring(){
-    let _g = ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
-    let mut h = H::new();
-    h.app.settings.visible_pages[crate::app::BLUETOOTH_PAGE]=true;
-    h.app.phone_link_cache=Some((std::time::Instant::now(),true,"Xiaomi 17 Pro Max".into(),Some(76)));
-    h.frame(vec![]);
-    let phone=h.app.wireless_devices.iter().find(|d|d.kind==crate::bt::DeviceKind::Phone)
-        .expect("Phone Link 已连接时应在无线设备页合成手机条目");
-    assert_eq!(phone.name,"Xiaomi 17 Pro Max");
-    assert_eq!(phone.battery,Some(76));
-    assert!(h.app.battery_rings().1.is_none(),"手机仍不应回到岛仔常驻电量环");
-}
-
-#[test]
 fn status_capsules_use_indexed_red_green_blue_tints(){
     let _g = ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let mut h = H::new();

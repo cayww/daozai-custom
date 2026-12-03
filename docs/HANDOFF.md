@@ -13,7 +13,7 @@
 |---|---|
 | **状态总线图标规范化 + 胶囊瘦身 + MAA 去特例（2026-12-03 19:55，main `d6ee0cb0`/`8209928e`）** | 状态条目一律带图标：`icon` 贴图优先，否则 `island_status::Glyph` 内建矢量（下载/AI 终端/MAA 网格/通用菱形）；圆环图标居中（`badge>1` 计数移到环外右下角），胶囊图标固定在内部最前面、文字左对齐跟在后面；胶囊底色按显示顺序轮转淡色透明红/绿/蓝，深色衬底保证浅色壁纸白字可读。代码 `src/island_status.rs`、`src/paint/icons.rs`、`src/app.rs`；规范同步 `~/.workbuddy/skills/daozai-custom-build/references/status-bus.md`。见 §7.0zzzzz-ax。 |
 | **状态总线自测包（dev-release，2026-12-03 20:02 重打，未部署）** | setup `Daozai-Setup-v1.4.12-x64.exe` 15,512,083 B，sha256 `9e4e63a367f7d730d196023415344454446700e87f8a042c21f1e4cda7ca5faa`；zip `Daozai-v1.4.12-windows-x64.zip` 18,842,598 B，sha256 `392885e718b4753a54e5a8b0255e42907b3cd192c60ff25c6836e0f4d9109e62`；打包 exe `target/dev-release/daozai.exe` sha256 前 16 `28146e8c26acaf77`。已含 §7.0zzzzz-az MAA 去特例；未改 `RELEASE-*.md` / `updates/latest.json`。 |
-| **手机在无线设备页恢复显示（2026-12-03 22:55，未打包）** | 用户反馈连了手机但岛仔不显示设备。根因不是本地移除没干净：`3a15484a`/`c1751c73` 按要求移除了岛顶手机电量环，但上游 `f8e30948` (#404，随 v0.6.73/74 合入) 又把手机从无线设备列表过滤了。修法走 B：保留上游过滤与岛顶移除，从 Phone Link 连接卡片每 2 秒解析设备名/电量，合成 `DeviceKind::Phone` 加入无线设备页。见 §7.0zzzzz-bc。 |
+| **手机在无线设备页恢复显示（2026-12-03 22:55，未打包）** | 用户反馈连了手机但岛仔不显示设备。根因不是本地移除没干净：`3a15484a`/`c1751c73` 按要求移除了岛顶手机电量环，但上游 `f8e30948` (#404，随 v0.6.73/74 合入) 又把手机从无线设备列表过滤了。最终修法：回退上游 #404 对手机的过滤，让蓝牙手机端点回到无线设备页并参与电量读取（不依赖 Phone Link）；岛顶手机环仍保持移除。见 §7.0zzzzz-bc。 |
 | **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
 | **源码与工作树** | `E:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
 | **打包** | 唯一入口 `installer/build-innosetup.ps1 -CargoProfile release|dev-release`，产物在 `dist\`。dev-release 不更新 `RELEASE-*.md` / `updates/latest.json`；是否部署由用户决定。 |
@@ -3162,12 +3162,12 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - `c1751c73`（2026-11-26 11:04）修手机电量 UTF-8 崩溃，彻底改成 `let phone=(None,false)`，不再每帧轮询手机卡片。
 - 上游 `f8e30948`（2026-11-29 23:23，#404「无线设备排除手机及其蓝牙端点」）新增 `DeviceKind::Phone` 识别，并在 `bt/state.rs::devices()/targets()` 过滤手机；经 `ff24d18f`（跟随上游 v0.6.73）合入，v0.6.74 继续保留。于是岛顶按要求不显示，无线设备页也不显示了。
 
-用户选 B：保留上游过滤和岛顶移除，从 Phone Link 连接卡片合成手机条目。实现：
-- `src/extras.rs` 新增 `phone_link_snapshot_full()` 返回 (已连接, 设备名, 电量%)，`phone_link_snapshot()` 复用它；新增 `phone_link_parse_battery()` 从卡片的 `"text":"76%"` 取电量。测试构建仍返回空，不污染 UI 测试。
-- `App` 新增 `phone_link_cache`（2 秒刷新），`sync_device()` 在无线设备页开启时读缓存；已连接且列表里没有 `DeviceKind::Phone` 时合成一条 `id="phone-link"` 的手机设备，name/battery 来自 Phone Link 卡片。岛顶 `battery_rings().1` 仍是 `None`，没有恢复用户要求删掉的常驻环。
-- 测试：`phone_link_parse_battery_from_companion_card`、`phone_link_device_shows_in_wireless_page_without_resident_ring`（后者通过注入 `phone_link_cache` 验证合成条目和岛顶仍无环）。
-- `~/.workbuddy/skills/daozai-custom-build/references/pitfalls.md` 新增 #35 记录这条链路。
+先按用户选 B 做了「Phone Link 卡片合成设备」，但用户随即指出：没装/没连 Phone Link 时又没电量。最终改为 **A：回退上游 #404 的过滤**：
+- `bt/state.rs::targets()` 恢复 `Some(Target{...})`，`devices()` 去掉 `filter(|e| e.kind != DeviceKind::Phone)`。保留 #404 新增的 `DeviceKind::Phone` 识别（`bt.rs::device_kind()` / `bt/windows.rs` 的 category 判定）和合并时的 kind 传播，这样手机端点仍以「手机」图标显示。
+- `bt/state_tests.rs` 的 `phone_records_stay_out_of_wireless_devices_and_battery_targets` 改为 `phone_records_stay_in_wireless_devices_and_battery_targets`：断言 4 条手机记录留在设备列表、7 个已连接端点进入电量探测目标，断开后历史仍保留 600 秒但不再探测。
+- B 方案的临时代码已全部撤销：`phone_link_snapshot_full()` / `phone_link_parse_battery()` / `App::phone_link_cache` / `sync_device()` 合成块 / 两个相关测试都不保留。`let phone=(None,false)` 和 `battery_rings()` 的 `(pc,None)` 保持原样——岛顶仍不显示手机电量环。
+- `~/.workbuddy/skills/daozai-custom-build/references/pitfalls.md` #35 记录完整链路与最终选择。
 
-验证：手机相关 3 passed / 0 failed。全量 `cargo test --locked --release --lib -- --test-threads=1` = **1787 passed / 1 failed / 145 ignored**；唯一失败仍是基线既有 `page_order_drag_applies_on_release_and_saves`（已在 `c600bd59` 干净 worktree 复现）。
+验证：手机端点测试 `phone_records_stay_in_wireless_devices_and_battery_targets` 通过。全量 `cargo test --locked --release --lib -- --test-threads=1` = **1785 passed / 1 failed / 145 ignored**；唯一失败仍是基线既有 `page_order_drag_applies_on_release_and_saves`（已在 `c600bd59` 干净 worktree 复现）。
 
-22:58 出了 dev-release 自测包覆盖本地 `dist\`（打包前停岛仔 PID 39064）：setup `Daozai-Setup-v1.4.12-x64.exe` 15,506,007 B，sha256 `da66b44a7614faec417bf1f5f8bff21ee4e3751ec821dcfe3e46f165eee3e698`；zip `Daozai-v1.4.12-windows-x64.zip` 18,829,226 B，sha256 `ef3c75137ecf0fcd673ca4b667f110f5c3d10361cd9482194b3c3453c733fc16`。**这只是本地自测包，已发布的 v1.4.12 双端附件仍是 §7.0zzzzz-bb 的正式包，不含本修复**；是否发新版由用户决定。未部署。
+23:15 按最终方案重打 dev-release 自测包覆盖本地 `dist\`（B 方案的 22:58 包已作废）：setup `Daozai-Setup-v1.4.12-x64.exe` 15,470,311 B，sha256 `6b40e4241683881839f113b11c14cb58a5e50f20c984defa32e97c9211371c69`；zip `Daozai-v1.4.12-windows-x64.zip` 18,957,397 B，sha256 `94424d570bf34e0fa94a1e3b080a3e0a30d9bdfb17afafc4c72c87e6ba212e1d`。**这只是本地自测包，已发布的 v1.4.12 双端附件仍是 §7.0zzzzz-bb 的正式包，不含本修复**；是否发新版由用户决定。未部署。

@@ -33,7 +33,7 @@ fn no_identity_and_partial_mac_must_not_collapse_devices(){
 }
 
 #[test]
-fn phone_records_stay_out_of_wireless_devices_and_battery_targets() {
+fn phone_records_stay_in_wireless_devices_and_battery_targets() {
     let now = Instant::now();
     let mut state = State::default();
     let mut phones = [
@@ -57,13 +57,15 @@ fn phone_records_stay_out_of_wireless_devices_and_battery_targets() {
     let mut endpoints = Vec::from(phones);
     endpoints.extend([phone, alias.clone(), mouse.clone(), unknown.clone()]);
     state.discover(endpoints, now);
-    assert_eq!(state.devices(now).iter().map(|d| d.kind).collect::<Vec<_>>(), [DeviceKind::Mouse, DeviceKind::Other]);
-    assert_eq!(state.targets().len(), 2);
+    // 回退上游 #404 的过滤：手机端点仍以 Phone 形态留在无线设备页，并参与电量探测。
+    assert_eq!(state.devices(now).iter().map(|d| d.kind).collect::<Vec<_>>(),
+        [DeviceKind::Phone, DeviceKind::Phone, DeviceKind::Phone, DeviceKind::Phone, DeviceKind::Mouse, DeviceKind::Other]);
+    assert_eq!(state.targets().len(), 7, "所有已连接端点（含手机）都进入电量探测目标");
 
     let later = now + Duration::from_secs(1);
     state.discover(vec![alias, mouse, unknown], later);
-    assert_eq!(state.devices(later).len(), 2, "手机断开后的历史和同一手机的未知端点仍不显示");
-    assert_eq!(state.targets().len(), 2);
+    assert_eq!(state.devices(later).len(), 6, "手机断开后仍保留 600 秒历史，不会立刻从列表消失");
+    assert_eq!(state.targets().len(), 3, "断开的手机端点不再进入电量探测目标");
 }
 
 #[test]
