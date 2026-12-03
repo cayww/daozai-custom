@@ -776,7 +776,7 @@ impl App {
                     if previous!=self.quota.relay_user_token{self.quota.api_key.clear();self.quota.relay_user_id.clear();self.quota.note.clear();}
                 });
             }
-            settings_control_row(ui,crate::t!("quota_ui_page.note"),56.0,|ui|{ui.add_sized([ui.available_width(),27.0],egui::TextEdit::singleline(&mut self.quota.alias).hint_text(crate::t!("quota_ui_page.note_hint")))});            if self.quota.provider.api_key(){
+            settings_control_row(ui,crate::t!("quota_ui_page.note"),56.0,|ui|{ui.add_sized([ui.available_width(),27.0],egui::TextEdit::singleline(&mut self.quota.alias).align(egui::Align2::LEFT_CENTER).hint_text(crate::t!("quota_ui_page.note_hint")))});            if self.quota.provider.api_key(){
                 let provider=self.quota.provider;
                 let user_token=provider==Provider::NewApi&&self.quota.relay_user_token;
                 let custom=provider==Provider::RelayCustom;
@@ -837,10 +837,10 @@ impl App {
                 ui.label(egui::RichText::new(crate::t!("quota_ui.use_a_signed_in_chrome_144_allow_the_connect")).size(12.0).color(ui.visuals().weak_text_color()));
                 ui.horizontal_wrapped(|ui|{ui.label(crate::t!("quota_ui.to_enable_native_connection_in_chrome_for_th"));ui.code("chrome://inspect/#remote-debugging");if ui.small_button("复制地址").clicked(){ui.ctx().copy_text("chrome://inspect/#remote-debugging".into());}});
                 ui.add(egui::Label::new(egui::RichText::new(crate::t!("quota_ui.chrome_will_ask_for_browser_session_access_d")).size(11.0).color(ui.visuals().weak_text_color())).wrap());
-                settings_control_row(ui,crate::t!("quota_ui_page.google_email"),80.0,|ui|{ui.add_sized([ui.available_width(),27.0],egui::TextEdit::singleline(&mut self.quota.gemini_email).hint_text(crate::t!("quota_ui_page.google_email_hint")))});
+                settings_control_row(ui,crate::t!("quota_ui_page.google_email"),80.0,|ui|{ui.add_sized([ui.available_width(),27.0],egui::TextEdit::singleline(&mut self.quota.gemini_email).align(egui::Align2::LEFT_CENTER).hint_text(crate::t!("quota_ui_page.google_email_hint")))});
                 ui.collapsing("高级：手动 Cookie 连接",|ui|{
                     ui.label(crate::t!("quota_ui.on_the_signed_in_gemini_usage_page_press_f12"));
-                    ui.add_sized([ui.available_width(),27.0],egui::TextEdit::singleline(&mut self.quota.gemini_cookie).password(true).hint_text(crate::t!("quota_ui.paste_cookie_request_header")));
+                    ui.add_sized([ui.available_width(),27.0],egui::TextEdit::singleline(&mut self.quota.gemini_cookie).align(egui::Align2::LEFT_CENTER).password(true).hint_text(crate::t!("quota_ui.paste_cookie_request_header")));
                     if ui.add_enabled(self.quota.gemini_connecting.is_none() && !self.quota.gemini_cookie.trim().is_empty()&&!self.quota.gemini_email.trim().is_empty(),egui::Button::new(crate::t!("quota_ui.verify_and_connect"))).clicked(){self.quota.note.clear();self.quota.gemini_connecting=Some(quota::gemini::Connect::start(self.quota.alias.clone(),self.quota.gemini_email.clone(),Some(std::mem::take(&mut self.quota.gemini_cookie)),self.quota.connect_target.as_ref().and_then(|id|self.quota.config.accounts.iter().find(|a|&a.id==id)).and_then(|a|a.slot.clone())));}                });
                 if self.quota.gemini_connecting.is_some(){ui.horizontal(|ui|{ui.spinner();ui.label(crate::t!("quota_ui.connecting_to_gemini_and_verifying_quota"));if ui.button(crate::t!("avoidance.cancel")).clicked(){self.quota.gemini_connecting=None;self.quota.note=crate::t!("quota_ui.gemini_connection_canceled").into();}});ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));}
             }else if self.quota.provider==Provider::Doubao{
@@ -908,7 +908,7 @@ impl App {
     }
     fn quota_file_form(&mut self,ui:&mut egui::Ui){
         let local=self.quota.provider==Provider::Claude;
-        ui.label(if local{crate::t!("quota_ui_page.local_usage_json")}else{crate::t!("quota_ui_page.login_json")});ui.horizontal(|ui|{ui.add_sized([(ui.available_width()-65.0).max(100.0),27.0],egui::TextEdit::singleline(&mut self.quota.source).hint_text(if local{crate::t!("quota_ui_page.choose_claude_usage")}else{crate::t!("quota_ui_page.choose_login_file")}));if ui.button(crate::t!("custom_page.choose")).clicked(){self.pending.push(Cmd::QuotaChooseFile);}});        if self.quota.provider==Provider::Kiro{
+        ui.label(if local{crate::t!("quota_ui_page.local_usage_json")}else{crate::t!("quota_ui_page.login_json")});ui.horizontal(|ui|{ui.add_sized([(ui.available_width()-65.0).max(100.0),27.0],egui::TextEdit::singleline(&mut self.quota.source).align(egui::Align2::LEFT_CENTER).hint_text(if local{crate::t!("quota_ui_page.choose_claude_usage")}else{crate::t!("quota_ui_page.choose_login_file")}));if ui.button(crate::t!("custom_page.choose")).clicked(){self.pending.push(Cmd::QuotaChooseFile);}});        if self.quota.provider==Provider::Kiro{
             if ui.add_enabled(self.quota.kiro_connecting.is_none()&&!self.quota.source.trim().is_empty(),egui::Button::new(crate::t!("quota_ui.verify_and_connect"))).clicked(){self.quota_start_kiro(self.quota.source.trim().into());}
         }else if ui.button(crate::t!("quota_ui.add_account")).clicked(){match self.quota.config.add(self.quota.provider,self.quota.alias.clone(),self.quota.source.trim().into()){Ok(())=>{self.quota.alias.clear();self.quota.source.clear();self.quota.note=crate::t!("quota_ui.account_added").into();},Err(e)=>self.quota.note=e}}
     }

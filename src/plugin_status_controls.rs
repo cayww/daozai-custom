@@ -269,7 +269,7 @@ impl<'a> Interaction<'a> {
         let mut input = if field.multiline {
             egui::TextEdit::multiline(value)
         } else {
-            egui::TextEdit::singleline(value)
+            egui::TextEdit::singleline(value).align(egui::Align2::LEFT_CENTER)
         }
             .id(input_id)
             .font(c.font(size::BODY, W::Regular))

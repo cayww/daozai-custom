@@ -6480,32 +6480,12 @@ impl App {
             x += group_gap;
         }
         for &i in pages {
-            // 插件状态页若定义了导航图标，用图标替代默认横条豆。
-            // 快捷行模式下豆子不画插件图标，直接跳过查找与 Vec clone。
-            #[cfg(feature="sdk-js")]
-            let nav_icon = if shortcuts { None } else {
-                i.checked_sub(PAGE_NAMES.len())
-                    .and_then(|index|self.status_pages.get(index))
-                    .and_then(|(id,_)|self.plugins.navigation_icon(id).map(|icon| (id.as_str(), icon)))
-            };
+            // [daozai-custom] 对齐上游：页码豆一律画普通点，不用插件导航图标替代。
+            // 定制版原来在非快捷行模式下把插件页画成 16px 图标，但 x 仍按 4px 点距
+            // 前进，图标互相重叠成一团；上游只在快捷行里画插件图标。
             let w = dot_w(i).max(3.0) * dot_scale;
             let on = anim::remap(w, 4.0 * dot_scale, 16.0 * dot_scale);
             let col = paint::mix(Color32::from_rgb(92, 92, 96), theme::WHITE, on);
-            // 快捷行已经画过插件图标；页码豆这里不再重复画一份，
-            // 否则长按时只有快捷行那份缩放，豆子那份不动，看起来像图标局部错乱。
-            #[cfg(feature="sdk-js")]
-            if shortcuts {
-                c.fill(x, dot_y - dot_size / 2.0, w, dot_size, dot_size / 2.0, col);
-            } else if let Some((_id, icon)) = nav_icon {
-                let area=egui::Rect::from_min_size(
-                    c.painter.clip_rect().min+egui::vec2(x,dot_y-7.0),
-                    egui::vec2(16.0,16.0),
-                );
-                crate::plugin_canvas_ui::draw_navigation_icon(
-                    &c.painter, area, icon.commands(), col, icon.cache_key(),
-                );
-            } else { c.fill(x, dot_y - dot_size / 2.0, w, dot_size, dot_size / 2.0, col); }
-            #[cfg(not(feature="sdk-js"))]
             c.fill(x, dot_y - dot_size / 2.0, w, dot_size, dot_size / 2.0, col);
             let extra = gap / 2.0;
             let hr = c.hit(x - extra, dot_y - 6.0, w + gap, 12.0, ("dot", i));

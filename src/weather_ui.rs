@@ -789,7 +789,7 @@ impl App {
         let response=settings_control_row(ui,crate::t!("weather_ui.city_name"),80.0,|ui|{
             ui.horizontal(|ui|{
                 let input=ui.add_sized([ui.available_width()-38.0,32.0],egui::TextEdit::singleline(&mut self.weather.city_input)
-                    .id_salt("weather-city-input").margin(egui::vec2(10.0,7.0)).hint_text(crate::t!("weather_ui.search_by_city_name")));
+                    .id_salt("weather-city-input").align(egui::Align2::LEFT_CENTER).margin(egui::vec2(10.0,7.0)).hint_text(crate::t!("weather_ui.search_by_city_name")));
                 let arrow=ui.add_sized([30.0,32.0],egui::Button::new("").corner_radius(7.0)).on_hover_text(crate::t!("weather_ui.choose_an_area"));
                 let center=arrow.rect.center();ui.painter().add(egui::Shape::line(vec![center+egui::vec2(-4.0,-2.0),center+egui::vec2(0.0,2.0),center+egui::vec2(4.0,-2.0)],egui::Stroke::new(1.5_f32,ui.visuals().text_color())));
                 if input.changed() || input.clicked() {open_cmd=Some(egui::SetOpenCommand::Bool(true));};

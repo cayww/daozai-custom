@@ -245,7 +245,7 @@ impl crate::app::App {
                 ui.horizontal(|ui|{
                     let field=(ui.available_width()-70.0).max(90.0);
                     ui.add_sized([field,24.0],egui::TextEdit::singleline(&mut self.maa_prefs.exe_path)
-                        .hint_text("留空自动识别（MAA.exe）"));
+                        .align(egui::Align2::LEFT_CENTER).hint_text("留空自动识别（MAA.exe）"));
                     if ui.button(crate::t!("custom_page.choose")).clicked(){self.pending.push(Cmd::PickMaaExe);}
                 }).response
             });
@@ -255,7 +255,7 @@ impl crate::app::App {
                 ui.horizontal(|ui|{
                     let field=(ui.available_width()-70.0).max(90.0);
                     ui.add_sized([field,24.0],egui::TextEdit::singleline(&mut self.maa_prefs.log_dir)
-                        .hint_text("留空自动识别（<MAA目录>\\debug）"));
+                        .align(egui::Align2::LEFT_CENTER).hint_text("留空自动识别（<MAA目录>\\debug）"));
                     if ui.button(crate::t!("custom_page.choose")).clicked(){self.pending.push(Cmd::PickMaaLogDir);}
                 }).response
             });
