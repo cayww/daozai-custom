@@ -5186,8 +5186,10 @@ const SETTINGS_GROUPS: [(&str, usize, usize, &str); 17] = [
     ("待办与置物", 4, 5, ""),
     ("消息提醒", 6, 6, ""),
     ("邮箱", 7, 7, ""),
-    ("日程", 8, 8, ""),
+    // [daozai-custom] 对齐上游：侧栏功能页顺序跟 page_order 走，默认顺序里
+    // AI 额度（PAGE_NAMES[6]→tab 11）在日程（PAGE_NAMES[7]→tab 8）之前。
     ("AI 额度", 11, 11, ""),
+    ("日程", 8, 8, ""),
     ("天气", 12, 12, ""),
     ("系统性能", SETTINGS_TAB_PERFORMANCE, SETTINGS_TAB_PERFORMANCE, ""),
     ("无线设备", SETTINGS_TAB_WIRELESS, SETTINGS_TAB_WIRELESS, ""),
