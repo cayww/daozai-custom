@@ -742,7 +742,7 @@ impl App {
         let r = &self.performance.latest;
         match style {
             BarStyle::Custom => {
-                let mask = self.live_performance_metrics();
+                let mask = if c.live { self.live_performance_metrics() } else { self.settings.performance_visible_metrics() };
                 let mut left = x - style.width(mask, order) / 2.;
                 for column in BarStyle::custom_columns(mask, order) {
                     let width = column.width();

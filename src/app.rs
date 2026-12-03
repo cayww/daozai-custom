@@ -3453,6 +3453,18 @@ impl App {
         let mut layout=Layout::new(self.battery_visible(),self.quota_bar_indices().len(),self.media.is_island_media()&&!bell,self.pomo.running,bell,self.pet_enabled(),self.weather_pill().is_some());
         let performance_bar=self.performance_on_bar();
         if performance_bar { layout.add_performance(self.settings.performance_bar.width(self.live_performance_metrics(),&self.settings.performance_metric_order)); }
+        // [daozai-custom] 对齐上游 v0.6.74：日期常驻时给时钟槽加宽，放日期组。
+        let layout_day=if self.settings.resident_date==model::ResidentDate::Off {None}else{
+            chrono::NaiveDate::parse_from_str(&env.today,"%Y-%m-%d").ok()
+                .and_then(|today|ResidentDay::new(self.settings.resident_date,today))
+        };
+        if let Some(day)=layout_day.as_ref() {
+            let clk=self.settings.show_clock.then(||self.settings.clock_text(&env.clock));
+            layout.set_clock_width(day.group_width(ui.ctx(),clk.as_deref()));
+        }else{
+            if self.settings.clock_period!=0 {layout.widen_clock(40.0);}
+            if self.settings.clock_seconds {layout.widen_clock(24.0);}
+        }
         // 两个电量环并排：电池槽加宽 20px，其余槽位自动让开。
         #[cfg(feature="sdk-js")]
         {
@@ -5830,7 +5842,7 @@ impl App {
         widths.iter().sum::<f32>() + (shown.saturating_sub(1)) as f32 * 6.0
     }
 
-    fn shared_header(&mut self, base: &Card, cx: f32, p: f32, reveal: f32, env: &Env) {
+    fn shared_header(&mut self, base: &Card, cx: f32, p: f32, reveal: f32, env: &Env, resident_day: Option<&ResidentDay>) {
         let local_cx = cx - base.origin.x;
         let fit=self.resident_fit();
         let fitted=base.scaled(local_cx,15.0,lerp(fit,1.0,p));
@@ -5957,7 +5969,12 @@ impl App {
         let has_music=self.media.is_island_media();
         let layout=self.resident.current();
         let pb=(local_cx+layout.x[bar::BATTERY].unwrap_or(0.0),15.0);
-        let pcx=layout.x[bar::CLOCK].map_or(hc,|x|local_cx+x-paint::clock_width(base,&clock,size::PILL_CLOCK)/2.0);
+        let pcx=layout.x[bar::CLOCK].map_or(hc,|x|{
+            let width=if resident_day.is_some(){layout.widths[bar::CLOCK]}else{
+                paint::clock_width(base,&clock,size::PILL_CLOCK)
+            };
+            local_cx+x-width/2.0
+        });
 
         if self.effective_minimal() && self.notification_bell().is_none() && p < 0.02 { return; }
         // 电池：位置/大小连续插值
@@ -5970,9 +5987,10 @@ impl App {
 
         // 时钟：两个字号沿同一路径交叉淡化，避免逐帧换字号
         let cpos = (lerp(pcx, hc, m), lerp(21.0, 23.0, m));
-        let a_pill = (1.0 - smoothstep(0.25, 0.6, m)) * layout.clearance(bar::CLOCK);
+        let clock_clearance=if resident_day.is_some(){layout.date_group_clearance()}else{layout.clearance(bar::CLOCK)};
+        let a_pill = (1.0 - smoothstep(0.25, 0.6, m)) * clock_clearance;
         let a_head = smoothstep(0.35, 0.75, m);
-        if a_pill > 0.0 {
+        if self.settings.show_clock && a_pill > 0.0 {
             paint::clock(&base.faded(a_pill),cpos.0,cpos.1,&clock,size::PILL_CLOCK);
         }
         if a_head > 0.0 {
@@ -6034,6 +6052,13 @@ impl App {
                     .on_hover_cursor(egui::CursorIcon::PointingHand).clicked(){self.show_page(0);}            }
         }
         let compact_alpha=1.0-smoothstep(0.0,0.22,p);
+        // [daozai-custom] 对齐上游 v0.6.74：收起态在时钟后画常驻日期组。
+        let date_alpha=compact_alpha*clock_clearance;
+        if date_alpha>0.004 {
+            if let Some(day)=resident_day {
+                day.draw_after_clock(&base.faded(date_alpha),pcx,self.settings.show_clock.then_some(clock.as_str()));
+            }
+        }
         if !self.compact_notices()&&p<0.1 {
             if let (Some(at),Some(x))=(self.notification_bell(),layout.x[bar::BELL]){
                 let x=local_cx+x;paint::bell(&base.scaled_static(x,14.0,1.2),x,14.0,theme::WHITE,paint::bell_swing(self.t-at));
@@ -6169,7 +6194,7 @@ impl App {
     /// 常驻内容：顶部停靠走共享元素过渡（药丸里的电池、时钟飞到顶栏）；
     /// 左右停靠时竖排内容随展开淡出，顶栏随面板内容淡入。
     fn resident_header(&mut self, base: &Card, panel: Rect, cx: f32, p: f32, reveal: f32, env: &Env, resident_day: Option<&ResidentDay>) {
-        if !self.side() {self.shared_header(base,cx,p,reveal,env);return;}
+        if !self.side() {self.shared_header(base,cx,p,reveal,env,resident_day);return;}
         let bar_alpha=1.0-smoothstep(0.0,0.3,p);
         let minimal=self.effective_minimal()&&self.notification_bell().is_none();
         if bar_alpha>0.004 && !minimal {
@@ -6177,7 +6202,7 @@ impl App {
             let c=if bar_alpha<0.8 {c.ghost()} else {c};
             self.side_bar(&c,panel.width(),panel.height(),env,resident_day);
         }
-        if reveal>0.004 {self.shared_header(&base.faded(reveal),base.origin.x+PW/2.0,1.0,reveal,env);}
+        if reveal>0.004 {self.shared_header(&base.faded(reveal),base.origin.x+PW/2.0,1.0,reveal,env,resident_day);}
     }
 
     fn update_pet(&mut self, env: &Env, cx: f32) {
