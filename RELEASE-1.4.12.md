@@ -21,8 +21,8 @@
 
 | 文件                               | SHA-256 |
 | -------------------------------- | ------- |
-| `Daozai-Setup-v1.4.12-x64.exe`   | 待打包后填写 |
-| `Daozai-v1.4.12-windows-x64.zip` | 待打包后填写 |
-| `Daozai-BrowserExtension.zip`    | 待打包后填写 |
+| `Daozai-Setup-v1.4.12-x64.exe`   | `2d4ef6bf4443d07920dbea9e254c725d4e25c0b7e9e92e921ff05aae4183852f` |
+| `Daozai-v1.4.12-windows-x64.zip` | `7b9d817ae3382e772d94f8ed5d655e91a1b5357327259e3341767cd9b510ad63` |
+| `Daozai-BrowserExtension.zip`    | `26f60d4495200594055fb987afc7a56e0e14a3e0ddbe4dc7da4fa60ddb036b52` |
 
 完整校验清单见 `SHA256SUMS.txt`。
