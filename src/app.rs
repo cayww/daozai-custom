@@ -302,10 +302,15 @@ mod status_layout_tests {
     }
 
     #[test]
-    fn maa_always_ring_even_with_room(){
+    fn maa_uses_capsule_when_room_and_ring_when_tight(){
         let list=[status("maa","MAA · 长任务名",5,None)];
-        let (_w,rings)=App::status_render_modes(&list,1000.0);
+        // MAA 不再有 id 特例：宽预算走胶囊，窄预算才降级圆环。
+        let (w,rings)=App::status_render_modes(&list,1000.0);
+        assert_eq!(rings,vec![false]);
+        assert!(w[0]>App::STATUS_RING_W);
+        let (w,rings)=App::status_render_modes(&list,40.0);
         assert_eq!(rings,vec![true]);
+        assert_eq!(w[0],App::STATUS_RING_W);
     }
 }
 
@@ -5730,7 +5735,7 @@ impl App {
     // ---------------------------------------------------------------
     // 顶栏：电池 + 日期 + 时钟。药丸里的电池与时钟会「飞」到顶栏位置（共享元素过渡）。
     // ---------------------------------------------------------------
-    /// 带进度的状态改画成窄进度环，文字改为悬停提示；无进度仍是文字胶囊。
+    /// 降级圆环的固定宽度。实际形态由 `status_render_modes()` 按宽度判定。
     pub(crate) const STATUS_RING_W: f32 = 24.0;
     /// 胶囊底色按显示顺序轮转：第 1 条淡红、第 2 条淡绿、第 3 条淡蓝。
     /// 只做淡色透明层，深色衬底保证浅色壁纸上白字仍可读。
@@ -5741,10 +5746,9 @@ impl App {
             _ => Color32::from_rgba_unmultiplied(96, 178, 250, 56),
         }
     }
+    /// 旧静态判定，仅保留给既有测试；实际布局/渲染走 `status_render_modes()`。
     pub(crate) fn status_ring_mode(status: &crate::island_status::Status) -> bool {
-        // MAA 的中文任务名最长可达 160px：超宽常驻条上再叠性能列时容易挤占/越界。
-        // 它没有队列比例时也统一走 24px 圆环，文字与详情仍进 tooltip。
-        status.id == "maa" || status.progress.is_some()
+        status.progress.is_some()
     }
     /// 状态胶囊的"理想宽度"（内容全展开）。胶囊整体比圆环紧凑，中文按 7.5px/字估。
     fn status_preferred_width(status: &crate::island_status::Status) -> f32 {
@@ -5781,17 +5785,14 @@ impl App {
 
     /// 每条状态的最终渲染宽度（宽度驱动形态的核心）：
     /// 默认用胶囊理想宽度；总宽超预算时，按 priority 从低到高把条目降级为 24px 圆环，
-    /// 直到放得下。有进度的条目宽度够时也保持胶囊（进度画底部条），窄屏才降级圆环。
+    /// 直到放得下。有进度的条目宽度够时也保持胶囊（进度填满胶囊），窄屏才降级圆环。
+    /// 没有 id 特例：MAA 也按同一套宽度规则判定。
     /// 返回与列表等宽的数组，true 表示该条降级为圆环。
     fn status_render_modes(list: &[crate::island_status::Status], budget: f32) -> (Vec<f32>, Vec<bool>) {
         let shown = list.len().min(3);
         let list = &list[..shown];
         let mut widths: Vec<f32> = list.iter().map(Self::status_preferred_width).collect();
-        // MAA 特例：名字最长可达 160px，超宽常驻条叠加性能列会越界，恒用紧凑圆环。
-        let mut rings: Vec<bool> = list.iter().map(|s| s.id == "maa").collect();
-        for (i, &ring) in rings.iter().enumerate() {
-            if ring { widths[i] = Self::STATUS_RING_W; }
-        }
+        let mut rings: Vec<bool> = vec![false; shown];
         let gaps = (shown.saturating_sub(1)) as f32 * 6.0;
         // 降级顺序：priority 小的先让位；同优先级从后往前。
         let mut order: Vec<usize> = (0..shown).collect();

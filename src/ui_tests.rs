@@ -11290,7 +11290,7 @@ fn banner_only_download_notice_does_not_count_as_active_download() {
 }
 
 #[test]
-fn maa_status_uses_compact_ring_even_without_task_queue_progress(){
+fn maa_status_uses_capsule_without_id_special_case(){
     let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut h = H::new();
     h.app.settings.show_performance=true;
@@ -11303,8 +11303,8 @@ fn maa_status_uses_compact_ring_even_without_task_queue_progress(){
         banner_only:false,paused:false,
     };
     h.app.maa_status=Some(maa.clone());
-    assert!(App::status_ring_mode(&maa),"\u{004d}AA 没有队列比例时也应走紧凑圆环");
-    assert_eq!(h.app.status_total_width(),App::STATUS_RING_W,"超宽常驻条下圆环宽度仍固定 24px");
+    assert!(!App::status_ring_mode(&maa),"MAA 不应再有 id 特例");
+    assert!(h.app.status_total_width()>App::STATUS_RING_W,"预算够时 MAA 也应显示胶囊，不再恒为圆环");
 }
 #[test]
 fn status_capsules_use_indexed_red_green_blue_tints(){
