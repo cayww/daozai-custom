@@ -1104,3 +1104,26 @@ plugin_status_ui.waiting_for_data:
 plugin_status_ui.waiting_for_source_authorization:
   zh-CN: "等待数据源授权"
   en: "Waiting for source authorization"
+local_ui.component_not_installed:
+  zh-CN: "未安装"
+  en: "Not installed"
+
+local_ui.component_preparing:
+  zh-CN: "正在准备"
+  en: "Preparing"
+
+local_ui.component_ready:
+  zh-CN: "组件已就绪"
+  en: "Component ready"
+
+local_ui.component_updated:
+  zh-CN: "组件已更新"
+  en: "Component updated"
+
+local_ui.component_up_to_date:
+  zh-CN: "已是最新版"
+  en: "Already up to date"
+
+local_ui.component_version_unknown:
+  zh-CN: "版本未知"
+  en: "Version unknown"

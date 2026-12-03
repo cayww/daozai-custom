@@ -815,6 +815,20 @@ impl LocalPlugins {
         let mut enhancement_toggle = false;
         let mut enhancement_update = false;
         let component = enhancement.status();
+        if component.busy {
+            // 准备/检查更新在后台线程跑，没有这行按钮文案要等下一次重绘才更新。
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+        }
+        // [daozai-custom] 对齐上游：组件版本号来自校验过的安装记录（随包分发的那份读不到版本）。
+        let enhancement_name = crate::t!("local_ui.battery_reporting");
+        let enhancement_title = match component.verified_install {
+            Some(Some([major, minor, patch])) => {
+                format!("{enhancement_name} · v{major}.{minor}.{patch}")
+            }
+            Some(None) => format!("{enhancement_name} · {}", crate::t!("local_ui.component_version_unknown")),
+            None if component.busy => format!("{enhancement_name} · {}", crate::t!("local_ui.component_preparing")),
+            None => format!("{enhancement_name} · {}", crate::t!("local_ui.component_not_installed")),
+        };
         let can_start = enabled && wireless_on;
 
         crate::extras::settings_label(ui, crate::t!("local_ui.device_compatibility"));
@@ -824,7 +838,7 @@ impl LocalPlugins {
             );
             ui.add_enabled_ui(can_start, |ui| {
                 enhancement_toggle = plugin_setting_switch_row(
-                    ui, "wireless-battery-component", crate::t!("local_ui.battery_reporting"),
+                    ui, "wireless-battery-component", &enhancement_title,
                     crate::t!("local_ui.automatically_read_battery_levels_for_connec"),
                     can_start && component.enabled, true,
                 );
@@ -840,7 +854,7 @@ impl LocalPlugins {
                         enhancement_update = ui.small_button(
                             if component.installed { crate::t!("local_ui.check_for_component_updates") } else { crate::t!("local_ui.retry") }
                         ).clicked();
-                        if let Some(message) = None::<&str> {
+                        if let Some(message) = &component.update_message {
                             settings_hint(ui, message);
                         }
                     });

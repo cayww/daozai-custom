@@ -33,14 +33,30 @@ struct State {
     enabled: bool,
     work: Option<Arc<AtomicBool>>,
     active: Option<PathBuf>,
+    /// `Some(None)` = 已校验但读不到版本号（如随包分发的那份）。
+    verified_install: Option<Option<ComponentVersion>>,
     error: Option<String>,
+    /// 只有用户点「检查组件更新」才置位，避免启动时弹「已是最新版」。
+    update_result: Option<UpdateResult>,
+}
+
+/// 组件版本号：主.次.修订。
+pub(crate) type ComponentVersion = [u32; 3];
+
+#[derive(Clone, Copy)]
+enum UpdateResult {
+    Current,
+    Updated,
+    Installed,
 }
 
 pub(crate) struct Status {
     pub enabled: bool,
     pub busy: bool,
     pub installed: bool,
+    pub verified_install: Option<Option<ComponentVersion>>,
     pub error: Option<String>,
+    pub update_message: Option<String>,
 }
 
 impl Component {
@@ -77,7 +93,13 @@ impl Component {
             enabled: state.enabled,
             busy: state.work.is_some(),
             installed: state.active.is_some(),
+            verified_install: state.verified_install,
             error: state.error.clone(),
+            update_message: state.update_result.map(|result| match result {
+                UpdateResult::Current => crate::t!("local_ui.component_up_to_date").to_string(),
+                UpdateResult::Updated => crate::t!("local_ui.component_updated").to_string(),
+                UpdateResult::Installed => crate::t!("local_ui.component_ready").to_string(),
+            }),
         }
     }
 
@@ -132,6 +154,7 @@ impl Component {
             let work = Arc::new(AtomicBool::new(false));
             state.work = Some(work.clone());
             state.error = None;
+            state.update_result = None;
             work
         };
         let component = self.clone();
@@ -146,16 +169,10 @@ impl Component {
                     Err("需要检查组件更新".to_owned())
                 } else {
                     cached(&component.directory, &work)
-                        .map(|path| Prepared {
-                            path,
-                            installation: None,
-                        })
+                        .map(|(path, version)| Prepared::existing(path, version))
                         .or_else(|_error| {
                             bundled_executable(&component.bundled_dir)
-                                .map(|path| Prepared {
-                                    path,
-                                    installation: None,
-                                })
+                                .map(|path| Prepared::existing(path, None))
                                 .ok_or_else(|| "未找到内置电量组件".to_owned())
                         })
                 }
@@ -178,7 +195,18 @@ impl Component {
                     {
                         state.work = None;
                         match prepared.and_then(|prepared| prepared.install(&component.directory)) {
-                            Ok(path) => state.active = Some(path),
+                            Ok((path, version)) => {
+                                state.verified_install = Some(version);
+                                // 只有用户主动点「检查组件更新」才给文案：路径没变即已是最新版。
+                                if refresh {
+                                    state.update_result = Some(match &state.active {
+                                        Some(active) if active == &path => UpdateResult::Current,
+                                        Some(_) => UpdateResult::Updated,
+                                        None => UpdateResult::Installed,
+                                    });
+                                }
+                                state.active = Some(path);
+                            }
                             Err(error) => state.error = Some(error),
                         }
                     }
@@ -198,6 +226,9 @@ impl Component {
 struct Receipt {
     size: u64,
     hash: String,
+    /// 安装时记下的版本号；老缓存没有这个字段，读出来就是 None（显示「版本未知」）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    version: Option<String>,
 }
 
 impl Receipt {
@@ -212,6 +243,25 @@ impl Receipt {
             hash: self.hash.to_ascii_lowercase(),
         })
     }
+
+    fn component_version(&self) -> Option<ComponentVersion> {
+        self.version.as_deref().and_then(parse_version)
+    }
+}
+
+/// 解析 `主.次.修订`；与清单校验同一套规则，非法就当作没有版本号。
+fn parse_version(value: &str) -> Option<ComponentVersion> {
+    let mut parts = value.split('.');
+    let mut version = [0u32; 3];
+    for slot in &mut version {
+        let part = parts.next()?;
+        let value = part.parse::<u32>().ok()?;
+        if value.to_string() != part {
+            return None;
+        }
+        *slot = value;
+    }
+    parts.next().is_none().then_some(version)
 }
 
 fn manifest_url() -> Url {
@@ -222,6 +272,13 @@ fn manifest_url() -> Url {
 }
 
 fn read_manifest(reader: impl Read) -> Result<Package, &'static str> {
+    read_manifest_with_version(reader).map(|(package, _)| package)
+}
+
+/// 与 [`read_manifest`] 同源，额外把清单里的版本号带出来给界面显示。
+fn read_manifest_with_version(
+    reader: impl Read,
+) -> Result<(Package, ComponentVersion), &'static str> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Manifest {
@@ -240,28 +297,18 @@ fn read_manifest(reader: impl Read) -> Result<Package, &'static str> {
         return Err(INVALID);
     }
     let manifest: Manifest = serde_json::from_slice(&bytes).map_err(|_| INVALID)?;
-    let mut parts = manifest.version.split('.');
-    for _ in 0..3 {
-        let part = parts.next().ok_or(INVALID)?;
-        if !part
-            .parse::<u32>()
-            .is_ok_and(|value| value.to_string() == part)
-        {
-            return Err(INVALID);
-        }
-    }
-    if parts.next().is_some() {
-        return Err(INVALID);
-    }
-    Receipt {
+    let version = parse_version(&manifest.version).ok_or(INVALID)?;
+    let package = Receipt {
         size: manifest.size,
         hash: manifest.sha256,
+        version: Some(manifest.version),
     }
     .package(format!(
         "https://gitee.com{REPOSITORY_PATH}/releases/download/wireless-battery-v{}/daozai-halo.exe",
-        manifest.version
+        version.iter().map(u32::to_string).collect::<Vec<_>>().join(".")
     ))
-    .ok_or(INVALID)
+    .ok_or(INVALID)?;
+    Ok((package, version))
 }
 
 #[derive(Clone, Copy)]
@@ -368,13 +415,15 @@ fn bundled_executable(directory: &Path) -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
-fn cached(directory: &Path, cancel: &AtomicBool) -> Result<PathBuf, String> {
+fn cached(
+    directory: &Path,
+    cancel: &AtomicBool,
+) -> Result<(PathBuf, Option<ComponentVersion>), String> {
     let invalid = || "电量组件需要重新下载".to_owned();
     let receipt = File::open(directory.join(RECEIPT)).map_err(|_| invalid())?;
-    let package = serde_json::from_reader::<_, Receipt>(receipt.take(1024))
-        .ok()
-        .and_then(|receipt| receipt.package(String::new()))
-        .ok_or_else(invalid)?;
+    let receipt = serde_json::from_reader::<_, Receipt>(receipt.take(1024)).map_err(|_| invalid())?;
+    let version = receipt.component_version();
+    let package = receipt.package(String::new()).ok_or_else(invalid)?;
     let path = binary_path(directory, &package);
     if !fs::symlink_metadata(&path)
         .is_ok_and(|meta| meta.file_type().is_file() && meta.len() == package.size)
@@ -384,35 +433,37 @@ fn cached(directory: &Path, cancel: &AtomicBool) -> Result<PathBuf, String> {
     let mut executable = File::open(&path).map_err(|_| invalid())?;
     updates::transfer(&mut executable, &mut io::sink(), &package, cancel, |_| {})
         .map_err(|_| invalid())?;
-    Ok(path)
+    Ok((path, version))
 }
 
 fn download(directory: &Path, cancel: &AtomicBool) -> Result<Prepared, String> {
     if option_env!("DAOZAI_TEST_BUILD").is_some() {
-        if let Some((package, file)) = preview_asset()? {
-            return prepare(directory, package, cancel, file);
+        if let Some((package, version, file)) = preview_asset()? {
+            return prepare(directory, package, version, cancel, file);
         }
     }
     let agent = updates::http_agent_builder()?.redirects(0).build();
     let response = request_component(&agent, &manifest_url(), Resource::Manifest, cancel)?;
-    let package = read_manifest(response.into_reader())?;
+    let (package, version) = read_manifest_with_version(response.into_reader())?;
     if cancel.load(Ordering::Relaxed) {
         return Err("已取消下载".into());
     }
-    if let Ok(path) = cached(directory, cancel) {
+    if let Ok((path, saved)) = cached(directory, cancel) {
         if path == binary_path(directory, &package) {
-            return Ok(Prepared {
-                path,
-                installation: None,
-            });
+            // 缓存就是清单这一版：只把版本号补写回凭据，避免每次都要重新下载。
+            let mut prepared = Prepared::existing(path, Some(version));
+            if saved != Some(version) {
+                prepared.save_version_for = Some(package.hash);
+            }
+            return Ok(prepared);
         }
     }
     let asset_url = Url::parse(&package.url).map_err(|_| "电量组件下载地址无效")?;
     let response = request_component(&agent, &asset_url, Resource::Asset, cancel)?;
-    prepare(directory, package, cancel, response.into_reader())
+    prepare(directory, package, Some(version), cancel, response.into_reader())
 }
 
-fn preview_asset() -> Result<Option<(Package, File)>, String> {
+fn preview_asset() -> Result<Option<(Package, Option<ComponentVersion>, File)>, String> {
     // 本地验收源由测试版程序旁的文件指定，与插件导入的目录无关。
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -434,12 +485,13 @@ fn preview_asset() -> Result<Option<(Package, File)>, String> {
     {
         return Err("本地验收组件路径无效".into());
     }
+    let version = feed.package.component_version();
     let package = feed
         .package
         .package(String::new())
         .ok_or("本地验收组件校验信息无效")?;
     let file = File::open(feed.artifact).map_err(|_| "无法读取本地验收组件")?;
-    Ok(Some((package, file)))
+    Ok(Some((package, version, file)))
 }
 
 struct Temporary(PathBuf);
@@ -453,34 +505,58 @@ impl Drop for Temporary {
 struct Prepared {
     path: PathBuf,
     installation: Option<(Temporary, Receipt)>,
+    version: Option<ComponentVersion>,
+    /// 已装好但凭据里缺版本号时，安装阶段把版本号补写进凭据（键是二进制哈希）。
+    save_version_for: Option<String>,
 }
 
 impl Prepared {
-    fn install(self, directory: &Path) -> Result<PathBuf, String> {
+    fn existing(path: PathBuf, version: Option<ComponentVersion>) -> Self {
+        Self {
+            path,
+            installation: None,
+            version,
+            save_version_for: None,
+        }
+    }
+
+    fn install(self, directory: &Path) -> Result<(PathBuf, Option<ComponentVersion>), String> {
         if let Some((staged, receipt)) = self.installation {
             crate::model::replace_file(&staged.0, &self.path).map_err(|_| "无法安装电量组件")?;
             let metadata = serde_json::to_vec(&receipt).map_err(|_| "无法保存电量组件版本")?;
             crate::model::atomic_write(&directory.join(RECEIPT), &metadata)
                 .map_err(|_| "无法保存电量组件版本")?;
+        } else if let Some(hash) = self.save_version_for {
+            if let Some([major, minor, patch]) = self.version {
+                // 补写版本号失败不影响组件运行，界面退回「版本未知」即可。
+                let current = File::open(directory.join(RECEIPT))
+                    .ok()
+                    .and_then(|file| serde_json::from_reader::<_, Receipt>(file.take(1024)).ok());
+                if let Some(mut receipt) = current {
+                    if receipt.hash.eq_ignore_ascii_case(&hash) && receipt.version.is_none() {
+                        receipt.version = Some(format!("{major}.{minor}.{patch}"));
+                        if let Ok(metadata) = serde_json::to_vec(&receipt) {
+                            let _ = crate::model::atomic_write(&directory.join(RECEIPT), &metadata);
+                        }
+                    }
+                }
+            }
         }
-        Ok(self.path)
+        Ok((self.path, self.version))
     }
 }
 
 fn prepare(
     directory: &Path,
     package: Package,
+    version: Option<ComponentVersion>,
     cancel: &AtomicBool,
     mut input: impl Read,
 ) -> Result<Prepared, String> {
     let path = binary_path(directory, &package);
     // 组件可能正在运行。相同版本经过校验后直接复用安全缓存。
-    let available = cached(directory, cancel).is_ok_and(|known| known == path);
-    if available {
-        return Ok(Prepared {
-            path,
-            installation: None,
-        });
+    if cached(directory, cancel).is_ok_and(|(known, _)| known == path) {
+        return Ok(Prepared::existing(path, version));
     }
     fs::create_dir_all(directory).map_err(|_| "无法创建电量组件目录")?;
     let temporary = Temporary(directory.join(format!(
@@ -503,8 +579,11 @@ fn prepare(
             Receipt {
                 size: package.size,
                 hash: package.hash,
+                version: version.map(|[major, minor, patch]| format!("{major}.{minor}.{patch}")),
             },
         )),
+        version,
+        save_version_for: None,
     })
 }
 
@@ -725,7 +804,7 @@ mod tests {
                 .map(|byte| format!("{byte:02x}"))
                 .collect(),
         };
-        let downloaded = prepare(&directory, package, &AtomicBool::new(false), &bytes[..])
+        let (downloaded, _version) = prepare(&directory, package, None, &AtomicBool::new(false), &bytes[..])
             .unwrap()
             .install(&directory)
             .unwrap();
@@ -765,13 +844,15 @@ mod tests {
                 .collect(),
         };
         let cancel = AtomicBool::new(false);
-        assert!(prepare(&directory, package(), &cancel, &b"corrupted fixture"[..]).is_err());
+        assert!(prepare(&directory, package(), None, &cancel, &b"corrupted fixture"[..]).is_err());
         assert!(!directory.join(RECEIPT).exists());
-        let installed = prepare(&directory, package(), &cancel, &bytes[..])
+        let (installed, version) = prepare(&directory, package(), Some([1, 19, 7]), &cancel, &bytes[..])
             .unwrap()
             .install(&directory)
             .unwrap();
-        assert_eq!(cached(&directory, &cancel).unwrap(), installed);
+        assert_eq!(version, Some([1, 19, 7]));
+        // 版本号要跨重启保留：凭据里带着它，重新读取缓存时能拿回来。
+        assert_eq!(cached(&directory, &cancel).unwrap(), (installed.clone(), Some([1, 19, 7])));
         fs::write(&installed, b"corrupted fixture").unwrap();
         assert!(cached(&directory, &cancel).is_err());
         assert!(component.executable().is_none());
@@ -832,7 +913,7 @@ mod tests {
         let path = component
             .executable()
             .unwrap_or_else(|| panic!("{:?}", component.status().error));
-        assert_eq!(cached(&directory, &AtomicBool::new(false)).unwrap(), path);
+        assert_eq!(cached(&directory, &AtomicBool::new(false)).unwrap().0, path);
         let worker = Worker::spawn(path.clone()).unwrap();
         worker.set_targets(
             1,
