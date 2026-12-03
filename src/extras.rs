@@ -5308,6 +5308,15 @@ fn settings_page_icon(page: usize) -> egui::ImageSource<'static> {
             "calendar",
             include_bytes!("../assets/settings-icons/system/calendar.svg"),
         ),
+        // [daozai-custom] 对齐上游：这两页原来落到 `_` 分支被当成天气，页头大图标错了。
+        PERFORMANCE_PAGE => (
+            "performance",
+            include_bytes!("../assets/settings-icons/system/performance.svg"),
+        ),
+        BLUETOOTH_PAGE => (
+            "wireless",
+            include_bytes!("../assets/device-icons/bluetooth-linear.svg"),
+        ),
         _ => (
             "weather",
             include_bytes!("../assets/settings-icons/system/weather.svg"),
