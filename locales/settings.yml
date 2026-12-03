@@ -1852,3 +1852,231 @@ codex_live_page.back_to_session:
 codex_live_page.approve_once:
   zh-CN: "同意本次"
   en: "Approve once"
+
+settings_sidebar.general:
+  zh-CN: "通用"
+  en: "General"
+
+settings_sidebar.daozai:
+  zh-CN: "岛仔"
+  en: "Daozai"
+
+settings_sidebar.position:
+  zh-CN: "位置"
+  en: "Position"
+
+settings_sidebar.features:
+  zh-CN: "功能"
+  en: "Features"
+
+settings_sidebar.focus_health:
+  zh-CN: "专注与健康"
+  en: "Focus & Health"
+
+settings_sidebar.notifications:
+  zh-CN: "消息提醒"
+  en: "Notifications"
+
+settings_sidebar.calendar:
+  zh-CN: "日程"
+  en: "Calendar"
+
+settings_sidebar.customization:
+  zh-CN: "定制"
+  en: "Customization"
+
+settings_sidebar.about:
+  zh-CN: "关于"
+  en: "About"
+
+settings_sidebar.custom_integrations:
+  zh-CN: "自定义与集成"
+  en: "Custom & Integrations"
+
+liquid_cfg.intro:
+  zh-CN: "左侧选分类，右侧只显示这一类参数；岛仔会保持预览形态，方便直接看效果"
+  en: "Pick a category on the left; only that group is shown on the right. Daozai keeps the preview form so you can see changes immediately."
+
+liquid_cfg.appearance_theme:
+  zh-CN: "外观与主题"
+  en: "Appearance & theme"
+
+liquid_cfg.optics:
+  zh-CN: "光学与折射"
+  en: "Optics & refraction"
+
+liquid_cfg.highlights:
+  zh-CN: "高光与边缘"
+  en: "Highlights & edges"
+
+liquid_cfg.animation:
+  zh-CN: "动效与性能"
+  en: "Animation & performance"
+
+liquid_cfg.system:
+  zh-CN: "系统与兼容"
+  en: "System & compatibility"
+
+liquid_cfg.theme_intro:
+  zh-CN: "先选预览形态，再调材质；主题决定玻璃按深色还是浅色计算。"
+  en: "Choose the preview form first, then tune the material. The theme decides whether glass is computed as dark or light."
+
+liquid_cfg.expanded:
+  zh-CN: "展开态"
+  en: "Expanded"
+
+liquid_cfg.collapsed:
+  zh-CN: "收起态"
+  en: "Collapsed"
+
+liquid_cfg.preview_form:
+  zh-CN: "预览形态"
+  en: "Preview form"
+
+liquid_cfg.preview_form_hint:
+  zh-CN: "展开态看展开后的控件玻璃；收起态看胶囊常驻条的玻璃"
+  en: "Expanded previews the glass behind the open controls; collapsed previews the glass on the resting capsule."
+
+liquid_cfg.auto:
+  zh-CN: "自动"
+  en: "Auto"
+
+liquid_cfg.dark:
+  zh-CN: "深色"
+  en: "Dark"
+
+liquid_cfg.light:
+  zh-CN: "浅色"
+  en: "Light"
+
+liquid_cfg.theme:
+  zh-CN: "主题"
+  en: "Theme"
+
+liquid_cfg.theme_hint:
+  zh-CN: "自动跟随岛体背后的桌面亮度切换深/浅，带滞回不闪；也可固定深色或浅色"
+  en: "Auto follows the desktop brightness behind the island with hysteresis to avoid flicker; you can also pin dark or light."
+
+liquid_cfg.shadow_hint:
+  zh-CN: "浅色壁纸上比较明显；关掉外围更干净"
+  en: "More visible on light wallpapers; turning it off gives a cleaner outline."
+
+liquid_cfg.optics_intro:
+  zh-CN: "这一页决定玻璃「厚不厚、弯多少、彩边多强、糊不糊」。"
+  en: "Controls how thick the glass looks, how much it bends, how strong the colour fringing is, and how blurry it gets."
+
+liquid_cfg.morph:
+  zh-CN: "形变强度"
+  en: "Warp strength"
+
+liquid_cfg.morph_hint:
+  zh-CN: "展开/折叠瞬间边缘折射的增强倍数；0 = 关闭，默认 1.0"
+  en: "Multiplier for edge refraction during expand/collapse; 0 = off, default 1.0."
+
+liquid_cfg.refraction:
+  zh-CN: "折射强度"
+  en: "Refraction"
+
+liquid_cfg.refraction_hint:
+  zh-CN: "边缘处背景被弯折的像素数（默认 48）；调大像更厚的透镜，调小更平"
+  en: "Pixels of background bending at the edge (default 48). Higher looks like a thicker lens; lower is flatter."
+
+liquid_cfg.chroma:
+  zh-CN: "色散强度"
+  en: "Chromatic aberration"
+
+liquid_cfg.chroma_hint:
+  zh-CN: "红蓝彩边的强度，实际分离是它的两倍（默认 8）；0 = 关掉色散"
+  en: "Strength of the red/blue fringe; the actual separation is twice this value (default 8). 0 disables chromatic aberration."
+
+liquid_cfg.blur:
+  zh-CN: "内部模糊"
+  en: "Inner blur"
+
+liquid_cfg.blur_hint:
+  zh-CN: "0 = 透明；默认 1.5，4 以内是小模糊，4~6 过渡到磨砂，最大 20"
+  en: "0 = transparent. Default 1.5; under 4 is a light blur, 4–6 transitions to frosted, maximum 20."
+
+liquid_cfg.band:
+  zh-CN: "折射带宽"
+  en: "Refraction band"
+
+liquid_cfg.band_hint:
+  zh-CN: "折射从边缘往里延伸多深（默认 87）；小 = 只有边缘一圈在弯，大 = 大半块面板都在弯"
+  en: "How far refraction extends inward from the edge (default 87). Small = only a thin rim bends; large = most of the panel bends."
+
+liquid_cfg.highlights_intro:
+  zh-CN: "控制白边亮度和光从哪来；亮背景锯齿也受这里影响。"
+  en: "Controls rim brightness and light direction. This also affects jagged edges on bright backgrounds."
+
+liquid_cfg.edge_opacity:
+  zh-CN: "白边亮度"
+  en: "Rim brightness"
+
+liquid_cfg.edge_opacity_hint:
+  zh-CN: "边缘高光亮度（默认 0.90）；随背景明暗自动微调"
+  en: "Edge highlight brightness (default 0.90); adjusted automatically with background brightness."
+
+liquid_cfg.light_mode:
+  zh-CN: "高光模式"
+  en: "Highlight mode"
+
+liquid_cfg.directional:
+  zh-CN: "定向高光"
+  en: "Directional"
+
+liquid_cfg.rim_light:
+  zh-CN: "轮廓光"
+  en: "Rim light"
+
+liquid_cfg.light_mode_hint:
+  zh-CN: "定向高光：左上主高光 + 右下次高光；轮廓光：四边均匀高光"
+  en: "Directional: main highlight top-left plus a softer one bottom-right. Rim light: even highlights on all four edges."
+
+liquid_cfg.animation_intro:
+  zh-CN: "弹簧手感与静止功耗；调完可以直接长按按钮试。"
+  en: "Spring feel and idle power usage. Long-press a button to try your changes immediately."
+
+liquid_cfg.spring:
+  zh-CN: "弹簧刚度"
+  en: "Spring stiffness"
+
+liquid_cfg.spring_hint:
+  zh-CN: "控件回弹的快慢（默认 2.0）：调大更快，调小更柔"
+  en: "How quickly controls spring back (default 2.0): higher is faster, lower is softer."
+
+liquid_cfg.damping:
+  zh-CN: "阻尼比"
+  en: "Damping ratio"
+
+liquid_cfg.damping_hint:
+  zh-CN: "入场回弹的收劲（默认 0.5）：调小更 Q 弹，1.0 = 不弹跳直接到位"
+  en: "How sharply the entrance bounce settles (default 0.5): lower is bouncier, 1.0 settles without overshoot."
+
+liquid_cfg.idle_fps:
+  zh-CN: "静止刷新率"
+  en: "Idle refresh rate"
+
+liquid_cfg.idle_fps_hint:
+  zh-CN: "无悬停、无动画时的重绘帧率（默认 15）；调低更省电，30 = 不降档"
+  en: "Redraw rate when there is no hover or animation (default 15). Lower saves power; 30 disables throttling."
+
+liquid_cfg.deep_sleep_hint:
+  zh-CN: "默认开；省电可保持开启"
+  en: "On by default; safe to leave enabled for power saving."
+
+liquid_cfg.system_intro:
+  zh-CN: "显卡选择与抓屏行为；一般保持默认即可。"
+  en: "GPU selection and screen capture behaviour. Defaults are usually fine."
+
+liquid_cfg.dgpu_hint:
+  zh-CN: "混合显卡机器建议开启：优先使用独立显存更大的显卡；没有独显时自动回退"
+  en: "Recommended on hybrid-GPU systems: prefers the discrete GPU with more VRAM and falls back automatically when none is available."
+
+liquid_cfg.restart_now:
+  zh-CN: "立即重启"
+  en: "Restart now"
+
+liquid_cfg.cursor_hint:
+  zh-CN: "默认关；开启后光标可能污染液态玻璃的主题取色与白边亮度"
+  en: "Off by default. When enabled, the cursor may affect the glass theme sampling and rim brightness."

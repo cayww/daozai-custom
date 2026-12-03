@@ -1045,10 +1045,11 @@ impl App {
     }
     /// 直接打开某个设置分组（索引对应 SETTINGS_GROUPS），供命令行/快捷方式直达。
     pub fn open_settings_group(&mut self, group: usize) {
-        let last = SETTINGS_GROUPS.len() - 1;
-        let (_, start, _, _) = SETTINGS_GROUPS[group.min(last)];
+        let groups = settings_groups();
+        let last = groups.len() - 1;
+        let (_, start, _, _) = &groups[group.min(last)];
         self.settings_category = group.min(last);
-        self.settings_tab = start;
+        self.settings_tab = *start;
         self.open_settings();
     }
     /// 设置页选好 MAA 程序后写入偏好（换程序时顺便清掉图标缓存）。
@@ -4506,18 +4507,18 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
         .collapsible(false).resizable(false).default_width(650.0)
         .show(ctx, |ui| {
             ui.set_min_width(610.0);
-            settings_hint(ui, "左侧选分类，右侧只显示这一类参数；岛仔会保持预览形态，方便直接看效果");
+            settings_hint(ui, crate::t!("liquid_cfg.intro"));
             ui.add_space(6.0);
             ui.horizontal_top(|ui| {
                 ui.vertical(|ui| {
                     ui.set_width(118.0);
                     ui.spacing_mut().item_spacing.y = 4.0;
                     let sections: [(u8, &str); 5] = [
-                        (0, "外观与主题"),
-                        (1, "光学与折射"),
-                        (2, "高光与边缘"),
-                        (3, "动效与性能"),
-                        (4, "系统与兼容"),
+                        (0, crate::t!("liquid_cfg.appearance_theme")),
+                        (1, crate::t!("liquid_cfg.optics")),
+                        (2, crate::t!("liquid_cfg.highlights")),
+                        (3, crate::t!("liquid_cfg.animation")),
+                        (4, crate::t!("liquid_cfg.system")),
                     ];
                     for (tab, label) in sections {
                         if liquid_cfg_nav(ui, label, app.liquid_cfg_tab == tab).clicked() {
@@ -4538,106 +4539,106 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                             match app.liquid_cfg_tab {
                         0 => {
                             ui.label(egui::RichText::new(crate::t!("extras.appearance_theme")).size(14.0).strong());
-                            settings_hint(ui, "先选预览形态，再调材质；主题决定玻璃按深色还是浅色计算。");
+                            settings_hint(ui, crate::t!("liquid_cfg.theme_intro"));
                             ui.add_space(4.0);
                             settings_card(ui, |ui| {
-                                let forms: [(bool, &str); 2] = [(false, "展开态"), (true, "收起态")];
-                                settings_control_row_right(ui, "预览形态", |ui| {
+                                let forms: [(bool, &str); 2] = [(false, crate::t!("liquid_cfg.expanded")), (true, crate::t!("liquid_cfg.collapsed"))];
+                                settings_control_row_right(ui, crate::t!("liquid_cfg.preview_form"), |ui| {
                                     settings_segmented(ui, &mut app.liquid_preview_collapsed, &forms, 62.0);
                                 });
-                                settings_hint(ui, "展开态看展开后的控件玻璃；收起态看胶囊常驻条的玻璃");
+                                settings_hint(ui, crate::t!("liquid_cfg.preview_form_hint"));
                                 ui.add_space(6.0);
                                 let themes: [(crate::model::LiquidTheme, &str); 3] = [
-                                    (crate::model::LiquidTheme::Auto, "自动"),
-                                    (crate::model::LiquidTheme::Dark, "深色"),
-                                    (crate::model::LiquidTheme::Light, "浅色"),
+                                    (crate::model::LiquidTheme::Auto, crate::t!("liquid_cfg.auto")),
+                                    (crate::model::LiquidTheme::Dark, crate::t!("liquid_cfg.dark")),
+                                    (crate::model::LiquidTheme::Light, crate::t!("liquid_cfg.light")),
                                 ];
                                 let theme_before = app.settings.liquid_theme;
-                                settings_control_row_right(ui, "主题", |ui| {
+                                settings_control_row_right(ui, crate::t!("liquid_cfg.theme"), |ui| {
                                     settings_segmented(ui, &mut app.settings.liquid_theme, &themes, 52.0);
                                 });
                                 if theme_before != app.settings.liquid_theme { app.settings.save(); }
-                                settings_hint(ui, "自动跟随岛体背后的桌面亮度切换深/浅，带滞回不闪；也可固定深色或浅色");
+                                settings_hint(ui, crate::t!("liquid_cfg.theme_hint"));
                                 ui.add_space(6.0);
                                 let before = app.settings.liquid_shadow;
                                 setting_row(ui, crate::t!("extras.island_shadow"), crate::t!("extras.layered_shadows_around_the_capsule_desc"), &mut app.settings.liquid_shadow);
                                 if before != app.settings.liquid_shadow { app.settings.save(); }
-                                settings_hint(ui, "浅色壁纸上比较明显；关掉外围更干净");
+                                settings_hint(ui, crate::t!("liquid_cfg.shadow_hint"));
                             });
                         }
                         1 => {
                             ui.label(egui::RichText::new(crate::t!("extras.optics_refraction")).size(14.0).strong());
-                            settings_hint(ui, "这一页决定玻璃「厚不厚、弯多少、彩边多强、糊不糊」。");
+                            settings_hint(ui, crate::t!("liquid_cfg.optics_intro"));
                             ui.add_space(4.0);
                             settings_card(ui, |ui| {
-                                liquid_cfg_slider(ui, "形变强度", &mut app.settings.liquid_morph, 0.0..=3.0, 1.0, 2, 0.005, "展开/折叠瞬间边缘折射的增强倍数；0 = 关闭，默认 1.0");
+                                liquid_cfg_slider(ui, crate::t!("liquid_cfg.morph"), &mut app.settings.liquid_morph, 0.0..=3.0, 1.0, 2, 0.005, crate::t!("liquid_cfg.morph_hint"));
                                 ui.add_space(6.0);
-                                liquid_cfg_slider(ui, "折射强度", &mut app.settings.liquid_refract_px, 0.0..=120.0, 48.0, 0, 0.05, "边缘处背景被弯折的像素数（默认 48）；调大像更厚的透镜，调小更平");
+                                liquid_cfg_slider(ui, crate::t!("liquid_cfg.refraction"), &mut app.settings.liquid_refract_px, 0.0..=120.0, 48.0, 0, 0.05, crate::t!("liquid_cfg.refraction_hint"));
                                 ui.add_space(6.0);
-                                liquid_cfg_slider(ui, "色散强度", &mut app.settings.liquid_chroma_px, 0.0..=30.0, 8.0, 0, 0.05, "红蓝彩边的强度，实际分离是它的两倍（默认 8）；0 = 关掉色散");
+                                liquid_cfg_slider(ui, crate::t!("liquid_cfg.chroma"), &mut app.settings.liquid_chroma_px, 0.0..=30.0, 8.0, 0, 0.05, crate::t!("liquid_cfg.chroma_hint"));
                                 ui.add_space(6.0);
-                                liquid_cfg_slider(ui, "内部模糊", &mut app.settings.liquid_blur_px, 0.0..=20.0, 1.5, 1, 0.05, "0 = 透明；默认 1.5，4 以内是小模糊，4~6 过渡到磨砂，最大 20");
+                                liquid_cfg_slider(ui, crate::t!("liquid_cfg.blur"), &mut app.settings.liquid_blur_px, 0.0..=20.0, 1.5, 1, 0.05, crate::t!("liquid_cfg.blur_hint"));
                                 ui.add_space(6.0);
-                                liquid_cfg_slider(ui, "折射带宽", &mut app.settings.liquid_band_px, 10.0..=140.0, 87.0, 0, 0.5, "折射从边缘往里延伸多深（默认 87）；小 = 只有边缘一圈在弯，大 = 大半块面板都在弯");
+                                liquid_cfg_slider(ui, crate::t!("liquid_cfg.band"), &mut app.settings.liquid_band_px, 10.0..=140.0, 87.0, 0, 0.5, crate::t!("liquid_cfg.band_hint"));
                             });
                         }
                         2 => {
                             ui.label(egui::RichText::new(crate::t!("extras.highlights_edges")).size(14.0).strong());
-                            settings_hint(ui, "控制白边亮度和光从哪来；亮背景锯齿也受这里影响。");
+                            settings_hint(ui, crate::t!("liquid_cfg.highlights_intro"));
                             ui.add_space(4.0);
                             settings_card(ui, |ui| {
-                                liquid_cfg_slider(ui, "白边亮度", &mut app.settings.liquid_edge_op, 0.0..=1.0, 0.90, 2, 0.005, "边缘高光亮度（默认 0.90）；随背景明暗自动微调");
+                                liquid_cfg_slider(ui, crate::t!("liquid_cfg.edge_opacity"), &mut app.settings.liquid_edge_op, 0.0..=1.0, 0.90, 2, 0.005, crate::t!("liquid_cfg.edge_opacity_hint"));
                                 ui.add_space(6.0);
-                                settings_control_row(ui, "高光模式", 58.0, |ui| {
+                                settings_control_row(ui, crate::t!("liquid_cfg.light_mode"), 58.0, |ui| {
                                     let mut mode = app.settings.liquid_light_mode;
                                     let mut changed = false;
                                     let resp = ui.horizontal(|ui| {
-                                        changed = settings_segmented(ui, &mut mode, &[(0.0, "定向高光"), (1.0, "轮廓光")], 60.0);
+                                        changed = settings_segmented(ui, &mut mode, &[(0.0, crate::t!("liquid_cfg.directional")), (1.0, crate::t!("liquid_cfg.rim_light"))], 60.0);
                                     }).response;
                                     if changed { app.settings.liquid_light_mode = mode; ui.ctx().request_repaint(); }
                                     resp
                                 });
-                                settings_hint(ui, "定向高光：左上主高光 + 右下次高光；轮廓光：四边均匀高光");
+                                settings_hint(ui, crate::t!("liquid_cfg.light_mode_hint"));
                             });
                         }
                         3 => {
                             ui.label(egui::RichText::new(crate::t!("extras.animation_performance")).size(14.0).strong());
-                            settings_hint(ui, "弹簧手感与静止功耗；调完可以直接长按按钮试。");
+                            settings_hint(ui, crate::t!("liquid_cfg.animation_intro"));
                             ui.add_space(4.0);
                             settings_card(ui, |ui| {
-                                liquid_cfg_slider(ui, "弹簧刚度", &mut app.settings.liquid_spring, 0.2..=3.0, 2.0, 2, 0.005, "控件回弹的快慢（默认 2.0）：调大更快，调小更柔");
+                                liquid_cfg_slider(ui, crate::t!("liquid_cfg.spring"), &mut app.settings.liquid_spring, 0.2..=3.0, 2.0, 2, 0.005, crate::t!("liquid_cfg.spring_hint"));
                                 ui.add_space(6.0);
-                                liquid_cfg_slider(ui, "阻尼比", &mut app.settings.liquid_zeta, 0.1..=1.0, 0.5, 2, 0.005, "入场回弹的收劲（默认 0.5）：调小更 Q 弹，1.0 = 不弹跳直接到位");
+                                liquid_cfg_slider(ui, crate::t!("liquid_cfg.damping"), &mut app.settings.liquid_zeta, 0.1..=1.0, 0.5, 2, 0.005, crate::t!("liquid_cfg.damping_hint"));
                                 ui.add_space(6.0);
-                                liquid_cfg_slider_u8(ui, "静止刷新率", &mut app.settings.liquid_idle_fps, 1..=30, 15, "无悬停、无动画时的重绘帧率（默认 15）；调低更省电，30 = 不降档");
+                                liquid_cfg_slider_u8(ui, crate::t!("liquid_cfg.idle_fps"), &mut app.settings.liquid_idle_fps, 1..=30, 15, crate::t!("liquid_cfg.idle_fps_hint"));
                                 ui.add_space(6.0);
                                 let before = app.settings.liquid_deep_sleep;
                                 setting_row(ui, crate::t!("extras.deep_sleep_when_collapsed"), crate::t!("extras.drops_to_1_hz_after_2_minutes_of_full_rest_w_desc"), &mut app.settings.liquid_deep_sleep);
                                 if before != app.settings.liquid_deep_sleep { app.settings.save(); }
-                                settings_hint(ui, "默认开；省电可保持开启");
+                                settings_hint(ui, crate::t!("liquid_cfg.deep_sleep_hint"));
                             });
                         }
                         _ => {
                             ui.label(egui::RichText::new(crate::t!("extras.system_compatibility")).size(14.0).strong());
-                            settings_hint(ui, "显卡选择与抓屏行为；一般保持默认即可。");
+                            settings_hint(ui, crate::t!("liquid_cfg.system_intro"));
                             ui.add_space(4.0);
                             settings_card(ui, |ui| {
                                 let before = app.settings.liquid_prefer_dgpu;
                                 setting_row(ui, crate::t!("extras.prefer_discrete_gpu"), crate::t!("extras.prefer_the_discrete_gpu_for_liquid_glass_tak_desc"), &mut app.settings.liquid_prefer_dgpu);
                                 if before != app.settings.liquid_prefer_dgpu { app.settings.save(); }
-                                settings_hint(ui, "混合显卡机器建议开启：优先使用独立显存更大的显卡；没有独显时自动回退");
+                                settings_hint(ui, crate::t!("liquid_cfg.dgpu_hint"));
                                 let dgpu_boot = app.opts.liquid_prefer_dgpu_boot;
                                 if app.settings.liquid_prefer_dgpu != dgpu_boot {
                                     ui.horizontal(|ui| {
                                         ui.label(egui::RichText::new(crate::t!("extras.takes_effect_after_restarting_daozai")).size(12.0).color(Color32::from_rgb(230, 150, 40)));
-                                        if ui.button("立即重启").clicked() { app.pending.push(crate::app::Cmd::RestartApp); }
+                                        if ui.button(crate::t!("liquid_cfg.restart_now")).clicked() { app.pending.push(crate::app::Cmd::RestartApp); }
                                     });
                                 }
                                 ui.add_space(6.0);
                                 let before = app.settings.liquid_cursor_capture;
                                 setting_row(ui, crate::t!("extras.capture_mouse_cursor"), crate::t!("extras.let_wgc_draw_the_desktop_cursor_into_the_gla_desc"), &mut app.settings.liquid_cursor_capture);
                                 if before != app.settings.liquid_cursor_capture { app.settings.save(); }
-                                settings_hint(ui, "默认关；开启后光标可能污染液态玻璃的主题取色与白边亮度");
+                                settings_hint(ui, crate::t!("liquid_cfg.cursor_hint"));
                             });
                         }
                     }
@@ -5175,44 +5176,41 @@ pub(crate) const SETTINGS_TAB_PLUGINS: usize = 17;
 #[cfg(feature="sdk-js")]
 pub(crate) const SETTINGS_TAB_PLUGIN_DETAIL: usize = 18;
 /// 侧栏：一项就是一页，不再有页内子标签。专注与健康（2、3）、待办与置物（4、5）各合成一页；关于固定左下角。
-/// 第四列是这一项之前的分组标题。
-const SETTINGS_GROUPS: [(&str, usize, usize, &str); 17] = [
-    ("通用", 0, 0, "岛仔"),
-    ("外观", SETTINGS_TAB_APPEARANCE, SETTINGS_TAB_APPEARANCE, ""),
-    ("位置", SETTINGS_TAB_POSITION, SETTINGS_TAB_POSITION, ""),
-    ("页面管理", SETTINGS_TAB_PAGES, SETTINGS_TAB_PAGES, ""),
-    ("音乐", 1, 1, "功能"),
-    ("专注与健康", 2, 3, ""),
-    ("待办与置物", 4, 5, ""),
-    ("消息提醒", 6, 6, ""),
-    ("邮箱", 7, 7, ""),
-    // [daozai-custom] 对齐上游：侧栏功能页顺序跟 page_order 走，默认顺序里
-    // AI 额度（PAGE_NAMES[6]→tab 11）在日程（PAGE_NAMES[7]→tab 8）之前。
-    ("AI 额度", 11, 11, ""),
-    ("日程", 8, 8, ""),
-    ("天气", 12, 12, ""),
-    ("系统性能", SETTINGS_TAB_PERFORMANCE, SETTINGS_TAB_PERFORMANCE, ""),
-    ("无线设备", SETTINGS_TAB_WIRELESS, SETTINGS_TAB_WIRELESS, ""),
+/// 第四列是这一项之前的分组标题。[daozai-custom] 用 t! 而非裸中文，英文界面下侧栏也能切换语言。
+fn settings_groups() -> Vec<(&'static str, usize, usize, &'static str)> {
+    let mut groups = vec![
+        (crate::t!("settings_sidebar.general"), 0, 0, crate::t!("settings_sidebar.daozai")),
+        (crate::t!("local_ui.appearance"), SETTINGS_TAB_APPEARANCE, SETTINGS_TAB_APPEARANCE, ""),
+        (crate::t!("settings_sidebar.position"), SETTINGS_TAB_POSITION, SETTINGS_TAB_POSITION, ""),
+        (crate::t!("local_ui.pages"), SETTINGS_TAB_PAGES, SETTINGS_TAB_PAGES, ""),
+        (crate::t!("resident_settings.music"), 1, 1, crate::t!("settings_sidebar.features")),
+        (crate::t!("settings_sidebar.focus_health"), 2, 3, ""),
+        (crate::t!("local_ui.tasks_and_shelf"), 4, 5, ""),
+        (crate::t!("settings_sidebar.notifications"), 6, 6, ""),
+        (crate::t!("local_ui.mail"), 7, 7, ""),
+        // [daozai-custom] 对齐上游：侧栏功能页顺序跟 page_order 走，默认顺序里
+        // AI 额度（PAGE_NAMES[6]→tab 11）在日程（PAGE_NAMES[7]→tab 8）之前。
+        (crate::t!("local_ui.ai_quota"), 11, 11, ""),
+        (crate::t!("settings_sidebar.calendar"), 8, 8, ""),
+        (crate::t!("extras.weather"), 12, 12, ""),
+        (crate::t!("resident_settings.system_performance"), SETTINGS_TAB_PERFORMANCE, SETTINGS_TAB_PERFORMANCE, ""),
+        (crate::t!("local_ui.wireless"), SETTINGS_TAB_WIRELESS, SETTINGS_TAB_WIRELESS, ""),
+    ];
     #[cfg(feature="sdk-js")]
-    ("插件", SETTINGS_TAB_PLUGINS, SETTINGS_TAB_PLUGINS, "定制"),
-    ("关于", 9, 9, ""),
-    (
-        "自定义与集成",
-        SETTINGS_TAB_CUSTOM,
-        SETTINGS_TAB_CUSTOM,
-        "",
-    ),
-];
+    groups.push((crate::t!("local_ui.plugin"), SETTINGS_TAB_PLUGINS, SETTINGS_TAB_PLUGINS, crate::t!("settings_sidebar.customization")));
+    groups.push((crate::t!("settings_sidebar.about"), 9, 9, ""));
+    groups.push((crate::t!("settings_sidebar.custom_integrations"), SETTINGS_TAB_CUSTOM, SETTINGS_TAB_CUSTOM, ""));
+    groups
+}
 /// 侧栏固定在底部的行数：插件、关于、自定义与集成（无 sdk-js 时插件不编译）。
 /// 其余功能项放进可滚动区，对齐上游设置侧栏的交互。
 const SETTINGS_BOTTOM_ROWS: usize = 2 + if cfg!(feature="sdk-js") { 1 } else { 0 };
 
 /// 分页标题；合并页（3→2、5→4）显示合并后的名字。
 fn settings_tab_title(tab: usize) -> &'static str {
-    SETTINGS_GROUPS
-        .iter()
+    settings_groups().into_iter()
         .find(|(_, start, end, _)| (*start..=*end).contains(&tab))
-        .map_or("通用", |g| g.0)
+        .map_or_else(|| crate::t!("settings_sidebar.general"), |g| g.0)
 }
 
 
@@ -5870,10 +5868,11 @@ impl App {
                 ui.add_space(2.0);
                 // 上游 v0.6.70：功能列表可滚动，插件/关于/自定义与集成固定在底部。
                 // 行高按窗口高度分配，但滚动区自己裁剪，窗口再矮也不会把项目压成不可点的小条。
-                let per=(ui.available_height()-80.0)/(SETTINGS_GROUPS.len()+plugin_pages.len()) as f32;
+                let groups=settings_groups();
+                let per=(ui.available_height()-80.0)/(groups.len()+plugin_pages.len()) as f32;
                 let row_h=(per-6.0).clamp(20.0,32.0);
                 let row_gap=(per-3.0-row_h).clamp(0.0,3.0);
-                let (main, bottom)=SETTINGS_GROUPS.split_at(SETTINGS_GROUPS.len()-SETTINGS_BOTTOM_ROWS);
+                let (main, bottom)=groups.split_at(groups.len()-SETTINGS_BOTTOM_ROWS);
                 let footer_height=bottom.len() as f32*(row_h+row_gap+ui.spacing().item_spacing.y)+17.0;
                 let main_height=(ui.available_height()-footer_height).max(0.0);
                 egui::ScrollArea::vertical()
@@ -5881,14 +5880,14 @@ impl App {
                     .max_height(main_height)
                     .auto_shrink([false,false])
                     .show(ui, |ui| {
-                        for &(name,start,end,section) in main {
+                        for (name,start,end,section) in main {
                             if !section.is_empty() {
-                                ui.add_space(if start==0 {2.0} else {8.0});
+                                ui.add_space(if *start==0 {2.0} else {8.0});
                                 let color=settings_color(ui.ctx(),Color32::from_gray(150),Color32::from_gray(105));
-                                ui.label(egui::RichText::new(section).size(11.0).color(color));
+                                ui.label(egui::RichText::new(*section).size(11.0).color(color));
                                 ui.add_space(3.0);
                             }
-                            self.settings_sidebar_builtin(ui,(name,start,end),row_h,row_gap);
+                            self.settings_sidebar_builtin(ui,(*name,*start,*end),row_h,row_gap);
                         }
                         // [daozai-custom] 对齐上游：插件独立设置页排在内置功能页之后。
                         // 上游按 ordered_pages(page_order) 排，默认插件页在末尾；
@@ -5944,8 +5943,8 @@ impl App {
                 ui.painter().hline(ui.max_rect().x_range().shrink(4.0),ui.cursor().top(),egui::Stroke::new(1.0,
                     settings_color(ui.ctx(),Color32::from_rgb(46,46,51),Color32::from_rgb(218,222,229))));
                 ui.add_space(9.0);
-                for &(name,start,end,_) in bottom {
-                    self.settings_sidebar_builtin(ui,(name,start,end),row_h,row_gap);
+                for (name,start,end,_) in bottom {
+                    self.settings_sidebar_builtin(ui,(*name,*start,*end),row_h,row_gap);
                 }
             });
             let panel_fill=settings_color(ctx,Color32::from_rgb(25,25,27),Color32::from_rgb(246,247,249));
