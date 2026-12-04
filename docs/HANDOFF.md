@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-04 20:55
+> **最后更新**：2026-12-04 21:10
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -13,7 +13,7 @@
 |---|---|
 | **状态总线图标规范化 + 胶囊瘦身 + MAA 去特例（2026-12-03 19:55，main `d6ee0cb0`/`8209928e`）** | 状态条目一律带图标：`icon` 贴图优先，否则 `island_status::Glyph` 内建矢量（下载/AI 终端/MAA 网格/通用菱形）；圆环图标居中（`badge>1` 计数移到环外右下角），胶囊图标固定在内部最前面、文字左对齐跟在后面；胶囊底色按显示顺序轮转淡色透明红/绿/蓝，深色衬底保证浅色壁纸白字可读。代码 `src/island_status.rs`、`src/paint/icons.rs`、`src/app.rs`；规范同步 `~/.workbuddy/skills/daozai-custom-build/references/status-bus.md`。见 §7.0zzzzz-ax。 |
 | **状态总线自测包（dev-release，2026-12-03 20:02 重打，未部署）** | setup `Daozai-Setup-v1.4.12-x64.exe` 15,512,083 B，sha256 `9e4e63a367f7d730d196023415344454446700e87f8a042c21f1e4cda7ca5faa`；zip `Daozai-v1.4.12-windows-x64.zip` 18,842,598 B，sha256 `392885e718b4753a54e5a8b0255e42907b3cd192c60ff25c6836e0f4d9109e62`；打包 exe `target/dev-release/daozai.exe` sha256 前 16 `28146e8c26acaf77`。已含 §7.0zzzzz-az MAA 去特例；未改 `RELEASE-*.md` / `updates/latest.json`。 |
-| **解耦分支 `refactor/decouple`（2026-12-04 20:55）** | 用户要求单开分支解耦。切片 1~35 已落地：`src/page/`、`src/settings/`、`src/status/snapshot.rs`、`src/state/{meeting,maa,bell,media,lyrics}.rs`、`src/core/{ctl,protocol,frame,input}.rs`；`frame()` 已抽出 19 个纯函数、收敛滚轮状态，并抽出七个状态方法。孤儿测试 A 组接回 3 个，剩余孤儿 B/C 组 6 个文件丢弃；三轮目录化后顶层只剩 `lib.rs` + `main.rs`，原 crate 路径由 lib.rs re-export 保留。修复日历模块关闭与插件额度显示两处问题。全量测试 **1797 通过 / 0 失败 / 145 忽略**。见 §7.0zzzzz-ca ~ -dk6。 |
+| **解耦分支 `refactor/decouple`（2026-12-04 21:10）** | 用户要求单开分支解耦。切片 1~35 已落地：`src/page/`、`src/settings/`、`src/status/snapshot.rs`、`src/state/{meeting,maa,bell,media,lyrics}.rs`、`src/core/{ctl,protocol,frame,input}.rs`；`frame()` 已抽出 19 个纯函数、收敛滚轮状态，并抽出七个状态方法。孤儿测试 A 组接回 3 个，剩余孤儿 B/C 组 6 个文件丢弃；三轮目录化后顶层只剩 `lib.rs` + `main.rs`。巨型文件拆分：`ui_tests.rs` 与 `app.rs` 已按域拆子模块。修复日历模块关闭与插件额度显示两处问题。最近一次全量测试 **1797 通过 / 0 失败 / 145 忽略**；本轮按要求只跑 check，未跑全量。见 §7.0zzzzz-ca ~ -dk7。 |
 | **手机在无线设备页恢复显示（2026-12-03 22:55，未打包）** | 用户反馈连了手机但岛仔不显示设备。根因不是本地移除没干净：`3a15484a`/`c1751c73` 按要求移除了岛顶手机电量环，但上游 `f8e30948` (#404，随 v0.6.73/74 合入) 又把手机从无线设备列表过滤了。最终修法：回退上游 #404 对手机的过滤，让蓝牙手机端点回到无线设备页并参与电量读取（不依赖 Phone Link）；岛顶手机环仍保持移除。见 §7.0zzzzz-bc。 |
 | **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
 | **源码与工作树** | `E:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
@@ -3498,3 +3498,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 同时移动同名子目录（quota / bt / messenger / system / performance / diagnostics_tool / ui_tests），并修正 include 相对路径与 `paint/icons.rs` 对 `resident_settings.rs` 的引用。
 - 坑：脚本重写 lib.rs 时先插入表头会导致索引漂移、覆盖 core/state 原有声明；已改为遍历后再插入，并从 HEAD 恢复 core/state 声明后追加。cfg 属性需要同步复制到 re-export 行；`child_process` 子进程测试名过滤串要改成新路径 `shell::child_process::...`。
 - 验证：`cargo check --locked --profile dev-release --all-targets` 与全量 `cargo test --locked --profile dev-release --all-targets` 均 EXIT=0，lib **1797 通过 / 0 失败 / 145 忽略**。未打包、未部署、未合并 main。
+
+### 7.0zzzzz-dk7 巨型文件拆分（2026-12-04 21:10，分支 `refactor/decouple`）
+
+- 用户要求继续拆，且明确“先不进行全量测试”。先处理两个最大文件：`ui/ui_tests.rs` 与 `core/app.rs`。
+- `ui/ui_tests.rs` 11,406 → 616 行：478 个顶层 `#[test]` 按名称关键词移到 `ui/ui_tests/{settings,calendar,mail,weather,plugins,focus,music,system,misc}.rs`，各文件 `use super::*` 复用 H / ENV_LOCK / 辅助函数；修正 mail 测试中的 include 相对路径。
+- `core/app.rs` 6,754 → 4,709 行：在 `impl App` 有效范围内移出 113 个方法到 `core/app/app_{navigation,calendar,plugins,mail,music,system,focus,notification,settings,quota}.rs`。子模块里原私有方法改 `pub(super)`，以支持兄弟模块互调；模块名统一加 `app_` 前缀，避免与 `crate::calendar` / `crate::mail` 导入冲突。
+- 坑：解析 `#[test]` 块时不能把 Rust 生命周期 `'a` 当字符字面量，否则括号配对错位；解析 App 方法必须限定在 `impl App` 的括号范围内，否则会把尾部 `#[cfg(test)] mod` 里的测试函数误搬进 `impl App`。
+- 验证：`cargo check --locked --profile dev-release --tests` EXIT=0。按要求**未跑全量测试**。未打包、未部署、未合并 main。

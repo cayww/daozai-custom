@@ -52,6 +52,7 @@
 - `src/` 扁平模块目录化：把 58 个原本靠 `#[path]` 挂在顶层的 rs 文件移进所属模块目录（quota / smtc / mail / plugin_* / ui_tests / lyrics / system 等），移除对应 `#[path]` 属性并修正相对 include 路径；顶层 rs 从 147 个降到 89 个。全量测试 **1797 通过 / 0 失败 / 145 忽略**。
 - 第二轮模块分组：agent / mail / calendar / media / weather / plugins 六个域目录化，lib.rs 用 `pub use` / `pub(crate) use` 保留原 crate 路径；顶层 rs 从 89 降到 56。首次全量有一处凭据测试偶发失败，单测复跑与全量复跑均通过：**1797 通过 / 0 失败 / 145 忽略**。
 - 第三轮全量分组：剩余 54 个模块并入 core / features / render / shell / state / ui 六个域目录，顶层只剩 `lib.rs` + `main.rs`。`lib.rs` 通过 re-export 保留全部原 crate 路径；修正 cfg 别名、include 相对路径、binary 专属 diagnostics/winit_runner 的 `#[path]`，并更新子进程测试名过滤串。全量测试 **1797 通过 / 0 失败 / 145 忽略**。
+- 巨型文件拆分（按要求暂不跑全量）：`ui/ui_tests.rs` 11,406 → 616 行，478 个测试按域移入 `ui/ui_tests/{settings,calendar,mail,weather,plugins,focus,music,system,misc}.rs`；`core/app.rs` 6,754 → 4,709 行，113 个 App 方法移入 `core/app/app_{navigation,calendar,plugins,mail,music,system,focus,notification,settings,quota}.rs`，子模块方法用 `pub(super)` 保持互调。`cargo check --tests` 通过，未跑全量测试。
 
 ## 正式版 1.4.11（2026-12-02）
 
