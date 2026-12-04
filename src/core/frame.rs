@@ -303,3 +303,8 @@ pub(crate) fn notice_alpha(current: f32, has_notice: bool, dt: f32) -> f32 {
         dt,
     )
 }
+
+/// 布尔状态驱动的 0/1 动画量（拖拽框等），速率 16.0。
+pub(crate) fn approach_flag(current: f32, active: bool, dt: f32) -> f32 {
+    crate::anim::approach(current, if active { 1.0 } else { 0.0 }, 16.0, dt)
+}

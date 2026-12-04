@@ -3121,7 +3121,7 @@ impl App {
                 self.go(p, if p < 3 { -1.0 } else { 1.0 });
             }
         }
-        self.drag_a = anim::approach(self.drag_a, if self.drag_hot { 1.0 } else { 0.0 }, 16.0, dt);
+        self.drag_a = crate::core::frame::approach_flag(self.drag_a, self.drag_hot, dt);
 
         // ---------- 输入：悬停 ----------
         let p_prev = self.progress();
@@ -3291,7 +3291,7 @@ impl App {
         }
         let staying_open = self.open && want;
         if !self.drag_departing || staying_open {
-            self.drag_a = anim::approach(self.drag_a, if self.drag_hot { 1.0 } else { 0.0 }, 16.0, dt);
+            self.drag_a = crate::core::frame::approach_flag(self.drag_a, self.drag_hot, dt);
         }
         if self.drag_departing && (staying_open && self.drag_a <= 0.004
             || !self.open && self.w.settled(PW) && self.h.settled(self.expanded_height())) {

@@ -28,6 +28,7 @@
 - 解耦第十九步：提取 `glass_tint_step()` 与 `notice_alpha()`，玻璃底色和通知淡入淡出改为纯函数计算。
 - 全量测试：修复测试脚手架 `H::frame()` 的 `Env.media` 注入误改；`cargo test --profile dev-release --all-targets` 结果 1790 通过 / 1 失败 / 145 忽略。唯一失败 `page_order_drag_applies_on_release_and_saves` 在重构前基线同样失败，属既有问题。
 - 修复页面排序拖拽：`settings/pages/pages.rs` 对整行容器改用行矩形 + `DragAndDrop::payload/take_payload` 判断落点；全量测试复跑 **1791 通过 / 0 失败 / 145 忽略**。
+- 解耦第二十步：提取 `approach_flag()` 到 `core::frame`，`drag_a` 两处动画共用；全量测试仍 **1791 通过 / 0 失败 / 145 忽略**。
 
 ## 正式版 1.4.11（2026-12-02）
 
