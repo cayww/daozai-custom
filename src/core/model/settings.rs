@@ -1,372 +1,11 @@
-//! 持久化与状态模型。
-//!
-//! 文件布局与原工具同名同结构（原工具字符串中可见的路径与键名），但默认目录
-//! 用独立的 `%APPDATA%\DaozaiCustom`，避免与原工具的 `%APPDATA%\Nusa` 互相覆盖：
-//!   %APPDATA%\DaozaiCustom\settings.txt   -> pet=0/1, minimal=0/1
-//!   %APPDATA%\DaozaiCustom\todo.txt
-//!   %APPDATA%\DaozaiCustom\water.txt      -> bottle=<ml> / goal=<ml> / start=YYYY-MM-DD
-//!   %APPDATA%\DaozaiCustom\shelf.txt      -> 置物清单（每行一个绝对路径）
-//!
-//! 设置环境变量 `DAOZAI_DATA_DIR` 可把以上目录整体改到别处（用于与已安装的
-//! 原工具并存、或跑测试时不碰真实数据）。
-
-use std::fs;
-use std::path::{Path, PathBuf};
-use crate::locale::Language;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum WechatWakeMethod {
-    #[default]
-    Tray,
-    Shortcut,
-}
-
-impl WechatWakeMethod {
-    fn key(self) -> &'static str {
-        match self {
-            Self::Tray => "tray",
-            Self::Shortcut => "shortcut",
-        }
-    }
-
-    fn parse(value: &str) -> Self {
-        if value == "shortcut" { Self::Shortcut } else { Self::Tray }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct WechatWakeShortcut {
-    pub(crate) modifiers: u8,
-    pub(crate) key: u16,
-}
-
-impl WechatWakeShortcut {
-    pub(crate) const ALT: u8 = 1;
-    pub(crate) const CTRL: u8 = 2;
-    pub(crate) const SHIFT: u8 = 4;
-
-    pub(crate) fn parse(value: &str) -> Option<Self> {
-        let mut parts = value.split(['+', '＋']).map(str::trim);
-        let key = parts.next_back()?.to_ascii_uppercase();
-        let key = match key.as_bytes() {
-            [key @ (b'A'..=b'Z' | b'0'..=b'9')] => u16::from(*key),
-            // 上游 v0.6.73：微信唤起组合键支持空格。
-            _ if matches!(key.as_str(), "SPACE" | "空格") => 0x20,
-            _ => 0x6f + key.strip_prefix('F')?.parse::<u16>().ok().filter(|key| (1..=12).contains(key))?,
-        };
-        let mut modifiers = 0;
-        for part in parts {
-            let modifier = match part.to_ascii_lowercase().as_str() {
-                "alt" => Self::ALT,
-                "ctrl" | "control" => Self::CTRL,
-                "shift" => Self::SHIFT,
-                _ => return None,
-            };
-            if modifiers & modifier != 0 {
-                return None;
-            }
-            modifiers |= modifier;
-        }
-        // Alt+F4 由 Windows 用来关闭当前窗口。
-        (modifiers != 0 && !(modifiers & Self::ALT != 0 && key == 0x73))
-            .then_some(Self { modifiers, key })
-    }
-}
-
-fn env_dir(key: &str) -> PathBuf {
-    PathBuf::from(std::env::var(key).unwrap_or_else(|_| ".".into()))
-}
-
-pub fn config_dir() -> PathBuf {
-    if let Ok(root) = std::env::var("DAOZAI_DATA_DIR") {
-        return PathBuf::from(root);
-    }
-    env_dir("APPDATA").join("DaozaiCustom")
-}
-
-fn read_kv(path: &Path) -> Vec<(String, String)> {
-    let mut out = Vec::new();
-    if let Ok(text) = fs::read_to_string(path) {
-        for line in text.trim_start_matches('\u{feff}').lines() {
-            if let Some((k, v)) = line.split_once('=') {
-                out.push((k.trim().to_string(), v.trim().to_string()));
-            }
-        }
-    }
-    out
-}
-
-fn write_kv(path: &Path, pairs: &[(String, String)]) -> std::io::Result<()> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let body: String = pairs
-        .iter()
-        .map(|(k, v)| format!("{k}={v}\n"))
-        .collect();
-    atomic_write(path, body.as_bytes())
-}
-
-pub(crate) fn load_health_pending()->[bool;2] {
-    let mut pending=[false;2];
-    for (key,value) in read_kv(&config_dir().join("health-pending.txt")) {
-        match key.as_str() {"water"=>pending[0]=value=="1","sit"=>pending[1]=value=="1",_=>{}}
-    }
-    pending
-}
-
-pub(crate) fn save_health_pending(pending:[bool;2]) {
-    let _=write_kv(&config_dir().join("health-pending.txt"),&[
-        ("water".into(),u8::from(pending[0]).to_string()),
-        ("sit".into(),u8::from(pending[1]).to_string()),
-    ]);
-}
-
-pub(crate) fn atomic_write(path:&Path,body:&[u8])->std::io::Result<()> {
-    use std::io::Write;
-    use std::sync::atomic::{AtomicU64,Ordering};
-    static SERIAL:AtomicU64=AtomicU64::new(0);
-    let (tmp,mut file)=loop {
-        let mut name=path.file_name().ok_or_else(||std::io::Error::other("缺少文件名"))?.to_os_string();
-        name.push(format!(".{}-{}.tmp",std::process::id(),SERIAL.fetch_add(1,Ordering::Relaxed)));
-        let tmp=path.with_file_name(name);
-        match fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
-            Ok(file)=>break (tmp,file),
-            Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>continue,
-            Err(e)=>return Err(e),
-        }
-    };
-    let result=file.write_all(body).and_then(|_|file.sync_all());
-    drop(file);
-    let result=result.and_then(|_|replace_file_pub(&tmp,path));
-    if result.is_err(){let _=fs::remove_file(&tmp);}
-    result
-}
-
-pub(crate) fn replace_file_pub(tmp:&Path,path:&Path)->std::io::Result<()> {
-    let result=fs::rename(tmp,path);
-    #[cfg(windows)]
-    if result.as_ref().is_err_and(|e|e.kind()==std::io::ErrorKind::CrossesDevices) {
-        use std::os::windows::ffi::OsStrExt;
-        use windows::core::PCWSTR;
-        use windows::Win32::Storage::FileSystem::{MoveFileExW,MOVEFILE_COPY_ALLOWED,MOVEFILE_REPLACE_EXISTING,MOVEFILE_WRITE_THROUGH};
-        // Windows 目录映射可能将同目录替换报告为跨卷，交给系统复制并替换。
-        let source:Vec<u16>=tmp.as_os_str().encode_wide().chain(Some(0)).collect();
-        let target:Vec<u16>=path.as_os_str().encode_wide().chain(Some(0)).collect();
-        return unsafe{MoveFileExW(PCWSTR(source.as_ptr()),PCWSTR(target.as_ptr()),MOVEFILE_REPLACE_EXISTING|MOVEFILE_COPY_ALLOWED|MOVEFILE_WRITE_THROUGH)}.map_err(std::io::Error::other);
-    }
-    result
-}
-
-pub(crate) fn replace_file(tmp:&Path,path:&Path)->std::io::Result<()> {
-    let result=fs::rename(tmp,path);
-    #[cfg(windows)]
-    if result.as_ref().is_err_and(|e|e.kind()==std::io::ErrorKind::CrossesDevices) {
-        use std::os::windows::ffi::OsStrExt;
-        use windows::core::PCWSTR;
-        use windows::Win32::Storage::FileSystem::{MoveFileExW,MOVEFILE_COPY_ALLOWED,MOVEFILE_REPLACE_EXISTING,MOVEFILE_WRITE_THROUGH};
-        let source:Vec<u16>=tmp.as_os_str().encode_wide().chain(Some(0)).collect();
-        let target:Vec<u16>=path.as_os_str().encode_wide().chain(Some(0)).collect();
-        return unsafe{MoveFileExW(PCWSTR(source.as_ptr()),PCWSTR(target.as_ptr()),MOVEFILE_REPLACE_EXISTING|MOVEFILE_COPY_ALLOWED|MOVEFILE_WRITE_THROUGH)}.map_err(std::io::Error::other);
-    }
-    result
-}
-
-/// 岛体配色皮肤（与形状独立，可任意组合）。
-/// - 经典：纯黑；奶油：暖白底深棕字、橙色强调（参考 Oyen）；
-/// - 毛玻璃·浅 / 毛玻璃·深：系统实时模糊 + 浅色或深色玻璃。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Skin {
-    #[default]
-    Classic,
-    Cream,
-    GlassLight,
-    GlassDark,
-    Fluid,
-    Liquid,
-}
-
-impl Skin {
-    pub const ALL: [Skin; 6] = [Skin::Classic, Skin::Cream, Skin::GlassLight, Skin::GlassDark, Skin::Fluid, Skin::Liquid];
-    pub fn key(self) -> &'static str {
-        match self { Self::Classic => "classic", Self::Fluid => "fluid", Self::Cream => "cream", Self::GlassLight => "glass_light", Self::GlassDark => "glass", Self::Liquid => "liquid_glass" }
-    }
-    pub fn parse(value: &str) -> Self {
-        match value { "fluid" => Self::Fluid, "cream" => Self::Cream, "glass_light" => Self::GlassLight, "glass" | "glass_dark" => Self::GlassDark, "liquid_glass" | "liquid" => Self::Liquid, _ => Self::Classic }
-    }
-    pub fn label(self) -> &'static str {
-        match self { Self::Classic => crate::t!("model.classic"), Self::Fluid => crate::t!("model.floating_cloud"), Self::Cream => crate::t!("model.cream"), Self::GlassLight => crate::t!("model.frosted_light"), Self::GlassDark => crate::t!("model.frosted_dark"), Self::Liquid => crate::t!("model.liquid_glass") }
-    }
-    pub fn description(self) -> &'static str {
-        match self {
-            Self::Classic => crate::t!("model.a_black_island_that_blends_into_the_screen_edge"),
-            Self::Fluid => crate::t!("model.a_translucent_skin_tinted_by_album_art_with_a_cu"),
-            Self::Cream => crate::t!("model.warm_white_with_dark_brown_text_and_orange_accen"),
-            Self::GlassLight => crate::t!("model.light_frosted_glass_with_dark_text_that_adapts_t"),
-            Self::GlassDark => crate::t!("model.dark_frosted_glass_with_light_text_that_adapts_t"),
-            Self::Liquid => crate::t!("model.liquid_glass_with_gpu_refraction_and_a_live_desk"),
-        }
-    }
-    pub fn is_glass(self) -> bool { matches!(self, Self::GlassLight | Self::GlassDark) }
-}
-
-/// 岛体形状：贴着屏幕顶边的刘海，或悬浮在顶边下方的胶囊。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum IslandShape {
-    #[default]
-    Notch,
-    Pill,
-}
-
-impl IslandShape {
-    pub const ALL: [IslandShape; 2] = [IslandShape::Notch, IslandShape::Pill];
-    pub fn key(self) -> &'static str {
-        match self { Self::Notch => "notch", Self::Pill => "pill" }
-    }
-    pub fn parse(value: &str) -> Self {
-        match value { "pill" => Self::Pill, _ => Self::Notch }
-    }
-    pub fn label(self) -> &'static str {
-        match self { Self::Notch => crate::t!("model.notch"), Self::Pill => crate::t!("model.pill") }
-    }
-    pub fn description(self) -> &'static str {
-        match self {
-            Self::Notch => crate::t!("model.a_notch_with_curved_shoulders_that_sit_flush_wit"),
-            Self::Pill => crate::t!("model.a_rounded_pill_that_floats_just_inside_the_scree"),
-        }
-    }
-}
-
-/// 岛体停靠的屏幕边缘：顶部为横向刘海 / 胶囊，左右两侧为竖向排列。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Dock {
-    #[default]
-    Top,
-    /// 底部停靠（上游 v0.6.70：向上展开并跟随自动隐藏的任务栏）。
-    Bottom,
-    Left,
-    Right,
-}
-
-impl Dock {
-    pub const ALL: [Dock; 4] = [Dock::Top, Dock::Bottom, Dock::Left, Dock::Right];
-    pub fn key(self) -> &'static str {
-        match self { Self::Top => "top", Self::Bottom => "bottom", Self::Left => "left", Self::Right => "right" }
-    }
-    pub fn parse(value: &str) -> Self {
-        match value { "bottom" => Self::Bottom, "left" => Self::Left, "right" => Self::Right, _ => Self::Top }
-    }
-    pub fn label(self) -> &'static str {
-        match self { Self::Top => crate::t!("model.top"), Self::Bottom => crate::t!("model.bottom"), Self::Left => crate::t!("model.left"), Self::Right => crate::t!("model.right") }
-    }
-    pub fn is_side(self) -> bool { matches!(self, Self::Left | Self::Right) }
-}
-
-/// 岛体大小（百分比）的范围与步进。
-pub const ISLAND_SIZE_MIN: u32 = 80;
-pub const ISLAND_SIZE_MAX: u32 = 140;
-pub const ISLAND_SIZE_STEP: u32 = 5;
-/// 水平位置：-100 = 最左，0 = 居中，100 = 最右（按可移动范围的百分比）。
-pub const ISLAND_OFFSET_MAX: i32 = 100;
-
-pub fn island_size_value(value: u32) -> u32 {
-    let value = value.clamp(ISLAND_SIZE_MIN, ISLAND_SIZE_MAX);
-    (value + ISLAND_SIZE_STEP / 2) / ISLAND_SIZE_STEP * ISLAND_SIZE_STEP
-}
-
-/// 收起时与时钟并排显示的日期（上游 v0.6.70 常驻日期）。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ResidentDate {
-    #[default]
-    Off,
-    Gregorian,
-    LunarOnly,
-    Lunar,
-}
-impl ResidentDate {
-    pub fn key(self) -> &'static str {
-        match self { Self::Off => "off", Self::Gregorian => "gregorian", Self::LunarOnly => "lunar-only", Self::Lunar => "lunar" }
-    }
-    pub fn parse(value: &str) -> Self {
-        match value { "gregorian" => Self::Gregorian, "lunar-only" => Self::LunarOnly, "lunar" => Self::Lunar, _ => Self::Off }
-    }
-}
-
-/// 液态玻璃深/浅主题由谁决定。
-/// - 自动（默认）：按抓屏背景亮度切换，沿用相对亮度 0.23/0.39 滞回 + 指数平滑；
-/// - 深 / 浅：用户固定指定，忽略背景采样。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum LiquidTheme {
-    #[default]
-    Auto,
-    Dark,
-    Light,
-}
-impl LiquidTheme {
-    pub const ALL: [LiquidTheme; 3] = [LiquidTheme::Auto, LiquidTheme::Dark, LiquidTheme::Light];
-    pub fn key(self) -> &'static str {
-        match self { Self::Auto => "auto", Self::Dark => "dark", Self::Light => "light" }
-    }
-    pub fn parse(value: &str) -> Self {
-        match value { "dark" => Self::Dark, "light" => Self::Light, _ => Self::Auto }
-    }
-    /// 自动模式下由亮度算出的目标（1 = 浅底深字，0 = 深底白字）；手动模式直接固定。
-    pub fn target(self, luma: f32, current: f32) -> f32 {
-        match self {
-            Self::Dark => 0.0,
-            Self::Light => 1.0,
-            // 阈值按 WCAG 相对亮度：0.23/0.39 ≈ 原 sRGB 均值的 0.52/0.66。
-            Self::Auto => if luma > 0.39 { 1.0 } else if luma < 0.23 { 0.0 } else { current },
-        }
-    }
-
-    /// 自动模式用 OKLab 感知亮度 L* 判断深/浅：0.61/0.73 对应 WCAG 0.23/0.39
-    /// 的 sRGB 灰阶分界，但更贴近「看起来是深还是浅」。WCAG luma 另用于文字对比度。
-    pub fn target_tone(self, tone: f32, current: f32) -> f32 {
-        match self {
-            Self::Dark => 0.0,
-            Self::Light => 1.0,
-            Self::Auto => if tone > 0.73 { 1.0 } else if tone < 0.61 { 0.0 } else { current },
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum OrderedPage<'a> {
-    Builtin(usize),
-    Plugin(&'a str),
-}
-
-pub(crate) fn ordered_pages<'a>(
-    builtin: &'a [usize],
-    plugins: &'a [(String, usize)],
-    discovered: impl Iterator<Item = &'a str> + 'a,
-) -> impl Iterator<Item = OrderedPage<'a>> + 'a {
-    (0..=builtin.len()).flat_map(move |slot| {
-        plugins.iter().filter_map(move |(id, position)| (*position == slot).then_some(OrderedPage::Plugin(id)))
-            .chain(builtin.get(slot).copied().map(OrderedPage::Builtin))
-    }).chain(
-        discovered.filter(move |id| !plugins.iter().any(|(saved, _)| saved == id))
-            .map(OrderedPage::Plugin),
-    )
-}
-
-/// 开机启动的真实状态。`DisabledByWindows` 是「注册表项还在、但被系统『启动应用』关掉」，
-/// 这种情况不能简单当成「关闭」，否则用户点了开关也看不出区别。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum AutostartState {
-    #[default]
-    Off,
-    On,
-    DisabledByWindows,
-}
+//! model 的 settings 定义。
+use super::*;
 
 impl From<bool> for AutostartState {
     fn from(enabled: bool) -> Self {
         if enabled { Self::On } else { Self::Off }
     }
 }
-
 #[derive(Clone, Debug)]
 pub struct Settings {
     pub display_id: String,
@@ -572,7 +211,6 @@ pub struct Settings {
     /// 自动切换到兼容渲染的原因；手动开启时为空。
     pub render_compat_reason: String,
 }
-
 /// 收起 ↔ 展开的过渡动效。刚度 k 越大越快，阻尼比 zeta < 1 会过冲、=1 为临界阻尼。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum OpenAnim {
@@ -588,7 +226,6 @@ pub enum OpenAnim {
     /// 不做形变动画，直接切换大小。
     Instant,
 }
-
 /// 一组动效的弹簧参数：(宽度刚度, 高度刚度, 收起刚度)，每项都是 `(k, zeta)`。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AnimTuning {
@@ -596,7 +233,6 @@ pub struct AnimTuning {
     pub open_h: (f32, f32),
     pub close: (f32, f32),
 }
-
 impl OpenAnim {
     pub const ALL: [OpenAnim; 5] = [Self::Elastic, Self::Smooth, Self::Snappy, Self::Gentle, Self::Instant];
     pub fn key(self) -> &'static str {
@@ -628,13 +264,11 @@ impl OpenAnim {
         })
     }
 }
-
 impl Default for Settings {
     fn default() -> Self {
         Self { display_id: String::new(), language: Language::default(), skin: Skin::Classic, island_shape: IslandShape::Notch, glass_blur: true, liquid_theme: LiquidTheme::Auto, liquid_morph: 1.0, liquid_prefer_dgpu: true, liquid_refract_px: 48.0, liquid_chroma_px: 8.0, liquid_blur_px: 1.5, liquid_band_px: 87.0, liquid_edge_w_px: 1.5, liquid_cursor_capture: false, liquid_edge_op: 0.90, liquid_light_mode: 0.0, liquid_spring: 2.0, liquid_zeta: 0.5, liquid_idle_fps: 15, liquid_deep_sleep: true, liquid_shadow: true, island_size: 100, island_offset: 0, oled_shift: false, dock: Dock::Top, settings_theme: Default::default(), pet: true, minimal: false, browser_minimal: false, avoid_browsers: true, avoid_apps: Vec::new(), visible_pages: [true,true,true,true,true,true,true,true,true,false,false], hidden_settings_pages: [false; 11], page_order: [0,1,2,3,4,5,6,7,8,9,10], plugin_page_order: Vec::new(), show_page_shortcuts: true, hide_page_arrows: false, show_clock: true, show_battery: true, show_weather: true, performance_bar: Default::default(), performance_metrics: 7, show_performance: true, performance_temperature: false, performance_metric_order: Vec::new(), performance_view: Default::default(), resident_date: ResidentDate::Off, clock_12h: false, clock_period: 0, clock_seconds: false, resident_order: Vec::new(), system_hud: true, input_language_hud: true, bluetooth_notifications: true, show_bluetooth: true, bluetooth_pinned: Vec::new(), bluetooth_resident_style: 0, bluetooth_resident_custom: false, bluetooth_battery_notifications: true, system_notify: true, read_notifications:false, wechat_notifications:false, wecom_notifications:false, feishu_notifications:false, dingtalk_notifications:false, wechat_tray_open:false, wechat_wake_method:Default::default(), wechat_wake_shortcut:String::new(), qq_only:false, notification_preview:false, notifications: true, sound: false, lyrics_enabled:true, island_lyrics:false, island_lyric_style:true, expanded_lyric_style:true, lyric_delay_ms:-350, hide_fullscreen: true, exclude_from_capture: false, avoid_top_bar: true, top_bar_on_top: false, focus_minutes: 25, rest_minutes: 5, water_minutes: 45, serving_ml: 250, water_start: 9, water_end: 22, sit_remind: true, sit_minutes: 60, lunch_rest: true, lunch_start: 720, lunch_end: 810, mail_enabled: true, mail_sync_operations:false, mail_code_only_notifications: false, mail_code: true, mail_code_popup: false, mail_code_hide_seconds:60, mail_interval: 120, mail_ics: 15, ignored_mail_events: Vec::new(), calendar_prompt: true, calendar_auto_sync: true, clipboard_history: true, weather_city: String::new(), weather_position: None, weather_saved: Vec::new(), render_compat: false, render_compat_reason: String::new(), open_anim: OpenAnim::default(), hover_delay_ms: 200, phone_battery: false, netease_cdp_control: false, agent_hooks_enabled: false, notice_seconds: 10, otp_seconds: 90, notice_keep: true, auto_copy_otp: false, update_check: true, auto_update: false, battery_alert: 20, quota_alert: 20, notice_keywords: String::new(), quiet_minutes: 0, quiet_meeting: true, mail_filter: String::new() }
 }
 }
-
 impl Settings {
     pub fn keywords(&self) -> Vec<&str> {
         self.notice_keywords.split([',','，']).map(str::trim).filter(|word|!word.is_empty()).collect()
@@ -1001,114 +635,6 @@ impl Settings {
         );
     }
 }
-
-#[derive(Clone, Debug, Default)]
-pub struct TodoItem {
-    pub text: String,
-    /// 一次性待办：完成日期；每周重复：最近一次完成的日期（只算当天）。YYYY-MM-DD
-    pub done_on: Option<String>,
-    /// 本地日期与时间：YYYY-MM-DD HH:MM；每周重复只用其中的时间。
-    pub due: Option<String>,
-    pub reminded: bool,
-    /// 每周重复：bit0 = 周一 … bit6 = 周日；0 = 不重复（一次性待办）。
-    pub repeat: u8,
-    /// 每周重复：当天已提醒的日期，第二天自动重新提醒。
-    pub reminded_on: Option<String>,
-}
-
-pub const WEEKDAY_NAMES: [&str; 7] = ["一", "二", "三", "四", "五", "六", "日"];
-const WEEKDAY_NAMES_ENGLISH: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-pub(crate) fn weekday_names() -> &'static [&'static str; 7] {
-    if crate::locale::is_english() { &WEEKDAY_NAMES_ENGLISH } else { &WEEKDAY_NAMES }
-}
-pub const REPEAT_ALL: u8 = 0b111_1111;
-pub const REPEAT_WORKDAYS: u8 = 0b001_1111;
-pub const REPEAT_WEEKEND: u8 = 0b110_0000;
-
-fn weekday_bit(date: &str) -> Option<u8> {
-    use chrono::Datelike;
-    let day = chrono::NaiveDate::parse_from_str(date.get(..10)?, "%Y-%m-%d").ok()?;
-    Some(1 << day.weekday().num_days_from_monday())
-}
-
-/// 「每天」「工作日」「周末」「每周一、三、五」。
-pub fn repeat_label(mask: u8) -> String {
-    match mask & REPEAT_ALL {
-        0 => crate::t!("model.does_not_repeat").into(),
-        REPEAT_ALL => crate::t!("model.daily").into(),
-        REPEAT_WORKDAYS => crate::t!("model.weekdays").into(),
-        REPEAT_WEEKEND => crate::t!("model.weekends").into(),
-        mask => {
-            let days: Vec<&str> = (0..7).filter(|i| mask & (1 << i) != 0).map(|i| weekday_names()[i]).collect();
-            crate::t!("model.every", arg0 = days.join(crate::t!("model.list_separator")))
-        }
-    }
-}
-
-/// 列表里的短标签：「每天」「工作日」「周末」「周一三五」。
-pub fn repeat_tag(mask: u8) -> String {
-    match mask & REPEAT_ALL {
-        0 => String::new(),
-        REPEAT_ALL => crate::t!("model.daily").into(),
-        REPEAT_WORKDAYS => crate::t!("model.weekdays").into(),
-        REPEAT_WEEKEND => crate::t!("model.weekends").into(),
-        mask => {
-            let days: Vec<&str> = (0..7).filter(|i| mask & (1 << i) != 0).map(|i| weekday_names()[i]).collect();
-            crate::t!("model.text", arg0 = days.join(crate::t!("model.path_separator")))
-        }
-    }
-}
-
-impl TodoItem {
-    pub fn new(text: impl Into<String>) -> Self {
-        Self { text: text.into(), ..Self::default() }
-    }
-
-    pub fn is_repeating(&self) -> bool { self.repeat & REPEAT_ALL != 0 }
-
-    /// 这一天是否要做：一次性待办每天都显示；重复待办只在选中的星期几显示。
-    pub fn scheduled_on(&self, today: &str) -> bool {
-        !self.is_repeating() || weekday_bit(today).is_some_and(|bit| self.repeat & bit != 0)
-    }
-
-    /// 今天是否已完成：重复待办第二天自动变回未完成。
-    pub fn done_for(&self, today: &str) -> bool {
-        if self.is_repeating() { self.done_on.as_deref() == Some(today) } else { self.done_on.is_some() }
-    }
-
-    /// 勾选 / 取消勾选。
-    pub fn toggle(&mut self, today: &str) {
-        self.done_on = if self.done_for(today) { None } else { Some(today.to_string()) };
-    }
-
-    /// `now` 为 `YYYY-MM-DD HH:MM`。一次性待办按完整时间提醒一次；
-    /// 重复待办在每个选中的日子到点提醒一次。
-    pub fn reminder_due(&self, now: &str) -> bool {
-        let Some(due) = self.due.as_deref() else { return false; };
-        let today = now.get(..10).unwrap_or("");
-        if self.done_for(today) { return false; }
-        if !self.is_repeating() { return !self.reminded && due <= now; }
-        let (Some(at), Some(clock)) = (due.get(11..16), now.get(11..16)) else { return false; };
-        self.scheduled_on(today) && self.reminded_on.as_deref() != Some(today) && at <= clock
-    }
-
-    pub fn mark_reminded(&mut self, now: &str) {
-        if self.is_repeating() { self.reminded_on = now.get(..10).map(str::to_string); } else { self.reminded = true; }
-    }
-
-    /// 悬停提示里的提醒说明。
-    pub fn reminder_text(&self) -> Option<String> {
-        let due = self.due.as_deref()?;
-        Some(if self.is_repeating() { format!("{} {}", repeat_label(self.repeat), due.get(11..16).unwrap_or(due)) } else { due.to_string() })
-    }
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct TodoList {
-    pub items: Vec<TodoItem>,
-}
-
 impl TodoList {
     pub fn load() -> Self {
         fs::read_to_string(config_dir().join("todo.txt")).map(|text| Self::parse(&text)).unwrap_or_default()
@@ -1198,26 +724,11 @@ impl TodoList {
         order
     }
 }
-
-#[derive(Clone, Debug)]
-pub struct Water {
-    pub bottle_ml: u32,
-    pub goal_ml: u32,
-    pub start_day: String,
-    pub drunk_ml: u32,
-    pub refills: u32,
-    /// 每小时饮水量（ml），给饮水页的柱状图用。
-    pub hours: [u32; 24],
-    /// 定时提醒开关。
-    pub remind: bool,
-}
-
 impl Default for Water {
     fn default() -> Self {
         Self { bottle_ml: 2000, goal_ml: 2000, start_day: String::new(), drunk_ml: 0, refills: 0, hours: [0; 24], remind: true }
     }
 }
-
 impl Water {
     /// `water.txt` 只写原工具已知的三个键；复刻版新增的进度键写到 `water-extra.txt`，
     /// 避免给原工具的文件引入未知键。
@@ -1297,12 +808,6 @@ impl Water {
         }
     }
 }
-
-#[derive(Clone, Debug, Default)]
-pub struct Shelf {
-    pub items: Vec<PathBuf>,
-}
-
 impl Shelf {
     pub fn load() -> Self {
         let mut s = Self::default();
@@ -1351,69 +856,11 @@ impl Shelf {
         self.save();
     }
 }
-
-pub fn human_size(bytes: u64) -> String {
-    const KB: f64 = 1024.0;
-    let b = bytes as f64;
-    if b >= KB * KB * KB {
-        format!("{:.1} GB", b / (KB * KB * KB))
-    } else if b >= KB * KB {
-        format!("{:.1} MB", b / (KB * KB))
-    } else if b >= KB {
-        format!("{:.1} KB", b / KB)
-    } else {
-        format!("{bytes} B")
-    }
-}
-
-// —— 自定义构建：外部配置类型与工具（PhoneApps / MAA / 浏览器桥 / 限长读取）——
-
-pub(crate) const MAX_JSON_BYTES: u64 = 1_048_576;
-
-pub(crate) fn read_capped(path:&Path,max:u64)->Option<Vec<u8>> {
-    let meta=fs::metadata(path).ok()?;
-    if !meta.is_file() || meta.len()>max {return None;}
-    fs::read(path).ok()
-}
-
-pub(crate) fn read_json_renaming_bad(path:&Path,max:u64)->Option<serde_json::Value> {
-    let raw=read_capped(path,max)?;
-    match serde_json::from_slice::<serde_json::Value>(&raw) {
-        Ok(value)=>Some(value),
-        Err(_)=>{
-            // 固定名在第二次损坏时会撞车：部分平台 rename 还会直接替换目标，
-            // 那样前一次的证据就没了。逐个找没被占用的名字，显式判存在再搬。
-            let mut moved=false;
-            for n in 0..64 {
-                let mut bad=path.as_os_str().to_owned();
-                bad.push(format!(".bad.{n}"));
-                let target=PathBuf::from(bad);
-                if target.exists(){continue;}
-                if fs::rename(path,&target).is_ok(){moved=true;break;}
-            }
-            if !moved {
-                // 实在移不走（文件被占用等），至少留一份副本，不让内容被覆盖得无影无踪。
-                let mut bad=path.as_os_str().to_owned();
-                bad.push(format!(".bad.copy.{}",std::process::id()));
-                let _=fs::copy(path,PathBuf::from(bad));
-            }
-            None
-        }
-    }
-}
-
-pub struct NoticeRules {
-    pub items: Vec<(String, String)>,
-    compiled: Vec<(regex::Regex, String)>,
-    modified: Option<std::time::SystemTime>,
-}
-
 impl Default for NoticeRules {
     fn default() -> Self {
         Self { items: Vec::new(), compiled: Vec::new(), modified: None }
     }
 }
-
 impl NoticeRules {
     pub fn path() -> PathBuf { config_dir().join("notice-rules.json") }
 
@@ -1458,16 +905,6 @@ impl NoticeRules {
         self.compiled.iter().any(|(re, act)| act == action && re.is_match(text))
     }
 
-}
-
-/// 名单默认为空：没有内置种子，`phone-apps.json` 不存在时也不再自动写盘 ——
-/// 想加条目直接编辑 JSON（或设置页「添加 App」）。名单未命中时由
-/// `system::phone_app` 按来电/短信特征与短名兜底判定。
-#[derive(Default)]
-pub struct PhoneApps {
-    pub items:Vec<(String,String,bool)>,
-    #[cfg(not(test))]
-    modified:Option<std::time::SystemTime>,
 }
 impl PhoneApps {
     fn path()->PathBuf{config_dir().join("phone-apps.json")}
@@ -1530,21 +967,11 @@ impl PhoneApps {
         true
     }
 }
-
-#[derive(serde::Serialize, serde::Deserialize, Clone, PartialEq, Debug)]
-pub struct BridgePrefs {
-    /// 下载完成后绿色胶囊的显示秒数（3..=60）。
-    pub done_seconds: u32,
-    /// 小于该大小（MB）的下载不显示进度胶囊、只在完成时提示；0 = 全部显示进度。
-    pub min_progress_mb: u32,
-}
-
 impl Default for BridgePrefs {
     fn default() -> Self {
         Self { done_seconds: 12, min_progress_mb: 0 }
     }
 }
-
 impl BridgePrefs {
     #[cfg(not(test))]
     fn path() -> PathBuf { config_dir().join("bridge.json") }
@@ -1576,35 +1003,11 @@ impl BridgePrefs {
         }
     }
 }
-
-/// MAA 偏好：程序路径、日志目录、通知开关与常驻进度胶囊。
-///
-/// 只在设置页「MAA」分组可改；「MAA 通知」未开启时整页不可操作（由设置页判断）。
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
-pub struct MaaPrefs {
-    /// 任务链开始/完成提示。
-    pub notify_chain: bool,
-    /// 公招刷出 4 星以上 tag 时提示。
-    pub notify_recruit_star: bool,
-    /// 出错提示。
-    pub notify_error: bool,
-    /// 任务运行时在岛上常驻一条进度胶囊（像下载那样填满）。
-    pub resident_progress: bool,
-    /// 提示停留秒数（4..=30）。
-    pub seconds: u32,
-    /// MAA 可执行文件路径（空 = 用通知名单里登记的那份）。
-    pub exe_path: String,
-    /// MAA 日志目录（空 = 从 MAA 可执行文件自动推导 <MAA目录>\debug）。
-    pub log_dir: String,
-}
-
 impl Default for MaaPrefs {
     fn default() -> Self {
         Self { notify_chain: true, notify_recruit_star: true, notify_error: true, resident_progress: true, seconds: 8, exe_path: String::new(), log_dir: String::new() }
     }
 }
-
 impl MaaPrefs {
     #[cfg(not(test))]
     fn path() -> PathBuf { config_dir().join("maa.json") }
@@ -1633,304 +1036,6 @@ impl MaaPrefs {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::LiquidTheme;
-
-    #[test]
-    fn liquid_theme_tone_thresholds_match_wcag_hysteresis(){
-        assert_eq!(LiquidTheme::Auto.target_tone(0.74,0.0),1.0);
-        assert_eq!(LiquidTheme::Auto.target_tone(0.60,1.0),0.0);
-        assert_eq!(LiquidTheme::Auto.target_tone(0.67,0.3),0.3,"滞回带内保持当前材质");
-        assert_eq!(LiquidTheme::Dark.target_tone(0.99,1.0),0.0);
-        assert_eq!(LiquidTheme::Light.target_tone(0.01,0.0),1.0);
-    }
-
-    #[test]
-    fn bottom_dock_is_horizontal_not_side() {
-        // 底部停靠是横向的（向上展开）；只有左右才是竖向胶囊。
-        assert!(!Dock::Top.is_side());
-        assert!(!Dock::Bottom.is_side());
-        assert!(Dock::Left.is_side());
-        assert!(Dock::Right.is_side());
-    }
-    use crate::anim::Spring;
-
-    #[test]
-    fn config_key_roundtrip_and_unknown_falls_back() {
-        for style in OpenAnim::ALL {
-            assert_eq!(OpenAnim::parse(style.key()), style);
-            assert!(!style.label().is_empty());
-            assert!(!style.description().is_empty());
-        }
-        assert_eq!(OpenAnim::parse(""), OpenAnim::Elastic);
-        assert_eq!(OpenAnim::parse("whatever"), OpenAnim::Elastic);
-        assert_eq!(OpenAnim::default(), OpenAnim::Elastic, "旧配置文件没有这个键时保持官方手感");
-    }
-
-    #[test]
-    fn performance_temperature_preserves_legacy_selection_and_saves_disabled_state() {
-        use crate::performance::Metric;
-        let _guard = crate::ui_tests::ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
-        let dir = std::env::temp_dir().join(format!("daozai-temperature-settings-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("settings.txt");
-        let previous = std::env::var_os("DAOZAI_DATA_DIR");
-        std::env::set_var("DAOZAI_DATA_DIR", &dir);
-
-        fs::write(&path, "performance_metrics=7\n").unwrap();
-        let disabled_by_default = Settings::load();
-        let selected = Metric::Cpu.bit() | Metric::TEMPERATURE_MASK;
-        fs::write(&path, format!("performance_metrics={selected}\n")).unwrap();
-        let legacy = Settings::load();
-        let mut settings = legacy.clone();
-        settings.performance_temperature = false;
-        settings.save();
-        let disabled = Settings::load();
-
-        match previous {
-            Some(previous) => std::env::set_var("DAOZAI_DATA_DIR", previous),
-            None => std::env::remove_var("DAOZAI_DATA_DIR"),
-        }
-        fs::remove_file(path).unwrap();
-        fs::remove_dir(dir).unwrap();
-
-        assert!(!Settings::default().performance_temperature);
-        assert!(!disabled_by_default.performance_temperature);
-        assert!(legacy.performance_temperature);
-        assert_eq!(legacy.performance_visible_metrics(), selected);
-        assert!(!disabled.performance_temperature);
-        assert_eq!(disabled.performance_metrics, selected);
-        assert_eq!(disabled.performance_visible_metrics(), Metric::Cpu.bit());
-    }
-
-    #[test]
-    fn wechat_wake_shortcut_validates_the_whole_combination() {
-        let shortcut = WechatWakeShortcut::parse(" ctrl ＋ Alt + w ").unwrap();
-        assert_eq!(shortcut.modifiers, WechatWakeShortcut::CTRL | WechatWakeShortcut::ALT);
-        assert_eq!(shortcut.key, u16::from(b'W'));
-        assert_eq!(WechatWakeShortcut::parse("Shift+F1").unwrap().key, 0x70);
-        for invalid in ["", "W", "Ctrl+Ctrl+W", "Ctrl++W", "Alt+F4", "Win+W", "Alt+F13"] {
-            assert!(WechatWakeShortcut::parse(invalid).is_none(), "{invalid}");
-        }
-    }
-
-    #[test]
-    fn wechat_wake_method_preserves_existing_tray_preference() {
-        let _guard = crate::ui_tests::ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
-        let dir = std::env::temp_dir().join(format!("daozai-wechat-wake-settings-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("settings.txt");
-        let previous = std::env::var_os("DAOZAI_DATA_DIR");
-        std::env::set_var("DAOZAI_DATA_DIR", &dir);
-
-        fs::write(&path, "wechat_tray_open=0\n").unwrap();
-        let legacy_off = Settings::load();
-        fs::write(&path, "wechat_tray_open=1\n").unwrap();
-        let mut settings = Settings::load();
-        let legacy_on = settings.wechat_tray_open && settings.wechat_wake_method == WechatWakeMethod::Tray;
-        settings.wechat_wake_method = WechatWakeMethod::Shortcut;
-        settings.wechat_wake_shortcut = "Ctrl+Alt+W".into();
-        settings.save();
-        let reloaded = Settings::load();
-
-        if let Some(previous) = previous {
-            std::env::set_var("DAOZAI_DATA_DIR", previous);
-        } else {
-            std::env::remove_var("DAOZAI_DATA_DIR");
-        }
-        fs::remove_file(path).unwrap();
-        fs::remove_dir(dir).unwrap();
-
-        assert!(!legacy_off.wechat_tray_open);
-        assert_eq!(legacy_off.wechat_wake_method, WechatWakeMethod::Tray);
-        assert!(legacy_on && reloaded.wechat_tray_open);
-        assert_eq!(reloaded.wechat_wake_method, WechatWakeMethod::Shortcut);
-        assert_eq!(reloaded.wechat_wake_shortcut, "Ctrl+Alt+W");
-    }
-
-#[cfg(feature = "__upstream_tests_off__")]
-    #[test]
-    fn capture_exclusion_defaults_to_disabled_and_round_trips() {
-        let _guard = crate::ui_tests::ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
-        let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("daozai-capture-settings-{}-{nonce}", std::process::id()));
-        fs::create_dir(&dir).unwrap();
-        let path = dir.join("settings.txt");
-        fs::write(&path, b"hide_fullscreen=0\n").unwrap();
-
-        let previous = std::env::var_os("DAOZAI_DATA_DIR");
-        std::env::set_var("DAOZAI_DATA_DIR", &dir);
-        let mut settings = Settings::load();
-        let legacy_disabled = !settings.exclude_from_capture && !settings.hide_fullscreen;
-        settings.exclude_from_capture = true;
-        settings.save();
-        let enabled = Settings::load();
-        settings.exclude_from_capture = false;
-        settings.save();
-        let disabled = Settings::load();
-        match previous {
-            Some(previous) => std::env::set_var("DAOZAI_DATA_DIR", previous),
-            None => std::env::remove_var("DAOZAI_DATA_DIR"),
-        }
-        fs::remove_file(path).unwrap();
-        fs::remove_dir(dir).unwrap();
-
-        assert!(!Settings::default().exclude_from_capture);
-        assert!(legacy_disabled);
-        assert!(enabled.exclude_from_capture && !enabled.hide_fullscreen);
-        assert!(!disabled.exclude_from_capture && !disabled.hide_fullscreen);
-    }
-
-    #[test]
-    fn valid_params_and_instant_needs_no_spring() {
-        assert!(OpenAnim::Instant.tuning().is_none());
-        for style in OpenAnim::ALL {
-            let Some(t) = style.tuning() else { continue; };
-            for (k, zeta) in [t.open_w, t.open_h, t.close] {
-                assert!(k > 0.0 && zeta > 0.0 && zeta <= 1.0, "{style:?} 参数越界: {k}/{zeta}");
-            }
-        }
-    }
-
-    #[test]
-    fn motion_curves_differ_and_converge() {
-        let mut results = Vec::new();
-        for style in OpenAnim::ALL {
-            let Some(t) = style.tuning() else { continue; };
-            let mut spring = Spring::new(143.0, t.open_w.0, t.open_w.1);
-            spring.target = 419.0;
-            let (mut peak, mut frames) = (143.0f32, 0usize);
-            loop {
-                spring.step(1.0 / 60.0);
-                peak = peak.max(spring.pos);
-                frames += 1;
-                if (spring.pos - 419.0).abs() < 0.5 && spring.vel.abs() < 0.5 { break; }
-                assert!(frames < 600, "{style:?} 没有收敛");
-            }
-            results.push((style, frames, peak));
-        }
-        let peak_of = |style| results.iter().find(|r| r.0 == style).unwrap().2;
-        let frames_of = |style| results.iter().find(|r| r.0 == style).unwrap().1;
-        assert!(peak_of(OpenAnim::Elastic) > 419.0, "弹性要有过冲");
-        assert!(peak_of(OpenAnim::Snappy) > peak_of(OpenAnim::Elastic), "轻快回弹更明显");
-        assert!(peak_of(OpenAnim::Smooth) <= 419.5, "平滑不该过冲");
-        assert!(peak_of(OpenAnim::Gentle) <= 419.5, "柔和不该过冲");
-        assert!(frames_of(OpenAnim::Snappy) < frames_of(OpenAnim::Gentle), "轻快应比柔和更快到位");
-    }
-    use super::*;
-
-    #[test]
-    fn island_appearance_values_are_normalized() {
-        assert_eq!(island_size_value(100), 100);
-        assert_eq!(island_size_value(10), ISLAND_SIZE_MIN);
-        assert_eq!(island_size_value(999), ISLAND_SIZE_MAX);
-        assert_eq!(island_size_value(113), 115);
-        assert_eq!(island_size_value(112), 110);
-        for skin in Skin::ALL { assert_eq!(Skin::parse(skin.key()), skin); }
-        assert_eq!(Skin::parse("unknown"), Skin::Classic);
-        assert_eq!(Skin::parse("glass"), Skin::GlassDark, "旧版本保存的毛玻璃即深色毛玻璃");
-        for shape in IslandShape::ALL { assert_eq!(IslandShape::parse(shape.key()), shape); }
-        assert_eq!(Settings::default().island_shape, IslandShape::Notch);
-        let mut s = Settings::default();
-        assert_eq!((s.skin, s.glass_blur, s.island_scale(), s.island_offset_ratio()), (Skin::Classic, true, 1.0, 0.0));
-        s.island_size = 125; s.island_offset = -250;
-        assert_eq!((s.island_scale(), s.island_offset_ratio()), (1.25, -1.0));
-    }
-
-    #[test]
-    fn quality_save_preserves_neighbor_and_cleans_failed_writes() {
-        let dir=std::env::temp_dir().join(format!("daozai-quality-save-{}",std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let path=dir.join("settings.txt");let neighbor=dir.join("settings.tmp");
-        fs::write(&neighbor,b"other data").unwrap();
-        let saved=atomic_write(&path,b"settings");
-        let untouched=fs::read(&neighbor).ok()==Some(b"other data".to_vec());
-        let blocked=dir.join("blocked.txt");fs::create_dir_all(&blocked).unwrap();
-        assert!(atomic_write(&blocked,b"cannot replace directory").is_err());
-        let leftovers=fs::read_dir(&dir).unwrap().flatten().filter(|e|e.path()!=path && e.path()!=neighbor && e.path()!=blocked).count();
-        let failed_tmp=blocked.with_extension("tmp").exists();
-        for entry in fs::read_dir(&dir).unwrap().flatten(){if entry.file_type().unwrap().is_file(){fs::remove_file(entry.path()).unwrap();}}
-        fs::remove_dir(blocked).unwrap();fs::remove_dir(dir).unwrap();
-        assert!(saved.is_ok() && untouched,"保存不能覆盖或移走同名 .tmp 文件");
-        assert!(!failed_tmp && leftovers==0,"失败的保存应清除本次临时文件");
-    }
-
-    #[test]
-    fn atomic_write_replaces_existing_settings() {
-        let dir=std::env::temp_dir().join(format!("daozai-save-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-        fs::create_dir_all(&dir).unwrap();
-        let path=dir.join("settings.txt");
-        atomic_write(&path,b"focus_minutes=25\n").unwrap();
-        atomic_write(&path,b"focus_minutes=26\n").unwrap();
-        assert_eq!(fs::read(&path).unwrap(),b"focus_minutes=26\n");
-        assert!(!path.with_extension("tmp").exists(),"保存后不应遗留临时配置");
-        fs::remove_file(path).unwrap();
-        fs::remove_dir(dir).unwrap();
-    }
-
-    #[test]
-    fn quality_concurrent_saves_publish_one_complete_value() {
-        let dir=std::env::temp_dir().join(format!("daozai-quality-concurrent-{}",std::process::id()));fs::create_dir_all(&dir).unwrap();
-        let path=dir.join("cache.lrc");let gate=std::sync::Arc::new(std::sync::Barrier::new(4));
-        let workers:Vec<_>=(0..4u8).map(|byte|{let path=path.clone();let gate=gate.clone();std::thread::spawn(move||{gate.wait();atomic_write(&path,&vec![byte;128*1024])})}).collect();
-        for worker in workers{worker.join().unwrap().unwrap();}
-        let content=fs::read(&path).unwrap();assert_eq!(content.len(),128*1024);assert!(content.iter().all(|b|*b==content[0]));
-        assert_eq!(fs::read_dir(&dir).unwrap().count(),1);fs::remove_file(path).unwrap();fs::remove_dir(dir).unwrap();
-    }
-
-    #[test]
-    fn weekly_todos_round_trip_and_reset_each_day() {
-        // 2026-11-02 是周一。
-        let mut weekly = TodoItem::new("周会 | 准备材料");
-        weekly.repeat = 0b000_0101; // 周一、周三
-        weekly.due = Some("2026-11-02 09:30".into());
-        weekly.toggle("2026-11-02");
-        weekly.reminded_on = Some("2026-11-02".into());
-        let once = TodoItem { done_on: Some("2026-11-01".into()), reminded: true, due: Some("2026-11-01 08:00".into()), ..TodoItem::new("一次性") };
-        let list = TodoList { items: vec![weekly.clone(), once.clone()] };
-        let loaded = TodoList::parse(&list.serialize());
-        assert_eq!(loaded.items.len(), 2);
-        let w = &loaded.items[0];
-        assert_eq!((w.text.as_str(), w.repeat, w.done_on.as_deref(), w.reminded_on.as_deref()), ("周会 | 准备材料", 0b101, Some("2026-11-02"), Some("2026-11-02")));
-        assert!(w.done_for("2026-11-02") && !w.done_for("2026-11-04"), "重复待办第二天自动变回未完成");
-        assert!(w.scheduled_on("2026-11-04") && !w.scheduled_on("2026-11-03"));
-        assert!(!w.reminder_due("2026-11-02 10:00"), "当天已提醒");
-        assert!(!w.reminder_due("2026-11-04 09:00") && w.reminder_due("2026-11-04 09:30"));
-        assert!(!w.reminder_due("2026-11-03 10:00"), "不在选中的星期几不提醒");
-        let o = &loaded.items[1];
-        assert_eq!((o.repeat, o.reminded, o.done_on.as_deref()), (0, true, Some("2026-11-01")));
-        assert!(o.done_for("2026-11-09") && o.scheduled_on("2026-11-03"));
-        assert_eq!(loaded.progress("2026-11-03"), (1, 1));
-        assert_eq!(loaded.progress("2026-11-04"), (1, 2));
-        assert_eq!(loaded.display_order("2026-11-03"), vec![0, 1],"已完成事项应排在其他日期的未完成事项后面");
-        assert_eq!(repeat_label(REPEAT_WORKDAYS), "工作日");
-        assert_eq!(repeat_label(0b101_0101), "每周一、三、五、日");
-        assert_eq!(repeat_tag(0b001_0101), "周一三五");
-    }
-
-    #[test]
-    fn human_size_formats_units() {
-        assert_eq!(human_size(0), "0 B");
-        assert_eq!(human_size(512), "512 B");
-        assert_eq!(human_size(1024), "1.0 KB");
-        assert_eq!(human_size(1536 * 1024), "1.5 MB");
-        assert_eq!(human_size(2 * 1024 * 1024 * 1024), "2.0 GB");
-    }
-
-    #[test]
-    fn water_percent_clamps_at_100() {
-        let w = Water { drunk_ml: 1000, ..Water::default() };
-        assert!((w.percent() - 50.0).abs() < 0.01);
-        let w = Water { drunk_ml: 5000, ..w };
-        assert!((w.percent() - 100.0).abs() < 0.01);
-    }
-}
-
-/// 仅保存应用标识与开关，不保存通知内容。
-#[derive(Clone,Debug,Default)]
-pub struct NotificationApps {pub items:Vec<(String,String,bool)>}
 impl NotificationApps {
     pub fn load()->Self {
         let path=config_dir().join("notification-apps.json");
