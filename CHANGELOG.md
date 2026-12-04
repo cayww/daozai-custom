@@ -26,6 +26,7 @@
 - 解耦第十七步：`App::frame()` 提取三个纯函数到 `core::frame`：`frame_timing()` / `glass_tick()` / `liquid_target()`，帧入口只保留状态写入与副作用调用。
 - 解耦第十八步：继续从 `frame()` 提取 `notice_width_target()` 与 `clock_extra_width()`，通知胶囊宽度与时钟加宽改为纯函数计算。
 - 解耦第十九步：提取 `glass_tint_step()` 与 `notice_alpha()`，玻璃底色和通知淡入淡出改为纯函数计算。
+- 全量测试：修复测试脚手架 `H::frame()` 的 `Env.media` 注入误改；`cargo test --profile dev-release --all-targets` 结果 1790 通过 / 1 失败 / 145 忽略。唯一失败 `page_order_drag_applies_on_release_and_saves` 在重构前基线同样失败，属既有问题。
 
 ## 正式版 1.4.11（2026-12-02）
 
