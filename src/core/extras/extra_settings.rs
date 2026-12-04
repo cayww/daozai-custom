@@ -721,7 +721,9 @@ impl App {
             // 设置窗口是独立视口，主岛的 toast 在这里看不到：把 say() 的消息画在窗口底部。
             // 按钮操作（装 hook / 卸载等）的成功失败都靠它反馈。
             if let Some((message,_elapsed))=self.toast_now() {
-                egui::Area::new(egui::Id::new("settings-toast"))
+                #[allow(deprecated)]
+                let toast_id = egui::Id::new("settings-toast");
+                egui::Area::new(toast_id)
                     .anchor(egui::Align2::CENTER_BOTTOM,egui::vec2(0.0,-16.0))
                     .show(ctx,|ui|{
                         egui::Frame::new().fill(settings_color(ctx,Color32::from_rgb(38,38,42),Color32::from_rgb(250,250,252)))

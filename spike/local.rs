@@ -177,7 +177,7 @@ struct MaterialSpring {
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct Manifest {
+pub(crate) struct Manifest {
     id: String,
     name: String,
     #[serde(default, deserialize_with = "present_value", skip_serializing_if = "Option::is_none")]

@@ -1,5 +1,4 @@
 //! model 的 wechat 定义。
-use super::*;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum WechatWakeMethod {

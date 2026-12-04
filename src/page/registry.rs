@@ -74,18 +74,22 @@ pub(crate) fn settings_tab_module(tab: usize) -> Option<usize> {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn page_name(page: usize) -> &'static str {
     PAGE_NAMES.get(page).copied().unwrap_or("")
 }
 
+#[cfg(test)]
 pub(crate) fn page_name_en(page: usize) -> &'static str {
     PAGE_NAMES_ENGLISH.get(page).copied().unwrap_or("")
 }
 
+#[cfg(test)]
 pub(crate) fn page_shortcut_key(page: usize) -> &'static str {
     PAGE_SHORTCUT_KEYS.get(page).copied().unwrap_or("")
 }
 
+#[cfg(test)]
 pub(crate) fn page_settings_tab(page: usize) -> Option<usize> {
     PAGE_SETTINGS_TABS.get(page).copied()
 }

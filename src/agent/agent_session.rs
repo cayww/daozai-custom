@@ -12,8 +12,6 @@ use std::{fs, path::{Path, PathBuf}};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-#[cfg(windows)]
-use windows::core::HSTRING;
 
 pub(crate) const PROVIDERS: [&str; 2] = ["claudeCode", "codex"];
 

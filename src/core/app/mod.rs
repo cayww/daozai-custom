@@ -15,7 +15,7 @@ use crate::model;
 use crate::paint::{self, Card, H};
 use crate::resident_date::ResidentDay;
 use crate::shape;
-use crate::smtc::{NowPlaying, Transport};
+use crate::smtc::NowPlaying;
 use crate::theme::{self, size, W};
 use eframe::egui::{self, Color32, Pos2, Rect, Vec2};
 use std::cell::RefCell;

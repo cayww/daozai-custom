@@ -5,8 +5,6 @@ use std::time::{Duration, Instant};
 
 #[cfg(windows)]
 mod windows;
-#[cfg(windows)]
-pub(crate) use windows::start_cpu_probe;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Metric {

@@ -44,6 +44,7 @@ impl App {
     }
 
     /// 旧静态判定，仅保留给既有测试；实际布局/渲染走 `status_render_modes()`。
+    #[cfg(test)]
     pub(crate) fn status_ring_mode(status: &crate::island_status::Status) -> bool {
         status.progress.is_some()
     }
@@ -62,6 +63,7 @@ impl App {
 
     /// 旧静态宽度：带进度或 MAA 仍返回环宽。仅保留给既有测试与静态调用；
     /// 实际布局/渲染走 `status_render_modes()` 的宽度驱动判定。
+    #[cfg(test)]
     pub(super) fn status_item_width(status: &crate::island_status::Status) -> f32 {
         if Self::status_ring_mode(status) { return Self::STATUS_RING_W; }
         Self::status_preferred_width(status)
@@ -121,7 +123,7 @@ impl App {
     }
 
     /// 扫描 AI 会话状态，生成岛胶囊上的常驻条目。由状态总线 poll 每 2 秒驱动一次。
-    #[cfg(windows)]
+    #[cfg(all(windows, not(test)))]
     pub(super) fn refresh_agent_status(&mut self) {
         use crate::island_status::Status;
         let mut out=Vec::new();
@@ -166,11 +168,6 @@ impl App {
     pub(super) fn status_values_blocked(&self, env: &Env) -> bool {
         let exclude=self.settings.exclude_from_capture;
         crate::plugin_status_ui::sensitive_values_blocked(exclude,env)
-    }
-
-    #[cfg(all(test, windows, feature="sdk-js"))]
-    pub(crate) fn use_codex_live_test_connection(&mut self, url: String, token: &str) {
-        self.codex_live = crate::sdk_spike::codex_live::Client::for_test(url, token);
     }
 
     #[cfg(all(windows, feature="sdk-js"))]

@@ -1,13 +1,11 @@
-use std::os::windows::ffi::OsStrExt;
 use std::sync::atomic::{fence, AtomicU32, Ordering};
-use windows::core::{w, PCWSTR};
+use windows::core::PCWSTR;
 use windows::Win32::{
     Foundation::CloseHandle,
     System::{
         Memory::{MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, FILE_MAP_READ},
         SystemInformation::GetTickCount64,
     },
-    UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_HIDE},
 };
 
 #[repr(C)]
@@ -67,35 +65,6 @@ pub(super) fn read() -> (Option<f32>, Option<f32>, bool) {
             (None, None, false)
         }
     }
-}
-
-pub(crate) fn start_cpu_probe() -> bool {
-    if option_env!("DAOZAI_TEST_BUILD").is_none() {
-        return false;
-    }
-    let Ok(exe) = std::env::current_exe() else {
-        return false;
-    };
-    let path = exe.with_file_name("cpu-temperature-probe").join("CpuTemperatureProbe.exe");
-    if !path.is_file() {
-        return false;
-    }
-    let path: Vec<_> = path.as_os_str().encode_wide().chain([0]).collect();
-    let args: Vec<_> = format!("--serve {}", std::process::id())
-        .encode_utf16()
-        .chain([0])
-        .collect();
-    let result = unsafe {
-        ShellExecuteW(
-            None,
-            w!("runas"),
-            PCWSTR(path.as_ptr()),
-            PCWSTR(args.as_ptr()),
-            PCWSTR::null(),
-            SW_HIDE,
-        )
-    };
-    result.0 as isize > 32
 }
 
 #[derive(Default)]

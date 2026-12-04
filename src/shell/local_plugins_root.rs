@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! 上游 spike/local.rs 的宿主模块：提供它期望的 super::{Result,fail}。
 //! 完整融合 d7659dc：同时暴露上游 Codex 任务/共享会话模块。
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;

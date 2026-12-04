@@ -23,7 +23,6 @@ use std::time::{Duration, Instant};
 
 mod cpu_native;
 mod cpu_temperature;
-pub(crate) use cpu_native::start_cpu_probe;
 mod gpu_power;
 
 type Interfaces = HashMap<u64, [u64; 2]>;

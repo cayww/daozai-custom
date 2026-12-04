@@ -2,22 +2,22 @@
 //! 用 Windows 内置的 winsqlite3.dll（项目里 bodian.rs / doubao_login.rs 已在用）只读打开
 //! 它们自己的 SQLite 库，不写、不阻塞对方。只有状态，没有审批。
 
-use std::{ffi::CStr, path::{Path, PathBuf}, ptr};
+use std::{ffi::{c_char, c_void, CStr}, path::{Path, PathBuf}, ptr};
 use crate::agent_readonly::{ReadonlyAgent, ReadonlyStatus};
 
 #[link(name = "winsqlite3")]
-unsafe extern "system" {
-    fn sqlite3_open_v2(name: *const i8, db: *mut *mut Db, flags: i32, vfs: *const i8) -> i32;
-    fn sqlite3_close(db: *mut Db) -> i32;
-    fn sqlite3_busy_timeout(db: *mut Db, ms: i32) -> i32;
-    fn sqlite3_prepare_v2(db: *mut Db, sql: *const i8, len: i32, stmt: *mut *mut Stmt, tail: *mut *const i8) -> i32;
-    fn sqlite3_step(stmt: *mut Stmt) -> i32;
-    fn sqlite3_column_text(stmt: *mut Stmt, col: i32) -> *const u8;
-    fn sqlite3_finalize(stmt: *mut Stmt) -> i32;
+extern "C" {
+    fn sqlite3_open_v2(name: *const c_char, db: *mut *mut c_void, flags: i32, vfs: *const c_char) -> i32;
+    fn sqlite3_close(db: *mut c_void) -> i32;
+    fn sqlite3_busy_timeout(db: *mut c_void, ms: i32) -> i32;
+    fn sqlite3_prepare_v2(db: *mut c_void, sql: *const c_char, len: i32, stmt: *mut *mut c_void, tail: *mut *const c_char) -> i32;
+    fn sqlite3_step(stmt: *mut c_void) -> i32;
+    fn sqlite3_column_text(stmt: *mut c_void, col: i32) -> *const u8;
+    fn sqlite3_finalize(stmt: *mut c_void) -> i32;
 }
 
-#[allow(non_camel_case_types)] enum Db {}
-#[allow(non_camel_case_types)] enum Stmt {}
+type Db = c_void;
+type Stmt = c_void;
 
 struct Database(*mut Db);
 impl Drop for Database { fn drop(&mut self) { unsafe { sqlite3_close(self.0); } } }

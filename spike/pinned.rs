@@ -373,7 +373,7 @@ impl PinnedDisplay {
         let rect = press.as_ref().map(|press| press.rect).unwrap_or_else(|| {
             card.rect(x - width / 2.0, y - height / 2.0, width, height)
         }).intersect(card.painter.clip_rect());
-        let response = card.ui.interact(rect, Id::new(("card", true, ("plugin-pinned", &self.plugin))), Sense::click());
+        let response = card.ui.interact(rect, Id::unique(("card", true, ("plugin-pinned", &self.plugin))), Sense::click());
         let (pressed, release, down, pos) = ctx.input(|i| (
             i.pointer.primary_pressed(), i.pointer.primary_released(), i.pointer.primary_down(), i.pointer.interact_pos()
         ));
@@ -1620,7 +1620,7 @@ mod tests {
         };
         settings(vec![]);
         let pos = ctx
-            .read_response(egui::Id::unique((
+            .read_response(egui::Id::new((
                 "settings-plugin-switch",
                 "pinned.example:pinned",
             )))

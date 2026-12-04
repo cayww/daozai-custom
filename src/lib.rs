@@ -110,7 +110,6 @@ pub(crate) use core::extras;
 pub(crate) use features::pet;
 pub(crate) use features::pet_expressions;
 pub(crate) use ui::bar_layout;
-pub(crate) use ui::resident_settings;
 pub use features::performance;
 pub(crate) use ui::avoidance;
 pub(crate) use ui::focus_bar;

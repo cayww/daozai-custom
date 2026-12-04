@@ -585,11 +585,6 @@ impl FetchState {
         self.attempts.insert(key.into(), Attempt { failures, started: now, due, state });
     }
 
-    #[cfg(test)]
-    pub(super) fn seed_ready_for_test(&mut self, key: &str, now: Instant, interval: Duration, text: &str) {
-        self.record(key, now, interval, SourceInput::Ready { text: text.into() });
-    }
-
     pub(super) fn set_interval(&mut self, interval: Duration) {
         for attempt in self.attempts.values_mut() {
             attempt.due = attempt.started + retry_delay(interval, attempt.failures);

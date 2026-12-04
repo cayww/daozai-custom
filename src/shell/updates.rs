@@ -594,23 +594,6 @@ fn check() -> Result<Option<Release>, String> {
     check_with_headers(CheckHeaders::default()).0
 }
 
-fn check_sources(
-    github: impl FnOnce() -> Result<Option<Release>, String>,
-    gitee: impl FnOnce() -> Result<Option<Release>, String>,
-) -> Result<Option<Release>, String> {
-    match github() {
-        ok @ Ok(_) => ok,
-        Err(_) => gitee().map_err(|_| crate::t!("updates.could_not_check_github_or_gitee_open_a_releases").into()),
-    }
-}
-
-fn check_github() -> Result<Option<Release>, String> {
-    let response = http_agent_builder()?.timeout(Duration::from_secs(5)).build()
-        .get(API).set("User-Agent", concat!("Daozai/", env!("CARGO_PKG_VERSION")))
-        .set("Accept", "application/vnd.github+json").call().map_err(check_error)?;
-    release_info(&metadata(response)?, env!("CARGO_PKG_VERSION"))
-}
-
 fn metadata(response: ureq::Response) -> Result<serde_json::Value, String> {
     let invalid = || crate::t!("updates.invalid_update_data_try_again_later").to_owned();
     let mut bytes = Vec::new();

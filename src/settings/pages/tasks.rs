@@ -3,7 +3,6 @@
 
 use eframe::egui;
 use egui::Color32;
-use crate::app::{App, Cmd, PAGE_NAMES};
 use crate::extras::*;
 #[allow(unused_imports)]
 use crate::extras::{

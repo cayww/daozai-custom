@@ -271,11 +271,12 @@ fn manifest_url() -> Url {
     .expect("固定的电量组件清单地址")
 }
 
+#[cfg(test)]
 fn read_manifest(reader: impl Read) -> Result<Package, &'static str> {
     read_manifest_with_version(reader).map(|(package, _)| package)
 }
 
-/// 与 [`read_manifest`] 同源，额外把清单里的版本号带出来给界面显示。
+/// 与 read_manifest 同源，额外把清单里的版本号带出来给界面显示。
 fn read_manifest_with_version(
     reader: impl Read,
 ) -> Result<(Package, ComponentVersion), &'static str> {

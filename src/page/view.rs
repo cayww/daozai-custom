@@ -4,10 +4,7 @@
 //! `impl App` 文件里。下一步可以把每个 `draw_*` 的实现连同私有状态一起搬进独立模块。
 
 use crate::app::{App, Cmd, Env, CALENDAR_H, PH, WEATHER_H};
-use crate::page_registry::{
-    BLUETOOTH_PAGE, CALENDAR_PAGE, FOCUS_PAGE, MAIL_PAGE, MUSIC_PAGE, PERFORMANCE_PAGE, QUOTA_PAGE,
-    SHELF_PAGE, TODO_PAGE, WATER_PAGE, WEATHER_PAGE,
-};
+use crate::page_registry::TODO_PAGE;
 use crate::paint::Card;
 use crate::theme;
 use eframe::egui::Color32;

@@ -79,11 +79,6 @@ impl MarketMetrics {
         Self::with_endpoint(dir, Some(endpoint), "preview", "preview-test", true)
     }
 
-    #[cfg(test)]
-    pub(super) fn for_stable_view_test(dir: &Path, endpoint: Url) -> Self {
-        Self::with_endpoint(dir, Some(endpoint), "stable", "stable-browse", false)
-    }
-
     pub(super) fn open(dir: &Path) -> Self {
         let channel = if option_env!("DAOZAI_TEST_BUILD").is_some() {
             "preview"

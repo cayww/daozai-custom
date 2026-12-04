@@ -3,7 +3,6 @@
 
 use eframe::egui;
 use egui::Color32;
-use crate::app::{App, Cmd};
 use crate::page_registry::{PAGE_NAMES, PAGE_SETTINGS_TABS};
 use crate::extras::*;
 #[allow(unused_imports)]
@@ -16,7 +15,7 @@ use crate::extras::{
 use crate::settings_theme::color as settings_color;
 
 impl crate::app::App {
-    pub(crate) fn tab_pages(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    pub(crate) fn tab_pages(&mut self, ui: &mut egui::Ui, _ctx: &egui::Context) {
     ui.label(egui::RichText::new(crate::t!("extras.choose_which_pages_and_status_items_to_show")).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
     // 岛上显示：收起时的常驻内容在这里统一排序和开关；岛上歌词属于音乐的显示方式，在音乐页设置。
     settings_label(ui,crate::t!("extras.island_display"));

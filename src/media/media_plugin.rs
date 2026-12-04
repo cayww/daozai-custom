@@ -12,7 +12,7 @@
 //! 与 `netease_control.rs`（CDP 调试端口）共存：本模块只让 SMTC 带准确时间线，
 //! 拖动跳转、音量控制仍走 CDP。
 
-use std::{fs, io::{Read, Write}, path::{Path, PathBuf}, time::{SystemTime, UNIX_EPOCH}};
+use std::{fs, io::Read, path::{Path, PathBuf}, time::{SystemTime, UNIX_EPOCH}};
 use serde::{Deserialize, Serialize};
 
 #[cfg(windows)]
@@ -52,7 +52,6 @@ pub(crate) enum PluginState {
     Installed,
     ForeignLoader,
     Unknown,
-    Unsupported,
 }
 
 impl PluginState {
@@ -63,7 +62,6 @@ impl PluginState {
             Self::Installed => "已启用精准进度",
             Self::ForeignLoader => "已装其它版本的加载器（不覆盖）",
             Self::Unknown => "状态未知",
-            Self::Unsupported => "此版本不支持",
         }
     }
 }
@@ -112,7 +110,7 @@ fn save_record(record: &Record) -> Result<(), String> {
     let bytes = serde_json::to_vec_pretty(record).map_err(|e| e.to_string())?;
     let tmp = path.with_extension("tmp");
     fs::write(&tmp, &bytes).map_err(|e| e.to_string())?;
-    crate::model::atomic_write(&path, &bytes);
+    crate::model::atomic_write(&path, &bytes).map_err(|e| e.to_string())?;
     let _ = fs::remove_file(&tmp);
     Ok(())
 }
@@ -142,7 +140,7 @@ fn set_profile_env(path: &Path) -> Result<(), String> {
         let wide: Vec<u16> = path.to_string_lossy().encode_utf16().chain(std::iter::once(0)).collect();
         let bytes = std::slice::from_raw_parts(wide.as_ptr() as *const u8, wide.len() * 2);
         let rc = RegSetValueExW(key, w!("BETTERNCM_PROFILE"), 0, REG_SZ, Some(bytes));
-        RegCloseKey(key);
+        let _ = RegCloseKey(key);
         if rc.0 != 0 { return Err(format!("无法写入环境变量（{}）", rc.0)); }
     }
     // 不广播 WM_SETTINGCHANGE：再启动的网易云会从注册表读到新值；

@@ -2,70 +2,10 @@
 //!
 //! 这些函数只依赖 egui / 主题色 / i18n，不依赖 `App`；
 //! 从 6260 行的 `extras.rs` 搬出，降低设置页对 extras 的反向依赖。
-use crate::page_registry::{
-    BLUETOOTH_PAGE, CALENDAR_PAGE, FOCUS_PAGE, MAIL_PAGE, MUSIC_PAGE, PERFORMANCE_PAGE, QUOTA_PAGE,
-    SHELF_PAGE, TODO_PAGE, WATER_PAGE, WEATHER_PAGE,
-};
 use crate::settings_theme::color as settings_color;
 use eframe::egui::{self, Color32};
 
-/// 不可用的设置行：开关置灰、点击无效。
-/// 用于「本机没装对应组件」的情况（例如没有「手机连接」时的手机电量）。
-pub(crate) fn setting_row_locked(ui: &mut egui::Ui, title: &str, description: &str, value: bool) {
-    let ctx = &ui.ctx().clone();
-    ui.add_space(2.0);
-    ui.horizontal(|ui| {
-        let text_w = (ui.available_width() - SETTINGS_SWITCH_W - SETTINGS_ROW_GAP).max(120.0);
-        ui.vertical(|ui| {
-            ui.set_width(text_w);
-            ui.spacing_mut().item_spacing.y = 2.0;
-            ui.add(
-                egui::Label::new(egui::RichText::new(title).size(13.5).color(settings_color(
-                    ctx,
-                    Color32::from_gray(130),
-                    Color32::from_gray(140),
-                )))
-                .wrap(),
-            );
-            if !description.is_empty() {
-                ui.add(
-                    egui::Label::new(egui::RichText::new(description).size(12.0).color(
-                        settings_color(ctx, Color32::from_gray(118), Color32::from_gray(132)),
-                    ))
-                    .wrap(),
-                );
-            }
-        });
-        ui.add_space(
-            (ui.available_width() - SETTINGS_SWITCH_W - ui.spacing().item_spacing.x).max(0.0),
-        );
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(34.0, 20.0), egui::Sense::hover());
-        ui.painter().rect_filled(
-            rect,
-            10.0,
-            settings_color(
-                ctx,
-                Color32::from_gray(58),
-                Color32::from_rgb(226, 229, 234),
-            ),
-        );
-        let x = if value {
-            rect.right() - 10.0
-        } else {
-            rect.left() + 10.0
-        };
-        ui.painter().circle_filled(
-            egui::pos2(x, rect.center().y + 0.5),
-            7.5,
-            Color32::from_black_alpha(20),
-        );
-        ui.painter().circle_filled(
-            egui::pos2(x, rect.center().y),
-            7.0,
-            settings_color(ctx, Color32::from_gray(150), Color32::WHITE),
-        );
-    });
-}
+
 
 pub(crate) fn switch(ui: &mut egui::Ui, value: &mut bool) -> bool {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(34.0, 20.0), egui::Sense::click());
@@ -104,15 +44,7 @@ pub(crate) const SETTINGS_SWITCH_W: f32 = 34.0;
 
 const SETTINGS_ROW_GAP: f32 = 16.0;
 
-pub(crate) fn setting_row_text(ui:&mut egui::Ui,title:&str,description:&str,width:f32){
-    let ctx=&ui.ctx().clone();
-    ui.vertical(|ui|{
-        ui.set_width(width);
-        ui.spacing_mut().item_spacing.y=2.0;
-        ui.add(egui::Label::new(egui::RichText::new(title).size(13.0).color(settings_color(ctx,Color32::WHITE,Color32::from_rgb(30,34,41)))).wrap());
-        if !description.is_empty(){ui.add(egui::Label::new(egui::RichText::new(description).size(11.5).color(settings_color(ctx,Color32::from_gray(185),Color32::from_gray(82)))).wrap());}
-    });
-}
+
 
 pub(crate) const PAGE_VISIBILITY_ACTION_WIDTH: f32 = 92.0;
 

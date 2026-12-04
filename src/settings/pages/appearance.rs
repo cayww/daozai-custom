@@ -2,8 +2,7 @@
 //! 从 extras.rs::settings_ui 机械搬运，行为不变。插件 UI 调用点随本页一起搬入。
 
 use eframe::egui;
-use egui::Color32;
-use crate::app::{App, Cmd, PAGE_NAMES};
+use crate::app::Cmd;
 use crate::extras::*;
 #[allow(unused_imports)]
 use crate::extras::{
@@ -12,10 +11,9 @@ use crate::extras::{
     phone_link_snapshot, phone_link_installed,
     TIME_RANGE_HOURS_W, TIME_RANGE_CLOCK_W,
 };
-use crate::settings_theme::color as settings_color;
 
 impl crate::app::App {
-    pub(crate) fn tab_appearance(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    pub(crate) fn tab_appearance(&mut self, ui: &mut egui::Ui, _ctx: &egui::Context) {
     settings_label(ui,crate::t!("extras.island_appearance"));
     settings_card(ui,|ui|{
         use crate::model::{self as model,Skin};

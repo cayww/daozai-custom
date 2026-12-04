@@ -7,7 +7,7 @@ mod controls;
 mod list;
 
 fn detail_id() -> egui::Id {
-    egui::Id::unique("plugin-market-details")
+    egui::Id::new("plugin-market-details")
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -225,7 +225,7 @@ pub(super) fn open_new_listings(ui: &egui::Ui, ids: Vec<String>) {
     state.order = MarketSort::Latest;
     state.new_listings = ids;
     state.scroll_to_cards = true;
-    ui.data_mut(|data| data.insert_temp(egui::Id::unique(("plugin-market-browse", MarketView::Online)), state));
+    ui.data_mut(|data| data.insert_temp(egui::Id::new(("plugin-market-browse", MarketView::Online)), state));
 }
 
 pub(super) fn close_detail(ui: &egui::Ui) {
@@ -355,7 +355,7 @@ fn heart(ui: &mut egui::Ui, id: &str, saved: bool) -> egui::Response {
     let label = if saved { crate::t!("market_browse_ui.remove_from_favorites") } else { crate::t!("market_browse_ui.favorite") };
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, saved, label));
     let ctx = ui.ctx();
-    let filled = ctx.animate_bool_with_time(egui::Id::unique(("plugin-heart", id)), saved, 0.18);
+    let filled = ctx.animate_bool_with_time(egui::Id::new(("plugin-heart", id)), saved, 0.18);
     let hover = ctx.animate_bool_with_time(response.id, response.hovered(), 0.12);
     let idle = paint::mix(muted_color(ui), plugin_accent(ui), hover * 0.6);
     let tint = paint::mix(idle, plugin_accent(ui), filled);
@@ -389,7 +389,7 @@ fn heart(ui: &mut egui::Ui, id: &str, saved: bool) -> egui::Response {
 /// 刷新目录按钮：同步时图标自己转，失败时边框变琥珀色呼吸，悬停看原因。
 fn refresh_button(ui: &mut egui::Ui, enabled: bool, spinning: bool, failure: Option<&str>) -> egui::Response {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(32.0, controls::TOOL_HEIGHT), egui::Sense::hover());
-    let response = ui.interact(rect, egui::Id::unique("plugin-market-refresh"), if enabled {
+    let response = ui.interact(rect, egui::Id::new("plugin-market-refresh"), if enabled {
         egui::Sense::click()
     } else {
         egui::Sense::hover()
@@ -478,7 +478,7 @@ impl LocalPlugins {
             None
         };
         let has_test = self.market_catalog(false).is_some();
-        let state_id = egui::Id::unique(("plugin-market-browse", view));
+        let state_id = egui::Id::new(("plugin-market-browse", view));
         let mut state = ui
             .data(|data| data.get_temp::<MarketBrowse>(state_id))
             .unwrap_or_else(|| MarketBrowse::new(online));
@@ -520,7 +520,7 @@ impl LocalPlugins {
                 forget_covers(ui);
                 if let Some(catalog) = &catalog {
                     ui.data_mut(|data| {
-                        data.remove::<AvatarTextures>(egui::Id::unique((AVATAR_TEXTURES, &catalog.path)));
+                        data.remove::<AvatarTextures>(egui::Id::new((AVATAR_TEXTURES, &catalog.path)));
                     });
                 }
                 if let Err(error) = self.load_market_view(view, true) {
@@ -872,7 +872,7 @@ impl LocalPlugins {
         entry: &market::Entry,
         radius: egui::CornerRadius,
     ) -> bool {
-        let key = egui::Id::unique(("market", &catalog.path, &entry.sha256));
+        let key = egui::Id::new(("market", &catalog.path, &entry.sha256));
         let width = ui.available_width();
         plugin_cover(ui, key, width, radius, crate::t!("market_browse_ui.cover_unavailable"), false, || {
             if catalog.is_official() {
@@ -898,8 +898,8 @@ impl LocalPlugins {
         }
         let official = catalog.is_official();
         let texture = entry.avatar_name().and_then(|filename| {
-            let cache_id = egui::Id::unique((AVATAR_TEXTURES, &catalog.path));
-            let key = egui::Id::unique((&catalog.path, filename));
+            let cache_id = egui::Id::new((AVATAR_TEXTURES, &catalog.path));
+            let key = egui::Id::new((&catalog.path, filename));
             if let Some(texture) = ui.data_mut(|data| {
                 let cache = data.get_temp_mut_or_default::<AvatarTextures>(cache_id);
                 let index = cache.iter().position(|(id, _)| *id == key)?;
@@ -1200,7 +1200,7 @@ impl LocalPlugins {
         } else if catalog.is_official() {
             self.official_cover_is_material(catalog, entry)
         } else {
-            let key = egui::Id::unique(("local-market-material", &catalog.path, &entry.sha256));
+            let key = egui::Id::new(("local-market-material", &catalog.path, &entry.sha256));
             Some(has_cover && ui.data_mut(|data| {
                 *data.get_temp_mut_or_insert_with(key, || {
                     catalog.load(entry).is_ok_and(|package| package.manifest.is_material())

@@ -3,7 +3,7 @@
 
 use eframe::egui;
 use egui::Color32;
-use crate::app::{App, Cmd, PAGE_NAMES};
+use crate::app::Cmd;
 use crate::extras::*;
 #[allow(unused_imports)]
 use crate::extras::{
@@ -12,7 +12,6 @@ use crate::extras::{
     phone_link_snapshot, phone_link_installed,
     TIME_RANGE_HOURS_W, TIME_RANGE_CLOCK_W,
 };
-use crate::settings_theme::color as settings_color;
 
 impl crate::app::App {
     pub(crate) fn tab_general(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, autostart: crate::model::AutostartState) {

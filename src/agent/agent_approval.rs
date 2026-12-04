@@ -15,25 +15,24 @@ use std::{
     fs,
     io::{BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{atomic::{AtomicBool, Ordering}, Arc, Condvar, Mutex, MutexGuard, PoisonError},
     thread,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::agent_session;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Agent { ClaudeCode, Codex }
 
 impl Agent {
+    #[cfg(test)]
     fn path(self) -> &'static str {
         match self { Self::ClaudeCode => "/claude/permission-request", Self::Codex => "/codex/permission-request" }
     }
-    fn label(self) -> &'static str { match self { Self::ClaudeCode => "Claude Code", Self::Codex => "Codex" } }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,12 +42,9 @@ pub(crate) enum Decision { Allow, AllowAlways, Deny, Terminal }
 pub(crate) struct ApprovalRequest {
     pub(crate) id: u64,
     pub(crate) agent: Agent,
-    pub(crate) session_id: String,
-    pub(crate) cwd: String,
     pub(crate) tool_name: String,
     /// 给卡片显示用的参数摘要（已截断）。
     pub(crate) summary: String,
-    pub(crate) received_at: i64,
 }
 
 #[derive(Default)]
@@ -271,11 +267,8 @@ fn handle_request(shared: &Arc<Shared>, mut stream: TcpStream) {
     let request = ApprovalRequest {
         id: 0,
         agent,
-        session_id,
-        cwd: value["cwd"].as_str().unwrap_or("").to_owned(),
         tool_name: tool_name.clone(),
         summary: summarize(&value["tool_input"]),
-        received_at: SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as i64,
     };
 
     // 关闭或未开启审批：立刻交还终端，装了 hook 也没有副作用。

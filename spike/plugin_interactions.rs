@@ -112,9 +112,7 @@ impl Call {
     }
 
     #[cfg(windows)]
-    pub(super) fn can_request_host_launch(&self) -> bool {
-        matches!(self, Self::Action { .. })
-    }
+    
 
     pub(super) fn host_event_id(&self, name: EventName) -> Option<&str> {
         match self {
@@ -466,9 +464,7 @@ impl LocalPlugins {
         result
     }
 
-    pub(crate) fn take_pinned_action_result(&mut self) -> Option<bool> {
-        self.interactions.pinned_action_results.pop_front()
-    }
+    
 
     #[cfg(windows)]
     pub(super) fn device_use_granted(&self, id: &str) -> bool {
