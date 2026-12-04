@@ -36,6 +36,7 @@
 - 解耦第二十五步：新增 `src/core/input.rs::WheelAccumulator`，把 `wheel_delta` / `wheel_at` 两个散落字段收敛成输入原语；本轮未跑全量测试。
 - 解耦第二十六步：提取 `clear_wheel_events()` / `scroll_target()`，滚轮事件清理与列表目标行计算改为纯函数；本轮未跑全量测试。
 - 解耦第二十七步：把 `frame()` 中整段滚轮导航（抑制内容区、累积、滚列表/翻页、清事件）抽成 `App::handle_wheel_navigation()`；本轮未跑全量测试。
+- 解耦第二十八步：把 `frame()` 中 Esc 统一处理（音量弹窗、插件表单焦点、编辑态快照恢复）抽成 `App::handle_escape()`；本轮未跑全量测试。
 
 ## 正式版 1.4.11（2026-12-02）
 

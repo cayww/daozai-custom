@@ -2703,6 +2703,39 @@ impl App {
         }
     }
 
+    /// Esc 统一处理：音量弹窗、插件表单焦点与编辑态快照恢复。
+    fn handle_escape(&mut self, ctx: &egui::Context) {
+        if self.music_volume_open && ctx.input_mut(|i|i.consume_key(egui::Modifiers::NONE,egui::Key::Escape)) {
+            self.music_volume_open=false;
+        }
+        #[cfg(feature="sdk-js")]
+        if self.plugin_form_focused && true
+            && ctx.input_mut(|i|i.consume_key(egui::Modifiers::NONE,egui::Key::Escape))
+        {
+            ctx.memory_mut(|memory| {
+                if let Some(id)=memory.focused() {memory.surrender_focus(id);}
+            });
+            self.plugin_form_focused=false;
+        }
+        #[cfg(feature="sdk-js")]
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && self.is_editing() {
+            // egui 0.35 的 DragValue 会把键入值立即写回；这里用聚焦时快照恢复旧语义。
+            if self.settings_editing {
+                let snapshot_id = egui::Id::unique("settings-edit-snapshot");
+                if let Some((field_id, before)) = ctx.data(|data| {
+                    data.get_temp::<(egui::Id, crate::model::Settings)>(snapshot_id)
+                }) {
+                    ctx.data_mut(|data| data.remove::<(egui::Id, crate::model::Settings)>(snapshot_id));
+                    // 清掉 DragValue 缓存的编辑文本，否则下一帧又会把键入值写回来。
+                    ctx.data_mut(|data| { data.remove_temp::<String>(field_id); });
+                    self.settings = before;
+                    self.settings.save();
+                }
+            }
+            self.cancel_edit();
+        }
+    }
+
     /// 滚轮导航：抑制内容区滚动，累积到阈值后滚列表或翻页，并清掉本帧滚轮事件。
     fn handle_wheel_navigation(&mut self, ctx: &egui::Context, env: &Env, win: Rect, scroll: f32, inside: bool) {
         let cursor=env.cursor.unwrap()-self.content_origin(win).to_vec2();
@@ -3219,35 +3252,7 @@ impl App {
             }
             self.last_cursor = env.cursor;
         }
-        if self.music_volume_open && ctx.input_mut(|i|i.consume_key(egui::Modifiers::NONE,egui::Key::Escape)) {
-            self.music_volume_open=false;
-        }
-        #[cfg(feature="sdk-js")]
-        if self.plugin_form_focused && true
-            && ctx.input_mut(|i|i.consume_key(egui::Modifiers::NONE,egui::Key::Escape))
-        {
-            ctx.memory_mut(|memory| {
-                if let Some(id)=memory.focused() {memory.surrender_focus(id);}
-            });
-            self.plugin_form_focused=false;
-        }
-        #[cfg(feature="sdk-js")]
-        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && self.is_editing() {
-            // egui 0.35 的 DragValue 会把键入值立即写回；这里用聚焦时快照恢复旧语义。
-            if self.settings_editing {
-                let snapshot_id = egui::Id::unique("settings-edit-snapshot");
-                if let Some((field_id, before)) = ctx.data(|data| {
-                    data.get_temp::<(egui::Id, crate::model::Settings)>(snapshot_id)
-                }) {
-                    ctx.data_mut(|data| data.remove::<(egui::Id, crate::model::Settings)>(snapshot_id));
-                    // 清掉 DragValue 缓存的编辑文本，否则下一帧又会把键入值写回来。
-                    ctx.data_mut(|data| { data.remove_temp::<String>(field_id); });
-                    self.settings = before;
-                    self.settings.save();
-                }
-            }
-            self.cancel_edit();
-        }
+        self.handle_escape(&ctx);
         if !plugin_notice_detail && (!self.is_editing() || self.todo_choosing) && page_hover && self.open && self.reveal > 0.95 {
             let (left, right, esc) = ctx.input(|i| (i.key_pressed(egui::Key::ArrowLeft), i.key_pressed(egui::Key::ArrowRight), i.key_pressed(egui::Key::Escape)));
             let scroll = raw_scroll_y(&ctx);
