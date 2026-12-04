@@ -3,6 +3,7 @@
 //!
 //! 时间一律来自 `Env::t`（秒），不直接读系统时钟，所以录屏可逐帧复现。
 
+use crate::core::input::WheelAccumulator;
 use crate::extras::{Alert, HealthReminder, PetState};
 use crate::anim::{self, lerp, smoothstep, Spring};
 use crate::bar_layout::{self as bar, Layout};
@@ -778,8 +779,7 @@ pub struct App {
     dots: [Spring; 11],
     #[cfg(feature="sdk-js")]
     status_dots: Vec<Spring>,
-    wheel_delta: f32,
-    wheel_at: f64,
+    wheel: WheelAccumulator,
     wheel_page_at: f64,
 
     // 拖入
@@ -1227,8 +1227,7 @@ impl App {
             dots: std::array::from_fn(|i| Spring::new(if i == initial_page { 16.0 } else { 4.0 }, 380.0, 0.86)),
             #[cfg(feature="sdk-js")]
             status_dots: Vec::new(),
-            wheel_delta: 0.0,
-            wheel_at: -1.0,
+            wheel: WheelAccumulator::default(),
             wheel_page_at: -1.0,
             #[cfg(all(windows, feature="sdk-js"))]
             plugin_file_drop: Default::default(),
@@ -3201,7 +3200,7 @@ impl App {
             let scroll = raw_scroll_y(&ctx);
             if esc { self.hover_lock = true; }
             if (left || right) && !self.todo_choosing {
-                self.wheel_delta=0.0;
+                self.wheel.reset();
                 self.navigate_page(right);
             } else if scroll!=0.0 {
                 let cursor=env.cursor.unwrap()-self.content_origin(win).to_vec2();
@@ -3223,15 +3222,10 @@ impl App {
                 let mail_list=self.page==5 && !self.mail.accounts.is_empty() && self.mail.open_uid.is_none() && self.mail_list_bounds().contains(cursor);
                 let music_volume=self.page==0 && !self.video_page() && (Rect::from_min_max(Pos2::new(354.0,106.0),Pos2::new(380.0,130.0)).contains(cursor)
                     || self.music_volume_open && self.music_volume_bounds().contains(cursor));
-                if mail_reading || mail_list || music_volume || status_scroll {self.wheel_delta=0.0;}
+                if mail_reading || mail_list || music_volume || status_scroll {self.wheel.reset();}
                 else {
                     // 累积高精度滚轮的小幅输入；停顿或反向时丢弃上一段余量。
-                    if self.t-self.wheel_at>0.18 || self.wheel_delta*scroll<0.0 {self.wheel_delta=0.0;}
-                    self.wheel_at=self.t;
-                    self.wheel_delta+=scroll;
-                    if self.wheel_delta.abs()>=8.0 {
-                        let next=self.wheel_delta<0.0;
-                        self.wheel_delta=0.0;
+                    if let Some(next)=self.wheel.push(self.t,scroll) {
                         let clipboard_tab=self.page==3 && self.shelf_tab==1;
                         let clipboard_body=clipboard_tab && Rect::from_min_max(Pos2::new(42.0,31.0),Pos2::new(377.0,124.0)).contains(cursor);
                         let list=match self.page {
@@ -3264,7 +3258,7 @@ impl App {
                     }
                 }
             }
-        } else {self.wheel_delta=0.0;}
+        } else {self.wheel.reset();}
         let volume_dragging=self.music_volume_open && ctx.is_being_dragged(egui::Id::unique(("card-drag",true,"m-volume-track")));
         if opening_area_hovered && !page_hover && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.hover_lock = true;
