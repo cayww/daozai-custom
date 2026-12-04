@@ -2703,6 +2703,54 @@ impl App {
         }
     }
 
+    /// 文件拖放：插件投放、文件页跳转与拖拽直达状态机；返回是否正悬停文件。
+    fn handle_file_drop(&mut self, ctx: &egui::Context, env: &Env, win: Rect, dt: f32) -> (bool, bool) {
+        // ---------- 输入：拖放 ----------
+        let (hovering_files, dropped) = ctx.input(|i| {
+            (
+                !i.raw.hovered_files.is_empty(),
+                i.raw.dropped_files.iter().filter_map(|f| Some(f.path().to_path_buf())).collect::<Vec<_>>(),
+            )
+        });
+        #[cfg(all(windows, feature="sdk-js"))]
+        let (plugin_drop_hovered, dropped) = {
+            self.plugin_file_drop.poll(&self.plugins);
+            let target = self.active_file_drop(env).filter(|_| {
+                env.cursor.is_some_and(|cursor| self.file_drop_panel(win).contains(cursor))
+            });
+            if let Some(id) = target.filter(|_| !dropped.is_empty()).map(str::to_owned) {
+                ctx.input_mut(|input| input.raw.dropped_files.clear());
+                if let Err(error) = self.plugin_file_drop.start(&self.plugins, &id, dropped, &ctx) {
+                    self.messenger_unavailable(error);
+                }
+                (hovering_files, Vec::new())
+            } else { (hovering_files && target.is_some(), dropped) }
+        };
+        #[cfg(not(all(windows, feature="sdk-js")))]
+        let plugin_drop_hovered = false;
+        let hovering_files = self.settings.visible_pages[3] && hovering_files && !plugin_drop_hovered;
+        if !dropped.is_empty() && self.settings.visible_pages[3] {
+            self.on_drop(dropped);
+            self.show_page(3);
+        } else if hovering_files && !self.drag_hot {
+            self.drag_hot = true;
+            self.drag_departing = false;
+            if self.page != 3 {
+                self.drag_saved = Some(self.page);
+                self.go(3, if self.page < 3 { 1.0 } else { -1.0 });
+            }
+        } else if !hovering_files && self.drag_hot {
+            // 拖到外面松手 / 取消：安静地退回原页
+            self.drag_hot = false;
+            self.drag_departing = true;
+            if let Some(p) = self.drag_saved.take() {
+                self.go(p, if p < 3 { -1.0 } else { 1.0 });
+            }
+        }
+        self.drag_a = crate::core::frame::approach_flag(self.drag_a, self.drag_hot, dt);
+        (hovering_files, plugin_drop_hovered)
+    }
+
     /// Esc 统一处理：音量弹窗、插件表单焦点与编辑态快照恢复。
     fn handle_escape(&mut self, ctx: &egui::Context) {
         if self.music_volume_open && ctx.input_mut(|i|i.consume_key(egui::Modifiers::NONE,egui::Key::Escape)) {
@@ -3164,49 +3212,7 @@ impl App {
         let side = self.side();
         let dock = self.dock();
 
-        // ---------- 输入：拖放 ----------
-        let (hovering_files, dropped) = ctx.input(|i| {
-            (
-                !i.raw.hovered_files.is_empty(),
-                i.raw.dropped_files.iter().filter_map(|f| Some(f.path().to_path_buf())).collect::<Vec<_>>(),
-            )
-        });
-        #[cfg(all(windows, feature="sdk-js"))]
-        let (plugin_drop_hovered, dropped) = {
-            self.plugin_file_drop.poll(&self.plugins);
-            let target = self.active_file_drop(env).filter(|_| {
-                env.cursor.is_some_and(|cursor| self.file_drop_panel(win).contains(cursor))
-            });
-            if let Some(id) = target.filter(|_| !dropped.is_empty()).map(str::to_owned) {
-                ctx.input_mut(|input| input.raw.dropped_files.clear());
-                if let Err(error) = self.plugin_file_drop.start(&self.plugins, &id, dropped, &ctx) {
-                    self.messenger_unavailable(error);
-                }
-                (hovering_files, Vec::new())
-            } else { (hovering_files && target.is_some(), dropped) }
-        };
-        #[cfg(not(all(windows, feature="sdk-js")))]
-        let plugin_drop_hovered = false;
-        let hovering_files = self.settings.visible_pages[3] && hovering_files && !plugin_drop_hovered;
-        if !dropped.is_empty() && self.settings.visible_pages[3] {
-            self.on_drop(dropped);
-            self.show_page(3);
-        } else if hovering_files && !self.drag_hot {
-            self.drag_hot = true;
-            self.drag_departing = false;
-            if self.page != 3 {
-                self.drag_saved = Some(self.page);
-                self.go(3, if self.page < 3 { 1.0 } else { -1.0 });
-            }
-        } else if !hovering_files && self.drag_hot {
-            // 拖到外面松手 / 取消：安静地退回原页
-            self.drag_hot = false;
-            self.drag_departing = true;
-            if let Some(p) = self.drag_saved.take() {
-                self.go(p, if p < 3 { -1.0 } else { 1.0 });
-            }
-        }
-        self.drag_a = crate::core::frame::approach_flag(self.drag_a, self.drag_hot, dt);
+        let (hovering_files, plugin_drop_hovered) = self.handle_file_drop(&ctx, env, win, dt);
 
         // ---------- 输入：悬停 ----------
         let p_prev = self.progress();
