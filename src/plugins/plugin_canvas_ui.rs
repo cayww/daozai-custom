@@ -1242,7 +1242,7 @@ mod tests {
         let runtime = rquickjs::Runtime::new().unwrap();
         let js = rquickjs::Context::full(&runtime).unwrap();
         let output: String = js.with(|js| {
-            js.eval::<(), _>(include_str!("../spike/examples/canvas-demo/main.js"))
+            js.eval::<(), _>(include_str!("../../spike/examples/canvas-demo/main.js"))
                 .unwrap();
             js.eval("JSON.stringify(refresh().canvas)").unwrap()
         });
@@ -1250,7 +1250,7 @@ mod tests {
         let ctx = egui::Context::default();
         theme::load_fonts(&ctx);
         let badge = egui_extras::image::load_svg_bytes(include_bytes!(
-            "../spike/examples/canvas-demo/badge.svg"
+            "../../spike/examples/canvas-demo/badge.svg"
         ))
         .unwrap();
         let texture = ctx.load_texture("插件演示图", badge, egui::TextureOptions::LINEAR);

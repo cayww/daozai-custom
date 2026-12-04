@@ -42,29 +42,15 @@ pub use local_plugins_root as sdk_spike;
 pub mod display_layout;
 pub mod diagnostics_tool;
 pub mod rtl_text;
-mod mail_privacy;
 // 上游 v0.6.70 插件体系（集市/通知/状态插件）；GPU 材质插件（sdk-material）不启用，
-// 液态玻璃仍走定制 D3D11 栈。
+// 液态玻璃仍走定制 D3D11 栈。各模块物理归位到 plugins/，这里保留原 crate 路径。
+pub(crate) mod plugins;
 #[cfg(windows)]
-mod plugin_notice;
-#[cfg(windows)]
-mod plugin_notice_settings;
-#[cfg(windows)]
-mod plugin_notice_ui;
+pub(crate) use plugins::{plugin_notice, plugin_notice_settings, plugin_notice_ui};
+#[cfg(feature = "sdk-js")]
+pub(crate) use plugins::{plugin_canvas, plugin_canvas_ui, plugin_setting_catalog, plugin_status, plugin_status_ui, quota_plugin};
 #[cfg(all(windows, feature = "sdk-js"))]
 mod codex_live_ui;
-#[cfg(feature = "sdk-js")]
-mod quota_plugin;
-#[cfg(feature = "sdk-js")]
-mod plugin_canvas;
-#[cfg(feature = "sdk-js")]
-mod plugin_canvas_ui;
-#[cfg(feature = "sdk-js")]
-mod plugin_setting_catalog;
-#[cfg(feature = "sdk-js")]
-mod plugin_status;
-#[cfg(feature = "sdk-js")]
-mod plugin_status_ui;
 pub mod poll_clock;
 pub mod resources;
 pub mod anim;
@@ -79,21 +65,19 @@ pub use settings::pages as settings_pages;
 pub use settings::widgets as settings_widgets;
 pub mod bt;
 pub mod calendar;
+pub use calendar::{lunar_calendar, resident_date};
+pub(crate) use calendar::{calendar_editor, local_calendar};
 pub mod core;
-mod local_calendar;
-mod calendar_editor;
 pub mod glass;
 pub mod skin_paint;
 pub mod icons;
 pub mod input;
-pub mod lyrics;
-// 上游 v0.6.73 歌词组合样式（插件提供）
-pub(crate) mod lyrics_style;
+pub mod media;
+pub use media::{lyrics, music_volume, smtc};
+pub(crate) use media::lyrics_style;
 pub mod mail;
-pub mod mail_format;
-mod mail_reader;
-pub mod mail_manage;
-mod mail_manage_ui;
+pub use mail::{mail_format, mail_manage};
+pub(crate) use mail::{mail_manage_ui, mail_privacy, mail_reader};
 pub mod clipboard;
 pub mod side_dock;
 mod task_picker;
@@ -115,16 +99,13 @@ pub mod locale;
 pub mod otp;
 pub mod quota;
 pub mod weather;
+pub(crate) use weather::{qweather, weather_source_ui};
 pub mod wallpaper;
-mod weather_source_ui;
-mod qweather;
 mod extras;
 mod pet;
 mod pet_expressions;
 mod bar_layout;
 mod resident_settings;
-pub mod lunar_calendar;
-pub mod resident_date;
 pub mod performance;
 mod avoidance;
 mod focus_bar;
@@ -148,8 +129,6 @@ pub mod wgc;
 #[cfg(windows)]
 // D3D11 自绘栈（egui-directx11 移植到 windows 0.58）：WGC+HLSL 玻璃+egui+DComp
 pub mod d3d11;
-pub mod smtc;
-pub mod music_volume;
 pub mod theme;
 pub mod settings_theme;
 mod updates;
@@ -159,15 +138,11 @@ pub use updates::record_install_size;
 #[cfg(windows)]
 pub mod bridge;
 #[cfg(windows)]
-pub mod agent_approval;
+pub mod agent;
 #[cfg(windows)]
-pub mod agent_readonly;
+pub use agent::{agent_approval, agent_readonly, agent_session, agent_sqlite};
 #[cfg(windows)]
-pub mod agent_session;
-#[cfg(windows)]
-pub mod agent_sqlite;
-#[cfg(windows)]
-pub mod media_plugin;
+pub use media::media_plugin;
 #[cfg(windows)]
 pub mod native;
 #[cfg(windows)]

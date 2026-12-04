@@ -170,7 +170,7 @@ fn plugin_canvas_live_demo_shows_rolling_digits_and_scrolls_inside_the_group() {
     let runtime = rquickjs::Runtime::new().unwrap();
     let js = rquickjs::Context::full(&runtime).unwrap();
     let output: String = js.with(|js| {
-        js.eval::<(), _>(include_str!("../../../spike/examples/canvas-live-demo/main.js"))
+        js.eval::<(), _>(include_str!("../../../../spike/examples/canvas-live-demo/main.js"))
             .unwrap();
         js.eval(format!(
             "JSON.stringify(refresh({{now:{}}}).canvas)",

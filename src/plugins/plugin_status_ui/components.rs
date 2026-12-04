@@ -50,8 +50,8 @@ pub(super) fn draw_icon(c: &Card, icon: StatusIcon, x: f32, y: f32) {
         StatusIcon::Chart | StatusIcon::Calendar => {
             let rect = c.rect_unsnapped(x - 7.0, y - 7.0, 14.0, 14.0);
             let source: egui::ImageSource<'static> = match icon {
-                StatusIcon::Chart => egui::include_image!("../../assets/settings-icons/system/performance.svg"),
-                _ => egui::include_image!("../../assets/settings-icons/calendar-days.svg"),
+                StatusIcon::Chart => egui::include_image!("../../../assets/settings-icons/system/performance.svg"),
+                _ => egui::include_image!("../../../assets/settings-icons/calendar-days.svg"),
             };
             let egui::ImageSource::Bytes { uri, bytes } = source else { return; };
             // 状态区在超宽岛收放时会连续缩放；SVG 缓存键不能跟随 rect 尺寸变化。

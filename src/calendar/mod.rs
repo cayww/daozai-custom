@@ -6,6 +6,11 @@
 //! 硬约束：只读；凭据只进 Windows 凭据管理器（`keyring`，和邮件同一套库），
 //! 配置文件里只有平台、用户名、日历地址；不落盘正文、不进日志。
 
+pub(crate) mod calendar_editor;
+pub(crate) mod local_calendar;
+pub mod lunar_calendar;
+pub mod resident_date;
+
 mod digest;
 mod exchange;
 #[cfg(test)]

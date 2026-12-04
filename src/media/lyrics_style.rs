@@ -262,7 +262,7 @@ mod tests {
     #[test]
     fn lyrics_style_accepts_independent_combinations_and_legacy() {
         assert!(StylePack::decode(r##"{"active":"#AA00BB"}"##).is_ok());
-        assert!(StylePack::decode(include_str!("../docs/plugins/examples/lyrics-style-high-contrast.json")).is_ok());
+        assert!(StylePack::decode(include_str!("../../docs/plugins/examples/lyrics-style-high-contrast.json")).is_ok());
         let pack=StylePack::decode(r##"{"version":2,"island":{"base":"#DDDDDD","highlight":{"mode":"segment","colors":["#112233","#FF9900"]},"offsetY":{"from":0,"to":-2,"driver":"segment","easing":"pulse"}},"expanded":{"highlight":{"mode":"line","colors":["#FFFFFF"]},"outline":{"color":"#000000","width":1}}}"##).unwrap();
         assert!(matches!(pack.island.unwrap().highlight.unwrap().mode,Mode::Segment));
         assert!(matches!(pack.expanded.unwrap().highlight.unwrap().mode,Mode::Line));

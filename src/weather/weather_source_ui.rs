@@ -471,7 +471,7 @@ impl App {
                 settings_hint(ui,crate::t!("weather_source_ui.scroll_through_the_offline_guide_choose_fit_widt"));
                 ui.add_space(8.0);
                 if self.weather_source.tutorial_textures.is_empty(){
-                    for (index,bytes) in [include_bytes!("../assets/weather/qweather-01-project.png").as_slice(),include_bytes!("../assets/weather/qweather-02-api-key.png").as_slice(),include_bytes!("../assets/weather/qweather-03-daozai.png").as_slice()].into_iter().enumerate(){
+                    for (index,bytes) in [include_bytes!("../../assets/weather/qweather-01-project.png").as_slice(),include_bytes!("../../assets/weather/qweather-02-api-key.png").as_slice(),include_bytes!("../../assets/weather/qweather-03-daozai.png").as_slice()].into_iter().enumerate(){
                         let image=image::load_from_memory(bytes).expect("内置天气教程有效").to_rgba8();
                         if index==2{self.weather_source.tutorial_step10=self.weather_source.tutorial_textures.len();}
                         // 第 10 步使用下方的岛仔界面及最终操作说明。

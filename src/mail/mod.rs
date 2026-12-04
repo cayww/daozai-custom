@@ -7,6 +7,12 @@
 //! 收信优先 `Session::idle()` 长连接；服务器不支持 IDLE 时退回轮询（60/120/300 秒）。
 //! 正文只在内存里解析，不落盘、不缓存。
 
+pub mod mail_format;
+pub mod mail_manage;
+pub(crate) mod mail_manage_ui;
+pub(crate) mod mail_privacy;
+pub(crate) mod mail_reader;
+
 use std::collections::HashMap;
 #[cfg(windows)]
 pub(crate) mod fetch;
