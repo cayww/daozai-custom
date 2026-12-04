@@ -394,3 +394,16 @@ pub(crate) fn pinned_entry_blocks_hover(
     !open && !pinned_displays_empty
         && cursor.is_some_and(|p| rects.iter().any(|(_, rect)| rect.contains(p)))
 }
+
+/// 清掉本帧滚轮输入，避免同一次滚动被内容区与翻页逻辑重复消费。
+pub(crate) fn clear_wheel_events(ctx: &egui::Context) {
+    ctx.input_mut(|i| {
+        i.smooth_scroll_delta = Vec2::ZERO;
+        i.events.retain(|e| !matches!(e, egui::Event::MouseWheel { .. }));
+    });
+}
+
+/// 列表滚动目标行：下一行夹在上限，上一行 saturating 减。
+pub(crate) fn scroll_target(first: usize, max: usize, next: bool) -> usize {
+    if next { (first + 1).min(max) } else { first.saturating_sub(1) }
+}

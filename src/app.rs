@@ -3240,7 +3240,7 @@ impl App {
                         };
                         let content_scrolls=list.as_ref().is_some_and(|(_,max)|*max>0);
                         let scrolled=list.is_some_and(|(first,max)|{
-                            let target=if next {(*first+1).min(max)}else{first.saturating_sub(1)};
+                            let target=crate::core::frame::scroll_target(*first,max,next);
                             let changed=target!=*first;*first=target;changed
                         });
                         // 内容溢出时滚动列表并停在边界；未溢出时滚轮翻页。
@@ -3248,13 +3248,8 @@ impl App {
                             self.navigate_page(next);
                             self.wheel_page_at=self.t;
                         }
-                        let consumed = raw_scroll_y(&ctx);
-                        ctx.input_mut(|i|{
-                            i.smooth_scroll_delta=Vec2::ZERO;
-                            // 等价旧 raw_scroll_delta 清零：移除本帧滚轮事件，避免同一滚动被内容区重复消费。
-                            i.events.retain(|e| !matches!(e, egui::Event::MouseWheel{..}));
-                        });
-                        let _ = consumed;
+                        // 等价旧 raw_scroll_delta 清零：移除本帧滚轮事件。
+                        crate::core::frame::clear_wheel_events(&ctx);
                     }
                 }
             }
