@@ -1451,16 +1451,8 @@ pub struct App {
     pub(crate) liquid_preview_collapsed:bool,
     /// 浏览器下载偏好（`bridge.json`，桥宿主与设置页共用）。
     pub(crate) browser_prefs:crate::model::BridgePrefs,
-    /// MAA（明日方舟助手）对接：事件日志跟随器、进度日志跟随器、任务进度追踪、常驻胶囊。
-    pub(crate) maa_watch:crate::maa::Watcher,
-    pub(crate) maa_prog:crate::maa::Watcher,
-    pub(crate) maa_tracker:crate::maa::ProgressTracker,
-    pub(crate) maa_status:Option<crate::island_status::Status>,
-    /// MAA 全部完成的提示截止时刻（Unix 秒）；0 = 未进入完成态。
-    pub(crate) maa_done_until:f64,
-    /// MAA 图标 PNG 路径缓存（首次从 exe 提取后记住）。
-    pub(crate) maa_icon:Option<String>,
-    pub(crate) maa_prefs:crate::model::MaaPrefs,
+    /// MAA（明日方舟助手）对接状态（日志跟随、进度追踪、胶囊、偏好）。
+    pub(crate) maa:crate::state::MaaState,
     /// 状态胶囊的图标缓存（RefCell：渲染时借用 &self 也要能取图）。
     pub(crate) status_icons:std::cell::RefCell<crate::icons::Cache>,
     /// 上次看到的手机电量（None=尚未初始化，用于断开/重连/低电/充满提示）。
@@ -1841,13 +1833,7 @@ impl App {
             custom_cfg_tab:0,
             liquid_preview_collapsed:false,
             browser_prefs:model::BridgePrefs::load(),
-            maa_watch:Default::default(),
-            maa_prog:Default::default(),
-            maa_tracker:Default::default(),
-            maa_status:None,
-            maa_done_until:0.0,
-            maa_icon:None,
-            maa_prefs:model::MaaPrefs::load(),
+            maa:crate::state::MaaState::default(),
             status_icons:Default::default(),
             meeting:crate::state::MeetingState::default(),
             clip_snapshot:(u64::MAX,std::sync::Arc::new(Vec::new())),
@@ -3546,18 +3532,18 @@ impl App {
         // asst.log 提供一次性事件（公招高星/出错），gui.log 提供任务队列进度（常驻胶囊）。
         if self.maa_enabled() {
             let dir=self.maa_log_path().and_then(|p|p.parent().map(|d|d.to_path_buf()));
-            self.maa_watch.follow(dir.as_ref().map(|d|d.join("asst.log")));
-            for line in self.maa_watch.poll_lines() {
+            self.maa.watch.follow(dir.as_ref().map(|d|d.join("asst.log")));
+            for line in self.maa.watch.poll_lines() {
                 if let Some(event)=crate::maa::parse_callback(&line) { self.maa_event(event); }
             }
-            self.maa_prog.follow(dir.as_ref().map(|d|d.join("gui.log")));
-            for line in self.maa_prog.poll_lines() { self.maa_tracker.feed(&line); }
+            self.maa.prog.follow(dir.as_ref().map(|d|d.join("gui.log")));
+            for line in self.maa.prog.poll_lines() { self.maa.tracker.feed(&line); }
             self.refresh_maa_status();
         } else {
-            self.maa_watch.follow(None);
-            self.maa_prog.follow(None);
-            self.maa_tracker.reset();
-            self.maa_status=None;
+            self.maa.watch.follow(None);
+            self.maa.prog.follow(None);
+            self.maa.tracker.reset();
+            self.maa.status=None;
         }
 
         // 胶囊皮肤悬浮在屏幕顶边下方。
@@ -5781,7 +5767,7 @@ impl App {
     fn statuses_for_render(&mut self) -> &[crate::island_status::Status] {
         self.status_snapshot.rebuild(
             &self.status_live,
-            self.maa_status.as_ref(),
+            self.maa.status.as_ref(),
             &self.agent_status_live,
         );
         self.status_snapshot.items()

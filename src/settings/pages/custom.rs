@@ -221,18 +221,18 @@ impl crate::app::App {
     settings_label(ui,crate::t!("custom_page.island_alert"));
     settings_card(ui,|ui|{
         ui.add_enabled_ui(maa_on,|ui|{
-            let before=self.maa_prefs.clone();
-            setting_row(ui,crate::t!("extras.persistent_progress"),crate::t!("extras.pinned_at_runtime_fills_up_as_tasks_complete_desc"),&mut self.maa_prefs.resident_progress);
+            let before=self.maa.prefs.clone();
+            setting_row(ui,crate::t!("extras.persistent_progress"),crate::t!("extras.pinned_at_runtime_fills_up_as_tasks_complete_desc"),&mut self.maa.prefs.resident_progress);
             ui.separator();
-            setting_row(ui,crate::t!("extras.task_progress"),crate::t!("extras.disable_the_separate_notice_when_pinned_desc"),&mut self.maa_prefs.notify_chain);
+            setting_row(ui,crate::t!("extras.task_progress"),crate::t!("extras.disable_the_separate_notice_when_pinned_desc"),&mut self.maa.prefs.notify_chain);
             ui.separator();
-            setting_row(ui,crate::t!("extras.recruit_high_rarity"),crate::t!("extras.notify_when_auto_recruit_rolls_a_4_star_or_h_desc"),&mut self.maa_prefs.notify_recruit_star);
+            setting_row(ui,crate::t!("extras.recruit_high_rarity"),crate::t!("extras.notify_when_auto_recruit_rolls_a_4_star_or_h_desc"),&mut self.maa.prefs.notify_recruit_star);
             ui.separator();
-            setting_row(ui,crate::t!("extras.task_error"),crate::t!("extras.notify_when_a_task_fails_or_is_interrupted_desc"),&mut self.maa_prefs.notify_error);
+            setting_row(ui,crate::t!("extras.task_error"),crate::t!("extras.notify_when_a_task_fails_or_is_interrupted_desc"),&mut self.maa.prefs.notify_error);
             ui.separator();
-            setting_number(ui,"提示停留",&mut self.maa_prefs.seconds,4,30,crate::t!("local_ui.sec"),1.0);
+            setting_number(ui,"提示停留",&mut self.maa.prefs.seconds,4,30,crate::t!("local_ui.sec"),1.0);
             settings_hint(ui,crate::t!("custom_page.task_alert_desc"));
-            if before!=self.maa_prefs{self.maa_prefs.save();}
+            if before!=self.maa.prefs{self.maa.prefs.save();}
         });
     });
 
@@ -240,11 +240,11 @@ impl crate::app::App {
     settings_card(ui,|ui|{
         // 这里不能用 maa_on 禁用：没对接时正是要靠它选程序来启用。
         {
-            let before=self.maa_prefs.clone();
+            let before=self.maa.prefs.clone();
             settings_control_row(ui,crate::t!("custom_page.maa_program"),80.0,|ui|{
                 ui.horizontal(|ui|{
                     let field=(ui.available_width()-70.0).max(90.0);
-                    ui.add_sized([field,24.0],egui::TextEdit::singleline(&mut self.maa_prefs.exe_path)
+                    ui.add_sized([field,24.0],egui::TextEdit::singleline(&mut self.maa.prefs.exe_path)
                         .align(egui::Align2::LEFT_CENTER).hint_text("留空自动识别（MAA.exe）"));
                     if ui.button(crate::t!("custom_page.choose")).clicked(){self.pending.push(Cmd::PickMaaExe);}
                 }).response
@@ -254,13 +254,13 @@ impl crate::app::App {
             settings_control_row(ui,crate::t!("custom_page.log_dir"),80.0,|ui|{
                 ui.horizontal(|ui|{
                     let field=(ui.available_width()-70.0).max(90.0);
-                    ui.add_sized([field,24.0],egui::TextEdit::singleline(&mut self.maa_prefs.log_dir)
+                    ui.add_sized([field,24.0],egui::TextEdit::singleline(&mut self.maa.prefs.log_dir)
                         .align(egui::Align2::LEFT_CENTER).hint_text("留空自动识别（<MAA目录>\\debug）"));
                     if ui.button(crate::t!("custom_page.choose")).clicked(){self.pending.push(Cmd::PickMaaLogDir);}
                 }).response
             });
             settings_hint(ui,crate::t!("custom_page.log_dir_empty_hint"));
-            if before!=self.maa_prefs{self.maa_prefs.save();}
+            if before!=self.maa.prefs{self.maa.prefs.save();}
         }
     });
     }

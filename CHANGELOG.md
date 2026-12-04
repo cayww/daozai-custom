@@ -15,6 +15,7 @@
 - 解耦第六步：页面实现入目录，`pages.rs` / `quota_ui.rs` / `weather_ui.rs` / `performance_ui.rs` / `bluetooth_ui.rs` / `calendar_ui.rs` 与 `weather_ui/hourly.rs` 收进 `src/page/`，资源相对路径与旧模块路径同步修正。
 - 解耦第七步：新增 `src/status/snapshot.rs`，把状态总线、MAA、AI 会话状态的合并逻辑收进只读 `StatusSnapshot`；渲染路径只消费快照，不再各自拼列表。
 - 解耦第八步：新增 `src/state/meeting.rs`，把会议勿扰的 6 个字段（quiet_until / meeting_* / notice_rules）从 `App` 收进 `MeetingState`，调用点改为 `self.meeting.*`。
+- 解耦第九步：新增 `src/state/maa.rs`，把 MAA 的 7 个字段（日志跟随器、进度追踪、胶囊、完成时刻、图标缓存、偏好）收进 `MaaState`，调用点改为 `self.maa.*`。
 
 ## 正式版 1.4.11（2026-12-02）
 

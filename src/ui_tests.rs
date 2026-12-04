@@ -11302,7 +11302,7 @@ fn maa_status_uses_capsule_without_id_special_case(){
         click:String::new(),priority:5,ttl:f64::MAX,icon:String::new(),badge:None,
         banner_only:false,paused:false,
     };
-    h.app.maa_status=Some(maa.clone());
+    h.app.maa.status=Some(maa.clone());
     assert!(!App::status_ring_mode(&maa),"MAA 不应再有 id 特例");
     assert!(h.app.status_total_width()>App::STATUS_RING_W,"预算够时 MAA 也应显示胶囊，不再恒为圆环");
 }
