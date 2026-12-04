@@ -1284,7 +1284,7 @@ impl App {
 
     /// 勿扰是否生效（按 app 时间比较，重启后自动失效）。
     pub(crate) fn muted(&self) -> bool {
-        self.quiet_until > self.t
+        self.meeting.quiet_until > self.t
     }
 
     /// 文本是否命中通知关键词表（大小写不敏感）。
@@ -1293,7 +1293,7 @@ impl App {
             return false;
         }
         // 规则里的 highlight 与关键词表同权：命中就亮琥珀色竖条。
-        if self.notice_rules.hits(text, "highlight") {
+        if self.meeting.notice_rules.hits(text, "highlight") {
             return true;
         }
         let lower = text.to_lowercase();
@@ -1322,19 +1322,19 @@ impl App {
         let now = chrono::Local::now().timestamp();
         // 缓存今日会议候选，60 秒或跨天才重算，避免高频合并排序引起抖动；
         // 触发窗口是 90 秒，不会因此漏掉会议。
-        if self.meeting_plan.0 != env.today || self.t - self.meeting_plan.1 > 60.0 {
+        if self.meeting.meeting_plan.0 != env.today || self.t - self.meeting.meeting_plan.1 > 60.0 {
             let entries = self.calendar_entries(day);
             let plan = meeting_candidates(entries.iter().map(|entry| entry.event));
-            self.meeting_plan = (env.today.clone(), self.t, plan);
+            self.meeting.meeting_plan = (env.today.clone(), self.t, plan);
         }
-        let Some((until, key)) = meeting_hit(&self.meeting_plan.2, now) else {
+        let Some((until, key)) = meeting_hit(&self.meeting.meeting_plan.2, now) else {
             return;
         };
-        if self.quiet_meeting_key.as_deref() == Some(key.as_str()) {
+        if self.meeting.quiet_meeting_key.as_deref() == Some(key.as_str()) {
             return;
         }
-        self.quiet_meeting_key = Some(key);
-        self.quiet_until = until as f64;
+        self.meeting.quiet_meeting_key = Some(key);
+        self.meeting.quiet_until = until as f64;
         self.say(crate::t!("extras.meeting_started_do_not_disturb_until_it_ends"));
     }
 
@@ -1403,7 +1403,7 @@ impl App {
     pub(crate) fn set_quiet(&mut self, minutes: u32) {
         self.settings.quiet_minutes = minutes;
         self.settings.save();
-        self.quiet_until = if minutes == 0 {
+        self.meeting.quiet_until = if minutes == 0 {
             0.0
         } else {
             self.t + minutes as f64 * 60.0
@@ -1636,13 +1636,13 @@ impl App {
             return;
         }
         // 通知规则：静音 / 自动复制正文。规则文件改完约 1 秒生效，不用重启。
-        self.notice_rules.reload_if_changed();
+        self.meeting.notice_rules.reload_if_changed();
         let rule_text = format!("{app} {body}");
-        if self.notice_rules.hits(&rule_text, "mute") {
+        if self.meeting.notice_rules.hits(&rule_text, "mute") {
             log_notice(&format!("DROP 规则静音    {trace}"));
             return;
         }
-        if self.notice_rules.hits(&rule_text, "copy") && !body.trim().is_empty() {
+        if self.meeting.notice_rules.hits(&rule_text, "copy") && !body.trim().is_empty() {
             self.pending.push(Cmd::Copy(body.clone()));
             log_notice(&format!("规则命中 copy    {trace}"));
         }

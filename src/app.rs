@@ -1467,23 +1467,10 @@ pub struct App {
     pub(crate) phone_last:Option<Option<u8>>,
     /// 上次看到的本机电量，用于本机低电 / 充满提示。
     pub(crate) pc_last:Option<Option<u8>>,
-    /// 勿扰截止时刻（app 时间）；> t 期间不弹提示、不闪铃铛，验证码除外。
-    pub(crate) quiet_until:f64,
-    /// 已经自动勿扰过的会议（uid|start），避免同一场会重复触发。
-    pub(crate) quiet_meeting_key:Option<String>,
-    /// 上次检查会议勿扰的时刻（每 5 秒查一次，别每帧都拼日程）。
-    pub(crate) meeting_checked_at:f64,
-    /// 会议提醒扫描的签名缓存：(触发时刻 now_ts, 数据源内容 hash)。
-    /// 同一秒内且日程/邮件/忽略/已提醒集合都没变时跳过重扫；数据一变立即重扫，
-    /// 既避免每帧遍历分配，又不破坏「加日程后立即提醒」的语义。
-    pub(crate) meeting_scan_sig:Option<(i64,u64)>,
-    /// 今日会议候选缓存：(日期, 生成时刻, (开始, 结束, uid))。
-    /// 日程合并排序较重，60 秒或跨天才重算一次；90 秒的触发窗口保证不会漏。
-    pub(crate) meeting_plan:(String,f64,Vec<(i64,i64,String)>),
+    /// 会议勿扰与通知规则状态（从 App 拆出的第一块 SubState）。
+    pub(crate) meeting:crate::state::MeetingState,
     /// 「稍后提醒」队列：(到期时刻, 标题, 正文)。
     pub(crate) snoozed:Vec<(f64,String,String)>,
-    /// 通知规则（notice-rules.json）：静音 / 高亮 / 自动复制。
-    pub(crate) notice_rules: model::NoticeRules,
     /// 剪贴板列表快照：(版本号, 共享列表)。只在版本变化时重建，避免每帧克隆整份历史。
     pub(crate) clip_snapshot: (u64, std::sync::Arc<Vec<crate::clipboard::Clip>>),
     /// 剪贴板图片缩略图纹理，按 PNG 文件名缓存；历史条目消失时回收。
@@ -1862,7 +1849,7 @@ impl App {
             maa_icon:None,
             maa_prefs:model::MaaPrefs::load(),
             status_icons:Default::default(),
-            notice_rules:model::NoticeRules::load(),
+            meeting:crate::state::MeetingState::default(),
             clip_snapshot:(u64::MAX,std::sync::Arc::new(Vec::new())),
             clip_thumbs:std::collections::HashMap::new(),
             keyword_src:String::new(),
@@ -1873,11 +1860,6 @@ impl App {
             agent_status_live:Vec::new(),
             phone_last:None,
             pc_last:None,
-            quiet_until:0.0,
-            quiet_meeting_key:None,
-            meeting_checked_at:0.0,
-            meeting_scan_sig:None,
-            meeting_plan:(String::new(),f64::MIN,Vec::new()),
             snoozed:Vec::new(),
             focus_pending:0.0,
             focus_today_min:focus_today,
@@ -3441,8 +3423,8 @@ impl App {
         if self.settings.phone_battery {self.phone_events(phone.0,phone.1);}
         self.pc_events(env.battery,env.charging);
         // 勿扰到点自动解除；同时把设置项归零，避免界面上还显示着「60 分钟」。
-        if self.quiet_until>0.0 && self.t>=self.quiet_until {self.quiet_until=0.0;self.settings.quiet_minutes=0;self.settings.save();}
-        if self.t-self.meeting_checked_at>5.0 {self.meeting_checked_at=self.t;self.meeting_quiet(env);}
+        if self.meeting.quiet_until>0.0 && self.t>=self.meeting.quiet_until {self.meeting.quiet_until=0.0;self.settings.quiet_minutes=0;self.settings.save();}
+        if self.t-self.meeting.meeting_checked_at>5.0 {self.meeting.meeting_checked_at=self.t;self.meeting_quiet(env);}
         self.tick_snoozed();
         if self.keyword_src!=self.settings.notice_keywords {
             self.keyword_src=self.settings.notice_keywords.clone();
@@ -6729,7 +6711,7 @@ impl App {
         let mail_on = self.mail_active();
         // 同一秒且数据源（日程/邮件/忽略/已提醒）都没变时跳过整段遍历；
         // 任一变化 signature 立即改变 → 马上重扫，保留「加日程就提醒」的语义。
-        let scan_changed = self.meeting_scan_sig != Some((now_ts, self.meeting_scan_data_hash(calendar_on, mail_on)));
+        let scan_changed = self.meeting.meeting_scan_sig != Some((now_ts, self.meeting_scan_data_hash(calendar_on, mail_on)));
         if scan_changed {
         let mut picks = Vec::new();
         let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -6764,7 +6746,7 @@ impl App {
             self.meeting_alert(meeting, source, page);
         }
         // 用扫描后的状态（含本次新增的 fired）更新签名，避免下一帧因 fired 变化重复扫描。
-        self.meeting_scan_sig = Some((now_ts, self.meeting_scan_data_hash(calendar_on, mail_on)));
+        self.meeting.meeting_scan_sig = Some((now_ts, self.meeting_scan_data_hash(calendar_on, mail_on)));
         }
         self.water_ring.target = self.water.percent() / 100.0;
         self.water_ring.step(dt);

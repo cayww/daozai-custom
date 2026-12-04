@@ -1,0 +1,7 @@
+//! 从 `App` 逐步拆出的领域子状态。
+//!
+//! 每个子状态只收拢一组高内聚字段；`App` 保留字段访问点，后续再把行为搬进来。
+
+pub(crate) mod meeting;
+
+pub(crate) use meeting::MeetingState;
