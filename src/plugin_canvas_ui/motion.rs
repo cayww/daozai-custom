@@ -2,9 +2,7 @@
 //! 画布声明动画的宿主状态和逐帧求值。
 
 #[cfg(all(test, feature="__plugin_tests_disabled__"))]
-#[path = "plugin_canvas_live_tests.rs"]
 mod tests;
-#[path = "plugin_canvas_transition.rs"]
 mod transition;
 
 use super::{

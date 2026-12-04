@@ -201,5 +201,4 @@ pub(super) fn pnp_address(instance:&str)->Option<String> {
 }
 
 #[cfg(test)]
-#[path="state_tests.rs"]
 mod tests;

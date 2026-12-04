@@ -9,13 +9,10 @@
 
 use std::collections::HashMap;
 #[cfg(windows)]
-#[path="mail_fetch.rs"]
 pub(crate) mod fetch;
 #[cfg(windows)]
-#[path="mail_proxy.rs"]
 mod mail_proxy;
 #[cfg(all(test, windows))]
-#[path="mail_proxy_routing_tests.rs"]
 mod proxy_routing_tests;
 
 pub const SERVICE: &str = "Daozai.Mail";

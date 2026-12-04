@@ -2,7 +2,6 @@
 
 use serde::{Deserialize, Serialize};
 
-#[path = "plugin_status_realtime.rs"]
 mod realtime;
 pub(crate) use realtime::{CountdownFormat, StatusClock, StatusCountdown, StatusCounter};
 

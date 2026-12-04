@@ -1,12 +1,8 @@
 //! 插件画布的矢量绘制和静态几何缓存。
 
-#[path = "plugin_canvas_geometry.rs"]
 mod geometry;
-#[path = "plugin_canvas_hit.rs"]
 mod hit;
-#[path = "plugin_canvas_motion.rs"]
 mod motion;
-#[path = "plugin_canvas_pet.rs"]
 mod pet;
 
 pub(crate) use motion::{draw_live, draw_live_with_pet, LiveOptions, LiveResult};

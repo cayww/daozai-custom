@@ -3,29 +3,17 @@
 use serde_json::{json, Value};
 use std::{borrow::Cow, collections::HashMap, fs, io::Read, path::{Path, PathBuf}, sync::mpsc, time::{Duration, Instant}};
 use base64::Engine;
-#[path="grok_quota.rs"]
 pub(crate) mod grok;
-#[path="gemini_quota.rs"]
 pub(crate) mod gemini;
-#[path="doubao_quota.rs"]
 pub(crate) mod doubao;
-#[path="claude_quota.rs"]
 mod claude;
-#[path="workbuddy_quota.rs"]
 pub(crate) mod workbuddy;
-#[path="deepseek_quota.rs"]
 pub(crate) mod deepseek;
-#[path="plan_quota.rs"]
 pub(crate) mod plans;
-#[path="relay_quota.rs"]
 pub(crate) mod relay;
-#[path="api_quota.rs"]
 pub(crate) mod api;
-#[path="kiro_quota.rs"]
 pub(crate) mod kiro;
-#[path="antigravity_quota/mod.rs"]
 pub(crate) mod antigravity;
-#[path="native_auth.rs"]
 mod native_auth;
 
 /// 各 provider 共用的 Windows 凭据入口（差异化错误信息由调用方保留）。

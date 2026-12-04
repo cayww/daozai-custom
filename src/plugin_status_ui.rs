@@ -1,18 +1,14 @@
 //! 用岛仔画布绘制状态详情。
-#[path = "plugin_status_controls.rs"]
 mod controls;
 pub(crate) use controls::{extra_fields_height, ClickTarget, DEFAULT_FORM_HEIGHT, Interaction, InteractionResponse};
 
-#[path = "plugin_status_components.rs"]
 mod components;
-#[path = "plugin_status_private.rs"]
 mod private;
 
 pub(crate) use private::{clear_sensitive_reveal, plugin_actions_blocked, sensitive_values_blocked, MASKED_VALUE};
 use private::SensitiveValues;
 
 #[cfg(all(test, feature="__plugin_tests_disabled__"))]
-#[path = "plugin_status_realtime_ui_tests.rs"]
 mod realtime_ui_tests;
 
 use components::{

@@ -11,7 +11,6 @@ mod exchange;
 #[cfg(test)]
 mod digest_tests;
 #[cfg(test)]
-#[path="calendar/compatibility_tests.rs"]
 pub(crate) mod compatibility_tests;
 #[cfg(test)]
 mod transport_tests;

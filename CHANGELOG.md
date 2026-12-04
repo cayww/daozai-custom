@@ -49,6 +49,7 @@
 - 孤儿文件盘点：10 个顶层 rs 未被任何 `mod` / `#[path]` / `include!` 引用；7 个旧 UI 测试、3 个旧实现文件。4 个测试可编译但断言失败，3 个测试因 egui/插件 API 变更无法编译；3 个实现文件已被 d3d11/wgc 替代。
 - 孤儿测试 A 组处理：接回 `module_mail_tests`（2 个）、`module_reminder_tests`（3 个）、`quota_plugin_ui_tests`（1 个）并逐条核对断言；`module_settings_tests` 多次调整仍未稳定且被现有页面管理测试覆盖，按用户要求丢弃。顺带修复两处真实问题：关闭日历模块未终止在途月同步、插件额度面板绕过 `value_text()` 导致 `used` 窗口显示 “—”。全量测试 **1797 通过 / 0 失败 / 145 忽略**。
 - 剩余孤儿文件清理：删除 B 组 3 个旧 API 测试（bluetooth / plugin_status_ui / settings_redesign）与 C 组 3 个旧实现（crop_front_buffer / native_capture / window_bounds）；已接回的 `quota_plugin_ui_tests` 保留。删除后全量测试仍为 **1797 通过 / 0 失败 / 145 忽略**。
+- `src/` 扁平模块目录化：把 58 个原本靠 `#[path]` 挂在顶层的 rs 文件移进所属模块目录（quota / smtc / mail / plugin_* / ui_tests / lyrics / system 等），移除对应 `#[path]` 属性并修正相对 include 路径；顶层 rs 从 147 个降到 89 个。全量测试 **1797 通过 / 0 失败 / 145 忽略**。
 
 ## 正式版 1.4.11（2026-12-02）
 

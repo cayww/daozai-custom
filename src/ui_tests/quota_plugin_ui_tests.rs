@@ -11,7 +11,7 @@ fn install(app: &mut App, id: &str, name: &str, quota: serde_json::Value) {
     fs::create_dir_all(&folder).unwrap();
     fs::write(
         folder.join("cover.png"),
-        include_bytes!("../spike/examples/payday/cover.png"),
+        include_bytes!("../../spike/examples/payday/cover.png"),
     )
     .unwrap();
     fs::write(

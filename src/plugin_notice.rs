@@ -1,5 +1,4 @@
 #![allow(dead_code)]
-#[path = "plugin_notice_interaction.rs"]
 mod interaction;
 pub(crate) use interaction::{Answer, Decision, Interaction};
 
