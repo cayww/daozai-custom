@@ -498,11 +498,8 @@ impl App {
                 let y=90.0+i as f32*36.0;
                 c.circle(49.0,y-4.0,2.5,theme::CYAN);
                 c.text(60.0,y,&c.fit(&w.label,11.5,W::Semibold,150.0),11.5,W::Semibold,theme::WHITE,H::Left);
-                let value=if let Some(pct)=w.remaining_pct {format!("{pct:.0}%")}
-                    else if let (Some(rem),Some(lim))=(w.remaining,w.limit) {format!("{:.0}/{:.0}",rem,lim)}
-                    else if let Some(rem)=w.remaining {format!("{rem:.0}")} else {"—".into()};
+                let value=w.value_text();
                 c.text(355.0,y+4.0,&value,15.0,W::Semibold,theme::WHITE,H::Right);
-                if let Some(unit)=&w.unit { c.text(355.0,y+20.0,unit,9.5,W::Regular,theme::GRAY,H::Right); }
             }
             return;
         }

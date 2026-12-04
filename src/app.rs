@@ -2323,6 +2323,15 @@ impl App {
                 _=>{}
             }
         }
+        // 关闭日历模块要终止在途月同步，否则重新开启后 loading 一直是 true，
+        // request_calendar_month(false) 会因去重直接返回，日程永远不再刷新。
+        if !visible && page==CALENDAR_PAGE {
+            self.calendar.view.loading=false;
+            for feed in &mut self.calendar.feeds {feed.month.loading=false;}
+            self.calendar.testing=false;
+            self.calendar.form.open=false;
+            self.pending.retain(|cmd|!matches!(cmd,Cmd::CalendarSync|Cmd::CalendarMonth(..)));
+        }
         // 关掉专注模块时一并停止正在进行的计时，避免页面不可见却到点弹提醒。
         if !visible && page==FOCUS_PAGE {self.pomo.running=false;}
         if !self.module_on(self.page) {

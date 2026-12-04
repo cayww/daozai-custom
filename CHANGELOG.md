@@ -47,6 +47,7 @@
 - 全量测试复核（19:00）：`cargo test --profile dev-release --all-targets` 全绿（1791 通过 / 0 失败 / 145 忽略）。
 - 解耦第三十五步：提取 `extend_window_region()`，拖拽/辅助线/通知/贴边留白的窗口区域合并改为纯函数；本步之后未跑全量。
 - 孤儿文件盘点：10 个顶层 rs 未被任何 `mod` / `#[path]` / `include!` 引用；7 个旧 UI 测试、3 个旧实现文件。4 个测试可编译但断言失败，3 个测试因 egui/插件 API 变更无法编译；3 个实现文件已被 d3d11/wgc 替代。
+- 孤儿测试 A 组处理：接回 `module_mail_tests`（2 个）、`module_reminder_tests`（3 个）、`quota_plugin_ui_tests`（1 个）并逐条核对断言；`module_settings_tests` 多次调整仍未稳定且被现有页面管理测试覆盖，按用户要求丢弃。顺带修复两处真实问题：关闭日历模块未终止在途月同步、插件额度面板绕过 `value_text()` 导致 `used` 窗口显示 “—”。全量测试 **1797 通过 / 0 失败 / 145 忽略**。
 
 ## 正式版 1.4.11（2026-12-02）
 

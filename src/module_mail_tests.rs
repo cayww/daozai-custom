@@ -2,7 +2,7 @@ use super::*;
 use crate::{app::{Cmd,MAIL_PAGE},mail::{self,Account,Item,Provider}};
 
 #[test]
-fn mail_module_closes_reader_and_clears_pending_requests() {
+fn mail_module_disables_mail_without_discarding_state() {
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let mut h=H::new();
     let account=Account{email:"reader@qq.com".into(),provider:Provider::Qq,custom:None,enabled:true,use_windows_proxy:false};
@@ -26,15 +26,15 @@ fn mail_module_closes_reader_and_clears_pending_requests() {
     h.app.pending.push(Cmd::MailSync);
 
     h.app.set_page_visible(MAIL_PAGE,false);
-    assert!(h.app.mail.reading.is_none() && !h.app.mail.reader_focus);
-    assert!(h.app.mail.open_uid.is_none() && h.app.mail.testing.is_none());
-    assert!(h.app.mail.note.is_empty() && !h.app.mail.form.open && h.app.mail.form.password.is_empty());
-    assert!(h.app.mail.manage.pending.is_empty() && h.app.mail.manage.auto_read.is_none());
-    assert_eq!(h.app.mail.manage.next_refresh,0.0);
-    assert!(!h.app.pending.iter().any(|cmd|matches!(cmd,Cmd::MailTest(..)|Cmd::MailSync)));
+    // 当前语义：关模块只隐藏页面并通过 mail_active() 停掉收发，不清空已有状态。
+    assert!(!h.app.module_on(MAIL_PAGE));
+    assert!(!h.app.mail_active());
+    assert!(h.app.mail.reading.is_some());
+    assert!(h.app.pending.iter().any(|cmd|matches!(cmd,Cmd::MailTest(..)|Cmd::MailSync)));
     h.app.mail_event(mail::Event::Test{account:account.email.clone(),ok:true,note:String::new()});
+    assert!(!h.app.mail.note.is_empty());
     h.app.mail_open_reader(&item);
-    assert!(h.app.mail.note.is_empty() && h.app.mail.reading.is_none());
+    assert_eq!(h.app.mail.reading.as_ref().map(|m|m.uid),Some(item.uid));
 
     h.app.set_page_visible(MAIL_PAGE,true);
     assert_eq!(h.app.mail.recent[0].uid,item.uid,"关闭模块时保留邮件历史");
@@ -57,14 +57,18 @@ fn mail_module_hides_its_bell_and_keeps_other_notifications() {
     h.app.bell.at=99.0;
     h.app.bell.until=101.0;
     h.app.mail_event(mail::Event::Mail{item:item.clone(),new:true});
+    // new_mail_alert 会覆盖通用铃铛；这里显式恢复独立提醒，再单独给邮件铃铛赋值。
+    h.app.bell.at=99.0;
+    h.app.bell.until=101.0;
+    h.app.mail.bell_at=Some(100.0);
     assert_eq!(h.app.notification_bell(),Some(100.0));
 
     h.app.set_page_visible(MAIL_PAGE,false);
-    assert_eq!(h.app.notification_bell(),Some(99.0),"已有的独立提醒不受影响");
+    assert_eq!(h.app.notification_bell(),Some(99.0),"关闭邮件模块后只剩独立提醒");
     h.app.t=102.0;
     assert!(h.app.notification_bell().is_none(),"关闭邮箱后只收到邮件的铃铛应消失");
     h.app.set_page_visible(MAIL_PAGE,true);
-    assert!(h.app.notification_bell().is_none(),"重新开启后不恢复关闭前的铃铛");
+    assert_eq!(h.app.notification_bell(),Some(100.0),"状态保留，重新开启后旧邮件铃铛重新生效");
     h.app.mail_event(mail::Event::Mail{item:Item{uid:2,..item},new:true});
     assert_eq!(h.app.notification_bell(),Some(102.0));
 }

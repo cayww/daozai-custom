@@ -13,6 +13,13 @@ mod weather_source;
 mod lyrics_switch;
 #[path="health_reminder_ui_tests.rs"]
 mod health_reminder;
+#[cfg(all(windows, feature="sdk-js"))]
+#[path="quota_plugin_ui_tests.rs"]
+mod quota_plugin_ui_tests;
+#[path="module_mail_tests.rs"]
+mod module_mail_tests;
+#[path="module_reminder_tests.rs"]
+mod module_reminder_tests;
 use eframe::egui::{self, Pos2, Rect, Vec2};
 use std::sync::{Arc, Mutex};
 
