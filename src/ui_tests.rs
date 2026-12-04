@@ -1390,7 +1390,7 @@ impl H {
             bt: self.bt.clone(),
             bt_ready: true,
             receivers: self.receivers.clone(),
-            media:self.app.player.now.clone(),
+            media:self.media.clone(),
             battery:self.power.0,
             charging:self.power.1,
             network:self.network,
