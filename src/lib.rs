@@ -79,6 +79,7 @@ pub use settings::pages as settings_pages;
 pub use settings::widgets as settings_widgets;
 pub mod bt;
 pub mod calendar;
+pub mod core;
 mod local_calendar;
 mod calendar_editor;
 pub mod glass;
