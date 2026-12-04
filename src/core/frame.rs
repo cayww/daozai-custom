@@ -361,3 +361,24 @@ pub(crate) fn expand_wants(
         || drag_hot || drop_hovered || volume_dragging
         || editing && open
 }
+
+/// 光标是否落在主命中区或附加菜单区内。
+pub(crate) fn cursor_in_rects(cursor: Option<Pos2>, primary: Rect, extra: Option<Rect>) -> bool {
+    cursor.is_some_and(|c| primary.contains(c) || extra.is_some_and(|r| r.contains(c)))
+}
+
+/// 页面独立滚动区是否继续保留：仅在展开、可悬停、光标在内且无按键打断时有效。
+pub(crate) fn keep_page_scroll_area(
+    area: Rect,
+    open: bool,
+    hover_lock: bool,
+    fullscreen_hidden: bool,
+    screen_locked: bool,
+    cursor: Option<Pos2>,
+    input_blocked: bool,
+) -> bool {
+    open && !hover_lock
+        && !fullscreen_hidden && !screen_locked
+        && cursor.is_some_and(|c| area.contains(c))
+        && !input_blocked
+}

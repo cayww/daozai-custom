@@ -3132,7 +3132,7 @@ impl App {
         let hit = if side {self.side_hit_rect(win,p_prev,self.page_height.pos).translate(offset)} else {orient(self.hit_rect(cx, top, p_prev))};
         let page_before=self.page;
         let previous_menu=self.shelf_menu_rect.take();
-        let inside = env.cursor.is_some_and(|c| hit.contains(c) || previous_menu.is_some_and(|r|r.contains(c)));
+        let inside = crate::core::frame::cursor_in_rects(env.cursor,hit,previous_menu);
         let can_keep_hover = !env.fullscreen_hidden && !env.screen_locked && self.position_drag.is_none();
         if !can_keep_hover || !self.open && !self.hover_lock {
             self.hover_open_area = None;
@@ -3140,9 +3140,10 @@ impl App {
         let cursor_from_center = env.cursor.map(|c| c - win.center().to_vec2());
         let opening_area_hovered = self.hover_open_area.zip(cursor_from_center)
             .is_some_and(|(area, cursor)| area.contains(cursor));
-        self.page_scroll_area=self.page_scroll_area.filter(|area|self.open && !self.hover_lock
-            && !env.fullscreen_hidden && !env.screen_locked && env.cursor.is_some_and(|c|area.contains(c))
-            && !ctx.input(|i|i.pointer.any_pressed() || i.key_pressed(egui::Key::Escape)));
+        let scroll_input_blocked=ctx.input(|i|i.pointer.any_pressed() || i.key_pressed(egui::Key::Escape));
+        self.page_scroll_area=self.page_scroll_area.filter(|area|crate::core::frame::keep_page_scroll_area(
+            *area,self.open,self.hover_lock,env.fullscreen_hidden,env.screen_locked,env.cursor,scroll_input_blocked,
+        ));
         let page_hover=inside || self.page_scroll_area.is_some();
         // 鼠标停在插件胶囊的快捷热区时也算悬停，避免误收起岛体。
         #[cfg(feature="sdk-js")]
