@@ -308,3 +308,24 @@ pub(crate) fn notice_alpha(current: f32, has_notice: bool, dt: f32) -> f32 {
 pub(crate) fn approach_flag(current: f32, active: bool, dt: f32) -> f32 {
     crate::anim::approach(current, if active { 1.0 } else { 0.0 }, 16.0, dt)
 }
+
+/// 通知/徽章热区命中：展开时把热区向面板方向延伸，覆盖图标与面板之间的空隙。
+pub(crate) fn notice_rect_hovered(
+    cursor: Option<Pos2>,
+    rects: &[Rect],
+    open: bool,
+    side: bool,
+    hit: Rect,
+    details: Option<Rect>,
+) -> bool {
+    cursor.is_some_and(|c| {
+        rects.iter().any(|&r| {
+            let mut r = r;
+            if open {
+                r.extend_with_x(hit.x_range().clamp(r.center().x));
+                if !side { r.extend_with_y(hit.top()); }
+            }
+            r.contains(c)
+        }) || details.is_some_and(|r| r.contains(c))
+    })
+}

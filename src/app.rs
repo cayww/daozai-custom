@@ -3151,13 +3151,10 @@ impl App {
         #[cfg(feature="sdk-js")]
         self.pinned_entry_rects.clear();
         // 展开时穿过面板到通知图标之间的空隙也算悬停；按钮仍只在图标本身响应点击。
-        let on_notice=env.cursor.is_some_and(|c|badge.into_iter().chain(notice).any(|mut r|{
-            if self.open {
-                r.extend_with_x(hit.x_range().clamp(r.center().x));
-                if !side {r.extend_with_y(hit.top());}
-            }
-            r.contains(c)
-        }) || self.notice_details_rect(notice).is_some_and(|r|r.contains(c)));
+        let notice_rects: Vec<Rect> = badge.into_iter().chain(notice).collect();
+        let on_notice=crate::core::frame::notice_rect_hovered(
+            env.cursor,&notice_rects,self.open,side,hit,self.notice_details_rect(notice),
+        );
         if !inside && !opening_area_hovered {
             self.hover_lock = false;
         }
