@@ -2783,13 +2783,9 @@ impl App {
                 crate::wgc::log(&format!("材质包加载失败：{error}"));
             }
         }
-        let dt = match self.last_t {
-            Some(t0) => (env.t - t0).clamp(0.0, 0.1) as f32,
-            None => 0.0,
-        };
+        let (dt, elapsed) = crate::core::frame::frame_timing(self.last_t, env.t);
         // 控件弹簧要先于页面绘制更新，读不到 egui 的 response，只能问指针状态。
         self.ctl_down = ctx.input(|i| i.pointer.primary_down());
-        let elapsed = self.last_t.map(|at| (env.t - at).max(0.0) as f32).unwrap_or(0.0);
         self.last_t = Some(env.t);
         self.t = env.t;
         self.fullscreen_hidden=env.fullscreen_hidden;
@@ -2814,10 +2810,12 @@ impl App {
             // 的背景，玻璃直接花掉。内部自带 ~100ms 降频，开销可忽略。
             crate::wgc::poll_topology();
             // 液态玻璃的背景来自实时抓屏，有动画/悬停/拖动时要保持高节拍。
-            self.glass_tick = if self.glass_morph > 0.01
-                || self.ctl_down
-                || env.cursor.is_some_and(|p| win.contains(p))
-            { 1 } else { 3 };
+            self.glass_tick = crate::core::frame::glass_tick(
+                self.settings.skin,
+                self.glass_morph,
+                self.ctl_down,
+                env.cursor.is_some_and(|p| win.contains(p)),
+            );
         } else {
             self.glass_tick = 0;
         }
@@ -2826,13 +2824,10 @@ impl App {
         // GPU 透镜已在展开期提前放行，矢量预览与 GPU 读同一个 liquid_k，
         // 所以自动主题持续跟随实时采样，不再锁快照——否则会停在收起态的壁纸色。
         let tone=crate::gpu_glass::background_tone();
-        let mut target=self.settings.liquid_theme.target_tone(tone,self.liquid_k);
-        if self.settings.liquid_theme==model::LiquidTheme::Auto {
-            // WCAG 极端值兜底只用于自动模式：手动深/浅由 target_tone 直接固定，
-            // 不能被背景亮度覆盖（否则指定深色在亮背景上会变回浅色）。
-            let wcag=crate::gpu_glass::background_luma();
-            if wcag>0.82 {target=1.0;} else if wcag<0.06 {target=0.0;}
-        }
+        let wcag=crate::gpu_glass::background_luma();
+        let target=crate::core::frame::liquid_target(
+            self.settings.liquid_theme,tone,wcag,self.liquid_k,
+        );
         self.liquid_k+=(target-self.liquid_k)*(dt as f32*6.0).clamp(0.0,1.0);
         // 形变强度：用展开进度的变化率驱动，按帧衰减。
         // 展开/折叠只有约 100ms，progress 一帧就到 1，所以不能用 progress 本身

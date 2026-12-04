@@ -241,3 +241,26 @@ mod blur_piece_tests {
 
 
 
+
+/// 帧时间差：`dt` 用于动画（夹到 100ms），`elapsed` 用于状态续期（不截断）。
+pub(crate) fn frame_timing(last_t: Option<f64>, now: f64) -> (f32, f32) {
+    let dt = match last_t {
+        Some(t0) => (now - t0).clamp(0.0, 0.1) as f32,
+        None => 0.0,
+    };
+    let elapsed = last_t.map(|at| (now - at).max(0.0) as f32).unwrap_or(0.0);
+    (dt, elapsed)
+}
+
+/// 液态玻璃抓屏节拍：有形变/按压/悬停时每帧抓，静止时降频；非液态皮肤为 0。
+pub(crate) fn glass_tick(skin: model::Skin, morph: f32, ctl_down: bool, cursor_in_window: bool) -> u8 {
+    if skin != model::Skin::Liquid { return 0; }
+    if morph > 0.01 || ctl_down || cursor_in_window { 1 } else { 3 }
+}
+
+/// 液态玻璃深浅目标：自动模式先用 OKLab tone 滞回，再对 WCAG 极端值兜底。
+pub(crate) fn liquid_target(theme: model::LiquidTheme, tone: f32, wcag: f32, current: f32) -> f32 {
+    let target = theme.target_tone(tone, current);
+    if theme != model::LiquidTheme::Auto { return target; }
+    if wcag > 0.82 { 1.0 } else if wcag < 0.06 { 0.0 } else { target }
+}
