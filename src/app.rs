@@ -2703,6 +2703,30 @@ impl App {
         }
     }
 
+    /// 状态总线同步： poll 新状态/移除项，首轮不闪，终态项只弹横幅。
+    fn sync_status_bus(&mut self) {
+        // 通用状态总线：文件里有什么岛上就有什么；同 id 覆写续期，删掉即撤下。
+        let (statuses,removed)=self.island_status.poll();
+        // 测试里不扫真实用户目录（会读到开发机的 AI 会话，污染布局断言）。
+        #[cfg(all(windows,not(test)))] self.refresh_agent_status();
+        // poll 每 2 秒才返回一次数据，其余帧返回空；只在真有变化时更新，
+        // 否则常驻区会只闪一帧就消失。
+        if !statuses.is_empty() || !removed.is_empty() {
+            // 启动或清空后的首轮不闪，避免一次排队好几条横幅；之后新增的状态才闪一次。
+            let first_fill=self.status_live.is_empty();
+            let mut live=Vec::with_capacity(statuses.len());
+            for status in statuses {
+                if !first_fill && !self.status_live.iter().any(|old|old.key()==status.key()) {
+                    self.push_status(status.clone());
+                }
+                // 终态通知只弹横幅，不占常驻状态区（岛内不再出现完成/取消胶囊）。
+                if !status.banner_only { live.push(status); }
+            }
+            self.status_live=live;
+        }
+        for key in removed { self.drop_status(&key); }
+    }
+
     /// MAA 日志轮询：仅在启用时跟随 asst.log / gui.log，否则清空读取器与状态。
     fn poll_maa(&mut self) {
         // MAA 对接：仅在通知名单里开启 MAA 时跟随日志；关掉即停（不读盘）。
@@ -3182,26 +3206,7 @@ impl App {
             self.poll_lyrics();
         }
         self.update_island_lyric_layout(&ctx);
-        // 通用状态总线：文件里有什么岛上就有什么；同 id 覆写续期，删掉即撤下。
-        let (statuses,removed)=self.island_status.poll();
-        // 测试里不扫真实用户目录（会读到开发机的 AI 会话，污染布局断言）。
-        #[cfg(all(windows,not(test)))] self.refresh_agent_status();
-        // poll 每 2 秒才返回一次数据，其余帧返回空；只在真有变化时更新，
-        // 否则常驻区会只闪一帧就消失。
-        if !statuses.is_empty() || !removed.is_empty() {
-            // 启动或清空后的首轮不闪，避免一次排队好几条横幅；之后新增的状态才闪一次。
-            let first_fill=self.status_live.is_empty();
-            let mut live=Vec::with_capacity(statuses.len());
-            for status in statuses {
-                if !first_fill && !self.status_live.iter().any(|old|old.key()==status.key()) {
-                    self.push_status(status.clone());
-                }
-                // 终态通知只弹横幅，不占常驻状态区（岛内不再出现完成/取消胶囊）。
-                if !status.banner_only { live.push(status); }
-            }
-            self.status_live=live;
-        }
-        for key in removed { self.drop_status(&key); }
+        self.sync_status_bus();
 
         self.poll_maa();
         // 胶囊皮肤悬浮在屏幕顶边下方。
