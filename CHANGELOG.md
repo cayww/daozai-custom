@@ -56,6 +56,7 @@
 - `core/extras.rs` 5,303 → 2,293 行：67 个 App 方法移入 `core/extras/extra_{alerts,health,messenger,tasks,settings,status,system}.rs`，修正目录化后的 include 路径。`cargo check --tests` 通过，仍未跑全量测试。
 - 继续拆分三个页面/模型文件：`page/content.rs` 1,979 → 88 行（30 个 App 方法进 `content_*.rs`）、`page/performance.rs` 1,795 → 759 行（32 个 App 方法进 `perf_*.rs`）、`core/model.rs` 1,950 → 488 行（53 个类型/函数进 `model/{config,appearance,pages,settings,todo,wechat}.rs` 并统一再导出）。
 - 后续多次巨型文件拆分完成后，统一全量复核：`cargo test --locked --profile dev-release --all-targets` EXIT=0，lib **1797 通过 / 0 失败 / 145 忽略**，其余 target 全绿。
+- 最后一轮优化：删除空的 `src/antigravity_quota/`；`core/app/mod.rs` 4,709 → 2,007 行（83 个剩余方法进 `app_{frame,paint,ctl,input}.rs`）；`ui/ui_tests/settings.rs` 4,044 → 9 行（149 个测试按页/主题/停靠/音乐/邮件/健康/通用拆进 `settings/set_*.rs`）。最终全量测试仍为 **1797 通过 / 0 失败 / 145 忽略**，其余 target 全绿。
 
 ## 正式版 1.4.11（2026-12-02）
 
