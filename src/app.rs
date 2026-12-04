@@ -3618,19 +3618,11 @@ impl App {
             Rect::from_center_size(Pos2::new(cx, top + height / 2.0), Vec2::new(width, height))
         };
         region=orient(region);
-        // 拿起放大、甩动拉伸以及加深的投影都要留在窗口区域内，否则两端会被系统裁掉。
-        if self.drag_lift.pos.abs()>0.005 || self.drag_stretch.pos.abs()>0.001 {region=region.union(panel.expand2(Vec2::new(18.0,22.0)));}
-        if let Some(r)=center_guide {region=region.union(r);}
-        if let Some(r)=messenger_rect{region=region.union(r.expand(5.0));}
-        if let Some(rect)=notice_shape {region=region.union(rect.expand2(Vec2::new(12.0,8.0)));}
-        if let Some(rect)=notice_details {region=region.union(rect.expand(12.0));}
-        // 胶囊贴边时，朝停靠方向留出的那一小条也要在窗口区域内，阴影才不会被截断。
-        // 旧代码无条件向 win.top() 扩展，Bottom + Pill 时会把区域一路拉到画布顶端，
-        // 上方大片透明区域被岛仔窗口占住，下层窗口点不到。
-        if pill && !side {
-            if dock==model::Dock::Bottom {region.max.y=region.max.y.max(win.bottom());}
-            else {region.min.y=region.min.y.min(win.top());}
-        }
+        // 拿起放大、辅助线、通知与贴边留白都要并进窗口区域，否则阴影/内容会被裁。
+        region=crate::core::frame::extend_window_region(
+            region,self.drag_lift.pos,self.drag_stretch.pos,panel,center_guide,messenger_rect,
+            notice_shape,notice_details,pill,side,dock,win,
+        );
         // 浅色皮肤：把这一帧岛体内容统一换成皮肤配色。
         if let Some(palette)=palette {
             let end=crate::skin_paint::shape_count(&ctx,layer);

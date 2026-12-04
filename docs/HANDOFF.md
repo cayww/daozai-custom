@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-04 19:05
+> **最后更新**：2026-12-04 19:20
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -13,7 +13,7 @@
 |---|---|
 | **状态总线图标规范化 + 胶囊瘦身 + MAA 去特例（2026-12-03 19:55，main `d6ee0cb0`/`8209928e`）** | 状态条目一律带图标：`icon` 贴图优先，否则 `island_status::Glyph` 内建矢量（下载/AI 终端/MAA 网格/通用菱形）；圆环图标居中（`badge>1` 计数移到环外右下角），胶囊图标固定在内部最前面、文字左对齐跟在后面；胶囊底色按显示顺序轮转淡色透明红/绿/蓝，深色衬底保证浅色壁纸白字可读。代码 `src/island_status.rs`、`src/paint/icons.rs`、`src/app.rs`；规范同步 `~/.workbuddy/skills/daozai-custom-build/references/status-bus.md`。见 §7.0zzzzz-ax。 |
 | **状态总线自测包（dev-release，2026-12-03 20:02 重打，未部署）** | setup `Daozai-Setup-v1.4.12-x64.exe` 15,512,083 B，sha256 `9e4e63a367f7d730d196023415344454446700e87f8a042c21f1e4cda7ca5faa`；zip `Daozai-v1.4.12-windows-x64.zip` 18,842,598 B，sha256 `392885e718b4753a54e5a8b0255e42907b3cd192c60ff25c6836e0f4d9109e62`；打包 exe `target/dev-release/daozai.exe` sha256 前 16 `28146e8c26acaf77`。已含 §7.0zzzzz-az MAA 去特例；未改 `RELEASE-*.md` / `updates/latest.json`。 |
-| **解耦分支 `refactor/decouple`（2026-12-04 19:05）** | 用户要求单开分支解耦。切片 1~34 已落地：`src/page/`、`src/settings/`、`src/status/snapshot.rs`、`src/state/{meeting,maa,bell,media,lyrics}.rs`、`src/core/{ctl,protocol,frame,input}.rs`；`frame()` 已抽出 18 个纯函数、收敛滚轮状态，并抽出七个状态方法。页面排序拖拽既有失败已修，上次全量测试复核 **1791 通过 / 0 失败 / 145 忽略**；本轮未跑全量。见 §7.0zzzzz-ca ~ -dj。 |
+| **解耦分支 `refactor/decouple`（2026-12-04 19:20）** | 用户要求单开分支解耦。切片 1~35 已落地：`src/page/`、`src/settings/`、`src/status/snapshot.rs`、`src/state/{meeting,maa,bell,media,lyrics}.rs`、`src/core/{ctl,protocol,frame,input}.rs`；`frame()` 已抽出 19 个纯函数、收敛滚轮状态，并抽出七个状态方法。页面排序拖拽既有失败已修，19:00 全量复核 **1791 通过 / 0 失败 / 145 忽略**；本步之后未跑全量。见 §7.0zzzzz-ca ~ -dk。 |
 | **手机在无线设备页恢复显示（2026-12-03 22:55，未打包）** | 用户反馈连了手机但岛仔不显示设备。根因不是本地移除没干净：`3a15484a`/`c1751c73` 按要求移除了岛顶手机电量环，但上游 `f8e30948` (#404，随 v0.6.73/74 合入) 又把手机从无线设备列表过滤了。最终修法：回退上游 #404 对手机的过滤，让蓝牙手机端点回到无线设备页并参与电量读取（不依赖 Phone Link）；岛顶手机环仍保持移除。见 §7.0zzzzz-bc。 |
 | **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
 | **源码与工作树** | `E:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
@@ -3440,3 +3440,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 把 `App::frame()` 入口 64 行视觉同步抽成 `App::sync_visual_env(env, win, dt)`：液态玻璃档位/深浅主题/形变参数/高光/投影、浏览器最小态、截图坐标缓存。
 - `frame()` 调用处一行 `self.sync_visual_env(env, win, dt);`；cfg 守卫保持不变。
 - 验证（本轮未跑全量）：`cargo check --locked --profile dev-release --all-targets` 与 `cargo build --locked --profile dev-release` 通过。未打包、未部署、未合并 main。
+
+### 7.0zzzzz-dk 全量复核与窗口区域纯函数（2026-12-04 19:20，分支 `refactor/decouple`）
+
+- 用户要求先跑全量再继续拆：`cargo test --locked --profile dev-release --all-targets` → EXIT=0，lib 1791 通过 / 0 失败 / 145 忽略，其余 target 全绿。
+- 新步骤：`src/core/frame.rs` 新增 `extend_window_region()`，把拖拽放大、辅助线、消息/通知矩形、tooltip 与 Bottom+Pill 贴边留白统一并入窗口区域。
+- `App::frame()` 的 10 行区域合并改为一次纯函数调用；注释里的贴边裁剪原因保留在函数说明里。
+- 本步之后未跑全量；`cargo check --locked --profile dev-release --all-targets` 与 `cargo build --locked --profile dev-release` 通过。未打包、未部署、未合并 main。

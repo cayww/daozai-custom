@@ -452,3 +452,35 @@ pub(crate) fn repaint_interval(
         .min(canvas_repaint.unwrap_or(Duration::MAX))
         .min(pinned_repaint.unwrap_or(Duration::MAX))
 }
+
+/// 把拖拽放大、辅助线、通知/消息胶囊、提示框与贴边留白并入窗口区域。
+pub(crate) fn extend_window_region(
+    mut region: Rect,
+    drag_lift: f32,
+    drag_stretch: f32,
+    panel: Rect,
+    center_guide: Option<Rect>,
+    messenger_rect: Option<Rect>,
+    notice_shape: Option<Rect>,
+    notice_details: Option<Rect>,
+    pill: bool,
+    side: bool,
+    dock: model::Dock,
+    win: Rect,
+) -> Rect {
+    if drag_lift.abs() > 0.005 || drag_stretch.abs() > 0.001 {
+        region = region.union(panel.expand2(Vec2::new(18.0, 22.0)));
+    }
+    if let Some(r) = center_guide { region = region.union(r); }
+    if let Some(r) = messenger_rect { region = region.union(r.expand(5.0)); }
+    if let Some(r) = notice_shape { region = region.union(r.expand2(Vec2::new(12.0, 8.0))); }
+    if let Some(r) = notice_details { region = region.union(r.expand(12.0)); }
+    if pill && !side {
+        if dock == model::Dock::Bottom {
+            region.max.y = region.max.y.max(win.bottom());
+        } else {
+            region.min.y = region.min.y.min(win.top());
+        }
+    }
+    region
+}

@@ -44,6 +44,8 @@
 - 全量测试复核：第 22~32 步未跑全量期间的改动一次性验证，`cargo test --profile dev-release --all-targets` 全绿（1791 通过 / 0 失败 / 145 忽略）。
 - 解耦第三十三步：提取 `advance_since()` / `repaint_interval()`，深休眠计时与重绘间隔档位改为纯函数；本轮按用户要求未跑全量测试。
 - 解耦第三十四步：把 `frame()` 入口 64 行视觉同步抽成 `App::sync_visual_env()`（玻璃档位/主题/形变参数/浏览器最小态）；本轮未跑全量测试。
+- 全量测试复核（19:00）：`cargo test --profile dev-release --all-targets` 全绿（1791 通过 / 0 失败 / 145 忽略）。
+- 解耦第三十五步：提取 `extend_window_region()`，拖拽/辅助线/通知/贴边留白的窗口区域合并改为纯函数；本步之后未跑全量。
 
 ## 正式版 1.4.11（2026-12-02）
 
