@@ -74,8 +74,9 @@ pub mod messenger;
 pub mod child_process;
 mod settings_window;
 #[cfg(windows)]
-mod settings_pages;
-mod settings_widgets;
+pub mod settings;
+pub use settings::pages as settings_pages;
+pub use settings::widgets as settings_widgets;
 pub mod bt;
 mod bluetooth_ui;
 pub mod calendar;

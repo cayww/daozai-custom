@@ -118,7 +118,7 @@ mod resident_date_tests {
     #[test]
     fn resident_date_i18n_keys_exist_in_settings_table() {
         // [daozai-custom] 5 个新 key 必须在翻译表里，且中英文都非空。
-        let yml = include_str!("../../locales/settings.yml");
+        let yml = include_str!("../../../locales/settings.yml");
         for key in [
             "extras.show_date:", "extras.off:", "extras.lunar_only:",
             "extras.gregorian_only:", "extras.lunar_both:",

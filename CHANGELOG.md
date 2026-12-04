@@ -11,6 +11,7 @@
 - 解耦第二步：新增 `settings_widgets.rs`，把 31 项设置 UI 原语（开关、行、卡片、分段控件、数字步进器、弹窗样式等）从 `extras.rs` 搬出，`extras.rs` 再导出保持设置页调用点不变。
 - 解耦第三步：新增 `page_view.rs`，用 `PageView` 表统一内置页的 `draw / title / content_height`，`render_page()`、`page_title()`、`page_content_height()` 不再各写一条 `match`；页面实现仍暂留在原文件，下一步再搬。
 - 解耦第四步：页面域目录化，`page_registry.rs` / `page_view.rs` 收进 `src/page/`，根模块用 `pub use` 保持 `crate::page_registry` / `crate::page_view` 旧路径可用。
+- 解耦第五步：设置域目录化，`settings_widgets.rs` 与 `settings_pages/` 收进 `src/settings/`，`lib.rs` 用 `pub use` 保持旧模块路径；修正 `general.rs` 的 `include_str!` 相对路径。
 
 ## 正式版 1.4.11（2026-12-02）
 
