@@ -3274,4 +3274,5 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   `maa_enabled`、`maa_log_path`、`set_maa_exe`、`set_maa_log_dir`、`maa_exe`、`refresh_maa_status`、`maa_event`。
 - 这是「先物理归位、不改调用点」的切片：仍是 `App` 的方法，所有 `self.maa_exe()` / `self.refresh_maa_status()` 等调用点不变；模块内新增 `use crate::extras::{unix_secs_f64, Alert, AlertSource}`。
 - 中间的 `open_settings_group()` 不属于 MAA，留在 `extras.rs` 未动。
-- 验证（按用户要求不跑全量）：`cargo check --locked --profile dev-release --all-targets` 通过；`cargo build --locked --profile dev-release` 通过。未打包、未部署、未合并 main。
+- 验证（按用户要求不跑全量）：`cargo check --locked --profile dev-release --all-targets` 通过；`cargo build --locked --profile dev-release` 通过。
+- 小插曲：按方法名抽取时脚本把 `extras.rs` 的 CRLF 写成 LF，已用 `4d949668 fix: 恢复 extras.rs 的 CRLF 行尾` 修正；最终相对基线只少 180 行（搬走的方法），编译复检通过。未打包、未部署、未合并 main。
