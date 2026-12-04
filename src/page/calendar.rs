@@ -156,11 +156,11 @@ pub(crate) fn source_icon(c:&Card,source:Source<'_>,x:f32,y:f32,size:f32) {
         rect.shrink(rect.width()*0.1)
     }else{rect};
     let icon=match source {
-        Source::Calendar(Some(calendar::Provider::DingTalk))=>egui::include_image!("../assets/calendar/dingtalk.svg"),
-        Source::Calendar(Some(calendar::Provider::WeCom))=>egui::include_image!("../assets/calendar/wecom.svg"),
-        Source::Mail(_)=>egui::include_image!("../assets/calendar/mail.svg"),
-        Source::Calendar(Some(calendar::Provider::Feishu))=>egui::include_image!("../assets/calendar/feishu.svg"),
-        _=>egui::include_image!("../assets/settings-icons/calendar-days.svg"),
+        Source::Calendar(Some(calendar::Provider::DingTalk))=>egui::include_image!("../../assets/calendar/dingtalk.svg"),
+        Source::Calendar(Some(calendar::Provider::WeCom))=>egui::include_image!("../../assets/calendar/wecom.svg"),
+        Source::Mail(_)=>egui::include_image!("../../assets/calendar/mail.svg"),
+        Source::Calendar(Some(calendar::Provider::Feishu))=>egui::include_image!("../../assets/calendar/feishu.svg"),
+        _=>egui::include_image!("../../assets/settings-icons/calendar-days.svg"),
     };
     let egui::ImageSource::Bytes{uri,bytes}=icon else{return};
     // 同 device_icon：动画尺寸不能进 SVG 缓存键，否则每帧重新光栅化会闪一帧。
