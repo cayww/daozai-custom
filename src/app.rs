@@ -3147,8 +3147,10 @@ impl App {
         let page_hover=inside || self.page_scroll_area.is_some();
         // 鼠标停在插件胶囊的快捷热区时也算悬停，避免误收起岛体。
         #[cfg(feature="sdk-js")]
-        let page_hover=page_hover && (self.open || self.pinned_displays.is_empty()
-            || !env.cursor.is_some_and(|point|self.pinned_entry_rects.iter().any(|(_,rect)|rect.contains(point))));
+        let blocked=crate::core::frame::pinned_entry_blocks_hover(
+            env.cursor,self.open,self.pinned_displays.is_empty(),&self.pinned_entry_rects,
+        );
+        let page_hover=page_hover && !blocked;
         #[cfg(feature="sdk-js")]
         self.pinned_entry_rects.clear();
         // 展开时穿过面板到通知图标之间的空隙也算悬停；按钮仍只在图标本身响应点击。

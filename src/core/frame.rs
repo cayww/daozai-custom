@@ -382,3 +382,15 @@ pub(crate) fn keep_page_scroll_area(
         && cursor.is_some_and(|c| area.contains(c))
         && !input_blocked
 }
+
+/// 插件胶囊快捷热区是否应屏蔽普通悬停：收起态且有固定显示时，光标压在胶囊上不算面板悬停。
+#[cfg(feature = "sdk-js")]
+pub(crate) fn pinned_entry_blocks_hover(
+    cursor: Option<Pos2>,
+    open: bool,
+    pinned_displays_empty: bool,
+    rects: &[(model::Dock, Rect)],
+) -> bool {
+    !open && !pinned_displays_empty
+        && cursor.is_some_and(|p| rects.iter().any(|(_, rect)| rect.contains(p)))
+}
