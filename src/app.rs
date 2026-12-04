@@ -2703,6 +2703,74 @@ impl App {
         }
     }
 
+    /// 入口视觉同步：玻璃档位/主题/形变参数、浏览器最小态与截图坐标。
+    fn sync_visual_env(&mut self, env: &Env, win: Rect, dt: f32) {
+        if self.settings.skin == model::Skin::Liquid {
+            // 桌面拓扑检测放在这里（而不是只放在抓屏路径）：切显示模式时岛仔多半
+            // 是收起态、根本不抓屏，只在抓屏时检测会整段错过 —— 展开后仍用旧拓扑
+            // 的背景，玻璃直接花掉。内部自带 ~100ms 降频，开销可忽略。
+            crate::wgc::poll_topology();
+            // 液态玻璃的背景来自实时抓屏，有动画/悬停/拖动时要保持高节拍。
+            self.glass_tick = crate::core::frame::glass_tick(
+                self.settings.skin,
+                self.glass_morph,
+                self.ctl_down,
+                env.cursor.is_some_and(|p| win.contains(p)),
+            );
+        } else {
+            self.glass_tick = 0;
+        }
+        // 液态玻璃深/浅主题：自动模式按 OKLab 感知亮度判断（0.61/0.73 滞回避免闪），
+        // 手动模式直接固定深或浅；WCAG luma 只做极端值兜底：过亮必须深墨字、过暗必须白字。
+        // GPU 透镜已在展开期提前放行，矢量预览与 GPU 读同一个 liquid_k，
+        // 所以自动主题持续跟随实时采样，不再锁快照——否则会停在收起态的壁纸色。
+        let tone=crate::gpu_glass::background_tone();
+        let wcag=crate::gpu_glass::background_luma();
+        let target=crate::core::frame::liquid_target(
+            self.settings.liquid_theme,tone,wcag,self.liquid_k,
+        );
+        self.liquid_k+=(target-self.liquid_k)*(dt as f32*6.0).clamp(0.0,1.0);
+        // 形变强度：用展开进度的变化率驱动，按帧衰减。
+        // 展开/折叠只有约 100ms，progress 一帧就到 1，所以不能用 progress 本身
+        // 做包络；用速度才能在形变期间持续给出「玻璃被拉动」的增强。
+        let prog=self.progress().clamp(0.0,1.0);
+        let dp=((prog-self.last_progress)/dt.max(0.001)).abs();
+        self.last_progress=prog;
+        self.glass_morph=(self.glass_morph*0.74).max((dp*0.30).min(1.0));
+        // 形变强度倍数来自设置项，每帧同步给着色器（成本就是一次原子写）。
+        crate::gpu_glass::set_morph_scale(self.settings.liquid_morph);
+        crate::gpu_glass::set_liquid_optics(self.settings.liquid_refract_px,self.settings.liquid_chroma_px);
+        crate::gpu_glass::set_liquid_look(self.settings.liquid_blur_px,self.settings.liquid_band_px,self.settings.liquid_edge_w_px,self.settings.liquid_edge_op);
+        #[cfg(windows)]
+        crate::d3d11::wgc_capture::set_cursor_capture(self.settings.liquid_cursor_capture);
+        // 高光跟随鼠标：迁移到 D3D11 时漏接的线——之前 shader 的 lightcfg.x 恒为 0，
+        // 滑杆怎么拖都只出固定左上光。每帧同步，拖滑杆立即生效。
+        crate::gpu_glass::set_light_follow(self.settings.liquid_light_mode);
+        // 岛体投影开关：投影已移到 HLSL 玻璃 pass 里画，egui 侧不再画。
+        crate::gpu_glass::set_shadow(self.settings.liquid_shadow);
+        if let Some(at_top)=env.browser_at_top {self.browser_at_top=at_top;}
+        self.screen=env.screen;
+        self.window_origin=env.window_origin;
+        self.cursor_win=env.cursor;
+        if self.settings.skin.is_glass() {
+            self.glass_tint=crate::core::frame::glass_tint_step(
+                self.settings.skin,env.backdrop,env.glass_blur,self.glass_tint,dt,
+            );
+        }
+        // 下载流程（下载中/完成/取消的提示）活跃时不避让，保持常驻显示，
+        // 下载流程活跃时保持常驻，否则浏览器全屏时下载进度/结果会被收成细线看不见。
+        let browser_minimal=self.settings.browser_minimal && self.browser_at_top && !self.download_active();
+        if browser_minimal && !self.browser_minimal_active && !self.hold_open {
+            self.open=false;
+            self.hover_lock=!self.hold_open;
+            self.hover_since=None;
+            self.leave_since=None;
+            self.hover_open_area=None;
+            self.forced_open_until=0.0;
+        }
+        self.browser_minimal_active=browser_minimal;
+    }
+
     /// 通知快照同步： hud_notice 按 title+at 变更才 clone，淡入淡出与紧凑宽度一起推进。
     fn sync_notice_snapshot(&mut self, dt: f32) {
         // hud_notice 是实际绘制用的快照。按 title+at 比较同步：
@@ -3009,70 +3077,7 @@ impl App {
         // 展开瞬间请求立即采样：收起态往往只有壁纸，展开后必须尽快采到真实背景。
         if self.open && !self.was_open { crate::wgc::request_theme_sample(); }
         self.was_open = self.open;
-        if self.settings.skin == model::Skin::Liquid {
-            // 桌面拓扑检测放在这里（而不是只放在抓屏路径）：切显示模式时岛仔多半
-            // 是收起态、根本不抓屏，只在抓屏时检测会整段错过 —— 展开后仍用旧拓扑
-            // 的背景，玻璃直接花掉。内部自带 ~100ms 降频，开销可忽略。
-            crate::wgc::poll_topology();
-            // 液态玻璃的背景来自实时抓屏，有动画/悬停/拖动时要保持高节拍。
-            self.glass_tick = crate::core::frame::glass_tick(
-                self.settings.skin,
-                self.glass_morph,
-                self.ctl_down,
-                env.cursor.is_some_and(|p| win.contains(p)),
-            );
-        } else {
-            self.glass_tick = 0;
-        }
-        // 液态玻璃深/浅主题：自动模式按 OKLab 感知亮度判断（0.61/0.73 滞回避免闪），
-        // 手动模式直接固定深或浅；WCAG luma 只做极端值兜底：过亮必须深墨字、过暗必须白字。
-        // GPU 透镜已在展开期提前放行，矢量预览与 GPU 读同一个 liquid_k，
-        // 所以自动主题持续跟随实时采样，不再锁快照——否则会停在收起态的壁纸色。
-        let tone=crate::gpu_glass::background_tone();
-        let wcag=crate::gpu_glass::background_luma();
-        let target=crate::core::frame::liquid_target(
-            self.settings.liquid_theme,tone,wcag,self.liquid_k,
-        );
-        self.liquid_k+=(target-self.liquid_k)*(dt as f32*6.0).clamp(0.0,1.0);
-        // 形变强度：用展开进度的变化率驱动，按帧衰减。
-        // 展开/折叠只有约 100ms，progress 一帧就到 1，所以不能用 progress 本身
-        // 做包络；用速度才能在形变期间持续给出「玻璃被拉动」的增强。
-        let prog=self.progress().clamp(0.0,1.0);
-        let dp=((prog-self.last_progress)/dt.max(0.001)).abs();
-        self.last_progress=prog;
-        self.glass_morph=(self.glass_morph*0.74).max((dp*0.30).min(1.0));
-        // 形变强度倍数来自设置项，每帧同步给着色器（成本就是一次原子写）。
-        crate::gpu_glass::set_morph_scale(self.settings.liquid_morph);
-        crate::gpu_glass::set_liquid_optics(self.settings.liquid_refract_px,self.settings.liquid_chroma_px);
-        crate::gpu_glass::set_liquid_look(self.settings.liquid_blur_px,self.settings.liquid_band_px,self.settings.liquid_edge_w_px,self.settings.liquid_edge_op);
-        #[cfg(windows)]
-        crate::d3d11::wgc_capture::set_cursor_capture(self.settings.liquid_cursor_capture);
-        // 高光跟随鼠标：迁移到 D3D11 时漏接的线——之前 shader 的 lightcfg.x 恒为 0，
-        // 滑杆怎么拖都只出固定左上光。每帧同步，拖滑杆立即生效。
-        crate::gpu_glass::set_light_follow(self.settings.liquid_light_mode);
-        // 岛体投影开关：投影已移到 HLSL 玻璃 pass 里画，egui 侧不再画。
-        crate::gpu_glass::set_shadow(self.settings.liquid_shadow);
-        if let Some(at_top)=env.browser_at_top {self.browser_at_top=at_top;}
-        self.screen=env.screen;
-        self.window_origin=env.window_origin;
-        self.cursor_win=env.cursor;
-        if self.settings.skin.is_glass() {
-            self.glass_tint=crate::core::frame::glass_tint_step(
-                self.settings.skin,env.backdrop,env.glass_blur,self.glass_tint,dt,
-            );
-        }
-        // 下载流程（下载中/完成/取消的提示）活跃时不避让，保持常驻显示，
-        // 下载流程活跃时保持常驻，否则浏览器全屏时下载进度/结果会被收成细线看不见。
-        let browser_minimal=self.settings.browser_minimal && self.browser_at_top && !self.download_active();
-        if browser_minimal && !self.browser_minimal_active && !self.hold_open {
-            self.open=false;
-            self.hover_lock=!self.hold_open;
-            self.hover_since=None;
-            self.leave_since=None;
-            self.hover_open_area=None;
-            self.forced_open_until=0.0;
-        }
-        self.browser_minimal_active=browser_minimal;
+        self.sync_visual_env(env, win, dt);
         if !self.started {
             self.started = true;
             self.last_input = env.t;
