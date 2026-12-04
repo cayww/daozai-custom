@@ -329,3 +329,35 @@ pub(crate) fn notice_rect_hovered(
         }) || details.is_some_and(|r| r.contains(c))
     })
 }
+
+/// 悬停是否要求展开：通知被紧凑模式或非通知场景放行时才生效。
+pub(crate) fn hover_wants_open(
+    page_hover: bool,
+    open: bool,
+    opening_area_hovered: bool,
+    hover_lock: bool,
+    notices_ok: bool,
+) -> bool {
+    (page_hover || open && opening_area_hovered) && !hover_lock && notices_ok
+}
+
+/// 最终展开意图：插件详情、保持展开、悬停、通知、强开、拖拽/放置、音量拖动、编辑态任一成立即展开。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn expand_wants(
+    plugin_detail: bool,
+    hold_open: bool,
+    hover_wants: bool,
+    open: bool,
+    on_notice: bool,
+    forced_open: bool,
+    drag_hot: bool,
+    drop_hovered: bool,
+    volume_dragging: bool,
+    editing: bool,
+) -> bool {
+    plugin_detail || hold_open || hover_wants
+        || open && on_notice
+        || open && forced_open
+        || drag_hot || drop_hovered || volume_dragging
+        || editing && open
+}

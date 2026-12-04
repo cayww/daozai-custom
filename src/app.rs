@@ -3266,9 +3266,15 @@ impl App {
         if opening_area_hovered && !page_hover && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.hover_lock = true;
         }
-        let hover_wants_open = (page_hover || self.open && opening_area_hovered) && !self.hover_lock
-            && (self.compact_notices() || self.notice.is_none() || self.open);
-        let want = plugin_notice_detail || self.hold_open || hover_wants_open || self.open && on_notice || (self.open && self.t<self.forced_open_until) || self.drag_hot || plugin_drop_hovered || volume_dragging || (self.is_editing() && self.open);
+        let notices_ok = self.compact_notices() || self.notice.is_none() || self.open;
+        let hover_wants_open = crate::core::frame::hover_wants_open(
+            page_hover,self.open,opening_area_hovered,self.hover_lock,notices_ok,
+        );
+        let want = crate::core::frame::expand_wants(
+            plugin_notice_detail,self.hold_open,hover_wants_open,self.open,on_notice,
+            self.t<self.forced_open_until,self.drag_hot,plugin_drop_hovered,volume_dragging,
+            self.is_editing(),
+        );
         #[cfg(feature="sdk-js")]
         let want = {
             // 插件交互提示：屏幕锁定/录制/全屏/截图排除时清掉，正常时按 30s 过期。
