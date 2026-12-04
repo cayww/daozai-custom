@@ -2703,6 +2703,59 @@ impl App {
         }
     }
 
+    /// 滚轮导航：抑制内容区滚动，累积到阈值后滚列表或翻页，并清掉本帧滚轮事件。
+    fn handle_wheel_navigation(&mut self, ctx: &egui::Context, env: &Env, win: Rect, scroll: f32, inside: bool) {
+        let cursor=env.cursor.unwrap()-self.content_origin(win).to_vec2();
+        #[cfg(feature="sdk-js")]
+        let status_scroll=self.plugin_canvas_frame.as_ref().is_some_and(|(page, frame)| {
+            let pointer = env.cursor.unwrap();
+            *page==self.page && (frame.canvas_scroll.is_some_and(|area|area.contains(pointer))
+                || frame.form_scroll_areas.iter().any(|area|area.contains(pointer)))
+        }) || self.page.checked_sub(PAGE_NAMES.len())
+            .and_then(|index|self.status_pages.get(index))
+            .and_then(|(id,_)|{
+                let (_,status,health)=self.plugins.status_page(id)?;
+                if health!=crate::plugin_status::StatusHealth::Ready { return None; }
+                crate::plugin_status_ui::status_scroll_area(status?,self.plugins.status_layout(id)?)
+            }).is_some_and(|area|area.contains(cursor));
+        #[cfg(not(feature="sdk-js"))]
+        let status_scroll=false;
+        let mail_reading=inside && self.page==5 && self.mail.open_uid.is_some();
+        let mail_list=self.page==5 && !self.mail.accounts.is_empty() && self.mail.open_uid.is_none() && self.mail_list_bounds().contains(cursor);
+        let music_volume=self.page==0 && !self.video_page() && (Rect::from_min_max(Pos2::new(354.0,106.0),Pos2::new(380.0,130.0)).contains(cursor)
+            || self.music_volume_open && self.music_volume_bounds().contains(cursor));
+        if mail_reading || mail_list || music_volume || status_scroll {self.wheel.reset();}
+        else {
+            // 累积高精度滚轮的小幅输入；停顿或反向时丢弃上一段余量。
+            if let Some(next)=self.wheel.push(self.t,scroll) {
+                let clipboard_tab=self.page==3 && self.shelf_tab==1;
+                let clipboard_body=clipboard_tab && Rect::from_min_max(Pos2::new(42.0,31.0),Pos2::new(377.0,124.0)).contains(cursor);
+                let list=match self.page {
+                    CALENDAR_PAGE=>self.calendar_scroll(cursor,env),
+                    4 if Rect::from_min_max(Pos2::new(196.0,31.0),Pos2::new(377.0,124.0)).contains(cursor)
+                        =>Some((&mut self.todo_first,self.todo_scroll_max)),
+                    3 if clipboard_body
+                        =>Some((&mut self.clip_first,self.clipboard.lock().items.len().saturating_sub(crate::pages::CLIP_ROWS))),
+                    3 if !clipboard_tab && Rect::from_min_max(Pos2::new(36.0,28.0),Pos2::new(383.0,128.0)).contains(cursor)
+                        =>Some((&mut self.shelf_first,self.shelf.items.len().saturating_sub(5))),
+                    _=>None,
+                };
+                let content_scrolls=list.as_ref().is_some_and(|(_,max)|*max>0);
+                let scrolled=list.is_some_and(|(first,max)|{
+                    let target=crate::core::frame::scroll_target(*first,max,next);
+                    let changed=target!=*first;*first=target;changed
+                });
+                // 内容溢出时滚动列表并停在边界；未溢出时滚轮翻页。
+                if !scrolled && !content_scrolls && !self.todo_choosing && self.t-self.wheel_page_at>=0.08 {
+                    self.navigate_page(next);
+                    self.wheel_page_at=self.t;
+                }
+                // 等价旧 raw_scroll_delta 清零：移除本帧滚轮事件。
+                crate::core::frame::clear_wheel_events(&ctx);
+            }
+        }
+    }
+
     /// 上游 v0.6.70：常驻区比展开面板还宽时（比如开了综合监测），展开、收起途中
     /// 岛宽会先窄于常驻内容；让常驻内容跟着岛宽等比收拢，而不是被岛边缘直接切掉。
     fn resident_squeeze(&self)->f32 {
@@ -3203,55 +3256,7 @@ impl App {
                 self.wheel.reset();
                 self.navigate_page(right);
             } else if scroll!=0.0 {
-                let cursor=env.cursor.unwrap()-self.content_origin(win).to_vec2();
-                #[cfg(feature="sdk-js")]
-                let status_scroll=self.plugin_canvas_frame.as_ref().is_some_and(|(page, frame)| {
-                    let pointer = env.cursor.unwrap();
-                    *page==self.page && (frame.canvas_scroll.is_some_and(|area|area.contains(pointer))
-                        || frame.form_scroll_areas.iter().any(|area|area.contains(pointer)))
-                }) || self.page.checked_sub(PAGE_NAMES.len())
-                    .and_then(|index|self.status_pages.get(index))
-                    .and_then(|(id,_)|{
-                        let (_,status,health)=self.plugins.status_page(id)?;
-                        if health!=crate::plugin_status::StatusHealth::Ready { return None; }
-                        crate::plugin_status_ui::status_scroll_area(status?,self.plugins.status_layout(id)?)
-                    }).is_some_and(|area|area.contains(cursor));
-                #[cfg(not(feature="sdk-js"))]
-                let status_scroll=false;
-                let mail_reading=inside && self.page==5 && self.mail.open_uid.is_some();
-                let mail_list=self.page==5 && !self.mail.accounts.is_empty() && self.mail.open_uid.is_none() && self.mail_list_bounds().contains(cursor);
-                let music_volume=self.page==0 && !self.video_page() && (Rect::from_min_max(Pos2::new(354.0,106.0),Pos2::new(380.0,130.0)).contains(cursor)
-                    || self.music_volume_open && self.music_volume_bounds().contains(cursor));
-                if mail_reading || mail_list || music_volume || status_scroll {self.wheel.reset();}
-                else {
-                    // 累积高精度滚轮的小幅输入；停顿或反向时丢弃上一段余量。
-                    if let Some(next)=self.wheel.push(self.t,scroll) {
-                        let clipboard_tab=self.page==3 && self.shelf_tab==1;
-                        let clipboard_body=clipboard_tab && Rect::from_min_max(Pos2::new(42.0,31.0),Pos2::new(377.0,124.0)).contains(cursor);
-                        let list=match self.page {
-                            CALENDAR_PAGE=>self.calendar_scroll(cursor,env),
-                            4 if Rect::from_min_max(Pos2::new(196.0,31.0),Pos2::new(377.0,124.0)).contains(cursor)
-                                =>Some((&mut self.todo_first,self.todo_scroll_max)),
-                            3 if clipboard_body
-                                =>Some((&mut self.clip_first,self.clipboard.lock().items.len().saturating_sub(crate::pages::CLIP_ROWS))),
-                            3 if !clipboard_tab && Rect::from_min_max(Pos2::new(36.0,28.0),Pos2::new(383.0,128.0)).contains(cursor)
-                                =>Some((&mut self.shelf_first,self.shelf.items.len().saturating_sub(5))),
-                            _=>None,
-                        };
-                        let content_scrolls=list.as_ref().is_some_and(|(_,max)|*max>0);
-                        let scrolled=list.is_some_and(|(first,max)|{
-                            let target=crate::core::frame::scroll_target(*first,max,next);
-                            let changed=target!=*first;*first=target;changed
-                        });
-                        // 内容溢出时滚动列表并停在边界；未溢出时滚轮翻页。
-                        if !scrolled && !content_scrolls && !self.todo_choosing && self.t-self.wheel_page_at>=0.08 {
-                            self.navigate_page(next);
-                            self.wheel_page_at=self.t;
-                        }
-                        // 等价旧 raw_scroll_delta 清零：移除本帧滚轮事件。
-                        crate::core::frame::clear_wheel_events(&ctx);
-                    }
-                }
+                self.handle_wheel_navigation(&ctx,env,win,scroll,inside);
             }
         } else {self.wheel.reset();}
         let volume_dragging=self.music_volume_open && ctx.is_being_dragged(egui::Id::unique(("card-drag",true,"m-volume-track")));
