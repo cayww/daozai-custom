@@ -277,3 +277,29 @@ pub(crate) fn clock_extra_width(show_period: bool, show_seconds: bool) -> f32 {
     if show_seconds { extra += 24.0; }
     extra
 }
+
+/// 玻璃底色的逐帧逼近：首帧直接落到目标，之后按 3.0 速率平滑。
+pub(crate) fn glass_tint_step(
+    skin: model::Skin,
+    backdrop: Option<[f32; 3]>,
+    glass_blur: bool,
+    current: f32,
+    dt: f32,
+) -> f32 {
+    let target = if skin == model::Skin::GlassLight {
+        crate::glass::light_tint(backdrop, glass_blur)
+    } else {
+        crate::glass::glass_tint(backdrop, glass_blur)
+    };
+    if current <= 0.0 { target } else { crate::anim::approach(current, target, 3.0, dt) }
+}
+
+/// 通知详情的淡入淡出：有通知时 16.0 速率，散场时 8.0。
+pub(crate) fn notice_alpha(current: f32, has_notice: bool, dt: f32) -> f32 {
+    crate::anim::approach(
+        current,
+        if has_notice { 1.0 } else { 0.0 },
+        if has_notice { 16.0 } else { 8.0 },
+        dt,
+    )
+}

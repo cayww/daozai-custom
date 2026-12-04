@@ -2852,8 +2852,9 @@ impl App {
         self.window_origin=env.window_origin;
         self.cursor_win=env.cursor;
         if self.settings.skin.is_glass() {
-            let target=if self.settings.skin==model::Skin::GlassLight {glass::light_tint(env.backdrop,env.glass_blur)}else{glass::glass_tint(env.backdrop,env.glass_blur)};
-            self.glass_tint=if self.glass_tint<=0.0 {target}else{anim::approach(self.glass_tint,target,3.0,dt)};
+            self.glass_tint=crate::core::frame::glass_tint_step(
+                self.settings.skin,env.backdrop,env.glass_blur,self.glass_tint,dt,
+            );
         }
         // 下载流程（下载中/完成/取消的提示）活跃时不避让，保持常驻显示，
         // 下载流程活跃时保持常驻，否则浏览器全屏时下载进度/结果会被收成细线看不见。
@@ -2904,7 +2905,7 @@ impl App {
         let has_notice=self.notice.is_some();
         if content_changed||!has_notice {self.notice_details=false;}
         if content_changed {if let Some(a)=self.notice.as_ref(){self.hud_notice=Some(a.clone());}}
-        self.hud_alpha=anim::approach(self.hud_alpha,if has_notice{1.0}else{0.0},if has_notice{16.0}else{8.0},dt);
+        self.hud_alpha=crate::core::frame::notice_alpha(self.hud_alpha,has_notice,dt);
         if !has_notice && self.hud_alpha<0.003 {self.hud_notice=None;}
         let compact=self.compact_notices();
         let notice_target=crate::core::frame::notice_width_target(
