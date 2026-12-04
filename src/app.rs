@@ -2703,6 +2703,28 @@ impl App {
         }
     }
 
+    /// MAA 日志轮询：仅在启用时跟随 asst.log / gui.log，否则清空读取器与状态。
+    fn poll_maa(&mut self) {
+        // MAA 对接：仅在通知名单里开启 MAA 时跟随日志；关掉即停（不读盘）。
+        // asst.log 提供一次性事件（公招高星/出错），gui.log 提供任务队列进度（常驻胶囊）。
+        if self.maa_enabled() {
+            let dir=self.maa_log_path().and_then(|p|p.parent().map(|d|d.to_path_buf()));
+            self.maa.watch.follow(dir.as_ref().map(|d|d.join("asst.log")));
+            for line in self.maa.watch.poll_lines() {
+                if let Some(event)=crate::maa::parse_callback(&line) { self.maa_event(event); }
+            }
+            self.maa.prog.follow(dir.as_ref().map(|d|d.join("gui.log")));
+            for line in self.maa.prog.poll_lines() { self.maa.tracker.feed(&line); }
+            self.refresh_maa_status();
+        } else {
+            self.maa.watch.follow(None);
+            self.maa.prog.follow(None);
+            self.maa.tracker.reset();
+            self.maa.status=None;
+        }
+
+    }
+
     /// 文件拖放：插件投放、文件页跳转与拖拽直达状态机；返回是否正悬停文件。
     fn handle_file_drop(&mut self, ctx: &egui::Context, env: &Env, win: Rect, dt: f32) -> (bool, bool) {
         // ---------- 输入：拖放 ----------
@@ -3181,24 +3203,7 @@ impl App {
         }
         for key in removed { self.drop_status(&key); }
 
-        // MAA 对接：仅在通知名单里开启 MAA 时跟随日志；关掉即停（不读盘）。
-        // asst.log 提供一次性事件（公招高星/出错），gui.log 提供任务队列进度（常驻胶囊）。
-        if self.maa_enabled() {
-            let dir=self.maa_log_path().and_then(|p|p.parent().map(|d|d.to_path_buf()));
-            self.maa.watch.follow(dir.as_ref().map(|d|d.join("asst.log")));
-            for line in self.maa.watch.poll_lines() {
-                if let Some(event)=crate::maa::parse_callback(&line) { self.maa_event(event); }
-            }
-            self.maa.prog.follow(dir.as_ref().map(|d|d.join("gui.log")));
-            for line in self.maa.prog.poll_lines() { self.maa.tracker.feed(&line); }
-            self.refresh_maa_status();
-        } else {
-            self.maa.watch.follow(None);
-            self.maa.prog.follow(None);
-            self.maa.tracker.reset();
-            self.maa.status=None;
-        }
-
+        self.poll_maa();
         // 胶囊皮肤悬浮在屏幕顶边下方。
         let pill = self.settings.island_shape==model::IslandShape::Pill;
         let top = win.top() + if pill { PILL_GAP } else { 0.0 };
