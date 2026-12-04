@@ -4,6 +4,7 @@
 
 pub(crate) mod bell;
 pub(crate) mod maa;
+pub(crate) mod lyrics;
 pub(crate) mod media;
 pub(crate) mod meeting;
 
