@@ -21,6 +21,7 @@
 - 解耦第十二步：把 MAA 的 7 个行为方法（`maa_enabled` / `maa_log_path` / `maa_exe` / `set_maa_exe` / `set_maa_log_dir` / `refresh_maa_status` / `maa_event`）从 `extras.rs` 搬进 `src/state/maa.rs` 的 `impl App`，调用点不变。
 - 解耦第十三步：新增 `src/state/lyrics.rs`，把 `LyricSong` / `LyricsJob` / `LyricsState` 三个歌词状态类型从 `app.rs` 搬出，`app.rs` 再导出保持旧路径。
 - 解耦第十四步：新增 `src/core/ctl.rs`，把 `CTL_N` 与 `Ctl` 枚举（含 `ALL` / `idx` / `rem_index` / `mag`）搬到核心层，`app.rs` 再导出保持旧路径。
+- 解耦第十五步：新增 `src/core/protocol.rs`，把 `Env`、`Cmd`、`NotificationSound` 三个每帧输入/输出协议类型搬到核心层，`app.rs` 再导出保持旧路径。
 
 ## 正式版 1.4.11（2026-12-02）
 

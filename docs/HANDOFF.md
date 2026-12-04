@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-04 13:25
+> **最后更新**：2026-12-04 13:40
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -13,7 +13,7 @@
 |---|---|
 | **状态总线图标规范化 + 胶囊瘦身 + MAA 去特例（2026-12-03 19:55，main `d6ee0cb0`/`8209928e`）** | 状态条目一律带图标：`icon` 贴图优先，否则 `island_status::Glyph` 内建矢量（下载/AI 终端/MAA 网格/通用菱形）；圆环图标居中（`badge>1` 计数移到环外右下角），胶囊图标固定在内部最前面、文字左对齐跟在后面；胶囊底色按显示顺序轮转淡色透明红/绿/蓝，深色衬底保证浅色壁纸白字可读。代码 `src/island_status.rs`、`src/paint/icons.rs`、`src/app.rs`；规范同步 `~/.workbuddy/skills/daozai-custom-build/references/status-bus.md`。见 §7.0zzzzz-ax。 |
 | **状态总线自测包（dev-release，2026-12-03 20:02 重打，未部署）** | setup `Daozai-Setup-v1.4.12-x64.exe` 15,512,083 B，sha256 `9e4e63a367f7d730d196023415344454446700e87f8a042c21f1e4cda7ca5faa`；zip `Daozai-v1.4.12-windows-x64.zip` 18,842,598 B，sha256 `392885e718b4753a54e5a8b0255e42907b3cd192c60ff25c6836e0f4d9109e62`；打包 exe `target/dev-release/daozai.exe` sha256 前 16 `28146e8c26acaf77`。已含 §7.0zzzzz-az MAA 去特例；未改 `RELEASE-*.md` / `updates/latest.json`。 |
-| **解耦分支 `refactor/decouple`（2026-12-04 13:25）** | 用户要求单开分支解耦。切片 1~14 已落地：`src/page/`、`src/settings/`、`src/status/snapshot.rs`、`src/state/{meeting,maa,bell,media,lyrics}.rs`、`src/core/ctl.rs`；按用户要求只做 `dev-release` 编译，不跑全量测试。思维导图已同步。见 §7.0zzzzz-ca ~ -cm。 |
+| **解耦分支 `refactor/decouple`（2026-12-04 13:40）** | 用户要求单开分支解耦。切片 1~15 已落地：`src/page/`、`src/settings/`、`src/status/snapshot.rs`、`src/state/{meeting,maa,bell,media,lyrics}.rs`、`src/core/{ctl,protocol}.rs`；按用户要求只做 `dev-release` 编译，不跑全量测试。思维导图已同步。见 §7.0zzzzz-ca ~ -cn。 |
 | **手机在无线设备页恢复显示（2026-12-03 22:55，未打包）** | 用户反馈连了手机但岛仔不显示设备。根因不是本地移除没干净：`3a15484a`/`c1751c73` 按要求移除了岛顶手机电量环，但上游 `f8e30948` (#404，随 v0.6.73/74 合入) 又把手机从无线设备列表过滤了。最终修法：回退上游 #404 对手机的过滤，让蓝牙手机端点回到无线设备页并参与电量读取（不依赖 Phone Link）；岛顶手机环仍保持移除。见 §7.0zzzzz-bc。 |
 | **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
 | **源码与工作树** | `E:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
@@ -3287,4 +3287,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 
 - 新增 `src/core/mod.rs` + `src/core/ctl.rs`：把 `CTL_N` 与 `Ctl` 枚举（40 个 GPU 控件透镜槽位）、`Ctl::ALL` / `idx()` / `rem_index()` / `mag()` 以及序号断言从 `app.rs` 搬出；`mag()` 改为 `pub(crate)` 供 app 侧调用。
 - `app.rs` 顶部 `pub(crate) use crate::core::ctl::{Ctl, CTL_N};`，`page/content.rs` 的 `crate::app::CTL_N` 与 `Ctl::ALL` 路径不变。
+- 验证（按用户要求不跑全量）：`cargo check --locked --profile dev-release --all-targets` 通过；`cargo build --locked --profile dev-release` 通过。未打包、未部署、未合并 main。
+
+### 7.0zzzzz-cn 核心层第二步：Env / Cmd 协议归位（2026-12-04 13:40，分支 `refactor/decouple`）
+
+- 新增 `src/core/protocol.rs`：从 `app.rs` 搬出 `Env`（每帧外部世界输入）、`Cmd`（交给外壳执行的副作用）、`NotificationSound`；`Env` 的 `Default` / `hour()` / `minute()` 一并搬入。
+- `app.rs` 用 `pub use crate::core::protocol::{Cmd, Env, NotificationSound};` 保持 `crate::app::*` 旧路径；`FrameOut` 因依赖仍留在 `app.rs` 的 `GlassShape`，下一步再处理。
 - 验证（按用户要求不跑全量）：`cargo check --locked --profile dev-release --all-targets` 通过；`cargo build --locked --profile dev-release` 通过。未打包、未部署、未合并 main。
