@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-04 19:20
+> **最后更新**：2026-12-04 19:35
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -3447,3 +3447,12 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 新步骤：`src/core/frame.rs` 新增 `extend_window_region()`，把拖拽放大、辅助线、消息/通知矩形、tooltip 与 Bottom+Pill 贴边留白统一并入窗口区域。
 - `App::frame()` 的 10 行区域合并改为一次纯函数调用；注释里的贴边裁剪原因保留在函数说明里。
 - 本步之后未跑全量；`cargo check --locked --profile dev-release --all-targets` 与 `cargo build --locked --profile dev-release` 通过。未打包、未部署、未合并 main。
+
+### 7.0zzzzz-dk1 孤儿文件确认（2026-12-04 19:35，分支 `refactor/decouple`）
+
+- 扫描 `src/` 顶层 154 个 rs：141 个通过 `mod` / `#[path]` / `include!` 正常引用，10 个真正孤儿。
+- 临时把 7 个孤儿测试接回 `ui_tests.rs` 做编译/运行验证，已恢复现场（未改代码）。
+  - 可编译但断言失败（4 个）：`module_mail_tests`、`module_reminder_tests`、`module_settings_tests`、`quota_plugin_ui_tests`；建议接回并按当前行为核对称谓/断言，可能是上游合并后的行为漂移，也可能暴露真实回归。
+  - 无法编译（3 个）：`settings_redesign_ui_tests`（缺 `settings_tab_group_for_tests`、egui `Context::run` 已移除、`Options` 新增字段）、`bluetooth_ui_tests`（egui `Context::run`、已删除的插件测试 helper）、`plugin_status_ui_tests`（`side_frame_events` 缺失、egui Event/Options 结构变化）；建议移植或移除，不能原样接回。
+- 3 个实现文件 `crop_front_buffer.rs` / `native_capture.rs` / `window_bounds.rs`：接口名在当前代码中无引用；截图排除已由 `d3d11/runtime.rs` 的 `SetWindowDisplayAffinity` 接管。建议移除（需用户确认）。
+- 结论未执行：等待用户决定是接回、移植还是删除。
