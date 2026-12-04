@@ -18,6 +18,7 @@
 - 解耦第九步：新增 `src/state/maa.rs`，把 MAA 的 7 个字段（日志跟随器、进度追踪、胶囊、完成时刻、图标缓存、偏好）收进 `MaaState`，调用点改为 `self.maa.*`。
 - 解耦第十步：新增 `src/state/bell.rs`，把通知铃铛时刻与「稍后提醒」队列收进 `BellState`，调用点改为 `self.bell.*`。
 - 解耦第十一步：新增 `src/state/media.rs`，把当前播放媒体 `NowPlaying` 与会话消失宽限时刻收进 `MediaState`，调用点改为 `self.player.*`。
+- 解耦第十二步：把 MAA 的 7 个行为方法（`maa_enabled` / `maa_log_path` / `maa_exe` / `set_maa_exe` / `set_maa_log_dir` / `refresh_maa_status` / `maa_event`）从 `extras.rs` 搬进 `src/state/maa.rs` 的 `impl App`，调用点不变。
 
 ## 正式版 1.4.11（2026-12-02）
 
