@@ -739,7 +739,7 @@ fn release_info(value: &serde_json::Value, current: &str) -> Result<Option<Relea
 /// 脚本在解析阶段就失败（退出码 1、无 error.txt），应用内更新永远走不通。
 fn installer_script() -> Vec<u8> {
     const BOM: &str = "\u{feff}";
-    let source = include_str!("../installer/update.ps1");
+    let source = include_str!("../../installer/update.ps1");
     let body = source.strip_prefix(BOM).unwrap_or(source);
     let mut bytes = BOM.as_bytes().to_vec();
     bytes.extend_from_slice(body.as_bytes());

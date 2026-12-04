@@ -9,8 +9,10 @@ use daozai::messenger::{self,OpenError,TaskbarEvent};
 use daozai::poll_clock::PollClock;
 use std::time::{Duration, Instant};
 
+#[path="features/diagnostics.rs"]
 mod diagnostics;
 #[cfg(windows)]
+#[path="shell/winit_runner.rs"]
 mod winit_runner;
 
 struct Shell {

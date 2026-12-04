@@ -45,7 +45,7 @@ fn music_page_applies_only_the_selected_lyrics_palette() {
     let manifest = dir.join("plugin.json");
     let id = "test.music-palette";
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("cover.png"), include_bytes!("../../spike/examples/celadon-skin/cover.png")).unwrap();
+    fs::write(dir.join("cover.png"), include_bytes!("../../../spike/examples/celadon-skin/cover.png")).unwrap();
     fs::write(dir.join("lyrics.json"), r##"{"active":"#FFC069","inactive":"#9EA8B5"}"##).unwrap();
     fs::write(&manifest, serde_json::json!({
         "id": id, "name": "示例歌词配色", "author": "验收", "version": "1.0.0", "api": 1,
@@ -172,8 +172,8 @@ fn composable_lyrics_style_draws_timed_segments_and_independent_static_surface()
     let manifest=dir.join("plugin.json");
     let id="test.composable-music-style";
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("cover.png"),include_bytes!("../../spike/examples/celadon-skin/cover.png")).unwrap();
-    fs::write(dir.join("lyrics.json"),include_str!("../../docs/plugins/examples/lyrics-style-composable.json")).unwrap();
+    fs::write(dir.join("cover.png"),include_bytes!("../../../spike/examples/celadon-skin/cover.png")).unwrap();
+    fs::write(dir.join("lyrics.json"),include_str!("../../../docs/plugins/examples/lyrics-style-composable.json")).unwrap();
     fs::write(&manifest,serde_json::json!({
         "id":id,"name":"Composable lyrics","author":"Test","version":"1.0.0","api":1,
         "runtime":"assets","owner":"appearance","entry":"lyrics.json","cover":"cover.png",

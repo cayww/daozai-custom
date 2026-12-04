@@ -51,6 +51,7 @@
 - 剩余孤儿文件清理：删除 B 组 3 个旧 API 测试（bluetooth / plugin_status_ui / settings_redesign）与 C 组 3 个旧实现（crop_front_buffer / native_capture / window_bounds）；已接回的 `quota_plugin_ui_tests` 保留。删除后全量测试仍为 **1797 通过 / 0 失败 / 145 忽略**。
 - `src/` 扁平模块目录化：把 58 个原本靠 `#[path]` 挂在顶层的 rs 文件移进所属模块目录（quota / smtc / mail / plugin_* / ui_tests / lyrics / system 等），移除对应 `#[path]` 属性并修正相对 include 路径；顶层 rs 从 147 个降到 89 个。全量测试 **1797 通过 / 0 失败 / 145 忽略**。
 - 第二轮模块分组：agent / mail / calendar / media / weather / plugins 六个域目录化，lib.rs 用 `pub use` / `pub(crate) use` 保留原 crate 路径；顶层 rs 从 89 降到 56。首次全量有一处凭据测试偶发失败，单测复跑与全量复跑均通过：**1797 通过 / 0 失败 / 145 忽略**。
+- 第三轮全量分组：剩余 54 个模块并入 core / features / render / shell / state / ui 六个域目录，顶层只剩 `lib.rs` + `main.rs`。`lib.rs` 通过 re-export 保留全部原 crate 路径；修正 cfg 别名、include 相对路径、binary 专属 diagnostics/winit_runner 的 `#[path]`，并更新子进程测试名过滤串。全量测试 **1797 通过 / 0 失败 / 145 忽略**。
 
 ## 正式版 1.4.11（2026-12-02）
 

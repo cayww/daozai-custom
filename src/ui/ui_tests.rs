@@ -5828,7 +5828,7 @@ fn install_page_shortcuts_fixture(h: &mut H) {
     let path = source.join("plugin.json");
     std::fs::write(&path,manifest.to_string()).unwrap();
     std::fs::write(source.join("shortcuts.json"),serde_json::json!({"colors":colors}).to_string()).unwrap();
-    std::fs::write(source.join("cover.png"),include_bytes!("../spike/examples/payday/cover.png")).unwrap();
+    std::fs::write(source.join("cover.png"),include_bytes!("../../spike/examples/payday/cover.png")).unwrap();
     h.app.plugins.install(&path).unwrap();
 }
 
@@ -9717,7 +9717,7 @@ fn mail_view_groups_accounts_and_scopes_bulk_operations() {
         "owner":"mail", "capabilities":["mail.view"], "dataVersion":1, "permissions":{}, "settings":[]
     }).to_string()).unwrap();
     std::fs::write(source.join("mail-view.json"),r#"{"version":1,"showUnread":true}"#).unwrap();
-    std::fs::write(source.join("cover.png"),include_bytes!("../spike/examples/payday/cover.png")).unwrap();
+    std::fs::write(source.join("cover.png"),include_bytes!("../../spike/examples/payday/cover.png")).unwrap();
     h.app.plugins.install(&path).unwrap();
     h.app.plugins.enable("test.mail-view",true).unwrap();
     let mut second=h.app.mail.accounts[0].clone();

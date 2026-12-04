@@ -122,7 +122,7 @@ pub fn log_dir_from_exe(exe: &str) -> Option<PathBuf> {
 
 /// MAA 官方图标（取自其仓库 `src/MaaWpfGui/newlogo.ico`，缩放到 96px）。
 /// 编译期嵌入，不依赖运行环境能否从 exe 抽图标。
-const MAA_ICON_PNG: &[u8] = include_bytes!("../assets/maa-icon.png");
+const MAA_ICON_PNG: &[u8] = include_bytes!("../../assets/maa-icon.png");
 
 /// 把 MAA 图标落到缓存文件并返回路径（只写一次）。
 ///

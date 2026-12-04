@@ -606,7 +606,7 @@ mod page_shortcut_icon_tests {
     #[test]
     fn resident_preview_uses_thin_icon_not_canvas_icon() {
         // [daozai-custom] 预览条里无线设备必须用细线缩略图标，不是 canvas 大图标。
-        let src = include_str!("../resident_settings.rs");
+        let src = include_str!("../ui/resident_settings.rs");
         assert!(
             src.contains("paint::page_shortcut_icon(&c,crate::app::BLUETOOTH_PAGE,x,15.0,theme::WHITE)"),
             "预览条蓝牙图标必须走 page_shortcut_icon"

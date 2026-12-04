@@ -27,12 +27,12 @@ impl Expression {
     /// 由 `assets/pet/expressions.png` 按列拆出，顺序与 `ALL` 一致。
     fn sheet(self)->&'static [u8] {
         const SHEETS:[&[u8];12]=[
-            include_bytes!("../assets/pet/expressions/00-wink.png"),include_bytes!("../assets/pet/expressions/01-smug.png"),
-            include_bytes!("../assets/pet/expressions/02-blush.png"),include_bytes!("../assets/pet/expressions/03-delighted.png"),
-            include_bytes!("../assets/pet/expressions/04-side-glance.png"),include_bytes!("../assets/pet/expressions/05-praised.png"),
-            include_bytes!("../assets/pet/expressions/06-heart.png"),include_bytes!("../assets/pet/expressions/07-giggle.png"),
-            include_bytes!("../assets/pet/expressions/08-shy-peek.png"),include_bytes!("../assets/pet/expressions/09-scan.png"),
-            include_bytes!("../assets/pet/expressions/10-peek.png"),include_bytes!("../assets/pet/expressions/11-search.png"),
+            include_bytes!("../../assets/pet/expressions/00-wink.png"),include_bytes!("../../assets/pet/expressions/01-smug.png"),
+            include_bytes!("../../assets/pet/expressions/02-blush.png"),include_bytes!("../../assets/pet/expressions/03-delighted.png"),
+            include_bytes!("../../assets/pet/expressions/04-side-glance.png"),include_bytes!("../../assets/pet/expressions/05-praised.png"),
+            include_bytes!("../../assets/pet/expressions/06-heart.png"),include_bytes!("../../assets/pet/expressions/07-giggle.png"),
+            include_bytes!("../../assets/pet/expressions/08-shy-peek.png"),include_bytes!("../../assets/pet/expressions/09-scan.png"),
+            include_bytes!("../../assets/pet/expressions/10-peek.png"),include_bytes!("../../assets/pet/expressions/11-search.png"),
         ];
         SHEETS[self as usize]
     }
@@ -323,7 +323,7 @@ mod tests {
 
     #[test]
     fn split_sheets_match_the_packed_atlas_pixel_for_pixel(){
-        let atlas=image::load_from_memory(include_bytes!("../assets/pet/expressions.png")).unwrap().into_rgba8();
+        let atlas=image::load_from_memory(include_bytes!("../../assets/pet/expressions.png")).unwrap().into_rgba8();
         for expression in Expression::ALL {
             let sheet=image::load_from_memory(expression.sheet()).unwrap().into_rgba8();
             let column=image::imageops::crop_imm(&atlas,expression as u32*144,0,144,1440).to_image();

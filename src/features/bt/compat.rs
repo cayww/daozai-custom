@@ -7,7 +7,7 @@ use std::{
 
 const PACKAGE_ID: &str = "daozai.wireless-receivers";
 #[cfg(windows)]
-const BUILTIN: &[u8] = include_bytes!("../../assets/builtin-usb-receivers.json");
+const BUILTIN: &[u8] = include_bytes!("../../../assets/builtin-usb-receivers.json");
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum BatteryProtocol {

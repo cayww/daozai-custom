@@ -134,7 +134,7 @@ fn load_resource_icon() -> Option<HICON> {
 
 /// 图标取不到时，直接解析内嵌的岛仔 ICO。
 fn load_embedded_icon() -> Option<HICON> {
-    let ico: &[u8] = include_bytes!("../assets/daozai.ico");
+    let ico: &[u8] = include_bytes!("../../assets/daozai.ico");
     if ico.len() < 6 {
         return None;
     }
@@ -521,7 +521,7 @@ impl Drop for Tray {
 pub fn play_health_sound() {
     use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT, SND_NOSTOP};
     // 异步播放期间 Windows 仍会读取这段内嵌的 WAV。
-    let wav = include_bytes!("../assets/health-reminder.wav");
+    let wav = include_bytes!("../../assets/health-reminder.wav");
     unsafe { let _ = PlaySoundW(PCWSTR(wav.as_ptr().cast()), None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT | SND_NOSTOP); }
 }
 
@@ -757,7 +757,7 @@ mod tests {
 
     #[test]
     fn embedded_icon_still_parsable_as_fallback() {
-        let ico: &[u8] = include_bytes!("../assets/daozai.ico");
+        let ico: &[u8] = include_bytes!("../../assets/daozai.ico");
         assert_eq!(&ico[..4], &[0, 0, 1, 0]);
         assert!(load_embedded_icon().is_some());
     }

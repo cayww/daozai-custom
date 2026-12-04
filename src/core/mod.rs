@@ -6,3 +6,10 @@ pub(crate) mod ctl;
 pub(crate) mod input;
 pub mod frame;
 pub mod protocol;
+
+// 第二轮分组并入的模块；原 crate 路径由 lib.rs re-export 保留。
+pub mod app;
+pub mod model;
+pub mod maa;
+pub mod locale;
+pub(crate) mod extras;

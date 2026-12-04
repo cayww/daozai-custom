@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-04 20:35
+> **最后更新**：2026-12-04 20:55
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -13,7 +13,7 @@
 |---|---|
 | **状态总线图标规范化 + 胶囊瘦身 + MAA 去特例（2026-12-03 19:55，main `d6ee0cb0`/`8209928e`）** | 状态条目一律带图标：`icon` 贴图优先，否则 `island_status::Glyph` 内建矢量（下载/AI 终端/MAA 网格/通用菱形）；圆环图标居中（`badge>1` 计数移到环外右下角），胶囊图标固定在内部最前面、文字左对齐跟在后面；胶囊底色按显示顺序轮转淡色透明红/绿/蓝，深色衬底保证浅色壁纸白字可读。代码 `src/island_status.rs`、`src/paint/icons.rs`、`src/app.rs`；规范同步 `~/.workbuddy/skills/daozai-custom-build/references/status-bus.md`。见 §7.0zzzzz-ax。 |
 | **状态总线自测包（dev-release，2026-12-03 20:02 重打，未部署）** | setup `Daozai-Setup-v1.4.12-x64.exe` 15,512,083 B，sha256 `9e4e63a367f7d730d196023415344454446700e87f8a042c21f1e4cda7ca5faa`；zip `Daozai-v1.4.12-windows-x64.zip` 18,842,598 B，sha256 `392885e718b4753a54e5a8b0255e42907b3cd192c60ff25c6836e0f4d9109e62`；打包 exe `target/dev-release/daozai.exe` sha256 前 16 `28146e8c26acaf77`。已含 §7.0zzzzz-az MAA 去特例；未改 `RELEASE-*.md` / `updates/latest.json`。 |
-| **解耦分支 `refactor/decouple`（2026-12-04 20:35）** | 用户要求单开分支解耦。切片 1~35 已落地：`src/page/`、`src/settings/`、`src/status/snapshot.rs`、`src/state/{meeting,maa,bell,media,lyrics}.rs`、`src/core/{ctl,protocol,frame,input}.rs`；`frame()` 已抽出 19 个纯函数、收敛滚轮状态，并抽出七个状态方法。孤儿测试 A 组接回 3 个，剩余孤儿 B/C 组 6 个文件丢弃；两轮模块目录化后顶层 rs 从 147 降到 56，原 crate 路径由 lib.rs re-export 保留。修复日历模块关闭与插件额度显示两处问题。全量测试 **1797 通过 / 0 失败 / 145 忽略**。见 §7.0zzzzz-ca ~ -dk5。 |
+| **解耦分支 `refactor/decouple`（2026-12-04 20:55）** | 用户要求单开分支解耦。切片 1~35 已落地：`src/page/`、`src/settings/`、`src/status/snapshot.rs`、`src/state/{meeting,maa,bell,media,lyrics}.rs`、`src/core/{ctl,protocol,frame,input}.rs`；`frame()` 已抽出 19 个纯函数、收敛滚轮状态，并抽出七个状态方法。孤儿测试 A 组接回 3 个，剩余孤儿 B/C 组 6 个文件丢弃；三轮目录化后顶层只剩 `lib.rs` + `main.rs`，原 crate 路径由 lib.rs re-export 保留。修复日历模块关闭与插件额度显示两处问题。全量测试 **1797 通过 / 0 失败 / 145 忽略**。见 §7.0zzzzz-ca ~ -dk6。 |
 | **手机在无线设备页恢复显示（2026-12-03 22:55，未打包）** | 用户反馈连了手机但岛仔不显示设备。根因不是本地移除没干净：`3a15484a`/`c1751c73` 按要求移除了岛顶手机电量环，但上游 `f8e30948` (#404，随 v0.6.73/74 合入) 又把手机从无线设备列表过滤了。最终修法：回退上游 #404 对手机的过滤，让蓝牙手机端点回到无线设备页并参与电量读取（不依赖 Phone Link）；岛顶手机环仍保持移除。见 §7.0zzzzz-bc。 |
 | **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
 | **源码与工作树** | `E:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
@@ -3490,3 +3490,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 修正移动后 `include_str!` / `include_bytes!` / `include_image!` 相对路径；私有子模块改为 `pub(crate) mod` 以支持 crate 根 re-export。
 - 顶层 rs 从 89 降到 56。剩余 56 个是程序入口、App/core 根与少量未分组模块；继续拆会真正改公开路径，本轮未动。
 - 验证：check 通过。首次全量 `quota::api::tests::synthetic_key_roundtrips_without_accessing_saved_accounts` 偶发失败（Windows 凭据管理），单测复跑与全量复跑均通过；最终 **1797 通过 / 0 失败 / 145 忽略**。未打包、未部署、未合并 main。
+
+### 7.0zzzzz-dk6 第三轮全量分组（2026-12-04 20:55，分支 `refactor/decouple`）
+
+- 用户要求把剩余 56 个也一起拆。把它们全部并入 `core/`、`features/`、`render/`、`shell/`、`state/`、`ui/` 六个域目录，`src/` 顶层最终只剩 `lib.rs` 和 `main.rs`。
+- `lib.rs` 用 `pub use` / `pub(crate) use` 保留原 crate 路径；`local_plugins_root` 与 `gpu_glass` 的 `#[path]` 改指 `shell/`，`main.rs` 里 binary 专属的 `diagnostics` / `winit_runner` 也补了 `#[path]`。
+- 同时移动同名子目录（quota / bt / messenger / system / performance / diagnostics_tool / ui_tests），并修正 include 相对路径与 `paint/icons.rs` 对 `resident_settings.rs` 的引用。
+- 坑：脚本重写 lib.rs 时先插入表头会导致索引漂移、覆盖 core/state 原有声明；已改为遍历后再插入，并从 HEAD 恢复 core/state 声明后追加。cfg 属性需要同步复制到 re-export 行；`child_process` 子进程测试名过滤串要改成新路径 `shell::child_process::...`。
+- 验证：`cargo check --locked --profile dev-release --all-targets` 与全量 `cargo test --locked --profile dev-release --all-targets` 均 EXIT=0，lib **1797 通过 / 0 失败 / 145 忽略**。未打包、未部署、未合并 main。

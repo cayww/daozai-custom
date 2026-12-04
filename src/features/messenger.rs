@@ -195,7 +195,7 @@ fn wechat_icon(c:&Card,x:f32,y:f32){
     for dx in [2.,7.]{c.circle(x+dx,y+1.,0.8,ink);}
 }
 fn qq_icon(c:&Card,x:f32,y:f32){
-    let rect=c.rect_unsnapped(x-9.5,y-9.5,19.0,19.0);let icon=egui::Image::new(egui::include_image!("../assets/qq-client.png"));
+    let rect=c.rect_unsnapped(x-9.5,y-9.5,19.0,19.0);let icon=egui::Image::new(egui::include_image!("../../assets/qq-client.png"));
     if let Ok(egui::load::TexturePoll::Ready{texture})=icon.load_for_size(c.ui.ctx(),rect.size()){
         c.painter.image(texture.id,rect,egui::Rect::from_min_max(egui::Pos2::ZERO,egui::pos2(1.0,1.0)),egui::Color32::WHITE);
     }
@@ -206,7 +206,7 @@ mod tests {
     use super::*;
     #[test]
     fn qq_logo_has_no_pale_fringe_around_the_black_head(){
-        let image=image::load_from_memory(include_bytes!("../assets/qq-client.png")).unwrap().into_rgba8();
+        let image=image::load_from_memory(include_bytes!("../../assets/qq-client.png")).unwrap().into_rgba8();
         for y in image.height()/5..image.height()/3{
             let edge=(0..image.width()/2).find_map(|x|{let pixel=image.get_pixel(x,y);(pixel[3]>=128).then_some(pixel)}).unwrap();
             assert!(edge[0]<32 && edge[1]<32 && edge[2]<32,"QQ 黑色头部的外缘不能带浅色描边：{edge:?}");

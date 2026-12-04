@@ -236,27 +236,27 @@ pub(crate) fn device_icon_tinted(c: &Card, kind: crate::bt::DeviceKind, x: f32, 
         crate::bt::DeviceKind::Bone
         | crate::bt::DeviceKind::Earbuds
         | crate::bt::DeviceKind::Headphones => {
-            egui::include_image!("../assets/device-icons/headphones-round-bold.svg")
+            egui::include_image!("../../assets/device-icons/headphones-round-bold.svg")
         }
         crate::bt::DeviceKind::Speaker => {
-            egui::include_image!("../assets/device-icons/speaker-bold.svg")
+            egui::include_image!("../../assets/device-icons/speaker-bold.svg")
         }
         crate::bt::DeviceKind::Keyboard => {
-            egui::include_image!("../assets/device-icons/keyboard-bold.svg")
+            egui::include_image!("../../assets/device-icons/keyboard-bold.svg")
         }
         crate::bt::DeviceKind::Mouse => {
-            egui::include_image!("../assets/device-icons/mouse-bold.svg")
+            egui::include_image!("../../assets/device-icons/mouse-bold.svg")
         }
         crate::bt::DeviceKind::Gamepad => {
-            egui::include_image!("../assets/device-icons/gamepad-bold.svg")
+            egui::include_image!("../../assets/device-icons/gamepad-bold.svg")
         }
         crate::bt::DeviceKind::Phone => {
-            egui::include_image!("../assets/device-icons/smartphone-bold.svg")
+            egui::include_image!("../../assets/device-icons/smartphone-bold.svg")
         }
         // 上游新增的设备类型（耳夹/骨传导/助听器等）先用通用蓝牙图标兜底，
         // 保留定制版原有图标映射不因上游枚举扩展而编译失败。
         _ => {
-            egui::include_image!("../assets/device-icons/bluetooth-linear.svg")
+            egui::include_image!("../../assets/device-icons/bluetooth-linear.svg")
         }
     };
     // 图像用连续矩形，不 snap 到物理像素（保留用户确认有效的改动）。
@@ -2925,13 +2925,13 @@ mod tests {
     #[test]
     fn device_icons_render_as_visible_svg() {
         let icons: &[&[u8]] = &[
-            include_bytes!("../assets/device-icons/headphones-round-bold.svg"),
-            include_bytes!("../assets/device-icons/speaker-bold.svg"),
-            include_bytes!("../assets/device-icons/keyboard-bold.svg"),
-            include_bytes!("../assets/device-icons/mouse-bold.svg"),
-            include_bytes!("../assets/device-icons/gamepad-bold.svg"),
-            include_bytes!("../assets/device-icons/smartphone-bold.svg"),
-            include_bytes!("../assets/device-icons/bluetooth-linear.svg"),
+            include_bytes!("../../assets/device-icons/headphones-round-bold.svg"),
+            include_bytes!("../../assets/device-icons/speaker-bold.svg"),
+            include_bytes!("../../assets/device-icons/keyboard-bold.svg"),
+            include_bytes!("../../assets/device-icons/mouse-bold.svg"),
+            include_bytes!("../../assets/device-icons/gamepad-bold.svg"),
+            include_bytes!("../../assets/device-icons/smartphone-bold.svg"),
+            include_bytes!("../../assets/device-icons/bluetooth-linear.svg"),
         ];
         for bytes in icons {
             let image = egui_extras::image::load_svg_bytes(bytes, &Default::default()).unwrap();
@@ -4727,24 +4727,24 @@ impl App {
         row_h: f32, row_gap: f32,
     ) {
         let icon = match start {
-            0 => egui::include_image!("../assets/settings-icons/system/general.svg"),
-            11 => egui::include_image!("../assets/settings-icons/system/quota.svg"),
-            10 => egui::include_image!("../assets/settings-icons/system/pages.svg"),
-            1 => egui::include_image!("../assets/settings-icons/system/music.svg"),
-            2 => egui::include_image!("../assets/settings-icons/system/focus.svg"),
-            4 => egui::include_image!("../assets/settings-icons/system/tasks.svg"),
-            6 => egui::include_image!("../assets/settings-icons/system/notifications.svg"),
-            12 => egui::include_image!("../assets/settings-icons/system/weather.svg"),
-            7 => egui::include_image!("../assets/settings-icons/system/mail.svg"),
-            8 => egui::include_image!("../assets/settings-icons/system/calendar.svg"),
-            SETTINGS_TAB_APPEARANCE => egui::include_image!("../assets/settings-icons/system/appearance.svg"),
-            SETTINGS_TAB_POSITION => egui::include_image!("../assets/settings-icons/system/position.svg"),
-            SETTINGS_TAB_CUSTOM => egui::include_image!("../assets/settings-icons/system/browser.svg"),
-            SETTINGS_TAB_WIRELESS => egui::include_image!("../assets/settings-icons/system/wireless.svg"),
-            SETTINGS_TAB_PERFORMANCE => egui::include_image!("../assets/settings-icons/system/performance.svg"),
+            0 => egui::include_image!("../../assets/settings-icons/system/general.svg"),
+            11 => egui::include_image!("../../assets/settings-icons/system/quota.svg"),
+            10 => egui::include_image!("../../assets/settings-icons/system/pages.svg"),
+            1 => egui::include_image!("../../assets/settings-icons/system/music.svg"),
+            2 => egui::include_image!("../../assets/settings-icons/system/focus.svg"),
+            4 => egui::include_image!("../../assets/settings-icons/system/tasks.svg"),
+            6 => egui::include_image!("../../assets/settings-icons/system/notifications.svg"),
+            12 => egui::include_image!("../../assets/settings-icons/system/weather.svg"),
+            7 => egui::include_image!("../../assets/settings-icons/system/mail.svg"),
+            8 => egui::include_image!("../../assets/settings-icons/system/calendar.svg"),
+            SETTINGS_TAB_APPEARANCE => egui::include_image!("../../assets/settings-icons/system/appearance.svg"),
+            SETTINGS_TAB_POSITION => egui::include_image!("../../assets/settings-icons/system/position.svg"),
+            SETTINGS_TAB_CUSTOM => egui::include_image!("../../assets/settings-icons/system/browser.svg"),
+            SETTINGS_TAB_WIRELESS => egui::include_image!("../../assets/settings-icons/system/wireless.svg"),
+            SETTINGS_TAB_PERFORMANCE => egui::include_image!("../../assets/settings-icons/system/performance.svg"),
             #[cfg(feature="sdk-js")]
-            SETTINGS_TAB_PLUGINS => egui::include_image!("../assets/settings-icons/system/shelf.svg"),
-            _ => egui::include_image!("../assets/settings-icons/system/about.svg"),
+            SETTINGS_TAB_PLUGINS => egui::include_image!("../../assets/settings-icons/system/shelf.svg"),
+            _ => egui::include_image!("../../assets/settings-icons/system/about.svg"),
         };
         #[cfg(feature="sdk-js")]
         let icon = settings_tab_module(start)
@@ -4885,7 +4885,7 @@ impl App {
                                 for (id,name) in &plugin_pages {
                                     let selected=self.settings_tab==SETTINGS_TAB_PLUGIN_DETAIL
                                         && self.settings_plugin.as_ref()==Some(id);
-                                    let icon=egui::include_image!("../assets/settings-icons/system/pages.svg");
+                                    let icon=egui::include_image!("../../assets/settings-icons/system/pages.svg");
                                     let response=ui.push_id(("plugin-settings-sidebar",id),|ui|{
                                         let ctx=ui.ctx().clone();
                                         let (rect,response)=ui.allocate_exact_size(egui::vec2(ui.available_width(),row_h),egui::Sense::click());
@@ -5252,48 +5252,48 @@ pub(crate) fn settings_page_icon(page: usize) -> egui::ImageSource<'static> {
     let (name, bytes): (&str, &'static [u8]) = match page {
         MUSIC_PAGE => (
             "music",
-            include_bytes!("../assets/settings-icons/system/music.svg"),
+            include_bytes!("../../assets/settings-icons/system/music.svg"),
         ),
         FOCUS_PAGE => (
             "focus",
-            include_bytes!("../assets/settings-icons/system/focus.svg"),
+            include_bytes!("../../assets/settings-icons/system/focus.svg"),
         ),
         WATER_PAGE => (
             "health",
-            include_bytes!("../assets/settings-icons/system/health.svg"),
+            include_bytes!("../../assets/settings-icons/system/health.svg"),
         ),
         SHELF_PAGE => (
             "shelf",
-            include_bytes!("../assets/settings-icons/system/shelf.svg"),
+            include_bytes!("../../assets/settings-icons/system/shelf.svg"),
         ),
         TODO_PAGE => (
             "tasks",
-            include_bytes!("../assets/settings-icons/system/tasks.svg"),
+            include_bytes!("../../assets/settings-icons/system/tasks.svg"),
         ),
         MAIL_PAGE => (
             "mail",
-            include_bytes!("../assets/settings-icons/system/mail.svg"),
+            include_bytes!("../../assets/settings-icons/system/mail.svg"),
         ),
         QUOTA_PAGE => (
             "quota",
-            include_bytes!("../assets/settings-icons/system/quota.svg"),
+            include_bytes!("../../assets/settings-icons/system/quota.svg"),
         ),
         CALENDAR_PAGE => (
             "calendar",
-            include_bytes!("../assets/settings-icons/system/calendar.svg"),
+            include_bytes!("../../assets/settings-icons/system/calendar.svg"),
         ),
         // [daozai-custom] 对齐上游：这两页原来落到 `_` 分支被当成天气，页头大图标错了。
         PERFORMANCE_PAGE => (
             "performance",
-            include_bytes!("../assets/settings-icons/system/performance.svg"),
+            include_bytes!("../../assets/settings-icons/system/performance.svg"),
         ),
         BLUETOOTH_PAGE => (
             "wireless",
-            include_bytes!("../assets/device-icons/bluetooth-linear.svg"),
+            include_bytes!("../../assets/device-icons/bluetooth-linear.svg"),
         ),
         _ => (
             "weather",
-            include_bytes!("../assets/settings-icons/system/weather.svg"),
+            include_bytes!("../../assets/settings-icons/system/weather.svg"),
         ),
     };
     egui::ImageSource::Bytes {

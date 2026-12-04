@@ -32,16 +32,23 @@ macro_rules! t {
     };
 }
 
+// 领域模块分组：顶层只保留 crate 根与入口；原 crate 路径由下面的 re-export 保留。
+pub mod core;
+pub mod features;
+pub mod render;
+pub mod shell;
+pub mod state;
+pub mod ui;
 #[cfg(feature="sdk-js")]
-#[path="local_plugins_root.rs"]
+#[path="shell/local_plugins_root.rs"]
 pub mod local_plugins_root;
 #[cfg(feature="sdk-js")]
 pub use local_plugins_root::local as local_plugins;
 #[cfg(feature="sdk-js")]
 pub use local_plugins_root as sdk_spike;
-pub mod display_layout;
-pub mod diagnostics_tool;
-pub mod rtl_text;
+pub use ui::display_layout;
+pub use features::diagnostics_tool;
+pub use ui::rtl_text;
 // 上游 v0.6.70 插件体系（集市/通知/状态插件）；GPU 材质插件（sdk-material）不启用，
 // 液态玻璃仍走定制 D3D11 栈。各模块物理归位到 plugins/，这里保留原 crate 路径。
 pub(crate) mod plugins;
@@ -50,38 +57,37 @@ pub(crate) use plugins::{plugin_notice, plugin_notice_settings, plugin_notice_ui
 #[cfg(feature = "sdk-js")]
 pub(crate) use plugins::{plugin_canvas, plugin_canvas_ui, plugin_setting_catalog, plugin_status, plugin_status_ui, quota_plugin};
 #[cfg(all(windows, feature = "sdk-js"))]
-mod codex_live_ui;
-pub mod poll_clock;
-pub mod resources;
-pub mod anim;
-pub mod oled_shift;
-pub mod app;
-pub mod messenger;
-pub mod child_process;
-mod settings_window;
+pub(crate) use shell::codex_live_ui;
+pub use ui::poll_clock;
+pub use ui::resources;
+pub use render::anim;
+pub use render::oled_shift;
+pub use core::app;
+pub use features::messenger;
+pub use shell::child_process;
+pub(crate) use ui::settings_window;
 #[cfg(windows)]
 pub mod settings;
 pub use settings::pages as settings_pages;
 pub use settings::widgets as settings_widgets;
-pub mod bt;
+pub use features::bt;
 pub mod calendar;
 pub use calendar::{lunar_calendar, resident_date};
 pub(crate) use calendar::{calendar_editor, local_calendar};
-pub mod core;
-pub mod glass;
-pub mod skin_paint;
-pub mod icons;
-pub mod input;
+pub use render::glass;
+pub use render::skin_paint;
+pub use render::icons;
+pub use ui::input;
 pub mod media;
 pub use media::{lyrics, music_volume, smtc};
 pub(crate) use media::lyrics_style;
 pub mod mail;
 pub use mail::{mail_format, mail_manage};
 pub(crate) use mail::{mail_manage_ui, mail_privacy, mail_reader};
-pub mod clipboard;
-pub mod side_dock;
-mod task_picker;
-pub mod model;
+pub use shell::clipboard;
+pub use ui::side_dock;
+pub(crate) use ui::task_picker;
+pub use core::model;
 pub mod page;
 pub use page::registry as page_registry;
 pub use page::view as page_view;
@@ -91,67 +97,59 @@ pub use page::weather as weather_ui;
 pub use page::performance as performance_ui;
 pub use page::wireless as bluetooth_ui;
 pub use page::calendar as calendar_ui;
-pub mod island_status;
+pub use state::island_status;
 pub mod status;
-pub mod state;
-pub mod maa;
-pub mod locale;
-pub mod otp;
-pub mod quota;
+pub use core::maa;
+pub use core::locale;
+pub use state::otp;
+pub use features::quota;
 pub mod weather;
 pub(crate) use weather::{qweather, weather_source_ui};
-pub mod wallpaper;
-mod extras;
-mod pet;
-mod pet_expressions;
-mod bar_layout;
-mod resident_settings;
-pub mod performance;
-mod avoidance;
-mod focus_bar;
+pub use shell::wallpaper;
+pub(crate) use core::extras;
+pub(crate) use features::pet;
+pub(crate) use features::pet_expressions;
+pub(crate) use ui::bar_layout;
+pub(crate) use ui::resident_settings;
+pub use features::performance;
+pub(crate) use ui::avoidance;
+pub(crate) use ui::focus_bar;
 #[cfg(windows)]
-pub mod backdrop;
-#[cfg(windows)]
-pub mod composition;
-#[cfg(windows)]
-pub mod layered;
-#[cfg(windows)]
-pub mod system;
+pub use render::backdrop;
+pub use render::composition;
+pub use render::layered;
+pub use features::system;
 pub mod paint;
-pub mod shape;
-mod fluid;
-#[cfg(windows)]
+pub use render::shape;
+pub(crate) use render::fluid;
 // egui 0.35 / D3D11 migration: WGSL/wgpu paint-callback replaced by HLSL layer.
-pub mod gpu_glass_stub;
-#[path = "gpu_glass_stub.rs"]
+#[cfg(windows)]
+pub use shell::gpu_glass_stub;
+#[path = "shell/gpu_glass_stub.rs"]
 pub mod gpu_glass;
-pub mod wgc;
+pub use shell::wgc;
 #[cfg(windows)]
 // D3D11 自绘栈（egui-directx11 移植到 windows 0.58）：WGC+HLSL 玻璃+egui+DComp
 pub mod d3d11;
-pub mod theme;
-pub mod settings_theme;
-mod updates;
+pub use ui::theme;
+pub use ui::settings_theme;
+pub(crate) use shell::updates;
 #[cfg(windows)]
 pub use updates::record_install_size;
 
-#[cfg(windows)]
-pub mod bridge;
+pub use shell::bridge;
 #[cfg(windows)]
 pub mod agent;
 #[cfg(windows)]
 pub use agent::{agent_approval, agent_readonly, agent_session, agent_sqlite};
 #[cfg(windows)]
 pub use media::media_plugin;
-#[cfg(windows)]
-pub mod native;
-#[cfg(windows)]
-pub mod wechat;
-#[cfg(windows)]
-pub mod tray;
+pub use shell::native;
+pub use shell::wechat;
+pub use shell::tray;
 
 #[cfg(test)]
-mod ui_tests;
+pub(crate) use ui::ui_tests;
 #[cfg(test)]
 #[path = "bin/daozai-record/raster.rs"]
 mod preview_raster;

@@ -12,3 +12,7 @@ pub(crate) use bell::BellState;
 pub(crate) use maa::MaaState;
 pub(crate) use media::MediaState;
 pub(crate) use meeting::MeetingState;
+
+// 第二轮分组并入的模块；原 crate 路径由 lib.rs re-export 保留。
+pub mod island_status;
+pub mod otp;
