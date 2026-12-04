@@ -22,6 +22,7 @@
 - 解耦第十三步：新增 `src/state/lyrics.rs`，把 `LyricSong` / `LyricsJob` / `LyricsState` 三个歌词状态类型从 `app.rs` 搬出，`app.rs` 再导出保持旧路径。
 - 解耦第十四步：新增 `src/core/ctl.rs`，把 `CTL_N` 与 `Ctl` 枚举（含 `ALL` / `idx` / `rem_index` / `mag`）搬到核心层，`app.rs` 再导出保持旧路径。
 - 解耦第十五步：新增 `src/core/protocol.rs`，把 `Env`、`Cmd`、`NotificationSound` 三个每帧输入/输出协议类型搬到核心层，`app.rs` 再导出保持旧路径。
+- 解耦第十六步：新增 `src/core/frame.rs`，把 `GlassShape` / `BlurPiece` / `blur_pieces()` / `FrameOut` 及毛玻璃测试搬到核心层，`app.rs` 再导出保持旧路径。
 
 ## 正式版 1.4.11（2026-12-02）
 

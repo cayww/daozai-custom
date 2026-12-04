@@ -3,4 +3,5 @@
 //! 目标是把 `App` 收敛为编排器；这一步先把不依赖 `App` 的槽位枚举归位。
 
 pub(crate) mod ctl;
+pub mod frame;
 pub mod protocol;
