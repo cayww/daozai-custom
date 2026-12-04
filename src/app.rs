@@ -2703,6 +2703,32 @@ impl App {
         }
     }
 
+    /// 通知快照同步： hud_notice 按 title+at 变更才 clone，淡入淡出与紧凑宽度一起推进。
+    fn sync_notice_snapshot(&mut self, dt: f32) {
+        // hud_notice 是实际绘制用的快照。按 title+at 比较同步：
+        // 同类 HUD 切换（中文→英文、大写→小写）title 不变但每次 alert 都刷新
+        // at=self.t，旧逻辑只比 title 导致绘制层永远显示第一次的内容。
+        // 所有 notice 更新都是整条 Some(Alert) 替换并刷新 at，没有原地改 body
+        // 不动 at 的路径，所以比 at 足够，且避免每帧比较可能很长的通知正文。
+        // （draw_notice 需要 &mut self，其入参的 clone 无法省，这里仅变化时才 clone。）
+        let content_changed=self.notice.as_ref().map(|a|(&a.title,a.at))
+            !=self.hud_notice.as_ref().map(|a|(&a.title,a.at));
+        let has_notice=self.notice.is_some();
+        if content_changed||!has_notice {self.notice_details=false;}
+        if content_changed {if let Some(a)=self.notice.as_ref(){self.hud_notice=Some(a.clone());}}
+        self.hud_alpha=crate::core::frame::notice_alpha(self.hud_alpha,has_notice,dt);
+        if !has_notice && self.hud_alpha<0.003 {self.hud_notice=None;}
+        let compact=self.compact_notices();
+        let notice_target=crate::core::frame::notice_width_target(
+            compact,
+            self.notice.as_ref().is_some_and(|a|a.messenger().is_some()),
+            self.notice.is_some(),
+            self.notification_bell().is_some(),
+        );
+        self.notice_width.target=notice_target;
+        if compact {self.notice_width.step(dt);}else{self.notice_width.snap(0.0);self.notice_details=false;}
+    }
+
     /// 状态总线同步： poll 新状态/移除项，首轮不闪，终态项只弹横幅。
     fn sync_status_bus(&mut self) {
         // 通用状态总线：文件里有什么岛上就有什么；同 id 覆写续期，删掉即撤下。
@@ -3073,28 +3099,7 @@ impl App {
         let plugin_notice_detail = self.plugin_notice_detail_open();
         #[cfg(not(windows))]
         let plugin_notice_detail = false;
-        // hud_notice 是实际绘制用的快照。按 title+at 比较同步：
-        // 同类 HUD 切换（中文→英文、大写→小写）title 不变但每次 alert 都刷新
-        // at=self.t，旧逻辑只比 title 导致绘制层永远显示第一次的内容。
-        // 所有 notice 更新都是整条 Some(Alert) 替换并刷新 at，没有原地改 body
-        // 不动 at 的路径，所以比 at 足够，且避免每帧比较可能很长的通知正文。
-        // （draw_notice 需要 &mut self，其入参的 clone 无法省，这里仅变化时才 clone。）
-        let content_changed=self.notice.as_ref().map(|a|(&a.title,a.at))
-            !=self.hud_notice.as_ref().map(|a|(&a.title,a.at));
-        let has_notice=self.notice.is_some();
-        if content_changed||!has_notice {self.notice_details=false;}
-        if content_changed {if let Some(a)=self.notice.as_ref(){self.hud_notice=Some(a.clone());}}
-        self.hud_alpha=crate::core::frame::notice_alpha(self.hud_alpha,has_notice,dt);
-        if !has_notice && self.hud_alpha<0.003 {self.hud_notice=None;}
-        let compact=self.compact_notices();
-        let notice_target=crate::core::frame::notice_width_target(
-            compact,
-            self.notice.as_ref().is_some_and(|a|a.messenger().is_some()),
-            self.notice.is_some(),
-            self.notification_bell().is_some(),
-        );
-        self.notice_width.target=notice_target;
-        if compact {self.notice_width.step(dt);}else{self.notice_width.snap(0.0);self.notice_details=false;}
+        self.sync_notice_snapshot(dt);
         self.update_media(env,&ctx);
         let bell=self.notification_bell().is_some()&&!self.compact_notices();
         // 手机电量已迁入「无线设备」页，岛仔常驻不再轮询（避免每帧读手机连接卡片）。
