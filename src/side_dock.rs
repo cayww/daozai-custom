@@ -69,7 +69,7 @@ impl App {
         if pc_ring.is_some() { items.push(SideItem::Battery); }
         if phone_ring.is_some() { items.push(SideItem::PhoneBattery); }
         if self.performance_on_bar() {items.push(SideItem::Performance(self.settings.performance_bar.side_height(self.settings.performance_visible_metrics(),&self.settings.performance_metric_order)));}
-        if self.media.is_music() { items.push(SideItem::Music); }
+        if self.player.now.is_music() { items.push(SideItem::Music); }
         if self.pomo.running { items.push(SideItem::Focus); }
         items.extend(self.quota_side_items().into_iter().map(|(index, h)| SideItem::Quota(index, h)));
         if self.notification_bell().is_some() { items.push(SideItem::Bell); }
@@ -192,7 +192,7 @@ impl App {
                 SideItem::Battery => paint::battery(c, cx, mid, self.resident_power.0, self.resident_power.1, 0.72),
                 SideItem::PhoneBattery => paint::battery(c, cx, mid, self.phone_resident.0, self.phone_resident.1, 0.72),
                 SideItem::Performance(h) => self.side_performance(c,cx,mid,h),
-                SideItem::Music => paint::playback_bars(c, cx, mid, self.t, self.media.playing, theme::WHITE),
+                SideItem::Music => paint::playback_bars(c, cx, mid, self.t, self.player.now.playing, theme::WHITE),
                 SideItem::Focus => {
                     let minutes = (self.pomo.remaining / 60.0).ceil().max(0.0) as u32;
                     let color = if self.pomo.phase == Phase::Focus { theme::RED_TOP } else { theme::GREEN };

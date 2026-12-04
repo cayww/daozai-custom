@@ -1360,7 +1360,7 @@ pub struct App {
     island_lyric_scroll_key: (Option<usize>,String),
     island_lyric_scroll_start: f64,
     media_anchor: (String, f64, f64, bool),
-    pub(crate) media: NowPlaying,
+    pub(crate) player:crate::state::MediaState,
     /// 封面纹理 + 加载时预计算好的流体取色。CPU 侧 ColorImage 不在这里保留：
     /// egui TextureHandle 自己带 resolution，取色只在换封面时算一次。
     pub(crate) music_artwork: Option<(egui::TextureHandle,[f32;3],usize)>,
@@ -1536,8 +1536,6 @@ pub struct App {
     /// 拖动进度条松手后先用本地目标值显示：播放器回报新位置有延迟，等追上、换歌或超时再交还（来自 PR #162）。
     pub(crate) music_seek_ui: Option<(f64,String)>,
     pub(crate) music_seek_quiet_until: f64,
-    /// 媒体会话短暂消失时的宽限截止时刻：期间保留上一帧，别让展开页闪空态。
-    pub(crate) media_gap_until: f64,
     /// 点了上一首 / 下一首的时刻：先本地把进度归零，等播放器报回新歌位置再交还。
     pub(crate) music_restart_at: Option<f64>,
     /// 上一次看到的蓝牙设备，用来只在连接/断开时提示一次。
@@ -1781,7 +1779,7 @@ impl App {
             island_lyric_scroll_key: (None,String::new()),
             island_lyric_scroll_start: 0.0,
             media_anchor: (String::new(), 0.0, 0.0, false),
-            media: NowPlaying::default(),
+            player:crate::state::MediaState::default(),
             music_artwork: None,
             forced_open_until:0.0,
             ctl_appear:std::array::from_fn(|_|anim::Spring::new(0.0,CTL_APPEAR.0,CTL_APPEAR.1)),
@@ -1871,7 +1869,6 @@ impl App {
             music_volume_open: false,
             music_seek_ui: None,
             music_seek_quiet_until: 0.0,
-            media_gap_until: 0.0,
             music_restart_at: None,
             bt_shown: Vec::new(),
             bt_initialized: false,
@@ -2963,22 +2960,22 @@ impl App {
     /// 浏览器里正在播放的网页媒体（视频 / 播客 / 有声书）走视频展开页。
     /// 网页音乐若补齐了歌手和专辑，is_music() 为真，仍走原来的音乐页。
     pub(crate) fn video_page(&self)->bool{
-        self.media.is_island_media() && self.media.is_browser() && !self.media.is_music()
+        self.player.now.is_island_media() && self.player.now.is_browser() && !self.player.now.is_music()
     }
 
     fn island_lyrics_active(&self)->bool {
         if self.side() {return false;}
-        self.settings.island_lyrics && self.settings.visible_pages[0] && self.media.is_music() && self.media.playing
+        self.settings.island_lyrics && self.settings.visible_pages[0] && self.player.now.is_music() && self.player.now.playing
             && !self.browser_minimal_active
     }
     pub(crate) fn compact_notices(&self)->bool {self.island_lyrics_active()&&!self.open&&!self.notice.as_ref().is_some_and(|a|a.meeting.is_some()||self.settings.notification_preview&&matches!(a.source,crate::extras::AlertSource::External(_)))}
 
     /// 换句、分段和展开高亮共用时间调整；正数延后，负数提前。
-    pub(crate) fn lyric_position(&self)->f32 {(self.media.position-self.settings.lyric_delay_ms as f64/1000.0)as f32}
+    pub(crate) fn lyric_position(&self)->f32 {(self.player.now.position-self.settings.lyric_delay_ms as f64/1000.0)as f32}
 
     pub(crate) fn island_lyric(&self) -> Option<(usize,&str)> {
         if !self.island_lyrics_active(){return None;}
-        if !lyric_key_matches(&self.ly.key,&self.media) {return None;}
+        if !lyric_key_matches(&self.ly.key,&self.player.now) {return None;}
         let lyrics=self.ly.lyrics.as_ref().filter(|lyrics|lyrics.synced)?;
         let index=lyrics.index_at(self.lyric_position())?;
         let text=lyrics.lines.get(index)?.text.trim();
@@ -2991,14 +2988,14 @@ impl App {
         if !self.island_lyrics_active(){self.island_lyric_layout=None;self.island_lyric_scroll=None;return;}
         // 文本与时间窗先取成自有值：下面要写 self 的字段，不能还借着 self.ly。
         let current=self.island_lyric().map(|(index,line)|(index,line.to_owned()));
-        let lyrics=self.ly.lyrics.as_ref().filter(|lyrics|lyric_key_matches(&self.ly.key,&self.media)
+        let lyrics=self.ly.lyrics.as_ref().filter(|lyrics|lyric_key_matches(&self.ly.key,&self.player.now)
             && lyrics.synced && lyrics.lines.iter().any(|line|!line.text.trim().is_empty()));
         let title=lyrics.is_none();
         let text=if let Some((_,line))=&current {line.to_owned()}
             else if let Some(lyrics)=lyrics {
                 if lyrics.index_at(self.lyric_position()).is_none() {crate::t!("app.intro").to_owned()}
                 else {crate::t!("app.interlude").to_owned()}
-            } else {self.media.title.trim().to_owned()};
+            } else {self.player.now.title.trim().to_owned()};
         let ink=if current.is_some()||title{theme::WHITE}else{theme::GRAY};
         // 先算好再进闭包，避免闭包捕获 &self 与后面的可变借用冲突。
         let wrap_width=self.lyric_text_width();
@@ -3006,7 +3003,7 @@ impl App {
         // 本句时间窗：滚动速度要用，测试构建的分页兜底也要用。
         let span=current.as_ref().zip(lyrics).map(|((index,_),lyrics)|{
             let start=lyrics.lines[*index].t;
-            let end=lyrics.lines.iter().skip(index+1).find(|line|line.t>start).map_or(self.media.duration as f32,|line|line.t);
+            let end=lyrics.lines.iter().skip(index+1).find(|line|line.t>start).map_or(self.player.now.duration as f32,|line|line.t);
             (start,end)
         });
         let progress=span.map_or(0.0,|(start,end)|if end>start {((self.lyric_position()-start)/(end-start)).clamp(0.0,1.0)}else{0.0});
@@ -3416,7 +3413,7 @@ impl App {
         }
         self.clipboard.flush();
         if self.t-self.quota_checked_at>30.0 {self.quota_checked_at=self.t;self.quota_threshold_alert();}
-        let mut layout=Layout::new(self.battery_visible(),self.quota_bar_indices().len(),self.media.is_island_media()&&!bell,self.pomo.running,bell,self.pet_enabled(),self.weather_pill().is_some());
+        let mut layout=Layout::new(self.battery_visible(),self.quota_bar_indices().len(),self.player.now.is_island_media()&&!bell,self.pomo.running,bell,self.pet_enabled(),self.weather_pill().is_some());
         let performance_bar=self.performance_on_bar();
         if performance_bar { layout.add_performance(self.settings.performance_bar.width(self.live_performance_metrics(),&self.settings.performance_metric_order)); }
         // [daozai-custom] 对齐上游 v0.6.74：日期常驻时给时钟槽加宽，放日期组。
@@ -3881,16 +3878,16 @@ impl App {
         if self.settings.skin==model::Skin::Fluid {
             self.fluid_origin=body.min;
             let art=self.music_artwork.as_ref().map(|(texture,_,_)|texture.id());
-            if art!=self.fluid_art || self.media.title!=self.fluid_title {
-                let tint=if self.media.title.is_empty(){crate::fluid::Fluid::neutral()}
+            if art!=self.fluid_art || self.player.now.title!=self.fluid_title {
+                let tint=if self.player.now.title.is_empty(){crate::fluid::Fluid::neutral()}
                     else if let Some((_,tint,_))=&self.music_artwork{*tint}
-                    else{crate::fluid::Fluid::tint_from_title(&self.media.title)};
+                    else{crate::fluid::Fluid::tint_from_title(&self.player.now.title)};
                 self.fluid.set_tint(tint);
                 self.fluid_art=art;
-                self.fluid_title.clone_from(&self.media.title);
+                self.fluid_title.clone_from(&self.player.now.title);
             }
             self.fluid.set_cursor(env.cursor.filter(|p|body.contains(*p)).map(|p|(p.x-body.left(),p.y-body.top())));
-            if !self.open || self.page!=0 || self.media.title.is_empty(){self.fluid.set_seek(None,0.0);}
+            if !self.open || self.page!=0 || self.player.now.title.is_empty(){self.fluid.set_seek(None,0.0);}
             self.fluid.advance(env.t,dt);
         }
         // 内容坐标系的原点（页内局部点 → 屏幕）要在画岛体之前算出来：
@@ -4134,7 +4131,7 @@ impl App {
             || !self.notice_width.settled(1.0);
         let pet_visible=self.pet_a>0.01 && !self.open && !minimal_pill;
         let ambient=self.settings.skin==model::Skin::Fluid && self.fluid.animating() || self.pomo.running && (self.open && self.page==1 || !self.open && !minimal_pill && self.notice.is_none() && bar::animations_enabled())
-            || self.media.playing && (self.open && self.page==0 || !self.open && !minimal_pill && self.notice.is_none() && self.media.is_island_media())
+            || self.player.now.playing && (self.open && self.page==0 || !self.open && !minimal_pill && self.notice.is_none() && self.player.now.is_island_media())
             || self.notice.as_ref().is_some_and(|notice|notice.meeting.is_some())
             || self.wireless_animating();
         // 长歌词滚动时必须持续重绘；暂停时也要——人正是这时候才想读完一整句。
@@ -4170,7 +4167,7 @@ impl App {
         let pill_still=pill_still(PillStillInput{
             liquid:self.settings.skin==model::Skin::Liquid,
             open:self.open, cursor_far, transitioning, ambient, lyric_scrolling,
-            toast:self.toast.is_some(), media:self.media.playing,
+            toast:self.toast.is_some(), media:self.player.now.playing,
             notice:self.notice.is_some(), hud:self.hud_notice.is_none(),
         });
         self.pill_still_since=match (pill_still,self.pill_still_since) {
@@ -4720,7 +4717,7 @@ impl App {
 
     /// 进度条底槽的 (x, 宽, y)（面板局部坐标），和 pages.rs `page_media` 同一套公式。
     pub(crate) fn seek_bar_geom(&self)->(f32,f32,f32){
-        let with_lyrics=!self.media.title.is_empty() && self.show_lyrics && !self.video_page();
+        let with_lyrics=!self.player.now.title.is_empty() && self.show_lyrics && !self.video_page();
         if with_lyrics {(44.0,176.0,82.0)}else{(96.0,221.0,92.6)}
     }
 
@@ -4728,7 +4725,7 @@ impl App {
     /// GPU 玻璃圆钮与矢量圆钮共用它，保证逐像素对齐。
     pub(crate) fn seek_geom(&self)->(f32,f32,f32){
         let (bx,bw,by)=self.seek_bar_geom();
-        let np=&self.media;
+        let np=&self.player.now;
         // 拖动中的实时值优先 —— 否则拖动时填充条跟手跑、GPU 圆钮停在旧位置。
         let pending=self.music_seek_drag.or_else(||self.music_seek_ui.as_ref().filter(|(_,t)|*t==np.title).map(|(t,_)|*t));
         let restart=self.music_restart_at.filter(|at|self.t<at+1.5).map(|at|(self.t-at).max(0.0));
@@ -4755,7 +4752,7 @@ impl App {
         // 以前这里写死 `!video_page()`，导致视频进度条只剩矢量白点、没有液态折射。
         let media=page==0 && self.subpage.is_none();
         let music=media && !self.video_page();
-        let has=!self.media.title.is_empty();
+        let has=!self.player.now.title.is_empty();
         let disc=|x:f32,y:f32,r:f32|(Rect::from_center_size(Pos2::new(x,y),Vec2::splat(r*2.0)),r);
         let arrow_y=self.nav_arrow_y();
         // 日程编辑器/任务弹窗整页替换 panel_body，齿轮与翻页箭头都不画 ——
@@ -5882,13 +5879,13 @@ impl App {
                 .filter(|_| self.settings.island_lyric_style && !self.island_lyric_style_map.is_empty())
                 .map(|(i,lyrics,surface)|{
                     crate::lyrics_style::draw(&lyric_c,position,galley.clone(),&self.island_lyric_style_map,
-                        &lyrics.lines[i],self.lyric_position(),lyrics.line_end(i,self.media.duration as f32),
-                        surface,ink,self.media.playing,true);
+                        &lyrics.lines[i],self.lyric_position(),lyrics.line_end(i,self.player.now.duration as f32),
+                        surface,ink,self.player.now.playing,true);
                 }).is_some();
             #[cfg(not(feature="sdk-js"))]
             let styled=false;
             if !styled { lyric_c.painter.galley(position,galley,ink); }
-            paint::playback_bars(&c,left+content_width-21.0,center_y,self.t,self.media.playing,theme::WHITE);
+            paint::playback_bars(&c,left+content_width-21.0,center_y,self.t,self.player.now.playing,theme::WHITE);
             if self.pomo.running {
                 let alpha=smoothstep(0.88,1.0,(width-content_width)/self.lyric_focus_space());
                 crate::focus_bar::draw(&c.faded(alpha),left+width-14.0-crate::focus_bar::LYRIC_WIDTH/2.0,center_y,self.t,&self.pomo,self.phase_secs(self.pomo.phase),true);
@@ -5937,7 +5934,7 @@ impl App {
         let hd = gx + battery_space*fit;
         let hc = hd + (date_w + 8.0)*fit;
         // 药丸起点布局
-        let has_music=self.media.is_island_media();
+        let has_music=self.player.now.is_island_media();
         let layout=self.resident.current();
         let pb=(local_cx+layout.x[bar::BATTERY].unwrap_or(0.0),15.0);
         let pcx=layout.x[bar::CLOCK].map_or(hc,|x|{
@@ -6011,7 +6008,7 @@ impl App {
                 let a=1.0-smoothstep(0.15,0.55,m);
                 if a>0.01 {self.draw_video_pill(&base.faded(a),x,y);}
             } else {
-                paint::playback_bars(base,x,y,self.t,self.media.playing,theme::WHITE);
+                paint::playback_bars(base,x,y,self.t,self.player.now.playing,theme::WHITE);
             }
             // 收起态不注册命中区；已经停在音乐/视频页时也不需要「返回本页」热区，
             // 否则展开页右上角的标签/留白会被 show_page(0) 接管，强制展开 4 秒后再收起。
@@ -6278,10 +6275,10 @@ impl App {
         self.hold_open || self.page==SHELF_PAGE && self.calendar.draft.is_none() && self.task_dialog.is_none()
     }
     pub(crate) fn header_music_shift(&self)->f32 {
-        if self.media.is_music() {28.0*crate::anim::smoothstep(0.0,0.65,self.hold_slot)}else{0.0}
+        if self.player.now.is_music() {28.0*crate::anim::smoothstep(0.0,0.65,self.hold_slot)}else{0.0}
     }
     fn draw_hold_open(&mut self,c:&Card) {
-        let alpha=crate::anim::smoothstep(if self.media.is_music(){0.65}else{0.0},1.0,self.hold_slot);
+        let alpha=crate::anim::smoothstep(if self.player.now.is_music(){0.65}else{0.0},1.0,self.hold_slot);
         if alpha<=0.001 {return;}
         let Some(button)=c.edge_control(354.0,5.0,25.0,26.0) else{return;};
         let visible=self.shows_hold_open();
@@ -6620,8 +6617,8 @@ impl App {
         if self.toast.as_ref().is_some_and(|(_,at)|self.t-at>TOAST_SECS as f64){self.toast=None;}
         // 跳转后先用本地目标位置显示；播放器回报追上了、换歌了或超时就交还真实位置。
         let seek_done=self.music_seek_ui.as_ref().is_some_and(|(target,title)|{
-            (self.media.duration>0.0 && (self.media.position-*target).abs()<1.5)
-                || self.t>=self.music_seek_quiet_until || &self.media.title!=title
+            (self.player.now.duration>0.0 && (self.player.now.position-*target).abs()<1.5)
+                || self.t>=self.music_seek_quiet_until || &self.player.now.title!=title
         });
         if seek_done {self.music_seek_ui=None;}
         if self.music_restart_at.is_some_and(|at|self.t>=at+1.5){self.music_restart_at=None;}
@@ -6778,11 +6775,11 @@ impl App {
             // 网页切集时 SMTC 会短暂返回空会话；浏览器视频没有歌手，
             // smtc 的 MediaMemory 只记「完整音乐」，这里顶住 2 秒，别闪「暂无音乐」。
             // 只对「浏览器视频 → 空会话」生效：换成别的来源或音乐播放器退出时仍立即清空。
-            if self.video_page() && m.source.trim().is_empty() && self.t<self.media_gap_until {return;}
+            if self.video_page() && m.source.trim().is_empty() && self.t<self.player.gap_until {return;}
             // 网易云退出（SMTC 会话消失）这一刻检查残留实例：从托盘退出常留 2 个 cloudmusic.exe，
             // 再启动会因调试端口冲突起不来。这里只提示，不自动杀进程。函数内部自带节流。
             #[cfg(windows)]
-            if self.media.source.eq_ignore_ascii_case("cloudmusic.exe")
+            if self.player.now.source.eq_ignore_ascii_case("cloudmusic.exe")
                 && crate::smtc::netease_control::cdp_enabled()
                 && crate::smtc::netease_control::stale_instance_warning() {
                 self.say(crate::t!("app.a_leftover_netease_cloud_music_process_is_st"));
@@ -6790,20 +6787,20 @@ impl App {
             self.music_volume_ui=None;
             self.music_volume_quiet_until=0.0;
             self.music_volume_open=false;
-            self.media=NowPlaying::default();
+            self.player.now=NowPlaying::default();
             self.media_anchor=(String::new(),0.0,0.0,false);
             self.music_artwork=None;
             self.ly=LyricsState::default();
             return;
         }
-        self.media_gap_until=self.t+2.0;
+        self.player.gap_until=self.t+2.0;
         let a = &self.media_anchor;
         if a.0 != m.title || (a.1 - m.position).abs() > 0.01 || a.3 != m.playing {
             self.media_anchor = (m.title.clone(), m.position, env.t, m.playing);
         }
         let mut np = m.clone();
-        if self.media.source!=m.source || m.volume.is_none(){self.music_volume_open=false;}
-        if self.media.source!=m.source || self.t>=self.music_volume_quiet_until || m.volume.is_none() {
+        if self.player.now.source!=m.source || m.volume.is_none(){self.music_volume_open=false;}
+        if self.player.now.source!=m.source || self.t>=self.music_volume_quiet_until || m.volume.is_none() {
             self.music_volume_ui=m.volume;
         }
         if m.playing {
@@ -6813,10 +6810,10 @@ impl App {
             if m.duration>0.0 {np.position=np.position.min(m.duration);}
         }
         // 网易云的 song_id 只来自本机日志，SMTC 那一路没有；None 与 Some 之间来回不是换歌，不能每次都清空歌词重查。
-        let other_song=matches!((self.media.song_id,np.song_id),(Some(old),Some(new)) if old!=new);
-        if self.media.source != np.source || other_song { self.ly=LyricsState::default(); }
-        self.media = np;
-        if let Some(image)=&self.media.artwork {
+        let other_song=matches!((self.player.now.song_id,np.song_id),(Some(old),Some(new)) if old!=new);
+        if self.player.now.source != np.source || other_song { self.ly=LyricsState::default(); }
+        self.player.now = np;
+        if let Some(image)=&self.player.now.artwork {
             let key=std::sync::Arc::as_ptr(image) as usize;
             if !self.music_artwork.as_ref().is_some_and(|(_,_,old)|*old==key) {
                 // 取色只在这里算一次；加载后不再持有 ColorImage 副本，纹理自带分辨率。
@@ -6828,9 +6825,9 @@ impl App {
     }
 
     fn poll_lyrics(&mut self) {
-        if !self.media.is_music(){self.ly=LyricsState::default();return;}
+        if !self.player.now.is_music(){self.ly=LyricsState::default();return;}
         if !self.show_lyrics && !self.settings.island_lyrics {self.ly=LyricsState::default();return;}
-        let np = &self.media;
+        let np = &self.player.now;
         if np.title.is_empty(){self.ly=LyricsState::default();return;}
         let key = format!("{}|{}|{:.0}", np.title, np.artist, np.duration);
         let id_arrived=key==self.ly.key && !self.ly.loading && self.ly.song_id.is_none() && np.song_id.is_some()
@@ -6866,11 +6863,11 @@ impl App {
                     Ok((l,waiting_native)) => {
                         self.ly.error=None;
                         self.ly.retry_at=None;
-                        if (waiting_native || lyrics::is_soda(&self.media.source) && !l.synced) && self.ly.attempts<NATIVE_RETRIES {self.ly.retry_at=Some(self.t+5.0);}
+                        if (waiting_native || lyrics::is_soda(&self.player.now.source) && !l.synced) && self.ly.attempts<NATIVE_RETRIES {self.ly.retry_at=Some(self.t+5.0);}
                         self.ly.lyrics = Some(l);
                     },
                     Err(error) => {
-                        let native=lyrics::is_soda(&self.media.source) || self.media.source.to_ascii_lowercase().contains("kugou") && error==lyrics::FetchError::NotFound;
+                        let native=lyrics::is_soda(&self.player.now.source) || self.player.now.source.to_ascii_lowercase().contains("kugou") && error==lyrics::FetchError::NotFound;
                         if native {if self.ly.attempts<NATIVE_RETRIES{self.ly.retry_at=Some(self.t+5.0);}}
                         else if matches!(error,lyrics::FetchError::Unavailable(_)|lyrics::FetchError::InvalidResponse(_)) && self.ly.attempts<NETWORK_RETRIES {self.ly.retry_at=Some(self.t+30.0);}
                         self.ly.error = Some(error);
@@ -6884,7 +6881,7 @@ impl App {
     /// 为当前歌曲建立新的歌词状态：本机歌词轮询立即开始，在线查询交给 `spawn_lyrics_job`。
     /// `keep`：同一首歌信息补全时继续显示的歌词；`retry`：同一首歌的定时重试或补到歌曲 ID。
     fn start_lyrics(&mut self,key:String,keep:Option<lyrics::Lyrics>,retry:bool) {
-        let np=&self.media;
+        let np=&self.player.now;
         let kugou=np.source.to_ascii_lowercase().contains("kugou");
         let native_only=retry && kugou && self.ly.error==Some(lyrics::FetchError::NotFound);
         let cached=if retry && kugou {self.ly.lyrics.take()}else{None};

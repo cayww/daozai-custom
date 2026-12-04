@@ -98,7 +98,7 @@ impl App {
         self.page_media(c, env, cmds, true);
     }
     fn page_media(&mut self, c: &Card, _env: &Env, cmds: &mut Vec<Cmd>, video: bool) {
-        let np=self.media.clone();
+        let np=self.player.now.clone();
         let has=!np.title.is_empty();
         // 视频没有歌词；with_lyrics 会改变封面尺寸和文字列宽，必须一起关掉。
         let with_lyrics=has && self.show_lyrics && !video;
@@ -316,7 +316,7 @@ impl App {
     /// 收起态网页视频：与普通音乐槽同宽的进度环 + 播放三角。
     /// 标题 / 来源 / 时间留给展开后的视频页，不再为它们加宽 MUSIC 槽。
     pub(crate) fn draw_video_pill(&self,c:&Card,cx:f32,cy:f32){
-        let np: &crate::smtc::NowPlaying=&self.media;
+        let np: &crate::smtc::NowPlaying=&self.player.now;
         let r=5.8;
         let stroke=1.6;
         c.ring(cx,cy,r,stroke,VIDEO_RING);
@@ -336,7 +336,7 @@ impl App {
         if self.music_volume_ui==Some(next){return;}
         self.music_volume_ui=Some(next);
         self.music_volume_quiet_until=self.t+0.9;
-        cmds.push(Cmd::MusicVolume(command,self.media.source.clone()));
+        cmds.push(Cmd::MusicVolume(command,self.player.now.source.clone()));
     }
 
     /// 顶栏为「保持展开」图钉让位时，音量浮条移到扬声器左侧。
@@ -445,8 +445,8 @@ impl App {
                     let galley=row.painter.layout_job(job);
                     let y=64.0+distance*29.0-galley.size().y/(2.0*scale);
                     crate::lyrics_style::draw(&row,row.pos(246.0,y),galley,&map,line,
-                        self.lyric_position(),lyrics.line_end(index,self.media.duration as f32),surface,ink,
-                        self.media.playing,lyrics.synced);
+                        self.lyric_position(),lyrics.line_end(index,self.player.now.duration as f32),surface,ink,
+                        self.player.now.playing,lyrics.synced);
                     continue;
                 }
                 // 音乐页歌词自动折行：先按阅读顺序分行再逐行 RTL 转换，避免先显示句尾。

@@ -1156,10 +1156,10 @@ fn closing_a_player_then_starting_native_netease_restores_music_and_lyrics(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();h.app.settings.island_lyrics=true;
     h.media=crate::smtc::NowPlaying{source:"SodaMusic.exe".into(),title:"旧歌曲".into(),artist:"歌手".into(),playing:true,duration:120.0,..Default::default()};h.frame(vec![]);
     h.app.set_lyrics("旧歌曲","歌手",120.0,crate::lyrics::parse_lrc("[00:01]旧歌词"));
-    h.media=Default::default();h.frame(vec![]);assert!(h.app.media.title.is_empty());assert!(h.app.ly.lyrics.is_none());
+    h.media=Default::default();h.frame(vec![]);assert!(h.app.player.now.title.is_empty());assert!(h.app.ly.lyrics.is_none());
     h.media=crate::smtc::NowPlaying{source:"cloudmusic.exe".into(),song_id:Some(123),title:"新歌曲".into(),artist:"歌手".into(),playing:true,position:7.0,duration:120.0,..Default::default()};h.frame(vec![]);
     h.app.set_lyrics("新歌曲","歌手",120.0,crate::lyrics::parse_lrc("[00:05]新歌词\n[00:10]下一句"));h.frame(vec![]);
-    assert_eq!(h.app.media.title,"新歌曲");assert_eq!(h.app.island_lyric().map(|(_,line)|line),Some("新歌词"));
+    assert_eq!(h.app.player.now.title,"新歌曲");assert_eq!(h.app.island_lyric().map(|(_,line)|line),Some("新歌词"));
     h.media.song_id=Some(124);h.frame(vec![]);assert!(h.app.ly.lyrics.is_none(),"歌名相同但歌曲 ID 不同仍需重新取词");
 }
 
@@ -1390,7 +1390,7 @@ impl H {
             bt: self.bt.clone(),
             bt_ready: true,
             receivers: self.receivers.clone(),
-            media:self.media.clone(),
+            media:self.app.player.now.clone(),
             battery:self.power.0,
             charging:self.power.1,
             network:self.network,
@@ -1829,7 +1829,7 @@ fn web_video_is_hidden_without_changing_music_preferences(){
     let (tx,rx)=std::sync::mpsc::channel();h.app.ly.rx=Some(rx);
     h.media=crate::smtc::NowPlaying{title:"小唐的Token的抖音 - 抖音".into(),playing:true,duration:17.0,..Default::default()};
     h.frame(vec![]);
-    assert!(h.app.media.title.is_empty() && !h.app.media.playing,"视频标题和播放状态不应进入岛内音乐页面");
+    assert!(h.app.player.now.title.is_empty() && !h.app.player.now.playing,"视频标题和播放状态不应进入岛内音乐页面");
     assert!(h.app.ly.key.is_empty(),"视频不应建立歌曲取词任务");
     assert!(h.app.ly.lyrics.is_none() && h.app.ly.error.is_none(),"切到视频应清除上一首歌词和歌词错误");
     assert!(tx.send(Ok((crate::lyrics::parse_lrc("[00:01.00]late song"),false))).is_err(),"视频不能接收旧歌曲迟到的查询结果");
@@ -1899,13 +1899,13 @@ fn delayed_media_samples_keep_the_live_position_and_follow_pause_and_seek(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.media=crate::smtc::NowPlaying{title:"Track".into(),artist:"Artist".into(),position:9.2,duration:120.0,playing:true,sampled_at:Some(std::time::Instant::now()-std::time::Duration::from_millis(600)),..Default::default()};
     h.frame(vec![]);
-    assert!(h.app.media.position>=9.79,"媒体位置必须包含送到界面之前经过的时间");
+    assert!(h.app.player.now.position>=9.79,"媒体位置必须包含送到界面之前经过的时间");
     h.media.playing=false;h.media.position=9.4;h.frame(vec![]);
-    assert_eq!(h.app.media.position,9.4,"暂停不能继续外推");
+    assert_eq!(h.app.player.now.position,9.4,"暂停不能继续外推");
     h.media.playing=true;h.media.position=4.0;h.media.sampled_at=Some(std::time::Instant::now());h.frame(vec![]);
-    assert!((4.0..4.2).contains(&h.app.media.position),"跳转后应使用新的播放位置");
+    assert!((4.0..4.2).contains(&h.app.player.now.position),"跳转后应使用新的播放位置");
     h.media.position=119.9;h.media.sampled_at=Some(std::time::Instant::now()-std::time::Duration::from_secs(1));h.frame(vec![]);
-    assert_eq!(h.app.media.position,120.0,"外推不能超过歌曲结尾");
+    assert_eq!(h.app.player.now.position,120.0,"外推不能超过歌曲结尾");
 }
 
 #[test]
@@ -1940,7 +1940,7 @@ fn music_without_a_timeline_does_not_invent_elapsed_time(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.media=crate::smtc::NowPlaying{source:"QQMusic.exe".into(),title:"歌曲".into(),playing:true,playback_type:crate::smtc::MediaKind::Music,..Default::default()};
     for _ in 0..240{h.frame(vec![]);}
-    assert_eq!(h.app.media.title,"歌曲");assert_eq!(h.app.media.position,0.0);assert_eq!(h.app.media.duration,0.0);
+    assert_eq!(h.app.player.now.title,"歌曲");assert_eq!(h.app.player.now.position,0.0);assert_eq!(h.app.player.now.duration,0.0);
 }
 
 #[test]
@@ -1948,10 +1948,10 @@ fn kugou_position_advances_without_duration_and_respects_pause_and_seek(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.media=crate::smtc::NowPlaying{source:"kugou".into(),title:"Track".into(),artist:"Artist".into(),position:42.0,duration:0.0,playing:true,sampled_at:Some(std::time::Instant::now()-std::time::Duration::from_millis(600)),..Default::default()};
     h.frame(vec![]);
-    assert!(h.app.media.position>=42.59,"未知总时长不能阻止真实进度外推");
-    h.media.playing=false;h.frame(vec![]);assert_eq!(h.app.media.position,42.0);
+    assert!(h.app.player.now.position>=42.59,"未知总时长不能阻止真实进度外推");
+    h.media.playing=false;h.frame(vec![]);assert_eq!(h.app.player.now.position,42.0);
     h.media.playing=true;h.media.position=12.0;h.media.sampled_at=Some(std::time::Instant::now());h.frame(vec![]);
-    assert!((12.0..12.2).contains(&h.app.media.position),"拖动后必须跟随新的实际位置");
+    assert!((12.0..12.2).contains(&h.app.player.now.position),"拖动后必须跟随新的实际位置");
 }
 
 #[test]
@@ -2252,7 +2252,7 @@ fn music_lyric_timing_follows_saved_delay_and_preserves_playback_position(){
         h.app.settings=crate::model::Settings::load();
         h.media.position=position;h.frame(vec![]);
         assert_eq!(h.app.island_lyric().map(|(_,line)|line),expected,"延时 {delay} ms，播放位置 {position}");
-        assert!((h.app.media.position-position).abs()<0.001,"调整歌词不应改变播放进度");
+        assert!((h.app.player.now.position-position).abs()<0.001,"调整歌词不应改变播放进度");
         h.hover(Pos2::new(WIN_W/2.0,12.0),1.0);
         for text in ["第一句","当前歌词","下一句"]{
             let active=h.shapes.iter().any(|shape|matches!(&shape.shape,egui::Shape::Text(t) if t.galley.text()==text && t.galley.job.sections[0].format.font_id.size==12.0));
@@ -2704,7 +2704,7 @@ fn music_header_shortcut_returns_from_every_page_without_controlling_playback() 
             // 置物架页显示图钉，音乐快捷按钮左移 28 点让位。
             h.click(H::local(if page==3 {339.0}else{367.0},18.0));
             assert_eq!(h.app.page,0,"播放状态 {playing} 时应从页面 {page} 直达音乐页");
-            assert!(h.app.open);assert!(!h.app.settings_open);assert_eq!(h.app.media.playing,playing);
+            assert!(h.app.open);assert!(!h.app.settings_open);assert_eq!(h.app.player.now.playing,playing);
             assert!(h.cmds.iter().all(|cmd|!matches!(cmd,crate::app::Cmd::Media(_)|crate::app::Cmd::MusicVolume(..))),"返回音乐页不能改变播放或音量");
         }
     }
@@ -8650,7 +8650,7 @@ fn side_dock_gallery(){
         let tag=format!("{}-{}",dock.key(),shape.key());
         let mut h=H::new();let mut r=feature_raster_sized(w,hgt);
         h.app.settings.dock=dock;h.app.settings.island_shape=shape;h.app.settings.skin=skin;h.app.settings.pet=false;
-        h.app.media.title="晴天".into();h.app.media.artist="周杰伦".into();h.app.media.playing=true;h.app.media.source="cloudmusic.exe".into();
+        h.app.player.now.title="晴天".into();h.app.player.now.artist="周杰伦".into();h.app.player.now.playing=true;h.app.player.now.source="cloudmusic.exe".into();
         let away=Some(Pos2::new(w/2.0,hgt-10.0));
         shoot_side(&mut h,&mut r,&dest,&format!("side-{tag}-collapsed"),60,away);
         let edge_x=if dock==crate::model::Dock::Left{8.0}else{w-8.0};
@@ -10596,12 +10596,12 @@ fn browser_playback_is_kept_on_the_music_page(){
         playing:true,duration:1358.0,position:120.0,
         playback_type:crate::smtc::MediaKind::Music,..Default::default()};
     h.frame(vec![]);
-    assert_eq!(h.app.media.title,"《刚烈界魏延》","浏览器媒体不该被 update_media 清空");
-    assert_eq!(h.app.media.source,"Chrome");
+    assert_eq!(h.app.player.now.title,"《刚烈界魏延》","浏览器媒体不该被 update_media 清空");
+    assert_eq!(h.app.player.now.source,"Chrome");
     // 非浏览器、非音乐的未知会话仍不上岛，别把旧行为放开过头。
     h.media=crate::smtc::NowPlaying{source:"SomeApp".into(),title:"一个未知会话".into(),playing:true,..Default::default()};
     h.frame(vec![]);
-    assert!(h.app.media.title.is_empty(),"非浏览器 Unknown 会话仍应上不了岛");
+    assert!(h.app.player.now.title.is_empty(),"非浏览器 Unknown 会话仍应上不了岛");
 }
 
 fn rendered_text(h:&H)->Vec<String>{
@@ -10658,10 +10658,10 @@ fn video_page_offers_open_tab_and_gap_keeps_media(){
     // 切换视频时 SMTC 会短暂返回空会话，2 秒宽限内不能闪「暂无音乐」。
     h.media=crate::smtc::NowPlaying::default();
     h.frame(vec![]);
-    assert_eq!(h.app.media.title,"《刚烈界魏延》","会话短暂消失时应保留上一帧");
+    assert_eq!(h.app.player.now.title,"《刚烈界魏延》","会话短暂消失时应保留上一帧");
     h.t+=2.5;
     h.frame(vec![]);
-    assert!(h.app.media.title.is_empty(),"超过宽限期后应收起");
+    assert!(h.app.player.now.title.is_empty(),"超过宽限期后应收起");
 }
 
 #[test]
