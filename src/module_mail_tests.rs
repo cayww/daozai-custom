@@ -54,8 +54,8 @@ fn mail_module_hides_its_bell_and_keeps_other_notifications() {
     };
     h.app.mail.accounts.push(account);
     h.app.t=100.0;
-    h.app.notification_bell_at=99.0;
-    h.app.notification_bell_until=101.0;
+    h.app.bell.at=99.0;
+    h.app.bell.until=101.0;
     h.app.mail_event(mail::Event::Mail{item:item.clone(),new:true});
     assert_eq!(h.app.notification_bell(),Some(100.0));
 

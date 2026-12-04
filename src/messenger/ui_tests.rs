@@ -207,7 +207,7 @@ fn five_client_icons_fit_collapsed_and_expand_to_their_own_click_targets(){
         if source==Messenger::Qq{h.app.receive_notification_from("QQ".into(),"QQ".into(),"新消息".into(),Some(unread));}
         else{h.app.receive_messenger_reminder(unread);}
     }
-    h.app.alerts.clear();h.app.notice=None;h.app.notification_bell_until=0.0;
+    h.app.alerts.clear();h.app.notice=None;h.app.bell.until=0.0;
     for _ in 0..90{h.frame(vec![]);}
     let compact=h.ctx.read_response(egui::Id::unique(("card",true,"messenger-stack"))).unwrap();
     assert!(compact.rect.width()>90.0,"五个来源不能仍只给两个图标留宽度");
@@ -243,7 +243,7 @@ fn messenger_brand_icon_gallery(){
         h.app.receive_messenger_reminder(Unread{source:Messenger::DingTalk,pid:100,window:11});
         h.app.receive_notification_from("QQ".into(),"QQ".into(),"新消息".into(),Some(Unread{source:Messenger::Qq,pid:200,window:22}));
         h.app.receive_messenger_reminder(Unread{source:Messenger::Feishu,pid:300,window:33});
-        h.app.alerts.clear();h.app.notice=None;h.app.notification_bell_until=0.0;
+        h.app.alerts.clear();h.app.notice=None;h.app.bell.until=0.0;
         let mut raster=feature_raster();
         shoot_unread(&mut h,&mut raster,&dest,skin.key(),90,Some(Pos2::new(WIN_W/2.0,12.0)));
         shoot_unread(&mut h,&mut raster,&dest,&format!("{}-collapsed",skin.key()),90,Some(Pos2::new(0.0,WIN_H-10.0)));

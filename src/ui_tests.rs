@@ -831,14 +831,14 @@ fn settings_notification_tab_shows_meeting_quiet_and_history() {
 fn snoozed_notice_returns_when_due() {
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.app.snooze_notice(5.0,"短信验证码".into(),"您的验证码：4342".into());
-    assert_eq!(h.app.snoozed.len(),1,"点了稍后应该排进队列");
+    assert_eq!(h.app.bell.snoozed.len(),1,"点了稍后应该排进队列");
     // 还差 1 秒时不该弹。
     h.app.t += 299.0;
     h.app.tick_snoozed();
     assert!(h.app.notice.is_none(),"没到点不能提前弹");
     h.app.t += 2.0;
     h.app.tick_snoozed();
-    assert!(h.app.snoozed.is_empty(),"到点后要从队列里移除");
+    assert!(h.app.bell.snoozed.is_empty(),"到点后要从队列里移除");
     // 入队后由 tick_alerts 抬到 notice，这里两处都认。
     assert!(h.app.notice.iter().chain(h.app.alerts.iter()).any(|a|a.title=="短信验证码"),"到点要重新弹出来");
 }
@@ -1233,7 +1233,7 @@ fn quality_removed_mail_accounts_ignore_in_flight_results() {
     h.app.mail_event(crate::mail::Event::Status{account:"removed@example.com".into(),status:crate::mail::Status::Ready});
     h.app.mail_event(crate::mail::Event::Mail{item:crate::mail::Item {received_unix: None, account:"removed@example.com".into(),from:"发件人".into(),subject:"延迟邮件".into(),time:String::new(),code:None,html: String::new().into(), summary:String::new().into(),links:vec![],meeting:None,uid:1},new:true});
     assert!(h.app.mail.status.is_empty() && h.app.mail.recent.is_empty());
-    assert!(h.app.notification_bell_until<=h.t);
+    assert!(h.app.bell.until<=h.t);
 }
 
 #[test]
@@ -3617,7 +3617,7 @@ fn mail_page_shows_code_and_copies_on_click() {
         },
         new: true,
     });
-    assert!(h.app.notification_bell_until > 0.0, "新邮件应点亮铃铛");
+    assert!(h.app.bell.until > 0.0, "新邮件应点亮铃铛");
     assert!(h.app.alerts.iter().any(|a|a.title=="新邮件"&&a.page==5),"新邮件应进入通知队列，不能只有收起时才可见的铃铛");
     h.app.show_page(5);
     h.hover(Pos2::new(WIN_W / 2.0, 12.0), 0.6);
@@ -3893,13 +3893,13 @@ fn mail_code_only_notifications_filter_new_mail_across_accounts() {
             html: String::new().into(), summary: String::new().into(), links: vec![], meeting: None,
         };
         let alerts = h.app.alerts.len();
-        let bell_until = h.app.notification_bell_until;
+        let bell_until = h.app.bell.until;
         h.app.t += 10.0;
         h.app.mail_event(Event::Mail { item, new });
         assert_eq!(h.app.mail.recent.len(), index + 1);
         assert_eq!(h.app.mail.recent[0].subject, subject);
         assert_eq!(h.app.alerts.len() - alerts, usize::from(should_alert), "{subject}");
-        assert_eq!(h.app.notification_bell_until > bell_until, should_alert, "{subject}");
+        assert_eq!(h.app.bell.until > bell_until, should_alert, "{subject}");
     }
     h.app.settings.save();
     assert!(crate::model::Settings::load().mail_code_only_notifications);
@@ -4531,7 +4531,7 @@ fn windows_notification_echo_does_not_duplicate_own_reminders(){
     h.app.alert("喝水时间到了","喝点水吧",2,true);
     h.app.settings.read_notifications=true;h.app.receive_notification("Windows 通知".into(),"test".into(),"喝水时间到了 · 喝点水吧".into());assert_eq!(h.app.history.len(),1);
     assert_eq!(h.app.alerts.len(),1,"岛仔发出的系统通知不能再次进入岛内通知队列");
-    h.app.notification_apps.items.push(("mail".into(),"邮件".into(),true));h.app.receive_notification("邮件".into(),"mail".into(),"收到一封新邮件".into());assert_eq!(h.app.alerts.len(),2);assert!(h.app.notification_bell_until>h.app.t);
+    h.app.notification_apps.items.push(("mail".into(),"邮件".into(),true));h.app.receive_notification("邮件".into(),"mail".into(),"收到一封新邮件".into());assert_eq!(h.app.alerts.len(),2);assert!(h.app.bell.until>h.app.t);
 }
 
 #[test]
@@ -4862,12 +4862,12 @@ fn collapsed_focus_animates_without_music_or_mascot_and_stops_in_minimal_mode(){
 fn app_notifications_show_temporary_bell_in_minimal_mode(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();h.app.settings.minimal=true;h.frame(vec![]);
     h.app.settings.read_notifications=true;h.app.receive_notification("邮件".into(),"mail.app".into(),"私人内容".into());
-    assert!(h.app.notification_apps.items[0].2);assert!(h.app.notification_bell_until>h.app.t);assert_eq!(h.app.alerts.len(),1);
+    assert!(h.app.notification_apps.items[0].2);assert!(h.app.bell.until>h.app.t);assert_eq!(h.app.alerts.len(),1);
     assert!(!std::fs::read_to_string(crate::model::config_dir().join("notification-apps.json")).unwrap().contains("私人内容"));
     for _ in 0..90 {h.frame(vec![]);}assert!(h.region.height()>20.0,"极简模式收到通知时应临时展开");
     h.t+=5.0;for _ in 0..90 {h.frame(vec![]);}assert!(h.region.height()<20.0,"铃铛消失后应恢复极简模式");
-    h.app.notification_apps.items[0].2=false;let until=h.app.notification_bell_until;
-    h.app.settings.read_notifications=true;h.app.receive_notification("邮件".into(),"mail.app".into(),"私人内容".into());assert_eq!(h.app.notification_bell_until,until);
+    h.app.notification_apps.items[0].2=false;let until=h.app.bell.until;
+    h.app.settings.read_notifications=true;h.app.receive_notification("邮件".into(),"mail.app".into(),"私人内容".into());assert_eq!(h.app.bell.until,until);
 }
 
 #[test]
@@ -5175,7 +5175,7 @@ fn closing_app_notification_clears_its_bell_and_keeps_queued_messages(){
         assert!(bell.x>close.right(),"通知铃铛应位于岛内最右侧");
         h.app.receive_notification("测试消息".into(),"notice.test".into(),"第二条消息".into());
         h.click(close.center());
-        assert!(h.app.notice.is_none());assert!(h.app.notification_bell_until<=h.t,"关闭正文也应结束铃铛提醒");
+        assert!(h.app.notice.is_none());assert!(h.app.bell.until<=h.t,"关闭正文也应结束铃铛提醒");
         h.frame(vec![]);assert_eq!(h.app.notice.as_ref().unwrap().body,"第二条消息");
         for _ in 0..30{h.frame(vec![]);}
         h.click_text("关闭");h.cursor=None;
@@ -6339,12 +6339,12 @@ fn new_notification_sways_twice_then_stops_and_restarts_on_the_next_one() {
     assert_eq!(crate::paint::bell_swing(1.0),0.0);
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();h.frame(vec![]);
     h.app.settings.read_notifications=true;h.app.receive_notification("测试通知".into(),"test.notification".into(),"第一条".into());
-    let first=h.app.notification_bell_at;
+    let first=h.app.bell.at;
     for _ in 0..90{h.frame(vec![]);}
     h.app.settings.read_notifications=true;h.app.receive_notification("测试通知".into(),"test.notification".into(),"第二条".into());
-    assert!(h.app.notification_bell_at>first+1.0);
+    assert!(h.app.bell.at>first+1.0);
     h.frame(vec![]);
-    assert!(h.app.notification_bell_until>h.t);
+    assert!(h.app.bell.until>h.t);
 }
 
 #[test]
@@ -8785,7 +8785,7 @@ fn automatic_minimal_hides_unread_hit_area_until_reopened(){
         h.app.receive_notification("QQ".into(),"QQ".into(),"测试".into());
         h.app.alerts.clear();
         h.app.notice=None;
-        h.app.notification_bell_until=0.0;
+        h.app.bell.until=0.0;
         h.browser_at_top=Some(true);
         for _ in 0..90 {side_frame_with(&mut h,None);}
         let out=side_frame_with(&mut h,None);
@@ -9081,7 +9081,7 @@ fn messenger_notice_status_gallery(){
             if frame==40{match case{
                 0=>h.app.receive_wechat_reminder_from(100,0),
                 1=>h.app.receive_notification("QQ".into(),"QQ".into(),"有新消息 · 请到 QQ 查看".into()),
-                2=>{for pid in [100,200,300]{h.app.receive_wechat_reminder_from(pid,0);}h.app.alerts.clear();h.app.notice=None;h.app.notification_bell_until=0.0;},
+                2=>{for pid in [100,200,300]{h.app.receive_wechat_reminder_from(pid,0);}h.app.alerts.clear();h.app.notice=None;h.app.bell.until=0.0;},
                 3=>h.app.messenger_unavailable("QQ 账号已退出"),
                 4=>h.app.messenger_unavailable("微信 账号已退出"),
                 5=>h.app.messenger_unavailable("暂时无法确认此 QQ 消息的账号"),
@@ -9483,7 +9483,7 @@ fn unread_gallery(){
         for (source,pid) in all.into_iter().take(n){
             if source==Messenger::Wechat {h.app.receive_wechat_reminder_from(pid,0);} else {h.app.receive_notification("QQ".into(),"QQ".into(),"测试".into());}
         }
-        h.app.alerts.clear();h.app.notice=None;h.app.notification_bell_until=0.0;
+        h.app.alerts.clear();h.app.notice=None;h.app.bell.until=0.0;
     };
     for dock in [crate::model::Dock::Top,crate::model::Dock::Left,crate::model::Dock::Right]{
         let key=dock.key();
@@ -9502,7 +9502,7 @@ fn unread_gallery(){
             let mut h=H::new();h.app.settings.dock=dock;fill(&mut h,0);
             h.app.receive_wechat_reminder_from(101,0);h.app.receive_wechat_reminder_from(202,0);
             if qq {h.app.receive_notification("QQ".into(),"QQ".into(),"测试".into());}
-            h.app.alerts.clear();h.app.notice=None;h.app.notification_bell_until=0.0;
+            h.app.alerts.clear();h.app.notice=None;h.app.bell.until=0.0;
             let side=dock.is_side();
             let (w,hgt)=if side {(crate::side_dock::SIDE_W,crate::side_dock::SIDE_H)} else {(crate::app::CANVAS_W,WIN_H)};
             let mut r=if side {feature_raster_sized(w,hgt)} else {feature_raster()};

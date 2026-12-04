@@ -1461,8 +1461,8 @@ pub struct App {
     pub(crate) pc_last:Option<Option<u8>>,
     /// 会议勿扰与通知规则状态（从 App 拆出的第一块 SubState）。
     pub(crate) meeting:crate::state::MeetingState,
-    /// 「稍后提醒」队列：(到期时刻, 标题, 正文)。
-    pub(crate) snoozed:Vec<(f64,String,String)>,
+    /// 通知铃铛与「稍后提醒」队列（SubState）。
+    pub(crate) bell:crate::state::BellState,
     /// 剪贴板列表快照：(版本号, 共享列表)。只在版本变化时重建，避免每帧克隆整份历史。
     pub(crate) clip_snapshot: (u64, std::sync::Arc<Vec<crate::clipboard::Clip>>),
     /// 剪贴板图片缩略图纹理，按 PNG 文件名缓存；历史条目消失时回收。
@@ -1492,8 +1492,6 @@ pub struct App {
     pub(crate) subpage:Option<usize>,
     pub(crate) task_dialog:Option<crate::extras::TaskDraft>,
     pub listener_status: String,
-    pub(crate) notification_bell_until: f64,
-    pub(crate) notification_bell_at: f64,
     pub(crate) notice: Option<Alert>,
     pub(crate) hud_notice: Option<Alert>,
     hud_alpha: f32,
@@ -1846,14 +1844,14 @@ impl App {
             agent_status_live:Vec::new(),
             phone_last:None,
             pc_last:None,
-            snoozed:Vec::new(),
+            bell:crate::state::BellState::default(),
             focus_pending:0.0,
             focus_today_min:focus_today,
             focus_streak_days:focus_streak,
             status_live:Vec::new(), status_snapshot:crate::status::Snapshot::default(),
             island_status:Default::default(),
             listener_status: crate::t!("app.not_connected").into(),
-            notification_bell_until: 0.0, notification_bell_at: -10.0, notice: None, hud_notice: None, hud_alpha: 0.0, notice_width:Spring::new(0.0,CLOSE.0,CLOSE.1), notice_details:false, pending_messengers:Vec::new(), messenger_scroll:0.0, alerts: Default::default(), history: Default::default(), pending: vec![],
+            notice: None, hud_notice: None, hud_alpha: 0.0, notice_width:Spring::new(0.0,CLOSE.0,CLOSE.1), notice_details:false, pending_messengers:Vec::new(), messenger_scroll:0.0, alerts: Default::default(), history: Default::default(), pending: vec![],
             todo_first: 0, todo_scroll_max: 0, todo_choosing: false, pet: Default::default(), last_drink: None,
             toast: None, toast_below: false, toast_align: false,
             last_input: 0.0, system_idle: None,
@@ -2025,14 +2023,14 @@ impl App {
                     let body=format!("{} · {}",from,subject);
                     let body=code.as_ref().map(|c|crate::mail_privacy::mask(&body,c)).unwrap_or(body);
                     if code.is_some() {
-                        self.notification_bell_at=self.t;
-                        self.notification_bell_until=self.t+if cfg!(test){4.5}else{self.settings.otp_seconds as f64};
+                        self.bell.at=self.t;
+                        self.bell.until=self.t+if cfg!(test){4.5}else{self.settings.otp_seconds as f64};
                         if self.settings.mail_code_popup && self.settings.mail_code && self.settings.notifications {
                             if first_new { self.mail.code_alerts.push((account,uid,body)); }
                         } else {
                             self.new_mail_alert(body);
                             // 本地定制：验证码铃铛按 otp_seconds 保持，普通新邮件是 6 秒。
-                            self.notification_bell_until=self.t+if cfg!(test){4.5}else{self.settings.otp_seconds as f64};
+                            self.bell.until=self.t+if cfg!(test){4.5}else{self.settings.otp_seconds as f64};
                         }
                     } else {
                         self.new_mail_alert(body);
@@ -3167,8 +3165,8 @@ impl App {
     /// 通知铃铛是否仍在停留，以及开始响的时刻（邮件提醒与新通知取较晚者）。
     pub(crate) fn notification_bell(&self)->Option<f64>{
         let mail=self.mail.bell_at.filter(|at|self.module_on(MAIL_PAGE)&&self.t<at+6.0);
-        if self.t<self.notification_bell_until {
-            Some(mail.map_or(self.notification_bell_at,|at|self.notification_bell_at.max(at)))
+        if self.t<self.bell.until {
+            Some(mail.map_or(self.bell.at,|at|self.bell.at.max(at)))
         }else{mail}
     }
     fn base_size(&self) -> (f32, f32) {

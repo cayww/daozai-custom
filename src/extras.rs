@@ -704,8 +704,8 @@ impl App {
     }
     pub(crate) fn new_mail_alert(&mut self, body: String) {
         self.alert("新邮件", body, crate::app::MAIL_PAGE, false);
-        self.notification_bell_at = self.t;
-        self.notification_bell_until = self.t + 6.0;
+        self.bell.at = self.t;
+        self.bell.until = self.t + 6.0;
     }
     /// 浏览器避让时的大字验证码横幅：直接从邮件数据取码，通知和历史都不留明文。
     pub(crate) fn mail_code_alert(&mut self, account: String, uid: u32, body: String) {
@@ -903,7 +903,7 @@ impl App {
         self.alerts.retain(|notice| !matches(notice));
         if self.notice.as_ref().is_some_and(matches) {
             self.notice = None;
-            self.notification_bell_until = 0.0;
+            self.bell.until = 0.0;
         }
     }
     fn clear_messenger_notices(&mut self, source: crate::app::Messenger) {
@@ -914,7 +914,7 @@ impl App {
             .is_some_and(|a| a.messenger() == Some(source))
         {
             self.notice = None;
-            self.notification_bell_until = 0.0;
+            self.bell.until = 0.0;
         }
     }
     fn mark_messenger(&mut self, source: crate::app::Messenger, pid: u32, window: isize) {
@@ -982,8 +982,8 @@ impl App {
         if pending {
             return;
         }
-        self.notification_bell_at = self.t;
-        self.notification_bell_until = self.t + 4.5;
+        self.bell.at = self.t;
+        self.bell.until = self.t + 4.5;
         self.enqueue_alert(
             Alert {
                 source: AlertSource::Messenger(client),
@@ -1027,7 +1027,7 @@ impl App {
         self.alerts.retain(|a| a.source != source);
         if self.notice.as_ref().is_some_and(|a| a.source == source) {
             self.notice = None;
-            self.notification_bell_until = 0.0;
+            self.bell.until = 0.0;
         }
         if self.hud_notice.as_ref().is_some_and(|a| a.source == source) {
             self.hud_notice = None;
@@ -1387,14 +1387,14 @@ impl App {
     /// 稍后提醒：`minutes` 分钟后再弹一次。
     #[cfg_attr(not(test), allow(dead_code))] // 由测试覆盖，production 未接线时保留
     pub(crate) fn snooze_notice(&mut self, minutes: f64, title: String, body: String) {
-        self.snoozed.push((self.t + minutes * 60.0, title, body));
+        self.bell.snoozed.push((self.t + minutes * 60.0, title, body));
         self.say(format!("{minutes:.0} 分钟后再提醒"));
     }
 
     /// 到点的「稍后提醒」重新入队，一次只处理一条，避免同一帧连弹。
     pub(crate) fn tick_snoozed(&mut self) {
-        if let Some(index) = self.snoozed.iter().position(|(due, _, _)| self.t >= *due) {
-            let (_, title, body) = self.snoozed.remove(index);
+        if let Some(index) = self.bell.snoozed.iter().position(|(due, _, _)| self.t >= *due) {
+            let (_, title, body) = self.bell.snoozed.remove(index);
             self.replay_notice(title, body);
         }
     }
@@ -1521,8 +1521,8 @@ impl App {
         if let Some(unread) = unread {
             self.mark_messenger(unread.source, unread.pid, unread.window);
         }
-        self.notification_bell_at = self.t;
-        self.notification_bell_until = self.t + 4.5;
+        self.bell.at = self.t;
+        self.bell.until = self.t + 4.5;
         let title = app.chars().filter(|c| !c.is_control()).take(80).collect();
         let body = if self.settings.notification_preview {
             let mut text = body
@@ -1579,8 +1579,8 @@ impl App {
             unread: Some(unread),
             status: None,
         });
-        self.notification_bell_at = self.t;
-        self.notification_bell_until = self.t + 4.5;
+        self.bell.at = self.t;
+        self.bell.until = self.t + 4.5;
     }
     /// 手机通知自动登记：名单里没有的新 App 加进 phone-apps.json、默认开启。
     /// 两条通知入口都要调：notify_phone（旧路径）和 receive_notification_from
@@ -1687,8 +1687,8 @@ impl App {
         };
         // 勿扰期间不闪铃铛（横幅同样被 enqueue_alert 拦下），验证码仍照常提醒。
         if !self.muted() || otp_bell {
-            self.notification_bell_at = self.t;
-            self.notification_bell_until = self.t + keep_bell;
+            self.bell.at = self.t;
+            self.bell.until = self.t + keep_bell;
         }
         // 手机验证码单独成卡，不和手机连接的普通通知混在一起。
         let title = "验证码".to_string();
@@ -2363,7 +2363,7 @@ impl App {
                     }
                 }
                 self.notice = None;
-                self.notification_bell_until = 0.0;
+                self.bell.until = 0.0;
             }
             return;
         }
@@ -2417,7 +2417,7 @@ impl App {
                 }
                 if notice_button(&nc, 226.0, 12.0, 60.0, "关闭", "external-dismiss") {
                     self.notice = None;
-                    self.notification_bell_until = 0.0;
+                    self.bell.until = 0.0;
                 }
                 return;
             }
@@ -2470,7 +2470,7 @@ impl App {
             }
             if notice_button(&nc, 226.0, 12.0, 60.0, "关闭", "external-dismiss") {
                 self.notice = None;
-                self.notification_bell_until = 0.0;
+                self.bell.until = 0.0;
             }
             return;
         }
