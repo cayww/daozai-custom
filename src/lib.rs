@@ -107,6 +107,7 @@ pub use page::performance as performance_ui;
 pub use page::wireless as bluetooth_ui;
 pub use page::calendar as calendar_ui;
 pub mod island_status;
+pub mod status;
 pub mod maa;
 pub mod locale;
 pub mod otp;

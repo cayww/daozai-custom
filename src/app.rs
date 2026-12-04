@@ -1506,6 +1506,8 @@ pub struct App {
     pub(crate) focus_streak_days:u32,
     /// 状态总线当前存活的状态，用于常驻区并排显示。
     pub(crate) status_live:Vec<crate::island_status::Status>,
+    /// 渲染只读的状态快照，由 `statuses_for_render()` 从上面三类来源重建。
+    pub(crate) status_snapshot:crate::status::Snapshot,
     /// 通用状态总线读取器。
     pub(crate) island_status:crate::island_status::Reader,
     pub(crate) subpage:Option<usize>,
@@ -1880,7 +1882,7 @@ impl App {
             focus_pending:0.0,
             focus_today_min:focus_today,
             focus_streak_days:focus_streak,
-            status_live:Vec::new(),
+            status_live:Vec::new(), status_snapshot:crate::status::Snapshot::default(),
             island_status:Default::default(),
             listener_status: crate::t!("app.not_connected").into(),
             notification_bell_until: 0.0, notification_bell_at: -10.0, notice: None, hud_notice: None, hud_alpha: 0.0, notice_width:Spring::new(0.0,CLOSE.0,CLOSE.1), notice_details:false, pending_messengers:Vec::new(), messenger_scroll:0.0, alerts: Default::default(), history: Default::default(), pending: vec![],
@@ -5789,22 +5791,18 @@ impl App {
     }
     /// 渲染用的状态列表：状态总线的条目按 priority 排好后，把 MAA 插到
     /// 同优先级之后 / 低优先级之前，避免它被无条件追加到末尾后被「只取前 3 条」截掉。
+    #[cfg(test)]
     fn merge_statuses(live: &[crate::island_status::Status], maa: Option<&crate::island_status::Status>) -> Vec<crate::island_status::Status> {
-        let mut list = live.to_vec();
-        if let Some(extra) = maa {
-            let at = list.iter().position(|s| s.priority < extra.priority).unwrap_or(list.len());
-            list.insert(at, extra.clone());
-        }
-        list
+        crate::status::merge(live, maa, &[])
     }
-    fn statuses_for_render(&self) -> Vec<crate::island_status::Status> {
-        let mut list=Self::merge_statuses(&self.status_live, self.maa_status.as_ref());
-        // AI 会话状态插在低优先级之前（但不挤掉下载/MAA），最多两条。
-        for extra in self.agent_status_live.iter().take(2) {
-            let at=list.iter().position(|s|s.priority<extra.priority).unwrap_or(list.len());
-            list.insert(at,extra.clone());
-        }
-        list
+    /// 渲染路径统一从这里取状态：先重建快照，再返回只读切片。
+    fn statuses_for_render(&mut self) -> &[crate::island_status::Status] {
+        self.status_snapshot.rebuild(
+            &self.status_live,
+            self.maa_status.as_ref(),
+            &self.agent_status_live,
+        );
+        self.status_snapshot.items()
     }
 
     /// 扫描 AI 会话状态，生成岛胶囊上的常驻条目。由状态总线 poll 每 2 秒驱动一次。
@@ -5841,8 +5839,8 @@ impl App {
     }
 
     /// 状态区总宽：最多 3 条，条间 6px。按预算降级后的实际宽度求和。
-    pub(crate) fn status_total_width(&self) -> f32 {
-        let list = self.statuses_for_render();
+    pub(crate) fn status_total_width(&mut self) -> f32 {
+        let list = self.statuses_for_render().to_vec();
         let shown = list.len().min(3);
         if shown == 0 { return 0.0; }
         let (widths, _) = Self::status_render_modes(&list, self.status_width_budget());
@@ -6108,7 +6106,7 @@ impl App {
         // 胶囊底色按显示顺序统一用淡色透明红/绿/蓝；状态色只留给进度条与进度环。
         if let Some(slot)=layout.status {
             if let Some(center)=layout.x[slot] {
-                let statuses=self.statuses_for_render();
+                let statuses=self.statuses_for_render().to_vec();
                 if compact_alpha>0.004 && !statuses.is_empty() {
                     let c=base.faded(compact_alpha);
                     let total=layout.widths[slot];

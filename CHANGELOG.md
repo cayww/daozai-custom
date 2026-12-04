@@ -13,6 +13,7 @@
 - 解耦第四步：页面域目录化，`page_registry.rs` / `page_view.rs` 收进 `src/page/`，根模块用 `pub use` 保持 `crate::page_registry` / `crate::page_view` 旧路径可用。
 - 解耦第五步：设置域目录化，`settings_widgets.rs` 与 `settings_pages/` 收进 `src/settings/`，`lib.rs` 用 `pub use` 保持旧模块路径；修正 `general.rs` 的 `include_str!` 相对路径。
 - 解耦第六步：页面实现入目录，`pages.rs` / `quota_ui.rs` / `weather_ui.rs` / `performance_ui.rs` / `bluetooth_ui.rs` / `calendar_ui.rs` 与 `weather_ui/hourly.rs` 收进 `src/page/`，资源相对路径与旧模块路径同步修正。
+- 解耦第七步：新增 `src/status/snapshot.rs`，把状态总线、MAA、AI 会话状态的合并逻辑收进只读 `StatusSnapshot`；渲染路径只消费快照，不再各自拼列表。
 
 ## 正式版 1.4.11（2026-12-02）
 
