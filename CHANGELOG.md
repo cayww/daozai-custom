@@ -24,6 +24,7 @@
 - 解耦第十五步：新增 `src/core/protocol.rs`，把 `Env`、`Cmd`、`NotificationSound` 三个每帧输入/输出协议类型搬到核心层，`app.rs` 再导出保持旧路径。
 - 解耦第十六步：新增 `src/core/frame.rs`，把 `GlassShape` / `BlurPiece` / `blur_pieces()` / `FrameOut` 及毛玻璃测试搬到核心层，`app.rs` 再导出保持旧路径。
 - 解耦第十七步：`App::frame()` 提取三个纯函数到 `core::frame`：`frame_timing()` / `glass_tick()` / `liquid_target()`，帧入口只保留状态写入与副作用调用。
+- 解耦第十八步：继续从 `frame()` 提取 `notice_width_target()` 与 `clock_extra_width()`，通知胶囊宽度与时钟加宽改为纯函数计算。
 
 ## 正式版 1.4.11（2026-12-02）
 

@@ -2906,9 +2906,15 @@ impl App {
         if content_changed {if let Some(a)=self.notice.as_ref(){self.hud_notice=Some(a.clone());}}
         self.hud_alpha=anim::approach(self.hud_alpha,if has_notice{1.0}else{0.0},if has_notice{16.0}else{8.0},dt);
         if !has_notice && self.hud_alpha<0.003 {self.hud_notice=None;}
-        let notice_target=if !self.notice.as_ref().is_some_and(|a|a.messenger().is_some()) && self.compact_notices()&&(self.notice.is_some()||self.notification_bell().is_some()) {44.0}else{0.0};
+        let compact=self.compact_notices();
+        let notice_target=crate::core::frame::notice_width_target(
+            compact,
+            self.notice.as_ref().is_some_and(|a|a.messenger().is_some()),
+            self.notice.is_some(),
+            self.notification_bell().is_some(),
+        );
         self.notice_width.target=notice_target;
-        if self.compact_notices(){self.notice_width.step(dt);}else{self.notice_width.snap(0.0);self.notice_details=false;}
+        if compact {self.notice_width.step(dt);}else{self.notice_width.snap(0.0);self.notice_details=false;}
         self.update_media(env,&ctx);
         let bell=self.notification_bell().is_some()&&!self.compact_notices();
         // 手机电量已迁入「无线设备」页，岛仔常驻不再轮询（避免每帧读手机连接卡片）。
@@ -2941,8 +2947,10 @@ impl App {
             let clk=self.settings.show_clock.then(||self.settings.clock_text(&env.clock));
             layout.set_clock_width(day.group_width(ui.ctx(),clk.as_deref()));
         }else{
-            if self.settings.clock_period!=0 {layout.widen_clock(40.0);}
-            if self.settings.clock_seconds {layout.widen_clock(24.0);}
+            let extra=crate::core::frame::clock_extra_width(
+                self.settings.clock_period!=0, self.settings.clock_seconds,
+            );
+            if extra>0.0 {layout.widen_clock(extra);}
         }
         // 两个电量环并排：电池槽加宽 20px，其余槽位自动让开。
         #[cfg(feature="sdk-js")]

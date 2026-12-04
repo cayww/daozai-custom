@@ -264,3 +264,16 @@ pub(crate) fn liquid_target(theme: model::LiquidTheme, tone: f32, wcag: f32, cur
     if theme != model::LiquidTheme::Auto { return target; }
     if wcag > 0.82 { 1.0 } else if wcag < 0.06 { 0.0 } else { target }
 }
+
+/// 收起态通知胶囊的目标宽度：紧凑模式且有通知/铃铛时占 44px，否则不占位。
+pub(crate) fn notice_width_target(compact: bool, messenger_notice: bool, has_notice: bool, has_bell: bool) -> f32 {
+    if !messenger_notice && compact && (has_notice || has_bell) { 44.0 } else { 0.0 }
+}
+
+/// 未放日期组时，时钟按 12 小时制 / 秒数额外占宽。
+pub(crate) fn clock_extra_width(show_period: bool, show_seconds: bool) -> f32 {
+    let mut extra = 0.0;
+    if show_period { extra += 40.0; }
+    if show_seconds { extra += 24.0; }
+    extra
+}
