@@ -71,14 +71,21 @@ impl crate::app::App {
                 });
                 if ui.add_sized([jump_w,26.0],egui::Button::new(egui::RichText::new(crate::t!("extras.settings_arrow")).size(12.0)).frame(false)).on_hover_text(format!("打开「{}」设置",PAGE_NAMES[page])).clicked(){jump=Some(PAGE_SETTINGS_TABS[page]);}
             })).inner.response;
-            if let Some(payload)=row.dnd_hover_payload::<PageDrag>() {
+            // 整行是容器，标签/按钮会盖住指针；egui 的 `contains_pointer` /
+            // `container_contains_pointer` 在这里都会漏判（测试里父视口与子视口图层不同），
+            // 所以直接按行矩形判断，再配合 DragAndDrop::payload/take_payload。
+            let drop_here=ui.ctx().input(|i|i.pointer.latest_pos())
+                .is_some_and(|pos|row.rect.contains(pos));
+            let hover=if drop_here {egui::DragAndDrop::payload::<PageDrag>(ui.ctx())}else{None};
+            let release=if drop_here && ui.ctx().input(|i|i.pointer.any_released()) {egui::DragAndDrop::take_payload::<PageDrag>(ui.ctx())}else{None};
+            if let Some(payload)=hover {
                 if payload.0!=page {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
                     let y=if self.settings.page_order.iter().position(|p|*p==payload.0).unwrap()<index {row.rect.bottom()}else{row.rect.top()};
                     ui.painter().line_segment([egui::pos2(row.rect.left(),y),egui::pos2(row.rect.right(),y)],egui::Stroke::new(2.0,Color32::from_rgb(70,150,255)));
                 }
             }
-            if let Some(payload)=row.dnd_release_payload::<PageDrag>() {movement=Some((payload.0,index));}
+            if let Some(payload)=release {movement=Some((payload.0,index));}
             if visible!=self.settings.visible_pages[page] {self.set_page_visible(page,visible);}
         }
         if let Some(tab)=jump {self.settings_tab=tab;}
