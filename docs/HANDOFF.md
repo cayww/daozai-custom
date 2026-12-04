@@ -3252,4 +3252,5 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 新增 `src/state/maa.rs`：`MaaState` 收拢 7 个字段——`watch`（asst.log 跟随器）、`prog`（gui.log 跟随器）、`tracker`（任务进度）、`status`（常驻胶囊）、`done_until`、`icon`、`prefs`；`Default` 调 `MaaPrefs::load()`。
 - `App` 删除原 7 个 `maa_*` 字段，改为 `maa: MaaState`；`app.rs` / `extras.rs` / `settings/pages/custom.rs` / `ui_tests.rs` 的访问点机械改为 `self.maa.<short>` / `app.maa.<short>`。行为方法（`maa_event` / `refresh_maa_status` / `maa_log_path` 等）暂不搬，避免一次动太多。
 - 验证（按用户要求不跑全量）：`cargo check --locked --profile dev-release --all-targets` 通过；`cargo build --locked --profile dev-release` 通过。
+- 小插曲：批量替换时 Python 文本写入把 `settings/pages/custom.rs` 从 LF 变成 CRLF，已用 `b8ca8512 fix: 恢复 custom.rs 的 LF 行尾` 修正；最终相对基线只保留 MAA 字段访问差异，编译复检通过。
 - 未打包、未部署、未合并 main。
