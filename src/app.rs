@@ -3721,11 +3721,7 @@ impl App {
             toast:self.toast.is_some(), media:self.player.now.playing,
             notice:self.notice.is_some(), hud:self.hud_notice.is_none(),
         });
-        self.pill_still_since=match (pill_still,self.pill_still_since) {
-            (true,Some(s))=>Some(s),
-            (true,None)=>Some(self.t),
-            (false,_)=>None,
-        };
+        self.pill_still_since=crate::core::frame::advance_since(pill_still,self.pill_still_since,self.t);
         let deep_sleep=pill_still && self.settings.liquid_deep_sleep && self.pill_still_since.is_some_and(|s|self.t-s>=120.0);
         self.deep_sleep=deep_sleep;
         if !deep_sleep {self.pet_anim_t=self.t;}
@@ -3735,11 +3731,7 @@ impl App {
         // 内存还挂在 230MB（基线 198MB），用户感知就是「一直不落」。
         let workset_quiet=!self.open && cursor_far && !transitioning && !lyric_scrolling
             && self.toast.is_none() && self.notice.is_none();
-        self.workset_quiet_since=match (workset_quiet,self.workset_quiet_since) {
-            (true,Some(s))=>Some(s),
-            (true,None)=>Some(self.t),
-            (false,_)=>None,
-        };
+        self.workset_quiet_since=crate::core::frame::advance_since(workset_quiet,self.workset_quiet_since,self.t);
         if workset_quiet && self.workset_quiet_since.is_some_and(|s|self.t-s>=WORKSET_IDLE) {
             if self.t>=self.workset_trim_at {
                 self.workset_trim_at=self.t+300.0;
@@ -3748,15 +3740,11 @@ impl App {
         }else{
             self.workset_trim_at=self.t;
         }
-        let repaint_after=std::time::Duration::from_secs_f64(match self.glass_tick {
-            1 => 1.0/60.0,
-            2 | 3 if deep_sleep => 1.0,
-            2 => 1.0/30.0,
-            // 静止档帧率来自设置项（默认 15，30 = 静止不降档）。
-            3 => 1.0/(self.settings.liquid_idle_fps.max(1) as f64),
-            // 交互形变跟随岛所在屏幕刷新率，其余档位保持各自节奏。
-            _ => if transitioning{env.interaction_interval.as_secs_f64()}else if ambient||lyric_scrolling{1.0/30.0}else if pet_visible{if self.pet.state==PetState::Sleeping{0.1}else{0.05}}else{1.0},
-        }).min(canvas_repaint.unwrap_or(std::time::Duration::MAX)).min(pinned_repaint.unwrap_or(std::time::Duration::MAX));
+        let repaint_after=crate::core::frame::repaint_interval(
+            self.glass_tick,deep_sleep,transitioning,ambient,lyric_scrolling,pet_visible,
+            self.pet.state==PetState::Sleeping,self.settings.liquid_idle_fps,
+            env.interaction_interval,canvas_repaint,pinned_repaint,
+        );
         // 注意：上游 v0.6.72 的通用档位曾被合并到此处，和上面的 glass_tick 档位
         // 同名遮蔽——液态玻璃展开动画一结束就掉到 1fps。只保留上面那次计算。
         #[cfg(feature="sdk-js")]

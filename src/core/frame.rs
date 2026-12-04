@@ -407,3 +407,48 @@ pub(crate) fn clear_wheel_events(ctx: &egui::Context) {
 pub(crate) fn scroll_target(first: usize, max: usize, next: bool) -> usize {
     if next { (first + 1).min(max) } else { first.saturating_sub(1) }
 }
+
+/// 连续满足条件时保持首次时间戳，条件中断即清空。
+pub(crate) fn advance_since(active: bool, since: Option<f64>, now: f64) -> Option<f64> {
+    match (active, since) {
+        (true, Some(s)) => Some(s),
+        (true, None) => Some(now),
+        (false, _) => None,
+    }
+}
+
+/// 各渲染档位与插件/canvas 请求共同决定本帧重绘间隔。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn repaint_interval(
+    glass_tick: u8,
+    deep_sleep: bool,
+    transitioning: bool,
+    ambient: bool,
+    lyric_scrolling: bool,
+    pet_visible: bool,
+    pet_sleeping: bool,
+    idle_fps: u8,
+    interaction_interval: std::time::Duration,
+    canvas_repaint: Option<std::time::Duration>,
+    pinned_repaint: Option<std::time::Duration>,
+) -> std::time::Duration {
+    use std::time::Duration;
+    let secs = match glass_tick {
+        1 => 1.0 / 60.0,
+        2 | 3 if deep_sleep => 1.0,
+        2 => 1.0 / 30.0,
+        3 => 1.0 / idle_fps.max(1) as f64,
+        _ => if transitioning {
+            interaction_interval.as_secs_f64()
+        } else if ambient || lyric_scrolling {
+            1.0 / 30.0
+        } else if pet_visible {
+            if pet_sleeping { 0.1 } else { 0.05 }
+        } else {
+            1.0
+        },
+    };
+    Duration::from_secs_f64(secs)
+        .min(canvas_repaint.unwrap_or(Duration::MAX))
+        .min(pinned_repaint.unwrap_or(Duration::MAX))
+}

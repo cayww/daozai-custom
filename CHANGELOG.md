@@ -42,6 +42,7 @@
 - 解耦第三十一步：把 `frame()` 中状态总线同步抽成 `App::sync_status_bus()`；本轮未跑全量测试。
 - 解耦第三十二步：把 `frame()` 中通知快照同步抽成 `App::sync_notice_snapshot()`；本轮未跑全量测试。
 - 全量测试复核：第 22~32 步未跑全量期间的改动一次性验证，`cargo test --profile dev-release --all-targets` 全绿（1791 通过 / 0 失败 / 145 忽略）。
+- 解耦第三十三步：提取 `advance_since()` / `repaint_interval()`，深休眠计时与重绘间隔档位改为纯函数；本轮按用户要求未跑全量测试。
 
 ## 正式版 1.4.11（2026-12-02）
 
