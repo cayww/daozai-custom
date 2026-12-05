@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-04 22:30
+> **最后更新**：2026-12-05 12:48
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -15,6 +15,7 @@
 | **状态总线自测包（dev-release，2026-12-03 20:02 重打，未部署）** | setup `Daozai-Setup-v1.4.12-x64.exe` 15,512,083 B，sha256 `9e4e63a367f7d730d196023415344454446700e87f8a042c21f1e4cda7ca5faa`；zip `Daozai-v1.4.12-windows-x64.zip` 18,842,598 B，sha256 `392885e718b4753a54e5a8b0255e42907b3cd192c60ff25c6836e0f4d9109e62`；打包 exe `target/dev-release/daozai.exe` sha256 前 16 `28146e8c26acaf77`。已含 §7.0zzzzz-az MAA 去特例；未改 `RELEASE-*.md` / `updates/latest.json`。 |
 | **重构后自测包（dev-release，2026-12-04 22:15，未部署）** | setup `Daozai-Setup-v1.4.12-x64.exe` 15 MB，sha256 `ff69d3375664b5d24381b1b6cc21bc4d54e4fd08d6e397c685a760ba6973ccab`；zip `Daozai-v1.4.12-windows-x64.zip` 18 MB，sha256 `ced1ed84e2bc56e69339df3619c461ead6258f212f7381dcbf4d80e340a3417f`。已含目录化与巨型文件拆分全部改动；未改 `RELEASE-*.md` / `updates/latest.json`。 |
 | **解耦分支 `refactor/decouple`（2026-12-04 22:30）** | 用户要求单开分支解耦。切片 1~35 已落地：`src/page/`、`src/settings/`、`src/status/snapshot.rs`、`src/state/{meeting,maa,bell,media,lyrics}.rs`、`src/core/{ctl,protocol,frame,input}.rs`；`frame()` 已抽出 19 个纯函数、收敛滚轮状态，并抽出七个状态方法。孤儿测试 A 组接回 3 个，剩余孤儿 B/C 组 6 个文件丢弃；三轮目录化后顶层只剩 `lib.rs` + `main.rs`。巨型文件拆分与项目编译告警清理已完成，`vendor/` 未改。修复日历模块关闭与插件额度显示两处问题。最终全量复核 **1797 通过 / 0 失败 / 145 忽略**，其余 target 全绿。见 §7.0zzzzz-ca ~ -dk13。 |
+| **v1.4.13 正式包已打包待上传（2026-12-05 12:48）** | `refactor/decouple` 已快进合并回 `main`（HEAD `95039e75`），版本号 1.4.12→1.4.13。全量 lib 测试 **1797 通过 / 0 失败 / 145 忽略**；`installer/build-innosetup.ps1 -CargoProfile release` 构建通过。setup `Daozai-Setup-v1.4.13-x64.exe` 15,795,044 B，sha256 `a35d62518513671b7c84453bbb61fafdd378f016bc881878efeaae34c47c13b8`；zip `Daozai-v1.4.13-windows-x64.zip` 18,263,892 B，sha256 `d6eed9a27b69c245a8b9e19de73a7fcddef690858bfbb5e2f89874e7022a2971`；release exe `target/release/daozai.exe` sha256 前 16 `3485200794b7730d`。`RELEASE-1.4.13.md` 与 `updates/latest.json` 已对齐最终哈希/大小，**已本地提交并打 tag，未推送、未上传 Release、未部署安装**。见 §7.0zzzzz-dk14。 |
 | **手机在无线设备页恢复显示（2026-12-03 22:55，未打包）** | 用户反馈连了手机但岛仔不显示设备。根因不是本地移除没干净：`3a15484a`/`c1751c73` 按要求移除了岛顶手机电量环，但上游 `f8e30948` (#404，随 v0.6.73/74 合入) 又把手机从无线设备列表过滤了。最终修法：回退上游 #404 对手机的过滤，让蓝牙手机端点回到无线设备页并参与电量读取（不依赖 Phone Link）；岛顶手机环仍保持移除。见 §7.0zzzzz-bc。 |
 | **GPU 接管帧样式跳变定位（2026-11-30 15:32）** | 根因是展开动画期的矢量兜底与 GPU 玻璃是两套独立画法：矢量层画亮白描边且选中态色值不同，展开完成 `ctl_glass_ready()` 翻转后换成 shader 的底色/透镜，白边消失且选中态才生效。已让 GPU 注册控件在展开期直接使用 GPU 最终态底色预览、去亮白描边。提交 `481c054`，dev-release setup `8182e30d10b657b64dffe7588cb6a5f51b8058c4df4881ca714d20505ce557e9`。见 §7.0zzzzz-am。 |
 | **源码与工作树** | `E:\code\daozai-custom`，单 crate，检出 `main`；源码在仓库根 `src/`。当前状态以 `git status` / `git rev-parse HEAD` 为准，历史 HEAD 见 §8。 |
@@ -921,6 +922,7 @@ Windows 自带 `C:\Windows\Fonts\msyi.ttf`（Microsoft Yi Baiti），实测 cmap
 
 | 版本 / 提交 | 内容 |
 |---|---|
+| `v1.4.13`（2026-12-05） | 维护重构版：目录化与巨型文件拆分、无线设备页手机显示修复、设置页排序拖拽落点修复、编译告警清理；全量 1797 passed；本地正式包已打，**待上传**，未部署。setup `a35d62518513671b7`、zip `d6eed9a27b69c245`。 |
 | 本轮 main 提交（2026-11-29） | **宠物表情纹理常驻复用**：表情切换不再释放/新建纹理，只原地上载；1629 passed / 1 baseline flaky；exe `c56382c2da021033` 已部署并重启 |
 | `072cf1b`（2026-11-29） | **修超宽岛手机电量图标最后一闪**：`device_icon` 固定 SVG URI + 64px 光栅尺寸，动画期不再重新光栅化；1629 passed / 1 baseline flaky；exe `34f508e2b9b8d07b` 已部署并重启 |
 | `a240b36` | **合入上游 v0.6.71（剔除 DX12）**：53 提交 / 232 文件；38 冲突定制优先；DX12/WGSL 测试、依赖与 GPU 材质白名单全部剔除；纳入邮箱视图插件、页面管理/排序、HaloBattery 无线电量、微信托盘唤起、CalDAV Digest、Antigravity 登录修复、通知唤醒/内存修复；1619 passed；包 `109bd7090236df61`；未部署 |
@@ -3550,3 +3552,13 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 没有新增 `#[allow(dead_code)]`。`egui::Id::new` 不能直接换成 `Id::unique`：实测会导致 `compact_font_atlas_preserves_settings_pixels_at_multiple_scales` 像素差异，因此保留原调用，只在局部 / 模块级加 `#[allow(deprecated)]`。
 - `vendor/` 零改动（曾短暂试过 crate 级 allow，已撤销）。`cargo check --all-targets` 中项目代码 warning 为 0；剩余 91 条全部来自 vendored `imap-proto` / `ureq`，未触碰。
 - 全量测试 `cargo test --locked --profile dev-release --all-targets` EXIT=0，lib **1797 通过 / 0 失败 / 145 忽略**，其余 target 全绿。未打包新版本、未部署、未合并 main。
+
+### 7.0zzzzz-dk14 v1.4.13 本地正式包（2026-12-05 12:48，提交前状态）
+
+- 用户要求：`refactor/decouple` 合并回 `main` 后增加版本号、打包准备上传。快进合并后 main HEAD `95039e75`，工作区干净；`main` 与 `origin/main` 同步。
+- 版本选择：用户确认 **1.4.13**（补丁号）；范围选择 **本地打包 + 提交 + 打标签**，不推送、不上传 Release。
+- 改动：`Cargo.toml` / `Cargo.lock` 1.4.12→1.4.13；新增 `RELEASE-1.4.13.md`；`updates/latest.json` 对齐 v1.4.13 + zip 最终大小/sha256；`CHANGELOG.md` 新增 v1.4.13 条目。
+- 打包前停掉 `daozai.exe` PID 2196；全量 lib 测试 `cargo test --manifest-path E:\code\daozai-custom\Cargo.toml --locked --release --lib -- --test-threads=1` = **1797 passed / 0 failed / 145 ignored**。
+- 正式包：`installer/build-innosetup.ps1 -CargoProfile release` 成功（第一次调用 2 分钟工具超时中止，第二次 10 分钟超时跑完，构建日志无错误）。运行库检查通过，ISCC 7.1.1 编译成功。
+- 产物：setup `Daozai-Setup-v1.4.13-x64.exe` 15,795,044 B，sha256 `a35d62518513671b7c84453bbb61fafdd378f016bc881878efeaae34c47c13b8`；zip `Daozai-v1.4.13-windows-x64.zip` 18,263,892 B，sha256 `d6eed9a27b69c245a8b9e19de73a7fcddef690858bfbb5e2f89874e7022a2971`；浏览器扩展 `26f60d4495200594055fb987afc7a56e0e14a3e0ddbe4dc7da4fa60ddb036b52`；release exe `target/release/daozai.exe` sha256 前 16 `3485200794b7730d`。
+- **未做**：未 push main/tag，未创建 GitHub/Gitee Release，未上传附件，未部署安装。
