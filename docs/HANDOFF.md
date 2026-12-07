@@ -3620,3 +3620,15 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1799 passed / 0 failed / 145 ignored**。
 - 已部署并重新触发 Claude suggestions 审批：运行版 sha256 `F64A8582B89690A11FA753A85BF2DBBBA43077C24D9142FEA220B9CC1A23D1FF`。
 - dev-release 包：zip sha256 `13b13b922e077437622b2dfbdb89096a0778ba0ff1fb9b1b0487fdfc50c657ea`；setup sha256 `d2821a3a908a6ddc5c93df68e908bfc00211458ff10af582b370555beb211b27`。
+
+### 7.0zzzzz-bbl 审批排版重做 + 分类通知页 + i18n 规则（2026-12-08 01:50，dev-release 自测并部署）
+
+- 用户反馈审批按钮排版丑，并给出 BrimDeck 通知页截图；同时要求 i18n 写进 skill，且不要用 `crate::tr!`。
+- skill 已写死规则：新增/修改用户可见文案只用 `crate::t!("key")`，先在 `locales/*.yml` 建 zh-CN/en key，禁止 `crate::tr!`。
+- 审批页改为 BrimDeck 风格：深色圆角卡片、主按钮白底深字、次按钮深灰底白字、suggestions 自动换行；审批内容区加深色衬底。
+- 新增分类通知展开页：面板标题栏铃铛入口（x=278，避开既有测试点击点），分类为 全部 / 应用 / Agent / 邮箱；数据来自 `notice_history()`、状态总线/审批队列、邮件 recent。
+- 新增 `locales/agent_approval.yml`，所有新增审批/通知文案走 `crate::t!("appr.*")`，无 `crate::tr!`。
+- dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1799 passed / 0 failed / 145 ignored**。
+- 提交：`a03ff591 feat: 增加分类通知页并补齐审批 i18n`。
+- 已部署运行版 sha256 `AC35A1299159F5600F88F22A263218EFB9C315ACF6752754448CE3BB497CA3D4`。
+- dev-release 包：zip sha256 `bf1688225cd19077e0a20b0584e7019d188a830e4e2c9698b4a69bfef65ae89e`；setup sha256 `83bac45b6e84245816f66765668cc2af06c95eca02f5cd6863b259a5369bce16`。
