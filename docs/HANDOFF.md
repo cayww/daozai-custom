@@ -3612,3 +3612,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1799 passed / 0 failed / 145 ignored**。
 - 提交 `92fc892e feat: 移植 BrimDeck 审批动作与提问设计`。
 - dev-release 包：zip `Daozai-v1.4.13-windows-x64.zip` sha256 `0d73f305231365ae6b6384d5b48935120542887f240dd1686a4fb7b62aa5ae96`；setup `Daozai-Setup-v1.4.13-x64.exe` sha256 `44d71cd0c947e2dc72b535c4ac9f75051d98b4e48d03083812eab2a9732c6352`；exe 前 16 `b6f465126b6bd191`。未部署。
+
+### 7.0zzzzz-bbk 审批建议按钮自动换行（2026-12-08 01:20，dev-release 自测）
+
+- 用户截图反馈 BrimDeck 移植版审批面板里长 suggestions 按钮相互覆盖。
+- 修复：审批按钮按 336px 可用宽度自动换行，宽标签用 `c.fit` 裁剪，不再挤在一行；提交 `c013e9fc fix: 审批建议按钮自动换行`。
+- dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1799 passed / 0 failed / 145 ignored**。
+- 已部署并重新触发 Claude suggestions 审批：运行版 sha256 `F64A8582B89690A11FA753A85BF2DBBBA43077C24D9142FEA220B9CC1A23D1FF`。
+- dev-release 包：zip sha256 `13b13b922e077437622b2dfbdb89096a0778ba0ff1fb9b1b0487fdfc50c657ea`；setup sha256 `d2821a3a908a6ddc5c93df68e908bfc00211458ff10af582b370555beb211b27`。
