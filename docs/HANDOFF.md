@@ -3659,3 +3659,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1799 passed / 0 failed / 145 ignored**。
 - 提交 `0d210452 fix: 通知页加高并显示滚动条`。已部署运行版 sha256 `7DAFFDFEF981F05B5A604DB8B9F74C0C141D5E40F739A7CCF2CEC6E4C76CB73B`。
 - dev-release 包：zip `443e1a398bcce8675970e476749b184151d959e016d2c507693de493f3e2cbf0`；setup `4908b91c28f2cedc985d6cc094f700f9d3c232f9302a4d2c96bdcc66d76db868`。
+
+### 7.0zzzzz-bbp 通知页滚动方向与范围提示（2026-12-08 02:31，dev-release 打包并部署）
+
+- 用户反馈通知页滚轮方向相反，左下角 `1/8` 语义不明且滚动时会超过总页数。
+- 修复：翻转通知页滚轮方向（向下看后面、向上回前面）；左下角从页码改成 `显示 x-y / 共 n 条`，新增 i18n key `appr.notices_range`；滚动条滑块按真实最大滚动偏移计算，不再越界。
+- 按用户要求先直接打包，不先做全量测试；本次全量测试此前已通过（1799 passed / 0 failed / 145 ignored）。
+- 提交 `abcb862b fix: 修正通知页滚动方向与范围提示`。已部署运行版 sha256 `7F66767EAD5AFBABF3C4F3EC1DAEB97E1928DFD51583F1C13BE9C5065B4D558B`。
+- dev-release 包：zip `34789fe393a2495beea3d8f59b1ac48c82867da6f29080ff194a47b4c49da715`；setup `61bf0140ede1165ed289467d6b81e79304247ae3080d597b7588607493a5b962`。
