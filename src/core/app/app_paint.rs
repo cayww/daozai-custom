@@ -1194,9 +1194,10 @@ impl App {
             c.fill(382.0, thumb_y, 4.0, thumb_h, 2.0, Color32::from_white_alpha(150));
             let from = self.notifications_scroll + 1;
             let to = (self.notifications_scroll + visible).min(rows.len());
-            c.text(42.0, 226.0,
+            // 放在分类标签栏右侧，避免压住最后一条通知。
+            c.text(300.0, 55.0,
                 &crate::t!("appr.notices_range", from = from, to = to, total = rows.len()),
-                8.0, W::Regular, theme::GRAY, H::Left);
+                8.0, W::Regular, theme::GRAY, H::Right);
         }
     }
 
