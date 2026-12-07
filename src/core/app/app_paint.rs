@@ -2,6 +2,33 @@
 use super::*;
 
 impl App {
+    /// 状态条目的应用图标：先用内置品牌图标，再尝试从本机应用提取系统图标。
+    fn status_app_icon(&self, ctx: &egui::Context, app: &str) -> Option<egui::TextureHandle> {
+        let key = app.trim().to_ascii_lowercase();
+        if key.is_empty() { return None; }
+        let svg: &[u8] = if key.contains("claude") {
+            include_bytes!("../../../assets/ai-icons/claude.svg")
+        } else if key.contains("codex") {
+            include_bytes!("../../../assets/ai-icons/codex.svg")
+        } else if key.contains("chrome") || key.contains("edge") || key.contains("firefox") || key.contains("browser") || key.contains("浏览器") {
+            include_bytes!("../../../assets/settings-icons/system/browser.svg")
+        } else {
+            let path = crate::state::app_icon::resolve(app)?;
+            return self.status_icons.borrow_mut().get(ctx, &path).and_then(|p| p.image);
+        };
+        let id = egui::Id::new(("status-app-icon", key.as_str(), 18u32));
+        if let Some(tex) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)) { return Some(tex); }
+        let mut image = egui_extras::image::load_svg_bytes_with_size(
+            svg,
+            egui::load::SizeHint::Size { width: 18, height: 18, maintain_aspect_ratio: true },
+            &Default::default(),
+        ).ok()?;
+        for pixel in image.pixels_mut() { *pixel = Color32::from_white_alpha(pixel.a()); }
+        let tex = ctx.load_texture(format!("status-app-{key}"), image, egui::TextureOptions::LINEAR);
+        ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
+        Some(tex)
+    }
+
     /// 上游插件画布用的岛体主题色；对接本地皮肤实现。
     #[cfg(feature="sdk-js")]
     pub(crate) fn island_palette(&self)->Option<crate::skin_paint::Palette> { self.skin_palette() }
@@ -834,11 +861,12 @@ impl App {
                         let ring_tone=if status.paused {crate::extras::status_color("amber")}else{tone};
                         let progress=status.progress.filter(|v|v.is_finite())
                             .map(|v|v.clamp(0.0,1.0) as f32);
-                        let icon_tex=if status.icon.is_empty() {None} else {
+                        let mut icon_tex=if status.icon.is_empty() {None} else {
                             self.status_icons.borrow_mut()
                                 .get(c.ui.ctx(),std::path::Path::new(&status.icon))
                                 .and_then(|p|p.image)
                         };
+                        if icon_tex.is_none() { icon_tex = self.status_app_icon(c.ui.ctx(), &status.app); }
                         let glyph=status.glyph();
                         let tip=if status.detail.is_empty() {status.text.clone()}
                             else {format!("{}\n{}",status.text,status.detail)};
@@ -875,7 +903,6 @@ impl App {
                             } else {205u8};
                             c.fill(x,top,w,ch,cr,Color32::from_rgba_unmultiplied(24,27,33,shade));
                             c.fill(x,top,w,ch,cr,Self::status_chip_tint(idx));
-                            if self.glassy() {crate::paint::glass_chip(&c,x,top,w,ch,cr,0.10);}
                             // 进度不再画底部细条，而是按百分比从左往右慢慢填满整颗胶囊。
                             if let Some(p)=progress.filter(|p|*p>0.0) {
                                 let fillc=c.clipped(x,top,(w*p).max(1.0),ch);
@@ -889,11 +916,8 @@ impl App {
                             } else {
                                 crate::paint::status_glyph(&c,glyph,x+8.5,cy,9.0,theme::WHITE);
                             }
-                            let label=if status.id.starts_with("agent-") && !status.detail.is_empty() {
-                                format!("{} · {}",status.text,status.detail)
-                            } else {status.text.clone()};
-                            let label=c.fit(&label,9.0,W::Regular,(w-18.0).max(14.0));
-                            c.centered_text(x+15.0,cy,&label,9.0,W::Regular,theme::WHITE,H::Left);
+                            let label=c.fit(&status.text,8.5,W::Regular,(w-18.0).max(14.0));
+                            c.centered_text(x+15.0,cy,&label,8.5,W::Regular,theme::WHITE,H::Left);
                             let hit=c.hit(x,top,w,ch,("status-chip",status.key()));
                             let _=crate::quota_ui::bar_tooltip(hit,tip);
                         }

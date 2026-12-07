@@ -115,9 +115,9 @@ fn prefs_cached() -> BridgePrefs {
     prefs
 }
 
-fn progress_item(name: &str, received: u64, total: u64, detail: &str, count: u32, paused: bool) -> serde_json::Value {
+fn progress_item(app: &str, name: &str, received: u64, total: u64, detail: &str, count: u32, paused: bool) -> serde_json::Value {
     let mut item = serde_json::json!({
-        "id": "dl", "text": format!("下载 · {name}"), "detail": detail,
+        "id": "dl", "app": app, "text": name.to_string(), "detail": detail,
         "seconds": PROGRESS_SECONDS, "color": "blue", "badge": count,
         "paused": paused, "ttl": unix_secs() + PROGRESS_SECONDS,
     });
@@ -128,14 +128,14 @@ fn progress_item(name: &str, received: u64, total: u64, detail: &str, count: u32
 }
 
 /// 剩余下载的最新一条继续占住聚合条目；计数用 badge 交给岛上画数字。
-fn write_remaining(speed: &HashMap<String, DownloadState>) {
+fn write_remaining(speed: &HashMap<String, DownloadState>, app: &str) {
     let Some(state) = speed.values().max_by_key(|s| s.at) else { return };
     let detail = if state.total > 0 {
         format!("{} / {}", fmt_bytes(state.received), fmt_bytes(state.total))
     } else {
         fmt_bytes(state.received)
     };
-    set_status("dl", progress_item(&state.name, state.received, state.total, &detail, speed.len() as u32, state.paused));
+    set_status("dl", progress_item(app, &state.name, state.received, state.total, &detail, speed.len() as u32, state.paused));
 }
 
 /// 最后一个下载结束：移除进度条目，改用一次性横幅通知，不在岛上留胶囊。
@@ -165,31 +165,32 @@ fn handle_download(msg: &serde_json::Value, speed: &mut HashMap<String, Download
     });
     let own_key = format!("dl-{own}");
     let name = short_name(msg.get("name").and_then(|v| v.as_str()).unwrap_or("下载"));
+    let app = msg.get("app").and_then(|v| v.as_str()).unwrap_or("");
     let state = msg.get("state").and_then(|v| v.as_str()).unwrap_or("progress");
 
     match state {
         "cancel" => {
             speed.remove(&own_key);
             if !speed.is_empty() {
-                write_remaining(speed);
+                write_remaining(speed, app);
                 return;
             }
             set_download_notice(serde_json::json!({
                 "id": format!("dl-done-{:.3}", unix_secs()),
-                "text": format!("已取消下载 · {name}"),
+                "app": app, "text": format!("已取消下载 · {name}"),
                 "seconds": 5.0, "color": "amber", "ttl": unix_secs() + 5.0,
             }));
         }
         "complete" => {
             speed.remove(&own_key);
             if !speed.is_empty() {
-                write_remaining(speed);
+                write_remaining(speed, app);
                 return;
             }
             let done_seconds = prefs.done_seconds as f64;
             let mut item = serde_json::json!({
                 "id": format!("dl-done-{:.3}", unix_secs()),
-                "text": format!("下载完成 · {name}"),
+                "app": app, "text": format!("下载完成 · {name}"),
                 "seconds": done_seconds, "color": "green",
                 "ttl": unix_secs() + done_seconds,
             });
@@ -222,15 +223,15 @@ fn handle_download(msg: &serde_json::Value, speed: &mut HashMap<String, Download
                 }
             }
             speed.insert(own_key, DownloadState { received, at: now, name: name.clone(), total, paused });
-            set_status("dl", progress_item(&name, received, total, &detail, speed.len() as u32, paused));
+            set_status("dl", progress_item(app, &name, received, total, &detail, speed.len() as u32, paused));
         }
     }
 }
 
 /// 通用状态透传的白名单字段，未知字段一律丢弃。
-const STATUS_FIELDS: [&str; 12] = [
+const STATUS_FIELDS: [&str; 14] = [
     "id", "text", "detail", "seconds", "progress", "color", "click", "ttl", "priority",
-    "badge", "banner_only", "paused",
+    "badge", "banner_only", "paused", "app", "icon",
 ];
 
 fn handle_status(msg: &serde_json::Value) {
@@ -465,7 +466,7 @@ mod tests {
         assert!(speed.contains_key("dl-17"));
         let entry = read_test_status("dl").expect("progress 应写入聚合条目 dl");
         assert_eq!(entry.get("color").and_then(|v| v.as_str()), Some("blue"));
-        assert_eq!(entry.get("text").and_then(|v| v.as_str()), Some("下载 · 演示文件.zip"));
+        assert_eq!(entry.get("text").and_then(|v| v.as_str()), Some("演示文件.zip"));
         let tmp = status_path().unwrap().parent().unwrap().join("fixture.txt");
         std::fs::write(&tmp, b"x").unwrap();
         let msg = serde_json::json!({

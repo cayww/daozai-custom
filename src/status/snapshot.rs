@@ -39,7 +39,7 @@ mod tests {
     fn status(id: &str, priority: i32) -> Status {
         Status {
             id: id.into(), text: id.into(), detail: String::new(), seconds: 0.0, progress: None,
-            color: "blue".into(), click: String::new(), priority, ttl: 0.0, icon: String::new(),
+            color: "blue".into(), click: String::new(), priority, ttl: 0.0, icon: String::new(), app: String::new(),
             badge: None, banner_only: false, paused: false,
         }
     }

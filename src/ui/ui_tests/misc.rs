@@ -1618,7 +1618,7 @@ fn download_capsule_progress_fills_whole_chip(){
     h.app.status_live=vec![crate::island_status::Status {
         id:"dl".into(), text:"下载 · a.zip".into(), detail:String::new(), seconds:0.0,
         progress:Some(0.5), color:"blue".into(), click:String::new(), priority:3,
-        ttl:0.0, icon:String::new(), badge:None, banner_only:false, paused:false,
+        ttl:0.0, icon:String::new(), app:String::new(), badge:None, banner_only:false, paused:false,
     }];
     h.frame(vec![]);
     let tone=crate::extras::status_color("blue");

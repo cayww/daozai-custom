@@ -82,6 +82,23 @@ fn file_icon(path: &Path, is_dir: bool) -> Option<ColorImage> {
     shell_icon(path)
 }
 
+/// 从 exe 提取系统图标并落盘，供状态总线图标缓存异步读取。
+/// 只写用户数据目录，不把应用原始图标打进发行包。
+#[cfg(windows)]
+pub(crate) fn ensure_exe_icon_png(exe: &Path, out: &Path) -> Option<PathBuf> {
+    if out.is_file() { return Some(out.to_path_buf()); }
+    let image = file_icon(exe, false)?;
+    let (w, h) = (image.width(), image.height());
+    let pixels: Vec<u8> = image.as_raw().to_vec();
+    let rgba = image::RgbaImage::from_raw(w as u32, h as u32, pixels)?;
+    if let Some(parent) = out.parent() { std::fs::create_dir_all(parent).ok()?; }
+    rgba.save(out).ok()?;
+    Some(out.to_path_buf())
+}
+
+#[cfg(not(windows))]
+pub(crate) fn ensure_exe_icon_png(_exe: &Path, _out: &Path) -> Option<PathBuf> { None }
+
 #[cfg(windows)]
 fn thumbnail(path: &Path, size: i32, flags: windows::Win32::UI::Shell::SIIGBF) -> Option<(usize, usize, Vec<u8>)> {
     use std::os::windows::ffi::OsStrExt;

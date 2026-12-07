@@ -39,6 +39,8 @@ pub struct Status {
     #[serde(default)] pub ttl: f64,
     /// 图标来源（exe / 图片路径）；非空时优先画该贴图，否则用 [`Glyph`] 内建矢量图标。
     #[serde(default)] pub icon: String,
+    /// 来源应用名（如 Claude Code / Codex / Google Chrome）；无 icon 时据此取图标。
+    #[serde(default)] pub app: String,
     /// 计数角标；>1 时画在圆环外右下角，==1 时表示走业务图标。圆环中心恒为图标。
     #[serde(default)] pub badge: Option<u32>,
     /// 只弹一次横幅，不进入常驻状态区（用于下载完成/取消的终态通知）。

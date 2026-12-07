@@ -33,6 +33,14 @@ function baseName(p) {
   return p ? String(p).split(/[\\/]/).pop() : "下载";
 }
 
+function browserApp() {
+  const ua = navigator.userAgent;
+  if (/Edg\//.test(ua)) return "Microsoft Edge";
+  if (/Chrome\//.test(ua)) return "Google Chrome";
+  if (/Firefox\//.test(ua)) return "Mozilla Firefox";
+  return "";
+}
+
 // 本会话见过的下载状态：id -> 状态。SW 重启后清空（内存态）。
 // 只有见过 in_progress 的下载，其 complete / interrupted 才会上报，
 // 以此过滤浏览器启动时重放的历史下载。
@@ -57,7 +65,7 @@ function throttled(id, msg) {
 // 进度消息：岛上按 id 聚合成一条进度环；paused 决定环画成琥珀色（暂停）。
 function progressMsg(item, isPaused) {
   return {
-    t: "dl", id: item.id, name: baseName(item.filename),
+    t: "dl", id: item.id, app: browserApp(), name: baseName(item.filename),
     path: item.filename, state: "progress",
     received: item.bytesReceived, total: item.totalBytes || 0,
     paused: !!isPaused,
@@ -86,7 +94,7 @@ function push(item) {
       delete lastSent[item.id];
       delete paused[item.id];
       send({
-        t: "dl", id: item.id, name: baseName(item.filename),
+        t: "dl", id: item.id, app: browserApp(), name: baseName(item.filename),
         path: item.filename, state: "complete",
       });
     } else if (prev === undefined) {
@@ -108,7 +116,7 @@ function push(item) {
       seen[item.id] = "interrupted";
       delete lastSent[item.id];
       delete paused[item.id];
-      send({ t: "dl", id: item.id, name: baseName(item.filename), state: "cancel" });
+      send({ t: "dl", id: item.id, app: browserApp(), name: baseName(item.filename), state: "cancel" });
     } else if (prev === undefined) {
       seen[item.id] = "interrupted";
     }

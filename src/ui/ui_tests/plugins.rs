@@ -786,7 +786,7 @@ fn banner_only_download_notice_does_not_count_as_active_download() {
     let mut notice = crate::island_status::Status {
         id: "dl-done-1".into(), text: "下载完成 · a.zip".into(), detail: String::new(),
         seconds: 5.0, progress: None, color: "green".into(), click: String::new(),
-        priority: 0, ttl: 0.0, icon: String::new(), badge: None, banner_only: true, paused: false,
+        priority: 0, ttl: 0.0, icon: String::new(), app: String::new(), badge: None, banner_only: true, paused: false,
     };
     h.app.status_live = vec![notice.clone()];
     assert!(!h.app.download_active(), "终态横幅不应让浏览器常驻下载模式一直开着");
@@ -803,9 +803,9 @@ fn maa_status_uses_capsule_without_id_special_case(){
     h.app.settings.performance_bar=crate::performance::BarStyle::Custom;
     h.app.settings.performance_metrics=511;
     let maa=crate::island_status::Status {
-        id:"maa".into(),text:"MAA · 信用收支 · 很长很长的任务名称".into(),
+        id:"maa".into(),text:"信用收支 · 很长很长的任务名称".into(),
         detail:"1/2 个任务".into(),seconds:15.0,progress:None,color:"blue".into(),
-        click:String::new(),priority:5,ttl:f64::MAX,icon:String::new(),badge:None,
+        click:String::new(),priority:5,ttl:f64::MAX,icon:String::new(),app:String::new(),badge:None,
         banner_only:false,paused:false,
     };
     h.app.maa.status=Some(maa.clone());
@@ -819,7 +819,7 @@ fn status_capsules_use_indexed_red_green_blue_tints(){
     let mut h = H::new();
     let make=|id:&str,text:&str| crate::island_status::Status {
         id:id.into(), text:text.into(), detail:String::new(), seconds:0.0, progress:None,
-        color:"blue".into(), click:String::new(), priority:1, ttl:0.0, icon:String::new(),
+        color:"blue".into(), click:String::new(), priority:1, ttl:0.0, icon:String::new(), app:String::new(),
         badge:None, banner_only:false, paused:false,
     };
     h.app.status_live=vec![make("ext-1","状态一"),make("ext-2","状态二"),make("ext-3","状态三")];

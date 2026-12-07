@@ -3562,3 +3562,14 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 正式包：`installer/build-innosetup.ps1 -CargoProfile release` 成功（第一次调用 2 分钟工具超时中止，第二次 10 分钟超时跑完，构建日志无错误）。运行库检查通过，ISCC 7.1.1 编译成功。
 - 产物：setup `Daozai-Setup-v1.4.13-x64.exe` 15,795,044 B，sha256 `a35d62518513671b7c84453bbb61fafdd378f016bc881878efeaae34c47c13b8`；zip `Daozai-v1.4.13-windows-x64.zip` 18,263,892 B，sha256 `d6eed9a27b69c245a8b9e19de73a7fcddef690858bfbb5e2f89874e7022a2971`；浏览器扩展 `26f60d4495200594055fb987afc7a56e0e14a3e0ddbe4dc7da4fa60ddb036b52`；release exe `target/release/daozai.exe` sha256 前 16 `3485200794b7730d`。
 - **未做**：未 push main/tag，未创建 GitHub/Gitee Release，未上传附件，未部署安装。
+
+### 7.0zzzzz-bbg 状态总线去软件名 + 应用图标解析 + 胶囊去轮廓（2026-12-08 00:20，dev-release 自测）
+
+- 用户要求：状态总线不要带软件名，只带图标 + 标题/内容（过长省略）；没有图标的应用去搜对应图标使用并在开源声明里写清；胶囊不要外轮廓；中间文字再小一点。
+- `Status` 新增 `app` 字段（桥白名单同步），浏览器扩展按 UA 上报 Chrome/Edge/Firefox；桥下载条目把 `text` 改成文件名内容，不再带“下载 ·”。
+- Claude Code / Codex 状态不再把软件名写进可见文字，只显示“等待审批 / 运行中”或会话标题；软件名只用于 `app` 图标匹配。MAA 同样只显示任务内容。
+- 图标解析优先级：`icon` 路径 → `app` 内置品牌图标（Claude / Codex / 浏览器）→ 本机 exe 系统图标（进程快照 + 常见安装目录，PNG 只缓存到用户数据目录）→ `Glyph` 兜底。MAA 继续用已有图标。
+- 胶囊去掉 `glass_chip` 外轮廓/高光边，文字 9px→8.5px，宽度估算 7.5→7.0/字；`status-bus.md` 同步。
+- `THIRD_PARTY_NOTICES.txt` 增加状态总线应用图标来源与“不随包分发第三方应用图标”的说明。
+- **构建规则已写入 skill**：非发布场景编译/全量测试/打包一律 `dev-release`；本次全量测试 `cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1798 passed / 0 failed / 145 ignored**。
+- 工作树已修改，待提交 main / 打包 dev-release 自测包；未部署。

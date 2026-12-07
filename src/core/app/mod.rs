@@ -258,7 +258,7 @@ mod status_layout_tests {
     use eframe::egui::Color32;
     fn status(id:&str,text:&str,priority:i32,progress:Option<f64>)->Status {
         Status{id:id.into(),text:text.into(),detail:String::new(),seconds:0.0,progress,
-            color:"blue".into(),click:String::new(),priority,ttl:0.0,icon:String::new(),
+            color:"blue".into(),click:String::new(),priority,ttl:0.0,icon:String::new(),app:String::new(),
             badge:None,banner_only:false,paused:false}
     }
     #[test]
@@ -287,13 +287,13 @@ mod status_layout_tests {
 
     #[test]
     fn width_budget_decides_shape(){
-        let list=[status("dl","下载 · 很长的文件名",3,Some(0.5)), status("agent-x","Codex 运行中 · 短",1,None)];
+        let list=[status("dl","很长的文件名",3,Some(0.5)), status("agent-x","运行中",1,None)];
         // 预算充足：都走胶囊，有进度的也是胶囊（进度画底部条）。
         let (w,rings)=App::status_render_modes(&list,1000.0);
         assert_eq!(rings,vec![false,false]);
         assert!(w[0]>App::STATUS_RING_W);
         // 预算只够一条：低优先级（agent-x）降级为圆环，高优先级保持胶囊。
-        let (w,rings)=App::status_render_modes(&list,200.0);
+        let (w,rings)=App::status_render_modes(&list,100.0);
         assert_eq!(rings,vec![false,true]);
         assert_eq!(w[1],App::STATUS_RING_W);
         assert!(w[0]>App::STATUS_RING_W);
@@ -301,7 +301,7 @@ mod status_layout_tests {
 
     #[test]
     fn maa_uses_capsule_when_room_and_ring_when_tight(){
-        let list=[status("maa","MAA · 长任务名",5,None)];
+        let list=[status("maa","长任务名",5,None)];
         // MAA 不再有 id 特例：宽预算走胶囊，窄预算才降级圆环。
         let (w,rings)=App::status_render_modes(&list,1000.0);
         assert_eq!(rings,vec![false]);

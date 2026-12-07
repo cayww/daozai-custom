@@ -121,9 +121,9 @@ impl crate::app::App {
             self.maa.done_until = 0.0;
             // 运行中：15 秒持续续期；MAA 停下后不再续期，自动撤下（不会留僵尸胶囊）。
             let text = if p.current.is_empty() {
-                "MAA · 运行中".to_string()
+                "运行中".to_string()
             } else {
-                format!("MAA · {}", p.current)
+                p.current.clone()
             };
             let detail = if p.total > 0 {
                 format!("{}/{} 个任务", p.done, p.total)
@@ -141,6 +141,7 @@ impl crate::app::App {
                 priority: 5,
                 ttl: now + 15.0,
                 icon,
+                app: "maa".into(),
                 badge: None,
                 banner_only: false,
                 paused: false,
@@ -156,12 +157,13 @@ impl crate::app::App {
             if now < self.maa.done_until {
                 self.maa.status = Some(crate::island_status::Status {
                     id: "maa".into(),
-                    text: "MAA · 任务完成".into(),
+                    text: "任务完成".into(),
                     detail: format!("{} 个任务", p.total),
                     seconds: 8.0,
                     progress: Some(1.0),
                     color: "green".into(),
                     click: String::new(),
+                    app: "maa".into(),
                     priority: 5,
                     ttl: now + 8.0,
                     icon,

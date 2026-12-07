@@ -2,6 +2,7 @@
 //!
 //! 每个子状态只收拢一组高内聚字段；`App` 保留字段访问点，后续再把行为搬进来。
 
+pub(crate) mod app_icon;
 pub(crate) mod bell;
 pub(crate) mod maa;
 pub(crate) mod lyrics;

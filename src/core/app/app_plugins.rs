@@ -51,14 +51,11 @@ impl App {
 
     /// 状态胶囊的"理想宽度"（内容全展开）。胶囊整体比圆环紧凑，中文按 7.5px/字估。
     pub(super) fn status_preferred_width(status: &crate::island_status::Status) -> f32 {
-        // AI 会话胶囊带简略标题：按 text + detail 估宽，上限也按比例收窄。
-        let label = if status.id.starts_with("agent-") && !status.detail.is_empty() {
-            format!("{} · {}", status.text, status.detail)
-        } else { status.text.clone() };
-        let chars = label.chars().count() as f32;
+        // 状态胶囊只显示图标 + 标题/内容，标题已经是具体内容，估宽按 7px/字。
+        let chars = status.text.chars().count() as f32;
         // 每条状态都有图标：图标位 10px + 文字左右留白 16px。
         let max = if status.id.starts_with("agent-") { 134.0 } else { 107.0 };
-        (chars * 7.5 + 26.0).clamp(40.0, max)
+        (chars * 7.0 + 24.0).clamp(40.0, max)
     }
 
     /// 旧静态宽度：带进度或 MAA 仍返回环宽。仅保留给既有测试与静态调用；
@@ -131,13 +128,13 @@ impl App {
         for st in crate::agent_session::read_statuses() {
             let active=st.phase==crate::agent_session::Phase::Running || st.waiting;
             if !active {continue;}
-            let name=if st.provider=="claudeCode"{"Claude"}else{"Codex"};
+            let app=if st.provider=="claudeCode"{"claude"}else{"codex"};
             out.push(Status{
                 id:format!("agent-{}",st.provider),
-                text:if st.waiting{format!("{name} 等待审批")}else{format!("{name} 运行中")},
+                text:if st.waiting{"等待审批".to_string()}else{"运行中".to_string()},
                 detail:st.task_id.clone(), seconds:0.0, progress:None,
                 color:if st.waiting{"amber".into()}else{"blue".into()},
-                click:String::new(), priority:2, ttl:0.0, icon:String::new(), badge:None,
+                click:String::new(), priority:2, ttl:0.0, icon:String::new(), app:app.into(), badge:None,
                 banner_only:false, paused:false,
             });
         }
@@ -146,10 +143,10 @@ impl App {
             if st.active==0 {continue;}
             out.push(Status{
                 id:format!("agent-ro-{}",st.agent.label()),
-                text:format!("{} {} 个会话",st.agent.label(),st.active),
-                detail:st.title.clone(), seconds:0.0, progress:None,
+                text:st.title.clone(),
+                detail:format!("{} 个会话",st.active), seconds:0.0, progress:None,
                 color:"green".into(), click:String::new(), priority:1, ttl:0.0,
-                icon:String::new(), badge:None, banner_only:false, paused:false,
+                icon:String::new(), app:"claude".into(), badge:None, banner_only:false, paused:false,
             });
         }
         self.agent_status_live=out;

@@ -1,3 +1,11 @@
+状态总线应用图标
+Claude / Codex 使用仓库内 assets/ai-icons/claude.svg、assets/ai-icons/codex.svg；浏览器使用 assets/settings-icons/system/browser.svg。
+MAA 使用仓库内 assets/maa-icon.png。其它应用在没有显式 icon 时，仅从用户本机已安装程序提取系统图标并缓存到用户数据目录；岛仔不随发行包分发这些第三方应用图标。
+Claude 官方素材：https://claude.ai/
+OpenAI 品牌素材：https://openai.com/brand/
+Google Chrome 品牌素材：https://www.google.com/intl/en/chrome/
+Microsoft Edge 品牌素材：https://www.microsoft.com/edge
+
 Google Antigravity 品牌标识
 assets/ai-icons/antigravity.svg 使用 Google Antigravity 官方单色图标，保留透明背景。
 官方素材：https://antigravity.google/press
