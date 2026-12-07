@@ -3598,3 +3598,17 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - dev-release 自测包：zip `Daozai-v1.4.13-windows-x64.zip` sha256 `97e495e409d5d37ce27afa3b6e0359f3946eb7a32be54f38fcf8c2b4a4894a8c`；setup `Daozai-Setup-v1.4.13-x64.exe` sha256 `82802a01cffba5a4958bf6c0990f68c4779458d9f3e1f8b58dfe6ab054f2fee0`；exe 前 16 `4c48567d6ac8a5fe`。未部署。
 - 用户选择直接部署：已替换 `C:\Program Files (x86)\DaozaiCustom\daozai.exe` / `daozai-bridge.exe` 并重启岛仔，部署后 exe sha256 `4C48567D6AC8A5FE954627701B189E2168280A02669E3C29F97A63EBD77E1986`。
 - 实机验证：部署后仿造 Codex 审批请求，岛内审批面板可决策，审批服务返回 `behavior=allow`；演示状态已清理。
+
+### 7.0zzzzz-bbj 移植 BrimDeck 审批设计（2026-12-08 01:10，dev-release 自测）
+
+- 用户要求参考 `MoFeng2223/BrimDeck` 的审批，能全部移植就全部移植，并带开源说明。
+- 已读 BrimDeck 的 `AgentHook.cs` / `NoticeWire.cs` / `agents.md` / `LICENSE`；项目为 Apache-2.0。
+- `THIRD_PARTY_NOTICES.txt` 已加入 BrimDeck 项目信息、仓库地址、Apache-2.0 全文、参考/移植说明和商标声明。
+- 审批服务扩展：Claude Code / Codex / WorkBuddy 三类 agent；`/claude/permission-request`、`/codex/permission-request`、`/workbuddy/permission-request`、`/claude/question-request` 四个端点。
+- 审批动作扩展为 `allow / deny / Always(suggestion) / terminal`；Claude Code 的 `permission_suggestions` 转成岛内按钮并回写 `updatedPermissions`；Codex / WorkBuddy 只允许/拒绝 + 在工具中处理。
+- 新增 AskUserQuestion 提问支持：选项按钮 + 自定义输入，回答回写 `PreToolUse` 的 `updatedInput.answers`。
+- Claude hooks 安装增加 `PreToolUse` 提问端点；新增 WorkBuddy（`~/.workbuddy/settings.json`）PermissionRequest hook 安装/卸载。
+- 岛内审批面板显示标题、命令/文件、suggestions 按钮、工具内处理、问题选项与自定义回答窗口。
+- dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1799 passed / 0 failed / 145 ignored**。
+- 提交 `92fc892e feat: 移植 BrimDeck 审批动作与提问设计`。
+- dev-release 包：zip `Daozai-v1.4.13-windows-x64.zip` sha256 `0d73f305231365ae6b6384d5b48935120542887f240dd1686a4fb7b62aa5ae96`；setup `Daozai-Setup-v1.4.13-x64.exe` sha256 `44d71cd0c947e2dc72b535c4ac9f75051d98b4e48d03083812eab2a9732c6352`；exe 前 16 `b6f465126b6bd191`。未部署。
