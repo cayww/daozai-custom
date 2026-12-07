@@ -3587,3 +3587,12 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 待提交 main / 打包 dev-release 自测包；未部署。
 - dev-release 自测包：zip `Daozai-v1.4.13-windows-x64.zip` sha256 `5601cd54afee8a570b600ba8f50ebcbf5b155f8ad5365b9f677253ebfd8c2516`；setup `Daozai-Setup-v1.4.13-x64.exe` sha256 `96a3679aafa89e2399bc4caf01e5cf2ac7bd43bf143c4a8ac433051921493dff`。
 - 组件：`target/dev-release/daozai.exe` sha256 前 16 `ac3a00e85789ad19`，`daozai-bridge.exe` 前 16 `5880399e23148048`。未部署。
+
+### 7.0zzzzz-bbi 审批请求决策前过早消失修复（2026-12-08 00:52，dev-release 自测）
+
+- 用户连续反馈岛内审批面板仍不展开；截图确认岛仔只显示收起态「等待审批」胶囊。
+- 根因：`agent_approval::Queue::take_answer()` 每 250ms 轮询时**无条件**把请求 `done=true`，导致 `pending()` 在请求进入后很快变空：岛内 `tick()` 看不到待处理项、设置页也看不到待处理列表，审批请求实际已挂在服务里但 UI 不展示。
+- 修复：只有拿到决策（`answer.is_some()`）才把请求标记 done；新增测试 `pending_request_stays_visible_until_decided` 锁定该行为。
+- dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1799 passed / 0 failed / 145 ignored**。
+- 提交 `4305757a fix: 审批请求在决策前保持待处理`。
+- dev-release 自测包：zip `Daozai-v1.4.13-windows-x64.zip` sha256 `97e495e409d5d37ce27afa3b6e0359f3946eb7a32be54f38fcf8c2b4a4894a8c`；setup `Daozai-Setup-v1.4.13-x64.exe` sha256 `82802a01cffba5a4958bf6c0990f68c4779458d9f3e1f8b58dfe6ab054f2fee0`；exe 前 16 `4c48567d6ac8a5fe`。未部署。
