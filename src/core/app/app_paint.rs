@@ -998,22 +998,42 @@ impl App {
             if req.holds {
                 choices.push((format!("在 {agent} 中处理"), Decision::Terminal));
             }
-            let widths: Vec<f32> = choices.iter().map(|(label, _)| (label.chars().count() as f32 * 8.0 + 16.0).clamp(52.0, 118.0)).collect();
-            let total: f32 = widths.iter().sum::<f32>() + (choices.len().saturating_sub(1)) as f32 * 7.0;
-            let mut x = 42.0 + (336.0 - total).max(0.0) / 2.0;
-            for (j, (label, decision)) in choices.iter().enumerate() {
-                let w = widths[j];
-                let (r, b) = crate::paint::capsule(c, x, y + 42.0, w, 20.0,
-                    &format!("approval-{}-{}", req.id, j), theme::BTN, theme::BTN_HOVER);
-                b.text(x + w / 2.0, y + 55.8, label, 9.5, W::Semibold, theme::WHITE, H::Center);
-                if r.clicked() {
-                    service.decide(req.id, *decision);
-                    self.approval_answer_open = false;
-                    if service.pending().is_empty() && service.pending_questions().is_empty() { self.approval_open = false; }
+            // suggestions 标签可能很长：按 336px 可用宽度自动换行，单行内文字再 fit 裁剪。
+            let packed: Vec<(String, Decision, f32, usize)> = choices.into_iter().enumerate().map(|(j, (label, decision))| {
+                let w = (label.chars().count() as f32 * 7.5 + 14.0).clamp(48.0, 150.0);
+                (label, decision, w, j)
+            }).collect();
+            let mut rows: Vec<Vec<(String, Decision, f32, usize)>> = vec![Vec::new()];
+            let mut used = 0.0;
+            for item in packed {
+                let gap = if rows.last().is_some_and(|r| !r.is_empty()) { 7.0 } else { 0.0 };
+                if used + gap + item.2 > 336.0 && !rows.last().is_some_and(|r| r.is_empty()) {
+                    rows.push(Vec::new());
+                    used = 0.0;
                 }
-                x += w + 7.0;
+                let gap = if rows.last().is_some_and(|r| !r.is_empty()) { 7.0 } else { 0.0 };
+                used += gap + item.2;
+                rows.last_mut().unwrap().push(item);
             }
-            y += 72.0;
+            for (ri, row) in rows.iter().enumerate() {
+                let total: f32 = row.iter().map(|item| item.2).sum::<f32>()
+                    + (row.len().saturating_sub(1)) as f32 * 7.0;
+                let mut x = 42.0 + (336.0 - total).max(0.0) / 2.0;
+                let by = y + 42.0 + ri as f32 * 25.0;
+                for (label, decision, w, j) in row {
+                    let (r, b) = crate::paint::capsule(c, x, by, *w, 20.0,
+                        &format!("approval-{}-{}", req.id, j), theme::BTN, theme::BTN_HOVER);
+                    let fitted = c.fit(label, 9.5, W::Semibold, *w - 10.0);
+                    b.text(x + *w / 2.0, by + 13.8, &fitted, 9.5, W::Semibold, theme::WHITE, H::Center);
+                    if r.clicked() {
+                        service.decide(req.id, *decision);
+                        self.approval_answer_open = false;
+                        if service.pending().is_empty() && service.pending_questions().is_empty() { self.approval_open = false; }
+                    }
+                    x += *w + 7.0;
+                }
+            }
+            y += 42.0 + rows.len() as f32 * 25.0 + 6.0;
         }
         for req in questions.iter().take(1) {
             let Some(q) = req.questions.first() else { continue; };
