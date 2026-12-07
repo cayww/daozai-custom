@@ -1,14 +1,14 @@
-//! AI Agent 工具审批：本地 127.0.0.1 HTTP 服务接收 hook 的 PermissionRequest，
-//! 岛仔弹卡片让用户决定，决定后回复 hook；超时/离开则把决定权交还终端。
+//! AI Agent 工具审批：本地 127.0.0.1 HTTP 服务接收 hook 的 PermissionRequest / AskUserQuestion，
+//! 岛内直接展开面板让用户决定，决定后回复 hook；超时/交还则把决定权还给工具。
 //!
-//! 协议与 Claude Code / Codex 的 PermissionRequest hook 对齐（参照 fly-island 的实现）：
+//! 协议参考 BrimDeck 的 AgentHook / NoticeWire 设计（Apache-2.0，见 THIRD_PARTY_NOTICES.txt）：
 //! - POST /claude/permission-request  Claude Code 原生 HTTP hook
 //! - POST /codex/permission-request   Codex 经脚本转发
+//! - POST /workbuddy/permission-request WorkBuddy / CodeBuddy 经脚本转发
+//! - POST /claude/question-request   Claude Code PreToolUse 的 AskUserQuestion
 //! - Authorization: Bearer <token>    token 存在 agent-approval.json
-//! - 请求体：{session_id,cwd,tool_name,tool_input,permission_suggestions}
-//! - 响应：Claude 期望的 hookSpecificOutput JSON；`{}` 表示交还终端
 //!
-//! 安全：只绑定 127.0.0.1、校验 Bearer token、120s 超时、关闭时全部交还终端。
+//! 安全：只绑定 127.0.0.1、校验 Bearer token、120s 超时、关闭时全部交还工具。
 
 use std::{
     collections::HashMap,
@@ -23,29 +23,85 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) enum Agent { ClaudeCode, Codex }
+pub(crate) enum Agent { ClaudeCode, Codex, WorkBuddy }
 
 impl Agent {
     #[cfg(test)]
     fn path(self) -> &'static str {
-        match self { Self::ClaudeCode => "/claude/permission-request", Self::Codex => "/codex/permission-request" }
+        match self {
+            Self::ClaudeCode => "/claude/permission-request",
+            Self::Codex => "/codex/permission-request",
+            Self::WorkBuddy => "/workbuddy/permission-request",
+        }
     }
+    fn label(self) -> &'static str {
+        match self { Self::ClaudeCode => "Claude Code", Self::Codex => "Codex", Self::WorkBuddy => "WorkBuddy" }
+    }
+    /// 该工具在 hook 等待期间是否自己显示确认框；为 true 时岛内要提供「在工具中处理」。
+    fn holds(self) -> bool { matches!(self, Self::Codex | Self::WorkBuddy) }
+    /// 是否接受 permission_suggestions 的 always 按钮。
+    fn suggestions(self) -> bool { matches!(self, Self::ClaudeCode) }
+    pub(crate) fn suggestions_available(self) -> bool { self.suggestions() }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Decision { Allow, AllowAlways, Deny, Terminal }
+pub(crate) enum Decision { Allow, Always(usize), Deny, Terminal }
+
+#[derive(Debug, Clone)]
+pub(crate) struct Suggestion {
+    pub(crate) label: String,
+    rule: Value,
+}
 
 #[derive(Debug, Clone)]
 pub(crate) struct ApprovalRequest {
     pub(crate) id: u64,
     pub(crate) agent: Agent,
     pub(crate) tool_name: String,
-    /// 给卡片显示用的参数摘要（已截断）。
+    /// 标题（请求运行命令 / 请求修改文件 / 请求使用某工具）。
+    pub(crate) title: String,
+    /// 给卡片显示用的内容摘要（命令 / 文件 / URL）。
+    pub(crate) code: String,
+    /// 给状态胶囊和 tooltip 用的短摘要。
     pub(crate) summary: String,
+    /// Claude Code 提供的其它允许方式，转成岛内按钮。
+    pub(crate) suggestions: Vec<Suggestion>,
+    /// 工具是否还在等 hook；为 true 时显示「在工具中处理」。
+    pub(crate) holds: bool,
 }
+
+#[derive(Debug, Clone)]
+pub(crate) struct QuestionOption { pub(crate) key: String, pub(crate) label: String, description: Option<String> }
+
+#[derive(Debug, Clone)]
+pub(crate) struct Question {
+    pub(crate) id: String,
+    pub(crate) header: Option<String>,
+    pub(crate) prompt: String,
+    pub(crate) options: Vec<QuestionOption>,
+    pub(crate) allow_other: bool,
+
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct QuestionRequest {
+    pub(crate) id: u64,
+    pub(crate) agent: Agent,
+    pub(crate) tool_name: String,
+    pub(crate) questions: Vec<Question>,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct QuestionAnswer {
+    pub(crate) id: String,
+    pub(crate) keys: Vec<String>,
+    pub(crate) text: String,
+}
+
+enum PendingKind { Approval(ApprovalRequest), Question(QuestionRequest) }
+enum Outcome { Decision(Decision), Question(Vec<QuestionAnswer>) }
 
 #[derive(Default)]
 struct Queue {
@@ -54,45 +110,86 @@ struct Queue {
 }
 
 struct Pending {
-    request: ApprovalRequest,
-    /// 服务端回复给 hook 的通道：None 表示请求线程已离开（挂断/超时）。
-    answer: Option<Decision>,
+    kind: PendingKind,
+    decision: Option<Decision>,
+    question_answer: Option<Vec<QuestionAnswer>>,
     done: bool,
 }
 
 impl Queue {
-    fn add(&mut self, mut request: ApprovalRequest) -> u64 {
-        self.next_id += 1;
-        request.id = self.next_id;
-        self.pending.push(Pending { request, answer: None, done: false });
-        self.next_id
+    fn next(&mut self) -> u64 { self.next_id += 1; self.next_id }
+
+    fn add_approval(&mut self, mut request: ApprovalRequest) -> u64 {
+        let id = self.next();
+        request.id = id;
+        self.pending.push(Pending { kind: PendingKind::Approval(request), decision: None, question_answer: None, done: false });
+        id
     }
-    fn visible(&self) -> Vec<ApprovalRequest> {
-        self.pending.iter().filter(|p| !p.done && p.answer.is_none()).map(|p| p.request.clone()).collect()
+
+    fn add_question(&mut self, mut request: QuestionRequest) -> u64 {
+        let id = self.next();
+        request.id = id;
+        self.pending.push(Pending { kind: PendingKind::Question(request), decision: None, question_answer: None, done: false });
+        id
     }
+
+    fn visible_approvals(&self) -> Vec<ApprovalRequest> {
+        self.pending.iter().filter_map(|p| match &p.kind {
+            PendingKind::Approval(r) if !p.done && p.decision.is_none() => Some(r.clone()),
+            _ => None,
+        }).collect()
+    }
+
+    fn visible_questions(&self) -> Vec<QuestionRequest> {
+        self.pending.iter().filter_map(|p| match &p.kind {
+            PendingKind::Question(r) if !p.done && p.question_answer.is_none() => Some(r.clone()),
+            _ => None,
+        }).collect()
+    }
+
     fn decide(&mut self, id: u64, decision: Decision) -> bool {
-        if let Some(p) = self.pending.iter_mut().find(|p| p.request.id == id && !p.done) {
-            p.answer = Some(decision);
+        if let Some(p) = self.pending.iter_mut().find(|p| p.id() == id && !p.done) {
+            p.decision = Some(decision);
             true
         } else { false }
     }
-    fn take_answer(&mut self, id: u64) -> Option<Decision> {
-        if let Some(p) = self.pending.iter_mut().find(|p| p.request.id == id) {
-            // 只有真正拿到决策才结束请求。之前无条件写 done=true，会让 pending()
-            // 在 250ms 后变空：岛内审批面板打不开，设置页也看不到待处理项。
-            if p.answer.is_some() { p.done = true; p.answer.take() } else { None }
-        } else { None }
+
+    fn answer_question(&mut self, id: u64, answers: Vec<QuestionAnswer>) -> bool {
+        if let Some(p) = self.pending.iter_mut().find(|p| p.id() == id && !p.done) {
+            p.question_answer = Some(answers);
+            true
+        } else { false }
     }
+
+    fn take_answer(&mut self, id: u64) -> Option<Outcome> {
+        let p = self.pending.iter_mut().find(|p| p.id() == id)?;
+        // 只有真正拿到回答才结束请求；未回答时靠 done=false 保持在 pending 里。
+        if let Some(d) = p.decision.take() { p.done = true; return Some(Outcome::Decision(d)); }
+        if let Some(a) = p.question_answer.take() { p.done = true; return Some(Outcome::Question(a)); }
+        None
+    }
+
     fn settle(&mut self, id: u64) {
-        if let Some(p) = self.pending.iter_mut().find(|p| p.request.id == id) { p.done = true; }
+        if let Some(p) = self.pending.iter_mut().find(|p| p.id() == id) { p.done = true; }
     }
+
     fn hand_back_all(&mut self) {
         for p in &mut self.pending {
-            if !p.done && p.answer.is_none() { p.answer = Some(Decision::Terminal); }
+            if p.done { continue; }
+            match &p.kind {
+                PendingKind::Approval(_) if p.decision.is_none() => p.decision = Some(Decision::Terminal),
+                PendingKind::Question(_) if p.question_answer.is_none() => p.question_answer = Some(Vec::new()),
+                _ => {}
+            }
         }
     }
-    fn retain_active(&mut self) {
-        self.pending.retain(|p| !p.done);
+
+    fn retain_active(&mut self) { self.pending.retain(|p| !p.done); }
+}
+
+impl Pending {
+    fn id(&self) -> u64 {
+        match &self.kind { PendingKind::Approval(r) => r.id, PendingKind::Question(r) => r.id }
     }
 }
 
@@ -107,9 +204,15 @@ impl Shared {
     fn queue(&self) -> MutexGuard<'_, Queue> { self.queue.lock().unwrap_or_else(PoisonError::into_inner) }
     pub(crate) fn set_enabled(&self, on: bool) { self.enabled.store(on, Ordering::Relaxed); }
     pub(crate) fn enabled(&self) -> bool { self.enabled.load(Ordering::Relaxed) }
-    pub(crate) fn pending(&self) -> Vec<ApprovalRequest> { self.queue().visible() }
+    pub(crate) fn pending(&self) -> Vec<ApprovalRequest> { self.queue().visible_approvals() }
+    pub(crate) fn pending_questions(&self) -> Vec<QuestionRequest> { self.queue().visible_questions() }
     pub(crate) fn decide(&self, id: u64, d: Decision) -> bool {
         let ok = self.queue().decide(id, d);
+        self.changed.notify_all();
+        ok
+    }
+    pub(crate) fn answer_question(&self, id: u64, answers: Vec<QuestionAnswer>) -> bool {
+        let ok = self.queue().answer_question(id, answers);
         self.changed.notify_all();
         ok
     }
@@ -182,7 +285,7 @@ pub(crate) fn credentials() -> (u16, String) {
     (cfg.port, cfg.token)
 }
 
-/// 关闭时把所有等待中的请求交还终端，避免 AI 卡住。
+/// 关闭时把所有等待中的请求交还工具，避免 AI 卡住。
 pub(crate) fn hand_back_all() {
     if let Some(shared) = service() {
         shared.queue().hand_back_all();
@@ -223,6 +326,14 @@ fn write_http(stream: &mut TcpStream, status: &str, body: &str) {
     let _ = stream.flush();
 }
 
+fn text(value: &Value, key: &str) -> String {
+    value.get(key).and_then(|v| v.as_str()).unwrap_or("").to_owned()
+}
+
+fn normalize(name: &str) -> String {
+    name.chars().filter(|c| c.is_ascii_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
 fn summarize(input: &Value) -> String {
     let mut parts = Vec::new();
     for key in ["command", "file_path", "path", "pattern", "url", "prompt", "query"] {
@@ -231,12 +342,84 @@ fn summarize(input: &Value) -> String {
             parts.push(format!("{key}: {short}"));
         }
     }
-    if parts.is_empty() {
-        let text = input.to_string();
-        text.chars().take(200).collect()
-    } else {
-        parts.join(" · ")
+    if parts.is_empty() { input.to_string().chars().take(200).collect() } else { parts.join(" · ") }
+}
+
+fn approval_title(tool: &str, args: &Value) -> String {
+    if normalize(tool) == "applypatch" { return "请求修改文件".into(); }
+    if args.get("command").and_then(|v| v.as_str()).is_some() { return "请求运行命令".into(); }
+    if args.get("file_path").or_else(|| args.get("path")).or_else(|| args.get("url")).is_some() { return "请求修改文件".into(); }
+    format!("请求使用 {tool}")
+}
+
+fn approval_code(args: &Value) -> String {
+    for key in ["command", "file_path", "path", "pattern", "url"] {
+        if let Some(v) = args.get(key).and_then(|v| v.as_str()) { return v.chars().take(600).collect(); }
     }
+    args.to_string().chars().take(600).collect()
+}
+
+fn scope_suffix(rule: &Value) -> &'static str {
+    match rule.get("destination").and_then(|v| v.as_str()) {
+        Some("session") => "（本会话）",
+        Some("localSettings") | Some("projectSettings") => "（本项目）",
+        Some("userSettings") => "（所有项目）",
+        _ => "",
+    }
+}
+
+fn suggestion_label(rule: &Value) -> String {
+    let suffix = scope_suffix(rule);
+    let label = match rule.get("type").and_then(|v| v.as_str()) {
+        Some("addRules") => {
+            let rules = rule.get("rules").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+            let first = rules.first().and_then(|r| r.get("ruleContent").or_else(|| r.get("toolName"))).and_then(|v| v.as_str()).unwrap_or("");
+            format!("总是允许 {}{}", first, suffix)
+        }
+        Some("addDirectories") => {
+            let dirs = rule.get("directories").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+            let first = dirs.first().and_then(|v| v.as_str()).unwrap_or("");
+            format!("允许访问 {}{}", first, suffix)
+        }
+        Some("setMode") => format!("切换模式{}", suffix),
+        _ => format!("允许{}", suffix),
+    };
+    label.chars().take(40).collect()
+}
+
+fn parse_suggestions(agent: Agent, value: &Value) -> Vec<Suggestion> {
+    if !agent.suggestions() { return Vec::new(); }
+    value.get("permission_suggestions").and_then(|v| v.as_array()).cloned().unwrap_or_default()
+        .into_iter().filter_map(|rule| {
+            let mut stored = rule.clone();
+            stored["destination"] = json!("session");
+            let label = suggestion_label(&stored);
+            Some(Suggestion { label, rule: stored })
+        }).take(3).collect()
+}
+
+fn parse_questions(args: &Value) -> Vec<Question> {
+    let Some(list) = args.get("questions").and_then(|v| v.as_array()) else { return Vec::new(); };
+    list.iter().enumerate().filter_map(|(i, q)| {
+        let prompt = q.get("question").and_then(|v| v.as_str()).unwrap_or("");
+        if prompt.is_empty() { return None; }
+        let options = q.get("options").and_then(|v| v.as_array()).cloned().unwrap_or_default()
+            .into_iter().enumerate().filter_map(|(j, o)| {
+                let label = o.get("label").and_then(|v| v.as_str())?;
+                Some(QuestionOption {
+                    key: j.to_string(),
+                    label: label.to_owned(),
+                    description: o.get("description").and_then(|v| v.as_str()).map(str::to_owned),
+                })
+            }).collect();
+        Some(Question {
+            id: i.to_string(),
+            header: q.get("header").and_then(|v| v.as_str()).map(str::to_owned),
+            prompt: prompt.to_owned(),
+            options,
+            allow_other: q.get("multiSelect").and_then(|v| v.as_bool()).unwrap_or(false) || q.get("allowOther").and_then(|v| v.as_bool()).unwrap_or(false),
+        })
+    }).take(4).collect()
 }
 
 fn handle_request(shared: &Arc<Shared>, mut stream: TcpStream) {
@@ -244,16 +427,18 @@ fn handle_request(shared: &Arc<Shared>, mut stream: TcpStream) {
         write_http(&mut stream, "400 Bad Request", "{}");
         return;
     };
-    // token 鉴权：只接受 Bearer <token>。
     let authorized = headers.get("authorization")
         .and_then(|v| v.strip_prefix("Bearer ").or_else(|| v.strip_prefix("bearer ")))
         .is_some_and(|v| v == shared.token);
     if !authorized { write_http(&mut stream, "401 Unauthorized", "{}"); return; }
 
     let path = request_line.split_whitespace().nth(1).unwrap_or("");
-    let agent = match path {
-        "/claude/permission-request" => Agent::ClaudeCode,
-        "/codex/permission-request" => Agent::Codex,
+    enum Route { Approval(Agent), Question }
+    let route = match path {
+        "/claude/permission-request" => Route::Approval(Agent::ClaudeCode),
+        "/codex/permission-request" => Route::Approval(Agent::Codex),
+        "/workbuddy/permission-request" | "/codebuddy/permission-request" => Route::Approval(Agent::WorkBuddy),
+        "/claude/question-request" => Route::Question,
         "/claude/activity" => { write_http(&mut stream, "200 OK", "{}"); return; }
         _ => { write_http(&mut stream, "404 Not Found", "{}"); return; }
     };
@@ -262,82 +447,94 @@ fn handle_request(shared: &Arc<Shared>, mut stream: TcpStream) {
         Ok(v) => v,
         Err(_) => { write_http(&mut stream, "400 Bad Request", "{}"); return; }
     };
-    let session_id = value["session_id"].as_str().unwrap_or("").to_owned();
-    if session_id.is_empty() { write_http(&mut stream, "400 Bad Request", "{}"); return; }
-    let tool_name = value["tool_name"].as_str().unwrap_or("").to_owned();
-    let request = ApprovalRequest {
-        id: 0,
-        agent,
-        tool_name: tool_name.clone(),
-        summary: summarize(&value["tool_input"]),
+    let session = text(&value, "session_id");
+    if session.is_empty() { write_http(&mut stream, "400 Bad Request", "{}"); return; }
+    let tool_name = text(&value, "tool_name");
+    let args = value.get("tool_input").cloned().unwrap_or_else(|| json!({}));
+
+    if !shared.enabled() { write_http(&mut stream, "200 OK", "{}"); return; }
+
+    let mut approval_agent = Agent::ClaudeCode;
+    let mut approval_suggestions: Vec<Suggestion> = Vec::new();
+    let mut question_request: Option<QuestionRequest> = None;
+    let (id, question) = match route {
+        Route::Approval(agent) => {
+            approval_agent = agent;
+            approval_suggestions = parse_suggestions(agent, &value);
+            let request = ApprovalRequest {
+                id: 0, agent, tool_name: tool_name.clone(),
+                title: approval_title(&tool_name, &args),
+                code: approval_code(&args),
+                summary: summarize(&args),
+                suggestions: approval_suggestions.clone(),
+                holds: agent.holds(),
+            };
+            (shared.queue().add_approval(request), false)
+        }
+        Route::Question => {
+            if normalize(&tool_name) != "askuserquestion" { write_http(&mut stream, "200 OK", "{}"); return; }
+            let questions = parse_questions(&args);
+            if questions.is_empty() { write_http(&mut stream, "200 OK", "{}"); return; }
+            let request = QuestionRequest { id: 0, agent: Agent::ClaudeCode, tool_name, questions };
+            question_request = Some(request.clone());
+            (shared.queue().add_question(request), true)
+        }
     };
-
-    // 关闭或未开启审批：立刻交还终端，装了 hook 也没有副作用。
-    if !shared.enabled() {
-        write_http(&mut stream, "200 OK", "{}");
-        return;
-    }
-
-    let id = shared.queue().add(request);
     shared.changed.notify_all();
 
-    // 每 250ms 检查：用户决定 / 超时 / 客户端挂断（读不到数据说明 agent 放弃）。
     let deadline = Instant::now() + Duration::from_secs(120);
-    let answer = loop {
-        {
-            let mut queue = shared.queue();
-            if let Some(d) = queue.take_answer(id) { break Some(d); }
-        }
+    let outcome = loop {
+        if let Some(outcome) = shared.queue().take_answer(id) { break Some(outcome); }
         if Instant::now() >= deadline {
-            shared.queue().decide(id, Decision::Terminal);
+            if question { shared.queue().answer_question(id, Vec::new()); }
+            else { shared.queue().decide(id, Decision::Terminal); }
             shared.changed.notify_all();
             continue;
         }
-        // 探活：对端关闭时 read() 返回 0，立刻结束等待。
         let mut probe = [0u8; 1];
-        match stream.peek(&mut probe) {
-            Ok(0) => {
-                shared.queue().settle(id);
-                shared.changed.notify_all();
-                break None;
-            }
-            _ => {}
+        if matches!(stream.peek(&mut probe), Ok(0)) {
+            shared.queue().settle(id);
+            shared.changed.notify_all();
+            break None;
         }
-        let (queue, _timeout) = shared.changed.wait_timeout(
-            shared.queue(), Duration::from_millis(250)
-        ).unwrap_or_else(PoisonError::into_inner);
+        let (queue, _) = shared.changed.wait_timeout(shared.queue(), Duration::from_millis(250))
+            .unwrap_or_else(PoisonError::into_inner);
         drop(queue);
     };
     shared.queue().retain_active();
 
-    let response = match answer {
-        Some(Decision::Allow) => hook_response("allow", None),
-        Some(Decision::AllowAlways) => hook_response("allow", value.get("permission_suggestions")),
-        Some(Decision::Deny) => hook_response("deny", None),
-        _ => "{}".to_owned(),
+    let response = match outcome {
+        Some(Outcome::Decision(d)) => approval_response(approval_agent, &d, &approval_suggestions),
+        Some(Outcome::Question(answers)) => question_request
+            .as_ref().map(|r| question_response(r, &answers)).unwrap_or_else(|| "{}".into()),
+        None => "{}".to_owned(),
     };
     write_http(&mut stream, "200 OK", &response);
 }
 
-/// Claude Code PermissionRequest hook 的响应格式。
-/// `updatedPermissions` 只回传本次会话有效的规则，不写用户配置文件。
-fn hook_response(behavior: &str, suggestions: Option<&Value>) -> String {
-    let mut decision = json!({ "behavior": behavior });
-    if behavior == "allow" {
-        if let Some(rules) = suggestions.and_then(|v| v.as_array()) {
-            let session_rules: Vec<Value> = rules.iter().filter_map(|r| r.as_object()).map(|r| {
-                let mut r = r.clone();
-                r.insert("destination".into(), json!("session"));
-                Value::Object(r)
-            }).collect();
-            if !session_rules.is_empty() {
-                decision["updatedPermissions"] = json!(session_rules);
-            }
+fn approval_response(agent: Agent, decision: &Decision, suggestions: &[Suggestion]) -> String {
+    let behavior = match decision { Decision::Deny | Decision::Terminal => "deny", _ => "allow" };
+    let mut obj = json!({ "behavior": behavior });
+    if behavior == "deny" { obj["message"] = json!("Denied in Daozai"); }
+    if let (Decision::Always(idx), true) = (decision, agent.suggestions()) {
+        if let Some(rule) = suggestions.get(*idx) {
+            obj["updatedPermissions"] = json!([rule.rule]);
         }
-    } else {
-        decision["message"] = json!("Denied in Daozai");
     }
-    json!({ "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": decision } }).to_string()
+    json!({ "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": obj } }).to_string()
+}
+
+fn question_response(request: &QuestionRequest, answers: &[QuestionAnswer]) -> String {
+    let mut map = json!({});
+    for q in &request.questions {
+        let Some(answer) = answers.iter().find(|a| a.id == q.id) else { continue; };
+        let mut picked: Vec<String> = answer.keys.iter().filter_map(|k| {
+            q.options.iter().find(|o| o.key == *k).map(|o| o.label.clone())
+        }).collect();
+        if !answer.text.trim().is_empty() { picked.push(answer.text.trim().to_owned()); }
+        if !picked.is_empty() { map[q.prompt.clone()] = json!(picked.join(", ")); }
+    }
+    json!({ "hookSpecificOutput": { "hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": { "answers": map } } }).to_string()
 }
 
 #[cfg(test)]
@@ -348,22 +545,25 @@ mod tests {
     fn agent_paths() {
         assert_eq!(Agent::ClaudeCode.path(), "/claude/permission-request");
         assert_eq!(Agent::Codex.path(), "/codex/permission-request");
+        assert_eq!(Agent::WorkBuddy.path(), "/workbuddy/permission-request");
     }
 
     #[test]
     fn hook_response_allow_deny_handback() {
-        let allow = hook_response("allow", None);
+        let allow = approval_response(Agent::ClaudeCode, &Decision::Allow, &[]);
         assert!(allow.contains("\"behavior\":\"allow\""));
-        let deny = hook_response("deny", None);
+        let deny = approval_response(Agent::ClaudeCode, &Decision::Deny, &[]);
         assert!(deny.contains("\"behavior\":\"deny\""));
         assert!(deny.contains("Denied in Daozai"));
+        assert!(approval_response(Agent::Codex, &Decision::Terminal, &[]).contains("\"behavior\":\"deny\""));
     }
 
     #[test]
     fn session_rules_only() {
-        let suggestions = json!([{"type":"allow","rule":"Bash(npm *)"}]);
-        let r = hook_response("allow", Some(&suggestions));
-        assert!(r.contains("\"destination\":\"session\""));
+        let rule = json!({"type":"addRules","rules":[{"ruleContent":"Bash(npm *)"}]});
+        let suggestions = vec![Suggestion { label: "总是允许 Bash(npm *)".into(), rule: rule.clone() }];
+        let r = approval_response(Agent::ClaudeCode, &Decision::Always(0), &suggestions);
+        assert!(r.contains("\"ruleContent\":\"Bash(npm *)\""));
     }
 
     #[test]
@@ -375,17 +575,15 @@ mod tests {
     #[test]
     fn pending_request_stays_visible_until_decided() {
         let mut queue = Queue::default();
-        let id = queue.add(ApprovalRequest {
-            id: 0,
-            agent: Agent::Codex,
-            tool_name: "shell".into(),
-            summary: "git status".into(),
+        let id = queue.add_approval(ApprovalRequest {
+            id: 0, agent: Agent::Codex, tool_name: "shell".into(), title: "请求运行命令".into(),
+            code: "git status".into(), summary: "git status".into(), suggestions: Vec::new(), holds: true,
         });
-        assert_eq!(queue.visible().len(), 1);
+        assert_eq!(queue.visible_approvals().len(), 1);
         assert!(queue.take_answer(id).is_none());
-        assert_eq!(queue.visible().len(), 1, "未决策时不能从待处理列表消失");
+        assert_eq!(queue.visible_approvals().len(), 1);
         assert!(queue.decide(id, Decision::Allow));
-        assert!(queue.visible().is_empty(), "决策后应立即从待处理列表消失");
-        assert_eq!(queue.take_answer(id), Some(Decision::Allow));
+        assert!(queue.visible_approvals().is_empty());
+        assert!(matches!(queue.take_answer(id), Some(Outcome::Decision(Decision::Allow))));
     }
 }

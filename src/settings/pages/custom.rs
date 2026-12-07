@@ -279,6 +279,7 @@ impl crate::app::App {
                     let mut done=Vec::new();
                     match crate::agent_session::install_claude_hooks(port,&token){Ok(())=>done.push("Claude Code"),Err(e)=>self.say(format!("Claude hook 失败：{e}"))}
                     match crate::agent_session::install_codex_hooks(){Ok(())=>done.push("Codex"),Err(e)=>self.say(format!("Codex hook 失败：{e}"))}
+                    match crate::agent_session::install_workbuddy_hooks(port,&token){Ok(())=>done.push("WorkBuddy"),Err(e)=>self.say(format!("WorkBuddy hook 失败：{e}"))}
                     if !done.is_empty(){self.say(format!("已安装 {} hooks，审批服务端口 {port}",done.join(" / ")));}
                 }
                 Err(e)=>self.say(format!("审批服务启动失败：{e}")),
@@ -288,6 +289,7 @@ impl crate::app::App {
             let mut n=0;
             match crate::agent_session::uninstall_claude_hooks(){Ok(c)=>n+=c,Err(e)=>self.say(format!("Claude 卸载失败：{e}"))}
             match crate::agent_session::uninstall_codex_hooks(){Ok(c)=>n+=c,Err(e)=>self.say(format!("Codex 卸载失败：{e}"))}
+            match crate::agent_session::uninstall_workbuddy_hooks(){Ok(c)=>n+=c,Err(e)=>self.say(format!("WorkBuddy 卸载失败：{e}"))}
             self.say(format!("已清理 {n} 处 hooks"));
         }
         ui.separator();
@@ -320,11 +322,11 @@ impl crate::app::App {
         let pending=crate::agent_approval::service().map(|s|s.pending()).unwrap_or_default();
         if pending.is_empty(){ui.label(crate::t!("extras.no_pending_approval_requests"));}
         for req in pending{
-            ui.label(egui::RichText::new(format!("{} · {}",match req.agent{crate::agent_approval::Agent::ClaudeCode=>"Claude Code",crate::agent_approval::Agent::Codex=>"Codex"},req.tool_name)).size(12.5).strong());
+            ui.label(egui::RichText::new(format!("{} · {}",match req.agent{crate::agent_approval::Agent::ClaudeCode=>"Claude Code",crate::agent_approval::Agent::Codex=>"Codex",crate::agent_approval::Agent::WorkBuddy=>"WorkBuddy"},req.tool_name)).size(12.5).strong());
             ui.label(egui::RichText::new(&req.summary).size(11.5).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
             ui.horizontal(|ui|{
                 if ui.button(crate::t!("custom_page.allow")).clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Allow));}
-                if ui.button(crate::t!("custom_page.allow_session")).clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::AllowAlways));}
+                for (i, suggestion) in req.suggestions.iter().enumerate() { if ui.button(&suggestion.label).clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Always(i)));} }
                 if ui.button(crate::t!("custom_page.deny")).clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Deny));}
                 if ui.button(crate::t!("custom_page.handle_in_terminal")).clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Terminal));}
             });

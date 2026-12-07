@@ -67,6 +67,10 @@ fn codex_config_path() -> Option<PathBuf> {
     home_dir().map(|h| h.join(".codex").join("config.toml"))
 }
 
+fn workbuddy_settings_path() -> Option<PathBuf> {
+    home_dir().map(|h| h.join(".workbuddy").join("settings.json"))
+}
+
 /// 写文件（UTF-8 无 BOM，原子替换）。
 fn write_text(path: &Path, text: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
@@ -184,6 +188,19 @@ pub(crate) fn claude_hook_entries(port: u16, token: &str) -> Vec<(&'static str, 
         ("PostToolUse", status()),
         ("Stop", command_hook(&hook_script(), &["claudeCode", "completed"], 2)),
         ("Notification", command_hook(&running_cmd(), &["claudeCode", "notification"], 2)),
+        // PreToolUse only waits when the tool is AskUserQuestion; other tools get {} immediately.
+        ("PreToolUse", json!({
+            "hooks": [{
+                "type": "http",
+                "url": format!("http://127.0.0.1:{port}/claude/question-request"),
+                "headers": {
+                    "Authorization": format!("Bearer {token}"),
+                    "X-Daozai-Hook": "daozai-agent-question"
+                },
+                "timeout": 150
+            }],
+            "daoZaiManaged": true
+        })),
         ("PermissionRequest", json!({
             "hooks": [{
                 "type": "http",
@@ -221,6 +238,55 @@ pub(crate) fn install_claude_hooks(port: u16, token: &str) -> Result<(), String>
         arr.push(new_entry);
     }
     write_text(&path, &serde_json::to_string_pretty(&root).map_err(|e| e.to_string())?)
+}
+
+/// WorkBuddy / CodeBuddy：Claude Code 风格的 PermissionRequest，但只支持允许/拒绝。
+pub(crate) fn install_workbuddy_hooks(port: u16, token: &str) -> Result<(), String> {
+    let path = workbuddy_settings_path().ok_or_else(|| "找不到 WorkBuddy 配置目录".to_owned())?;
+    let mut root: serde_json::Value = match fs::read_to_string(&path) {
+        Ok(text) if !text.trim().is_empty() => serde_json::from_str(&text).map_err(|e| format!("WorkBuddy 配置解析失败：{e}"))?,
+        _ => serde_json::json!({}),
+    };
+    let Some(obj) = root.as_object_mut() else { return Err("WorkBuddy 配置格式异常".to_owned()); };
+    let hooks = obj.entry("hooks").or_insert_with(|| serde_json::json!({}));
+    let Some(hooks) = hooks.as_object_mut() else { return Err("WorkBuddy hooks 格式异常".to_owned()); };
+    let entry = hooks.entry("PermissionRequest").or_insert_with(|| serde_json::json!([]));
+    let arr = match entry {
+        serde_json::Value::Array(a) => a,
+        _ => { *entry = serde_json::json!([]); entry.as_array_mut().unwrap() }
+    };
+    arr.retain(|e| e["daoZaiManaged"].as_bool() != Some(true));
+    arr.push(json!({
+        "hooks": [{
+            "type": "http",
+            "url": format!("http://127.0.0.1:{port}/workbuddy/permission-request"),
+            "headers": {
+                "Authorization": format!("Bearer {token}"),
+                "X-Daozai-Hook": "daozai-workbuddy-approval"
+            },
+            "timeout": 150
+        }],
+        "daoZaiManaged": true
+    }));
+    write_text(&path, &serde_json::to_string_pretty(&root).map_err(|e| e.to_string())?)
+}
+
+pub(crate) fn uninstall_workbuddy_hooks() -> Result<usize, String> {
+    let path = workbuddy_settings_path().ok_or_else(|| "找不到 WorkBuddy 配置目录".to_owned())?;
+    let text = match fs::read_to_string(&path) { Ok(t) => t, Err(_) => return Ok(0) };
+    let mut root: serde_json::Value = match serde_json::from_str(&text) { Ok(v) => v, Err(_) => return Ok(0) };
+    let mut removed = 0;
+    if let Some(hooks) = root.get_mut("hooks").and_then(|h| h.as_object_mut()) {
+        for value in hooks.values_mut() {
+            if let Some(arr) = value.as_array_mut() {
+                let before = arr.len();
+                arr.retain(|e| e["daoZaiManaged"].as_bool() != Some(true));
+                removed += before - arr.len();
+            }
+        }
+    }
+    if removed > 0 { write_text(&path, &serde_json::to_string_pretty(&root).map_err(|e| e.to_string())?)?; }
+    Ok(removed)
 }
 
 /// 卸载：只删带 daoZaiManaged 标记的条目，保留用户自己的 hook。

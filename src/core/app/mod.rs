@@ -1014,6 +1014,8 @@ pub struct App {
     pub(crate) task_dialog:Option<crate::extras::TaskDraft>,
     /// AI 工具审批面板是否在岛内展开（替代原来的提醒卡片入口）。
     pub(crate) approval_open: bool,
+    pub(crate) approval_answer_open: bool,
+    pub(crate) approval_answer_buf: String,
     pub listener_status: String,
     pub(crate) notice: Option<Alert>,
     pub(crate) hud_notice: Option<Alert>,
@@ -1341,6 +1343,8 @@ impl App {
             subpage:None,
             task_dialog:None,
             approval_open: false,
+            approval_answer_open: false,
+            approval_answer_buf: String::new(),
             fluid_tex:None,
             fluid_tex_state:None,
             liquid_k:1.0,
