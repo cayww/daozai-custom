@@ -1188,11 +1188,14 @@ impl App {
         if rows.len() > visible {
             let track_y = 72.0; let track_h = 164.0;
             c.fill(382.0, track_y, 4.0, track_h, 2.0, Color32::from_white_alpha(28));
-            let pages = rows.len().div_ceil(visible).max(1);
+            let max_scroll = rows.len().saturating_sub(visible).max(1);
             let thumb_h = (track_h * visible as f32 / rows.len() as f32).max(18.0);
-            let thumb_y = track_y + (track_h - thumb_h) * self.notifications_scroll as f32 / (pages - 1).max(1) as f32;
+            let thumb_y = track_y + (track_h - thumb_h) * self.notifications_scroll as f32 / max_scroll as f32;
             c.fill(382.0, thumb_y, 4.0, thumb_h, 2.0, Color32::from_white_alpha(150));
-            c.text(42.0, 226.0, &format!("{}/{}", self.notifications_scroll + 1, pages),
+            let from = self.notifications_scroll + 1;
+            let to = (self.notifications_scroll + visible).min(rows.len());
+            c.text(42.0, 226.0,
+                &crate::t!("appr.notices_range", from = from, to = to, total = rows.len()),
                 8.0, W::Regular, theme::GRAY, H::Left);
         }
     }

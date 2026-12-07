@@ -96,3 +96,7 @@ appr.allow_with_scope:
 appr.denied_in_daozai:
   zh-CN: "已在岛仔中拒绝该操作。"
   en: "Denied in Daozai"
+
+appr.notices_range:
+  zh-CN: "显示 %{from}-%{to} / 共 %{total} 条"
+  en: "Showing %{from}-%{to} of %{total}"

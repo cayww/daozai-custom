@@ -541,8 +541,9 @@ impl App {
         self.handle_escape(&ctx);
         if self.notifications_open {
             let scroll = raw_scroll_y(&ctx);
-            if scroll > 0.0 { self.notifications_scroll = self.notifications_scroll.saturating_add(1); }
-            else if scroll < 0.0 { self.notifications_scroll = self.notifications_scroll.saturating_sub(1); }
+            // 用户预期：向下滚看到后面的通知，向上滚回到前面的通知。
+            if scroll > 0.0 { self.notifications_scroll = self.notifications_scroll.saturating_sub(1); }
+            else if scroll < 0.0 { self.notifications_scroll = self.notifications_scroll.saturating_add(1); }
             if scroll != 0.0 { crate::core::frame::clear_wheel_events(&ctx); }
             self.wheel.reset();
         } else if self.approval_open {
