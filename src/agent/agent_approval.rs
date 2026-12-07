@@ -78,8 +78,9 @@ impl Queue {
     }
     fn take_answer(&mut self, id: u64) -> Option<Decision> {
         if let Some(p) = self.pending.iter_mut().find(|p| p.request.id == id) {
-            p.done = true;
-            p.answer.take()
+            // 只有真正拿到决策才结束请求。之前无条件写 done=true，会让 pending()
+            // 在 250ms 后变空：岛内审批面板打不开，设置页也看不到待处理项。
+            if p.answer.is_some() { p.done = true; p.answer.take() } else { None }
         } else { None }
     }
     fn settle(&mut self, id: u64) {
@@ -369,5 +370,22 @@ mod tests {
     fn summarize_prefers_command() {
         let s = summarize(&json!({"command":"npm test","file_path":"a.rs"}));
         assert!(s.contains("npm test"));
+    }
+
+    #[test]
+    fn pending_request_stays_visible_until_decided() {
+        let mut queue = Queue::default();
+        let id = queue.add(ApprovalRequest {
+            id: 0,
+            agent: Agent::Codex,
+            tool_name: "shell".into(),
+            summary: "git status".into(),
+        });
+        assert_eq!(queue.visible().len(), 1);
+        assert!(queue.take_answer(id).is_none());
+        assert_eq!(queue.visible().len(), 1, "未决策时不能从待处理列表消失");
+        assert!(queue.decide(id, Decision::Allow));
+        assert!(queue.visible().is_empty(), "决策后应立即从待处理列表消失");
+        assert_eq!(queue.take_answer(id), Some(Decision::Allow));
     }
 }
