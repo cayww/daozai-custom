@@ -3585,3 +3585,5 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 清理了演示用的 `agent-status.json` 与 waiting 标记，避免残留假审批。
 - dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1798 passed / 0 failed / 145 ignored**。
 - 待提交 main / 打包 dev-release 自测包；未部署。
+- dev-release 自测包：zip `Daozai-v1.4.13-windows-x64.zip` sha256 `5601cd54afee8a570b600ba8f50ebcbf5b155f8ad5365b9f677253ebfd8c2516`；setup `Daozai-Setup-v1.4.13-x64.exe` sha256 `96a3679aafa89e2399bc4caf01e5cf2ac7bd43bf143c4a8ac433051921493dff`。
+- 组件：`target/dev-release/daozai.exe` sha256 前 16 `ac3a00e85789ad19`，`daozai-bridge.exe` 前 16 `5880399e23148048`。未部署。
