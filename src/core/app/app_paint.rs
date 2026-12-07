@@ -962,121 +962,230 @@ impl App {
     }
 
     /// 岛内直接展示待审批请求与决策按钮，不跳设置窗口。
+    /// 排版参考 BrimDeck 通知页：深色圆角卡片 + 主按钮高亮 + 次按钮分组换行。
     fn approval_panel(&mut self, c: &Card) {
         use crate::agent_approval::{Agent, Decision, QuestionAnswer};
+        c.fill(0.0, 36.0, PW, (self.expanded_height() - 36.0).max(0.0), 12.0,
+            Color32::from_rgba_unmultiplied(24, 27, 33, 205));
         let close = c.hit(374.0, 8.0, 26.0, 26.0, "approval-close");
         c.text(387.0, 22.0, "×", 18.0, W::Bold, theme::WHITE, H::Center);
         if close.clicked() { self.approval_open = false; return; }
-        c.text(42.0, 26.0, "AI 工具审批", size::TITLE, W::Bold, theme::WHITE, H::Left);
+        c.text(42.0, 26.0, crate::t!("appr.ai_tool_approval"), size::TITLE, W::Bold, theme::WHITE, H::Left);
         let Some(service) = crate::agent_approval::service() else {
-            c.text(42.0, 72.0, "审批服务未启动", 11.0, W::Regular, theme::GRAY, H::Left);
+            c.text(42.0, 72.0, crate::t!("appr.approval_service_not_running"), 11.0, W::Regular, theme::GRAY, H::Left);
             return;
         };
         let pending = service.pending();
         let questions = service.pending_questions();
         if pending.is_empty() && questions.is_empty() {
             self.approval_open = false;
-            c.text(42.0, 72.0, "暂无待处理审批", 11.0, W::Regular, theme::GRAY, H::Left);
+            c.text(42.0, 72.0, crate::t!("appr.no_pending_approvals"), 11.0, W::Regular, theme::GRAY, H::Left);
             return;
         }
-        let mut y = 46.0;
-        for req in pending.iter().take(2) {
+
+        let card = Color32::from_rgba_unmultiplied(42, 44, 49, 235);
+        let mut y = 52.0;
+        if let Some(req) = pending.first() {
             let agent = match req.agent {
                 Agent::ClaudeCode => "Claude Code", Agent::Codex => "Codex", Agent::WorkBuddy => "WorkBuddy",
             };
-            c.text(42.0, y, &format!("{agent} · {}", req.tool_name), 11.0, W::Semibold, theme::WHITE, H::Left);
-            c.text(42.0, y + 14.0, &req.title, 10.0, W::Regular, theme::WHITE, H::Left);
-            let code = c.fit(&req.code, 10.0, W::Regular, 320.0);
-            c.text(42.0, y + 27.0, &code, 10.0, W::Regular, theme::GRAY, H::Left);
-            let mut choices: Vec<(String, Decision)> = vec![("允许".into(), Decision::Allow)];
+            c.fill(42.0, y, 336.0, 64.0, 10.0, card);
+            c.text(54.0, y + 13.0, agent, 10.5, W::Semibold, theme::WHITE, H::Left);
+            let tool = c.fit(&req.tool_name, 10.0, W::Regular, 150.0);
+            c.text(120.0, y + 13.0, &tool, 10.0, W::Regular, theme::GRAY, H::Left);
+            c.text(54.0, y + 29.0, &req.title, 10.5, W::Semibold, theme::WHITE, H::Left);
+            let code = c.fit(&req.code, 10.0, W::Regular, 310.0);
+            c.text(54.0, y + 45.0, &code, 10.0, W::Regular, theme::GRAY, H::Left);
+            y += 72.0;
+
+            let mut choices: Vec<(String, Decision, bool)> = vec![(crate::t!("appr.allow").to_owned(), Decision::Allow, true)];
             if req.agent.suggestions_available() {
                 for (i, s) in req.suggestions.iter().enumerate().take(3) {
-                    choices.push((s.label.clone(), Decision::Always(i)));
+                    choices.push((s.label.clone(), Decision::Always(i), false));
                 }
             }
-            choices.push(("拒绝".into(), Decision::Deny));
-            if req.holds {
-                choices.push((format!("在 {agent} 中处理"), Decision::Terminal));
+            choices.push((crate::t!("appr.deny").to_owned(), Decision::Deny, false));
+            if req.holds { choices.push((crate::t!("appr.handle_in_agent", agent = agent), Decision::Terminal, false)); }
+            if let Some(decision) = self.draw_approval_buttons(c, &choices, y, &format!("approval-{}", req.id)) {
+                service.decide(req.id, decision);
+                self.approval_answer_open = false;
+                if service.pending().is_empty() && service.pending_questions().is_empty() { self.approval_open = false; }
             }
-            // suggestions 标签可能很长：按 336px 可用宽度自动换行，单行内文字再 fit 裁剪。
-            let packed: Vec<(String, Decision, f32, usize)> = choices.into_iter().enumerate().map(|(j, (label, decision))| {
-                let w = (label.chars().count() as f32 * 7.5 + 14.0).clamp(48.0, 150.0);
-                (label, decision, w, j)
-            }).collect();
-            let mut rows: Vec<Vec<(String, Decision, f32, usize)>> = vec![Vec::new()];
-            let mut used = 0.0;
-            for item in packed {
-                let gap = if rows.last().is_some_and(|r| !r.is_empty()) { 7.0 } else { 0.0 };
-                if used + gap + item.2 > 336.0 && !rows.last().is_some_and(|r| r.is_empty()) {
-                    rows.push(Vec::new());
-                    used = 0.0;
+            y += 76.0;
+            if pending.len() > 1 {
+                c.text(42.0, y, &format!("还有 {} 条待处理审批", pending.len() - 1), 9.5, W::Regular, theme::GRAY, H::Left);
+            }
+        } else if let Some(req) = questions.first() {
+            if let Some(q) = req.questions.first() {
+                c.fill(42.0, y, 336.0, 64.0, 10.0, card);
+                c.text(54.0, y + 13.0, crate::t!("appr.ai_tool_question"), 10.5, W::Semibold, theme::WHITE, H::Left);
+                if let Some(header) = &q.header {
+                    c.text(54.0, y + 29.0, header, 10.0, W::Regular, theme::GRAY, H::Left);
                 }
-                let gap = if rows.last().is_some_and(|r| !r.is_empty()) { 7.0 } else { 0.0 };
-                used += gap + item.2;
-                rows.last_mut().unwrap().push(item);
-            }
-            for (ri, row) in rows.iter().enumerate() {
-                let total: f32 = row.iter().map(|item| item.2).sum::<f32>()
-                    + (row.len().saturating_sub(1)) as f32 * 7.0;
-                let mut x = 42.0 + (336.0 - total).max(0.0) / 2.0;
-                let by = y + 42.0 + ri as f32 * 25.0;
-                for (label, decision, w, j) in row {
-                    let (r, b) = crate::paint::capsule(c, x, by, *w, 20.0,
-                        &format!("approval-{}-{}", req.id, j), theme::BTN, theme::BTN_HOVER);
-                    let fitted = c.fit(label, 9.5, W::Semibold, *w - 10.0);
-                    b.text(x + *w / 2.0, by + 13.8, &fitted, 9.5, W::Semibold, theme::WHITE, H::Center);
+                let prompt = c.fit(&q.prompt, 10.0, W::Regular, 310.0);
+                c.text(54.0, y + 45.0, &prompt, 10.0, W::Regular, theme::WHITE, H::Left);
+                y += 72.0;
+                let mut choices: Vec<(String, Decision, bool)> = Vec::new();
+                for (i, opt) in q.options.iter().take(3).enumerate() {
+                    choices.push((opt.label.clone(), Decision::Allow, i == 0));
+                }
+                // 问题按钮走 answer_question，Decision 只是占位；用 key 索引区分。
+                let mut x = 42.0;
+                for (i, (label, _, primary)) in choices.iter().enumerate() {
+                    let opt = &q.options[i];
+                    let w = (label.chars().count() as f32 * 7.2 + 16.0).clamp(52.0, 150.0);
+                    let (r, b) = crate::paint::capsule(c, x, y, w, 22.0,
+                        &format!("question-{}-{}", req.id, i),
+                        if *primary { theme::WHITE } else { theme::BTN },
+                        if *primary { Color32::from_white_alpha(230) } else { theme::BTN_HOVER });
+                    let ink = if *primary { Color32::from_rgb(24, 27, 33) } else { theme::WHITE };
+                    let fitted = c.fit(label, 10.0, W::Semibold, w - 10.0);
+                    b.text(x + w / 2.0, y + 15.4, &fitted, 10.0, W::Semibold, ink, H::Center);
                     if r.clicked() {
-                        service.decide(req.id, *decision);
-                        self.approval_answer_open = false;
+                        service.answer_question(req.id, vec![QuestionAnswer { id: q.id.clone(), keys: vec![opt.key.clone()], text: String::new() }]);
                         if service.pending().is_empty() && service.pending_questions().is_empty() { self.approval_open = false; }
                     }
-                    x += *w + 7.0;
+                    x += w + 8.0;
+                }
+                if q.allow_other {
+                    let (r, b) = crate::paint::capsule(c, x, y, 58.0, 22.0,
+                        &format!("question-other-{}", req.id), theme::BTN, theme::BTN_HOVER);
+                    b.text(x + 29.0, y + 15.4, crate::t!("appr.custom"), 10.0, W::Semibold, theme::WHITE, H::Center);
+                    if r.clicked() { self.approval_answer_open = true; }
+                }
+                if self.approval_answer_open {
+                    let pos = c.pos(42.0, y + 30.0);
+                    let mut send = false;
+                    egui::Window::new(crate::t!("appr.custom_answer")).collapsible(false).resizable(false).fixed_pos(pos)
+                        .show(c.ui.ctx(), |ui| {
+                            ui.text_edit_singleline(&mut self.approval_answer_buf);
+                            send = ui.button(crate::t!("appr.send")).clicked();
+                        });
+                    if send && !self.approval_answer_buf.trim().is_empty() {
+                        service.answer_question(req.id, vec![QuestionAnswer { id: q.id.clone(), keys: Vec::new(), text: self.approval_answer_buf.trim().to_owned() }]);
+                        self.approval_answer_buf.clear(); self.approval_answer_open = false;
+                        if service.pending().is_empty() && service.pending_questions().is_empty() { self.approval_open = false; }
+                    }
                 }
             }
-            y += 42.0 + rows.len() as f32 * 25.0 + 6.0;
         }
-        for req in questions.iter().take(1) {
-            let Some(q) = req.questions.first() else { continue; };
-            c.text(42.0, y, "AI 工具提问", 11.0, W::Semibold, theme::WHITE, H::Left);
-            c.text(42.0, y + 15.0, &q.prompt, 10.0, W::Regular, theme::WHITE, H::Left);
-            let mut x = 42.0;
-            for (j, opt) in q.options.iter().take(3).enumerate() {
-                let w = (opt.label.chars().count() as f32 * 8.0 + 16.0).clamp(52.0, 104.0);
-                let (r, b) = crate::paint::capsule(c, x, y + 32.0, w, 20.0,
-                    &format!("question-{}-{}", req.id, j), theme::BTN, theme::BTN_HOVER);
-                b.text(x + w / 2.0, y + 45.8, &opt.label, 9.5, W::Semibold, theme::WHITE, H::Center);
-                if r.clicked() {
-                    service.answer_question(req.id, vec![QuestionAnswer { id: q.id.clone(), keys: vec![opt.key.clone()], text: String::new() }]);
-                    if service.pending().is_empty() && service.pending_questions().is_empty() { self.approval_open = false; }
-                }
-                x += w + 7.0;
+    }
+
+    /// 审批按钮：主按钮白底深字，次按钮深灰底白字，按 336px 自动换行。
+    fn draw_approval_buttons(
+        &self, c: &Card, choices: &[(String, crate::agent_approval::Decision, bool)], y: f32, id_prefix: &str,
+    ) -> Option<crate::agent_approval::Decision> {
+        use crate::agent_approval::Decision;
+        let mut clicked: Option<Decision> = None;
+        let packed: Vec<(&str, Decision, bool, f32)> = choices.iter().map(|(label, decision, primary)| {
+            let w = (label.chars().count() as f32 * 7.2 + 16.0).clamp(52.0, 150.0);
+            (label.as_str(), *decision, *primary, w)
+        }).collect();
+        let mut rows: Vec<Vec<(&str, Decision, bool, f32)>> = vec![Vec::new()];
+        let mut used: f32 = 0.0;
+        for item in packed {
+            let gap: f32 = if rows.last().is_some_and(|r| !r.is_empty()) { 8.0 } else { 0.0 };
+            if used + gap + item.3 > 336.0 && !rows.last().is_some_and(|r| r.is_empty()) {
+                rows.push(Vec::new());
+                used = 0.0;
             }
-            if q.allow_other {
-                let (r, b) = crate::paint::capsule(c, x, y + 32.0, 54.0, 20.0,
-                    &format!("question-other-{}", req.id), theme::BTN, theme::BTN_HOVER);
-                b.text(x + 27.0, y + 45.8, "自定义", 9.5, W::Semibold, theme::WHITE, H::Center);
-                if r.clicked() { self.approval_answer_open = true; }
+            let gap: f32 = if rows.last().is_some_and(|r| !r.is_empty()) { 8.0 } else { 0.0 };
+            used += gap + item.3;
+            rows.last_mut().unwrap().push(item);
+        }
+        for (ri, row) in rows.iter().enumerate() {
+            let total: f32 = row.iter().map(|item| item.3).sum::<f32>() + (row.len().saturating_sub(1)) as f32 * 8.0;
+            let mut x = 42.0 + (336.0 - total).max(0.0) / 2.0;
+            let by = y + ri as f32 * 30.0;
+            for (j, (label, decision, primary, w)) in row.iter().enumerate() {
+                let (r, b) = crate::paint::capsule(c, x, by, *w, 22.0,
+                    &format!("{}-{}", id_prefix, j),
+                    if *primary { theme::WHITE } else { theme::BTN },
+                    if *primary { Color32::from_white_alpha(230) } else { theme::BTN_HOVER });
+                let ink = if *primary { Color32::from_rgb(24, 27, 33) } else { theme::WHITE };
+                let fitted = c.fit(label, 10.0, W::Semibold, *w - 10.0);
+                b.text(x + *w / 2.0, by + 15.4, &fitted, 10.0, W::Semibold, ink, H::Center);
+                if r.clicked() { clicked = Some(*decision); }
+                x += *w + 8.0;
             }
-            if self.approval_answer_open {
-                let pos = c.pos(42.0, y + 58.0);
-                let mut send = false;
-                egui::Window::new("自定义回答")
-                    .collapsible(false).resizable(false).fixed_pos(pos)
-                    .show(c.ui.ctx(), |ui| {
-                        ui.text_edit_singleline(&mut self.approval_answer_buf);
-                        send = ui.button("提交").clicked();
-                    });
-                if send && !self.approval_answer_buf.trim().is_empty() {
-                    service.answer_question(req.id, vec![QuestionAnswer { id: q.id.clone(), keys: Vec::new(), text: self.approval_answer_buf.trim().to_owned() }]);
-                    self.approval_answer_buf.clear(); self.approval_answer_open = false;
-                    if service.pending().is_empty() && service.pending_questions().is_empty() { self.approval_open = false; }
-                }
+        }
+        clicked
+    }
+
+    /// BrimDeck 风格分类通知页：全部 / 应用 / Agent / 邮箱。
+    fn notifications_page(&mut self, c: &Card) {
+        let close = c.hit(374.0, 8.0, 26.0, 26.0, "notices-close");
+        c.text(387.0, 22.0, "×", 18.0, W::Bold, theme::WHITE, H::Center);
+        if close.clicked() { self.notifications_open = false; return; }
+        c.text(42.0, 26.0, crate::t!("appr.notifications"), size::TITLE, W::Bold, theme::WHITE, H::Left);
+        let tabs = [crate::t!("appr.all"), crate::t!("appr.apps"), "Agent", crate::t!("appr.mail")];
+        let mut x = 42.0;
+        for (i, label) in tabs.iter().enumerate() {
+            let active = self.notifications_tab as usize == i;
+            let w = if i == 2 { 62.0 } else { 52.0 };
+            let (r, b) = crate::paint::capsule(c, x, 42.0, w, 20.0, &format!("notices-tab-{i}"),
+                if active { theme::WHITE } else { theme::BTN },
+                if active { Color32::from_white_alpha(230) } else { theme::BTN_HOVER });
+            let ink = if active { Color32::from_rgb(24, 27, 33) } else { theme::WHITE };
+            b.text(x + w / 2.0, 55.8, label, 9.5, W::Semibold, ink, H::Center);
+            if r.clicked() { self.notifications_tab = i as u8; }
+            x += w + 7.0;
+        }
+
+        type Row = (u8, String, String, String);
+        let mut rows: Vec<Row> = Vec::new();
+        let tab = self.notifications_tab;
+        if tab == 0 || tab == 1 {
+            for (at, title, body) in crate::extras::notice_history().into_iter().rev().take(30) {
+                rows.push((1, title, body, at));
+            }
+        }
+        if tab == 0 || tab == 2 {
+            for status in self.statuses_for_render().iter().take(3) {
+                rows.push((2, status.text.clone(), status.detail.clone(), String::new()));
+            }
+            if let Some(service) = crate::agent_approval::service() {
+                for req in service.pending() { rows.push((2, crate::t!("appr.awaiting_approval_tool", tool = req.tool_name), req.summary.clone(), String::new())); }
+                for req in service.pending_questions() { rows.push((2, crate::t!("appr.awaiting_answer").to_owned(), req.questions.first().map(|q| q.prompt.clone()).unwrap_or_default(), String::new())); }
+            }
+        }
+        if tab == 0 || tab == 3 {
+            for item in self.mail.recent.iter().take(12) {
+                rows.push((3, item.subject.clone(), item.from.clone(), item.time.clone()));
+            }
+        }
+        if rows.is_empty() {
+            c.text(42.0, 88.0, crate::t!("appr.no_notifications"), 11.0, W::Regular, theme::GRAY, H::Left);
+            return;
+        }
+        for (i, (kind, title, body, time)) in rows.iter().take(4).enumerate() {
+            let y = 70.0 + i as f32 * 26.0;
+            c.fill(42.0, y, 336.0, 23.0, 6.0, Color32::from_rgba_unmultiplied(38, 40, 44, 225));
+            let (tag, color) = match kind {
+                1 => (crate::t!("appr.apps"), theme::BLUE),
+                2 => ("Agent", Color32::from_rgb(255, 178, 72)),
+                _ => (crate::t!("appr.mail"), Color32::from_rgb(120, 210, 160)),
+            };
+            c.text(50.0, y + 6.0, tag, 9.0, W::Bold, color, H::Left);
+            let title_text = c.fit(title, 9.5, W::Semibold, 150.0);
+            c.text(82.0, y + 6.0, &title_text, 9.5, W::Semibold, theme::WHITE, H::Left);
+            let body_text = c.fit(body, 9.0, W::Regular, 130.0);
+            c.text(230.0, y + 6.0, &body_text, 9.0, W::Regular, theme::GRAY, H::Left);
+            if !time.is_empty() {
+                c.text(348.0, y + 6.0, time, 8.5, W::Regular, theme::GRAY, H::Right);
             }
         }
     }
 
     pub(super) fn panel_body(&mut self, c: &Card, env: &Env, cmds: &mut Vec<Cmd>) {
         if self.approval_open { self.approval_panel(c); return; }
+        if self.notifications_open { self.notifications_page(c); return; }
+        // 放到 x=278：避开音乐快捷按钮(339/367)、置物架(319/330)、设置齿轮(394)的既有测试点击点。
+        let notices=c.hit(264.0,4.0,28.0,28.0,"page-notices").on_hover_text(crate::t!("appr.view_notifications"));
+        let (nh,_np)=c.hover_t(&notices);
+        c.circle(278.0,18.0,13.0,Color32::from_white_alpha((nh*24.0) as u8));
+        paint::bell(&c,278.0,18.0,theme::WHITE,0.0);
+        if notices.clicked(){self.notifications_open=true;self.notifications_tab=0;}
         let settings=c.hit(380.0,4.0,28.0,28.0,"page-settings").on_hover_text(format!("打开{}设置窗口",self.navigation_page_name(self.page)));
         let (hover,_press)=c.hover_t(&settings);
         // 齿轮：玻璃（上了 GPU 就由着色器画）+ 图标一起走弹簧缩放。

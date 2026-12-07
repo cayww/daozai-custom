@@ -1,0 +1,98 @@
+_version: 2
+
+appr.ai_tool_approval:
+  zh-CN: "AI 工具审批"
+  en: "AI tool approval"
+appr.approval_service_not_running:
+  zh-CN: "审批服务未启动"
+  en: "Approval service is not running"
+appr.no_pending_approvals:
+  zh-CN: "暂无待处理审批"
+  en: "No pending approvals"
+appr.allow:
+  zh-CN: "允许"
+  en: "Allow"
+appr.deny:
+  zh-CN: "拒绝"
+  en: "Deny"
+appr.handle_in_agent:
+  zh-CN: "在 %{agent} 中处理"
+  en: "Handle in %{agent}"
+appr.ai_tool_question:
+  zh-CN: "AI 工具提问"
+  en: "AI tool question"
+appr.custom:
+  zh-CN: "自定义"
+  en: "Custom"
+appr.custom_answer:
+  zh-CN: "自定义回答"
+  en: "Custom answer"
+appr.send:
+  zh-CN: "提交"
+  en: "Send"
+appr.notifications:
+  zh-CN: "通知"
+  en: "Notifications"
+appr.all:
+  zh-CN: "全部"
+  en: "All"
+appr.apps:
+  zh-CN: "应用"
+  en: "Apps"
+appr.mail:
+  zh-CN: "邮箱"
+  en: "Mail"
+appr.awaiting_approval_tool:
+  zh-CN: "待审批 · %{tool}"
+  en: "Awaiting approval: %{tool}"
+appr.awaiting_answer:
+  zh-CN: "待回答"
+  en: "Awaiting answer"
+appr.no_notifications:
+  zh-CN: "暂无通知"
+  en: "No notifications"
+appr.view_notifications:
+  zh-CN: "查看通知"
+  en: "View notifications"
+appr.awaiting_approval:
+  zh-CN: "等待审批"
+  en: "Awaiting approval"
+appr.running:
+  zh-CN: "运行中"
+  en: "Running"
+appr.session_count:
+  zh-CN: "%{n} 个会话"
+  en: "%{n} sessions"
+appr.wants_change_file:
+  zh-CN: "请求修改文件"
+  en: "Wants to change a file"
+appr.wants_run_command:
+  zh-CN: "请求运行命令"
+  en: "Wants to run a command"
+appr.wants_use_tool:
+  zh-CN: "请求使用 %{tool}"
+  en: "Wants to use %{tool}"
+appr.scope_session:
+  zh-CN: "（本会话）"
+  en: " (this session)"
+appr.scope_project:
+  zh-CN: "（本项目）"
+  en: " (this project)"
+appr.scope_all_projects:
+  zh-CN: "（所有项目）"
+  en: " (all projects)"
+appr.always_allow_with_scope:
+  zh-CN: "总是允许 %{what}%{scope}"
+  en: "Always allow %{what}%{scope}"
+appr.allow_access_with_scope:
+  zh-CN: "允许访问 %{what}%{scope}"
+  en: "Allow access to %{what}%{scope}"
+appr.switch_mode:
+  zh-CN: "切换模式%{scope}"
+  en: "Switch mode%{scope}"
+appr.allow_with_scope:
+  zh-CN: "允许%{scope}"
+  en: "Allow%{scope}"
+appr.denied_in_daozai:
+  zh-CN: "已在岛仔中拒绝该操作。"
+  en: "Denied in Daozai"

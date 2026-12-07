@@ -346,10 +346,10 @@ fn summarize(input: &Value) -> String {
 }
 
 fn approval_title(tool: &str, args: &Value) -> String {
-    if normalize(tool) == "applypatch" { return "请求修改文件".into(); }
-    if args.get("command").and_then(|v| v.as_str()).is_some() { return "请求运行命令".into(); }
-    if args.get("file_path").or_else(|| args.get("path")).or_else(|| args.get("url")).is_some() { return "请求修改文件".into(); }
-    format!("请求使用 {tool}")
+    if normalize(tool) == "applypatch" { return crate::t!("appr.wants_change_file").to_owned(); }
+    if args.get("command").and_then(|v| v.as_str()).is_some() { return crate::t!("appr.wants_run_command").to_owned(); }
+    if args.get("file_path").or_else(|| args.get("path")).or_else(|| args.get("url")).is_some() { return crate::t!("appr.wants_change_file").to_owned(); }
+    crate::t!("appr.wants_use_tool", tool = tool)
 }
 
 fn approval_code(args: &Value) -> String {
@@ -359,12 +359,12 @@ fn approval_code(args: &Value) -> String {
     args.to_string().chars().take(600).collect()
 }
 
-fn scope_suffix(rule: &Value) -> &'static str {
+fn scope_suffix(rule: &Value) -> String {
     match rule.get("destination").and_then(|v| v.as_str()) {
-        Some("session") => "（本会话）",
-        Some("localSettings") | Some("projectSettings") => "（本项目）",
-        Some("userSettings") => "（所有项目）",
-        _ => "",
+        Some("session") => crate::t!("appr.scope_session").to_owned(),
+        Some("localSettings") | Some("projectSettings") => crate::t!("appr.scope_project").to_owned(),
+        Some("userSettings") => crate::t!("appr.scope_all_projects").to_owned(),
+        _ => String::new(),
     }
 }
 
@@ -374,15 +374,15 @@ fn suggestion_label(rule: &Value) -> String {
         Some("addRules") => {
             let rules = rule.get("rules").and_then(|v| v.as_array()).cloned().unwrap_or_default();
             let first = rules.first().and_then(|r| r.get("ruleContent").or_else(|| r.get("toolName"))).and_then(|v| v.as_str()).unwrap_or("");
-            format!("总是允许 {}{}", first, suffix)
+            crate::t!("appr.always_allow_with_scope", what = first, scope = suffix)
         }
         Some("addDirectories") => {
             let dirs = rule.get("directories").and_then(|v| v.as_array()).cloned().unwrap_or_default();
             let first = dirs.first().and_then(|v| v.as_str()).unwrap_or("");
-            format!("允许访问 {}{}", first, suffix)
+            crate::t!("appr.allow_access_with_scope", what = first, scope = suffix)
         }
-        Some("setMode") => format!("切换模式{}", suffix),
-        _ => format!("允许{}", suffix),
+        Some("setMode") => crate::t!("appr.switch_mode", scope = suffix),
+        _ => crate::t!("appr.allow_with_scope", scope = suffix),
     };
     label.chars().take(40).collect()
 }
@@ -515,7 +515,7 @@ fn handle_request(shared: &Arc<Shared>, mut stream: TcpStream) {
 fn approval_response(agent: Agent, decision: &Decision, suggestions: &[Suggestion]) -> String {
     let behavior = match decision { Decision::Deny | Decision::Terminal => "deny", _ => "allow" };
     let mut obj = json!({ "behavior": behavior });
-    if behavior == "deny" { obj["message"] = json!("Denied in Daozai"); }
+    if behavior == "deny" { obj["message"] = json!(crate::t!("appr.denied_in_daozai")); }
     if let (Decision::Always(idx), true) = (decision, agent.suggestions()) {
         if let Some(rule) = suggestions.get(*idx) {
             obj["updatedPermissions"] = json!([rule.rule]);
@@ -554,7 +554,7 @@ mod tests {
         assert!(allow.contains("\"behavior\":\"allow\""));
         let deny = approval_response(Agent::ClaudeCode, &Decision::Deny, &[]);
         assert!(deny.contains("\"behavior\":\"deny\""));
-        assert!(deny.contains("Denied in Daozai"));
+        assert!(deny.contains(&crate::t!("appr.denied_in_daozai")));
         assert!(approval_response(Agent::Codex, &Decision::Terminal, &[]).contains("\"behavior\":\"deny\""));
     }
 

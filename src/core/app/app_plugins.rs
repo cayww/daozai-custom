@@ -131,7 +131,7 @@ impl App {
             let app=if st.provider=="claudeCode"{"claude"}else{"codex"};
             out.push(Status{
                 id:format!("agent-{}",st.provider),
-                text:if st.waiting{"等待审批".to_string()}else{"运行中".to_string()},
+                text:if st.waiting{crate::t!("appr.awaiting_approval").to_string()}else{crate::t!("appr.running").to_string()},
                 detail:st.task_id.clone(), seconds:0.0, progress:None,
                 color:if st.waiting{"amber".into()}else{"blue".into()},
                 click:if st.waiting{"action:agent-approval".into()}else{String::new()}, priority:2, ttl:0.0, icon:String::new(), app:app.into(), badge:None,
@@ -151,7 +151,7 @@ impl App {
             out.push(Status{
                 id:format!("agent-ro-{}",st.agent.label()),
                 text:st.title.clone(),
-                detail:format!("{} 个会话",st.active), seconds:0.0, progress:None,
+                detail:crate::t!("appr.session_count", n = st.active), seconds:0.0, progress:None,
                 color:"green".into(), click:"action:agent-approval".into(), priority:1, ttl:0.0,
                 icon:String::new(), app:app.into(), badge:None, banner_only:false, paused:false,
             });
