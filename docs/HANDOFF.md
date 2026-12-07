@@ -3641,3 +3641,12 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1799 passed / 0 failed / 145 ignored**。
 - 提交 `f74fb3a0 fix: 通知页隔离底层页面与滚轮`。已部署运行版 sha256 `6533D14C7936FEA64324438FDA3821905506C5FBA49EC3D817B013FAB61BD4C7`。
 - dev-release 包：zip `a209d83ffbcf314e5c48f949b12c9a9bcb77ba54efe23d114c9cc3db5e46a282`；setup `272da6b9dcd4e34074b68f426bffdd199342fd6941669d6f504a76ab30e92963`。
+
+### 7.0zzzzz-bbn 通知页独立滚动与两行列表（2026-12-08 02:12，dev-release 自测并部署）
+
+- 用户截图反馈通知页仍文字重叠、靠上且不能滚动；根因是上版只禁用滚轮但没给通知页自己的滚动状态，且单行里标题/正文/时间挤在一起。
+- 修复：新增 `notifications_scroll`，覆盖页内滚轮直接滚动通知列表并清除事件，不触发底层翻页；切换分类/重新打开时重置滚动。
+- 列表改为两行卡片：第一行分类标签 + 标题 + 时间，第二行正文；每次显示 3 条，右下角显示页码。
+- dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1799 passed / 0 failed / 145 ignored**。
+- 提交 `d58cc5d4 fix: 通知页独立滚动与两行列表`。已部署运行版 sha256 `8FC9663B8BD884C70E93D1FFFD4B4E452B08E3314C545733414C725FF0C36859`。
+- dev-release 包：zip `b32fb16e30c125f5cc574241087813627964fbca2b89bc0e35e8946c455416a9`；setup `e1f5e1c4be7992e0b32d631b2e3bebb5cac15bd7a841c40bf8af81bf64eb8e0b`。
