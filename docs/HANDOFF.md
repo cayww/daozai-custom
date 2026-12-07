@@ -3573,3 +3573,5 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - `THIRD_PARTY_NOTICES.txt` 增加状态总线应用图标来源与“不随包分发第三方应用图标”的说明。
 - **构建规则已写入 skill**：非发布场景编译/全量测试/打包一律 `dev-release`；本次全量测试 `cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1798 passed / 0 failed / 145 ignored**。
 - 工作树已修改，待提交 main / 打包 dev-release 自测包；未部署。
+- dev-release 自测包已生成：zip `Daozai-v1.4.13-windows-x64.zip` sha256 `2cebfde19beecfac27be8e3fb9f39fce9bcdecc6f85fe86c7d9d31b9b8f9c261`；setup `Daozai-Setup-v1.4.13-x64.exe` sha256 `6437b0428a4e1cb4d72853c0d4e36c0ee6874d7e32250ac774239dc662593c55`。
+- 组件：`target/dev-release/daozai.exe` sha256 前 16 `090c5658da1cc4c9`，`daozai-bridge.exe` 前 16 `867f2fbd12fef0e0`。未部署。
