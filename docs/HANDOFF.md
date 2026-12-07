@@ -3650,3 +3650,12 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1799 passed / 0 failed / 145 ignored**。
 - 提交 `d58cc5d4 fix: 通知页独立滚动与两行列表`。已部署运行版 sha256 `8FC9663B8BD884C70E93D1FFFD4B4E452B08E3314C545733414C725FF0C36859`。
 - dev-release 包：zip `b32fb16e30c125f5cc574241087813627964fbca2b89bc0e35e8946c455416a9`；setup `e1f5e1c4be7992e0b32d631b2e3bebb5cac15bd7a841c40bf8af81bf64eb8e0b`。
+
+### 7.0zzzzz-bbo 通知页加高并显示滚动条（2026-12-08 02:22，dev-release 自测并部署）
+
+- 用户反馈通知页仍重叠、底部条目裁切、无滚动条；随后要求把通知页高度加一点。
+- 修复：通知页固定高度改为 `PH + 96`（236px 基础逻辑高度），一屏显示 4 条两行卡片；标题宽降到 205px，时间单独 fit，避免压字。
+- 新增可见滚动条：右侧 4px 轨道 + 随滚动位置移动的滑块；滚轮仍只在通知页内滚动，不翻底层页面。
+- dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1799 passed / 0 failed / 145 ignored**。
+- 提交 `0d210452 fix: 通知页加高并显示滚动条`。已部署运行版 sha256 `7DAFFDFEF981F05B5A604DB8B9F74C0C141D5E40F739A7CCF2CEC6E4C76CB73B`。
+- dev-release 包：zip `443e1a398bcce8675970e476749b184151d959e016d2c507693de493f3e2cbf0`；setup `4908b91c28f2cedc985d6cc094f700f9d3c232f9302a4d2c96bdcc66d76db868`。
