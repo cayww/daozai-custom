@@ -3597,3 +3597,4 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 提交 `4305757a fix: 审批请求在决策前保持待处理`。
 - dev-release 自测包：zip `Daozai-v1.4.13-windows-x64.zip` sha256 `97e495e409d5d37ce27afa3b6e0359f3946eb7a32be54f38fcf8c2b4a4894a8c`；setup `Daozai-Setup-v1.4.13-x64.exe` sha256 `82802a01cffba5a4958bf6c0990f68c4779458d9f3e1f8b58dfe6ab054f2fee0`；exe 前 16 `4c48567d6ac8a5fe`。未部署。
 - 用户选择直接部署：已替换 `C:\Program Files (x86)\DaozaiCustom\daozai.exe` / `daozai-bridge.exe` 并重启岛仔，部署后 exe sha256 `4C48567D6AC8A5FE954627701B189E2168280A02669E3C29F97A63EBD77E1986`。
+- 实机验证：部署后仿造 Codex 审批请求，岛内审批面板可决策，审批服务返回 `behavior=allow`；演示状态已清理。
