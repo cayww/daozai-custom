@@ -134,19 +134,26 @@ impl App {
                 text:if st.waiting{"等待审批".to_string()}else{"运行中".to_string()},
                 detail:st.task_id.clone(), seconds:0.0, progress:None,
                 color:if st.waiting{"amber".into()}else{"blue".into()},
-                click:String::new(), priority:2, ttl:0.0, icon:String::new(), app:app.into(), badge:None,
+                click:if st.waiting{"action:agent-approval".into()}else{String::new()}, priority:2, ttl:0.0, icon:String::new(), app:app.into(), badge:None,
                 banner_only:false, paused:false,
             });
         }
         // 只读的：有活跃会话才显示，全空闲就不占位置。
         for st in crate::agent_readonly::statuses() {
             if st.active==0 {continue;}
+            use crate::agent_readonly::ReadonlyAgent as Ro;
+            let app = match st.agent {
+                Ro::WorkBuddy => "workbuddy", Ro::CodeBuddy => "codebuddy",
+                Ro::KimiCode => "kimi", Ro::Dsh => "deepseek",
+                Ro::Cursor => "cursor", Ro::Hermes => "hermes",
+                Ro::Antigravity => "antigravity",
+            };
             out.push(Status{
                 id:format!("agent-ro-{}",st.agent.label()),
                 text:st.title.clone(),
                 detail:format!("{} 个会话",st.active), seconds:0.0, progress:None,
-                color:"green".into(), click:String::new(), priority:1, ttl:0.0,
-                icon:String::new(), app:"claude".into(), badge:None, banner_only:false, paused:false,
+                color:"green".into(), click:"action:agent-approval".into(), priority:1, ttl:0.0,
+                icon:String::new(), app:app.into(), badge:None, banner_only:false, paused:false,
             });
         }
         self.agent_status_live=out;

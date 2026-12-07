@@ -3575,3 +3575,13 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 工作树已修改，待提交 main / 打包 dev-release 自测包；未部署。
 - dev-release 自测包已生成：zip `Daozai-v1.4.13-windows-x64.zip` sha256 `2cebfde19beecfac27be8e3fb9f39fce9bcdecc6f85fe86c7d9d31b9b8f9c261`；setup `Daozai-Setup-v1.4.13-x64.exe` sha256 `6437b0428a4e1cb4d72853c0d4e36c0ee6874d7e32250ac774239dc662593c55`。
 - 组件：`target/dev-release/daozai.exe` sha256 前 16 `090c5658da1cc4c9`，`daozai-bridge.exe` 前 16 `867f2fbd12fef0e0`。未部署。
+
+### 7.0zzzzz-bbh WorkBuddy 图标修正 + 岛内直接审批（2026-12-08 00:34，dev-release 自测）
+
+- 用户指出当前运行的是 WorkBuddy，之前演示审批用了 Claude 图标；同时明确不要提醒卡片式审批，要直接在岛仔上展开审批。
+- 图标映射：只读 AI 状态按 provider 取 app（`workbuddy` / `codebuddy` / `kimi` / `deepseek` / `cursor` / `hermes` / `antigravity`），WorkBuddy 使用 `assets/ai-icons/workbuddy.svg` 并保留品牌色；其它已知图标继续白色化。
+- 新审批请求不再 `self.alert(...)` 弹提醒卡片：直接 `expand_page()` 并置 `approval_open=true`，岛内展开审批面板。
+- 状态胶囊 / 圆环点击 `action:agent-approval` 也打开同一面板；面板展示最多两条 pending，按钮为允许 / 本次会话 / 拒绝 / 交还终端，决策后调用 `agent_approval::service().decide()`。
+- 清理了演示用的 `agent-status.json` 与 waiting 标记，避免残留假审批。
+- dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1798 passed / 0 failed / 145 ignored**。
+- 待提交 main / 打包 dev-release 自测包；未部署。

@@ -1012,6 +1012,8 @@ pub struct App {
     pub(crate) island_status:crate::island_status::Reader,
     pub(crate) subpage:Option<usize>,
     pub(crate) task_dialog:Option<crate::extras::TaskDraft>,
+    /// AI 工具审批面板是否在岛内展开（替代原来的提醒卡片入口）。
+    pub(crate) approval_open: bool,
     pub listener_status: String,
     pub(crate) notice: Option<Alert>,
     pub(crate) hud_notice: Option<Alert>,
@@ -1338,6 +1340,7 @@ impl App {
             notification_apps:model::NotificationApps::load(),
             subpage:None,
             task_dialog:None,
+            approval_open: false,
             fluid_tex:None,
             fluid_tex_state:None,
             liquid_k:1.0,
@@ -1665,13 +1668,15 @@ impl App {
                     s.set_enabled(enabled);
                     if !enabled {crate::agent_approval::hand_back_all();}
                 }
-                // 新审批请求：在岛上弹一条提醒卡片（每个 id 只弹一次）。
+                // 新审批请求：直接在岛内展开审批面板，不再弹提醒卡片。
                 let pending=s.pending();
+                if pending.is_empty() && self.approval_open { self.approval_open=false; }
                 if self.agent_alerted.len()>1000 {self.agent_alerted.clear();}
                 for req in pending {
                     if self.agent_alerted.insert(req.id) {
-                        let agent=match req.agent{crate::agent_approval::Agent::ClaudeCode=>"Claude Code",crate::agent_approval::Agent::Codex=>"Codex"};
-                        self.alert("AI 工具请求审批",format!("{agent} 想执行 {}：{}（到 设置 → 自定义与集成 → AI 会话 处理）",req.tool_name,req.summary),usize::MAX,true);
+                        self.approval_open=true;
+                        self.expand_page();
+                        self.forced_open_until=self.t+30.0;
                     }
                 }
             }

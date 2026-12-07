@@ -6,10 +6,20 @@ impl App {
     fn status_app_icon(&self, ctx: &egui::Context, app: &str) -> Option<egui::TextureHandle> {
         let key = app.trim().to_ascii_lowercase();
         if key.is_empty() { return None; }
-        let svg: &[u8] = if key.contains("claude") {
+        let mut keep_color = false;
+        let svg: &[u8] = if key.contains("workbuddy") {
+            keep_color = true;
+            include_bytes!("../../../assets/ai-icons/workbuddy.svg")
+        } else if key.contains("claude") {
             include_bytes!("../../../assets/ai-icons/claude.svg")
         } else if key.contains("codex") {
             include_bytes!("../../../assets/ai-icons/codex.svg")
+        } else if key.contains("kimi") {
+            include_bytes!("../../../assets/ai-icons/kimi.svg")
+        } else if key.contains("deepseek") {
+            include_bytes!("../../../assets/ai-icons/deepseek.svg")
+        } else if key.contains("antigravity") {
+            include_bytes!("../../../assets/ai-icons/antigravity.svg")
         } else if key.contains("chrome") || key.contains("edge") || key.contains("firefox") || key.contains("browser") || key.contains("浏览器") {
             include_bytes!("../../../assets/settings-icons/system/browser.svg")
         } else {
@@ -23,7 +33,7 @@ impl App {
             egui::load::SizeHint::Size { width: 18, height: 18, maintain_aspect_ratio: true },
             &Default::default(),
         ).ok()?;
-        for pixel in image.pixels_mut() { *pixel = Color32::from_white_alpha(pixel.a()); }
+        if !keep_color { for pixel in image.pixels_mut() { *pixel = Color32::from_white_alpha(pixel.a()); } }
         let tex = ctx.load_texture(format!("status-app-{key}"), image, egui::TextureOptions::LINEAR);
         ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
         Some(tex)
@@ -893,6 +903,7 @@ impl App {
                                 c.centered_text(bx,by,&n.to_string(),7.5,W::Bold,theme::WHITE,H::Center);
                             }
                             let hit=c.hit(x,5.0,w,20.0,("status-ring",status.key()));
+                            if status.click=="action:agent-approval" && hit.clicked() { self.open_approval_panel(); }
                             let _=crate::quota_ui::bar_tooltip(hit,tip);
                         } else {
                             // 胶囊整体缩小 1/3：深色衬底保证浅色壁纸上白字可读，上面叠淡色透明底色。
@@ -919,6 +930,7 @@ impl App {
                             let label=c.fit(&status.text,8.5,W::Regular,(w-18.0).max(14.0));
                             c.centered_text(x+15.0,cy,&label,8.5,W::Regular,theme::WHITE,H::Left);
                             let hit=c.hit(x,top,w,ch,("status-chip",status.key()));
+                            if status.click=="action:agent-approval" && hit.clicked() { self.open_approval_panel(); }
                             let _=crate::quota_ui::bar_tooltip(hit,tip);
                         }
                         x+=w+6.0;
@@ -942,7 +954,66 @@ impl App {
     // ---------------------------------------------------------------
     // 面板主体：页标题 + 页面（带切页过渡）+ 翻页箭头 + 页码豆
     // ---------------------------------------------------------------
+    /// 从状态胶囊点击 / 新审批请求进入岛内审批面板。
+    pub(crate) fn open_approval_panel(&mut self) {
+        self.approval_open = true;
+        self.expand_page();
+        self.forced_open_until = self.t + 30.0;
+    }
+
+    /// 岛内直接展示待审批请求与决策按钮，不跳设置窗口。
+    fn approval_panel(&mut self, c: &Card) {
+        use crate::agent_approval::Decision;
+        let close = c.hit(374.0, 8.0, 26.0, 26.0, "approval-close");
+        c.text(387.0, 22.0, "×", 18.0, W::Bold, theme::WHITE, H::Center);
+        if close.clicked() { self.approval_open = false; return; }
+        c.text(42.0, 26.0, "AI 工具审批", size::TITLE, W::Bold, theme::WHITE, H::Left);
+        let Some(service) = crate::agent_approval::service() else {
+            c.text(42.0, 72.0, "审批服务未启动", 11.0, W::Regular, theme::GRAY, H::Left);
+            return;
+        };
+        let pending = service.pending();
+        if pending.is_empty() {
+            self.approval_open = false;
+            c.text(42.0, 72.0, "暂无待处理审批", 11.0, W::Regular, theme::GRAY, H::Left);
+            return;
+        }
+        let choices: [( &str, Decision); 4] = [
+            ("允许", Decision::Allow),
+            ("本次会话", Decision::AllowAlways),
+            ("拒绝", Decision::Deny),
+            ("交还终端", Decision::Terminal),
+        ];
+        let widths = [56.0, 80.0, 56.0, 80.0];
+        for (i, req) in pending.iter().take(2).enumerate() {
+            let y = 48.0 + i as f32 * 62.0;
+            let agent = match req.agent {
+                crate::agent_approval::Agent::ClaudeCode => "Claude Code",
+                crate::agent_approval::Agent::Codex => "Codex",
+            };
+            c.text(42.0, y, &format!("{agent} · {}", req.tool_name), 11.0, W::Semibold, theme::WHITE, H::Left);
+            let summary = c.fit(&req.summary, 10.0, W::Regular, 320.0);
+            c.text(42.0, y + 15.0, &summary, 10.0, W::Regular, theme::GRAY, H::Left);
+            let mut x = 42.0;
+            for (j, (label, decision)) in choices.iter().enumerate() {
+                let w = widths[j];
+                let (r, b) = crate::paint::capsule(c, x, y + 32.0, w, 20.0,
+                    &format!("approval-{}-{}", req.id, j), theme::BTN, theme::BTN_HOVER);
+                b.text(x + w / 2.0, y + 45.8, label, 10.0, W::Semibold, theme::WHITE, H::Center);
+                if r.clicked() {
+                    service.decide(req.id, *decision);
+                    if service.pending().is_empty() { self.approval_open = false; }
+                }
+                x += w + 8.0;
+            }
+        }
+        if pending.len() > 2 {
+            c.text(42.0, 174.0, &format!("还有 {} 条待处理审批", pending.len() - 2), 9.5, W::Regular, theme::GRAY, H::Left);
+        }
+    }
+
     pub(super) fn panel_body(&mut self, c: &Card, env: &Env, cmds: &mut Vec<Cmd>) {
+        if self.approval_open { self.approval_panel(c); return; }
         let settings=c.hit(380.0,4.0,28.0,28.0,"page-settings").on_hover_text(format!("打开{}设置窗口",self.navigation_page_name(self.page)));
         let (hover,_press)=c.hover_t(&settings);
         // 齿轮：玻璃（上了 GPU 就由着色器画）+ 图标一起走弹簧缩放。
