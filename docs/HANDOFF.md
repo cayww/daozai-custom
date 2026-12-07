@@ -3667,3 +3667,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 按用户要求先直接打包，不先做全量测试；本次全量测试此前已通过（1799 passed / 0 failed / 145 ignored）。
 - 提交 `abcb862b fix: 修正通知页滚动方向与范围提示`。已部署运行版 sha256 `7F66767EAD5AFBABF3C4F3EC1DAEB97E1928DFD51583F1C13BE9C5065B4D558B`。
 - dev-release 包：zip `34789fe393a2495beea3d8f59b1ac48c82867da6f29080ff194a47b4c49da715`；setup `61bf0140ede1165ed289467d6b81e79304247ae3080d597b7588607493a5b962`。
+
+### 7.0zzzzz-bbq 通知范围提示位置（2026-12-08 02:38，dev-release 打包并部署）
+
+- 用户反馈左下角 `显示 x-y / 共 n 条` 会压住最后一条通知；把它移到分类标签栏右侧（x=300,y=55，右对齐）。
+- 按用户要求先直接打包部署，不先跑全量测试；本轮 cargo check 通过。
+- 提交 `70963c82 fix: 通知范围提示移到标签栏右侧`。已部署运行版 sha256 `BA74B6C6E8E5F96C89A397395F9D990C85E6D74A182FF81786EB562CBAF00BF8`。
+- dev-release 包：zip `488d00bc9f4f95b6a333edb32602f2ca90fd345e0ae3c12f76783379c8c9d182`；setup `d50c2bb991c48d2d047dc9e9fe6ae0cb965070f926d7286f529d0c5416f4a451`。
+- 提供并触发审批演示脚本 `C:/Users/cay/WorkBuddy/2026-12-03-17-36-06/trigger_approval_demo.py`，请求保持 120 秒等待决策。
