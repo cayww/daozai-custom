@@ -1016,6 +1016,8 @@ pub struct App {
     pub(crate) approval_open: bool,
     pub(crate) approval_answer_open: bool,
     pub(crate) approval_answer_buf: String,
+    pub(crate) approval_selected: usize,
+    pub(crate) approval_more_open: bool,
     /// 分类通知展开页：0=全部 1=应用 2=Agent 3=邮箱。
     pub(crate) notifications_open: bool,
     pub(crate) notifications_tab: u8,
@@ -1349,6 +1351,8 @@ impl App {
             approval_open: false,
             approval_answer_open: false,
             approval_answer_buf: String::new(),
+            approval_selected: 0,
+            approval_more_open: false,
             notifications_open: false,
             notifications_tab: 0,
             notifications_scroll: 0,

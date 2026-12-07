@@ -100,3 +100,11 @@ appr.denied_in_daozai:
 appr.notices_range:
   zh-CN: "显示 %{from}-%{to} / 共 %{total} 条"
   en: "Showing %{from}-%{to} of %{total}"
+
+appr.more:
+  zh-CN: "更多 ▾"
+  en: "More ▾"
+
+appr.pending:
+  zh-CN: "待处理"
+  en: "Pending"

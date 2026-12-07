@@ -293,7 +293,7 @@ impl App {
         // 通知页 / 审批页是覆盖页，不能随底层页面高度变化，否则滚轮或切页会让面板忽大忽小。
         if self.notifications_open { return PH + 96.0; }
         // 审批 suggestions 可能排成两行按钮，基础高度放不下会被底部裁掉。
-        if self.approval_open { return PH + 56.0; }
+        if self.approval_open { return PH + 96.0; }
         self.page_content_height() + if self.page_shortcuts_enabled() { PAGE_SHORTCUT_ROW_H } else { 0.0 }
     }
 
