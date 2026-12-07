@@ -3632,3 +3632,12 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 提交：`a03ff591 feat: 增加分类通知页并补齐审批 i18n`。
 - 已部署运行版 sha256 `AC35A1299159F5600F88F22A263218EFB9C315ACF6752754448CE3BB497CA3D4`。
 - dev-release 包：zip sha256 `bf1688225cd19077e0a20b0584e7019d188a830e4e2c9698b4a69bfef65ae89e`；setup sha256 `83bac45b6e84245816f66765668cc2af06c95eca02f5cd6863b259a5369bce16`。
+
+### 7.0zzzzz-bbm 通知页隔离与排版修复（2026-12-08 02:05，dev-release 自测并部署）
+
+- 用户反馈通知页排版乱、滚轮会翻底层页面导致高度变化，且液态玻璃下会透出翻页/设置/原页面控件。
+- 修复：通知页与审批页接管面板时固定展开高度，滚轮事件清零且不触发底层翻页；列表列宽重排，时间/标题/正文不再重叠，内容区深色衬底加强。
+- 液态玻璃：覆盖页打开时 `ctl_glass_ready_for_controls=false`，`set_controls(&[])`，并跳过 hold-open/toast 层，底层页面控件透镜不再透出。
+- dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1799 passed / 0 failed / 145 ignored**。
+- 提交 `f74fb3a0 fix: 通知页隔离底层页面与滚轮`。已部署运行版 sha256 `6533D14C7936FEA64324438FDA3821905506C5FBA49EC3D817B013FAB61BD4C7`。
+- dev-release 包：zip `a209d83ffbcf314e5c48f949b12c9a9bcb77ba54efe23d114c9cc3db5e46a282`；setup `272da6b9dcd4e34074b68f426bffdd199342fd6941669d6f504a76ab30e92963`。
