@@ -539,7 +539,10 @@ impl App {
             self.last_cursor = env.cursor;
         }
         self.handle_escape(&ctx);
-        if !plugin_notice_detail && (!self.is_editing() || self.todo_choosing) && page_hover && self.open && self.reveal > 0.95 {
+        if self.notifications_open || self.approval_open {
+            self.wheel.reset();
+            crate::core::frame::clear_wheel_events(&ctx);
+        } else if !plugin_notice_detail && (!self.is_editing() || self.todo_choosing) && page_hover && self.open && self.reveal > 0.95 {
             let (left, right, esc) = ctx.input(|i| (i.key_pressed(egui::Key::ArrowLeft), i.key_pressed(egui::Key::ArrowRight), i.key_pressed(egui::Key::Escape)));
             let scroll = raw_scroll_y(&ctx);
             if esc { self.hover_lock = true; }
@@ -830,8 +833,10 @@ impl App {
             let c = base.shifted(0.0, (1.0 - unveil) * -5.0).faded(reveal);
             let c = if reveal < 0.6 { c.ghost() } else { c };
             if self.calendar.draft.is_some(){self.draw_calendar_editor(&c);}else if self.task_dialog.is_some(){self.draw_task_editor(&c);}else{self.panel_body(&c, env, &mut cmds);}
-            self.draw_hold_open(&c);
-            if !self.toast_below {self.toast_layer(&c,106.0);}
+            if !self.notifications_open && !self.approval_open {
+                self.draw_hold_open(&c);
+                if !self.toast_below {self.toast_layer(&c,106.0);}
+            }
         }
         // 岛下的确认提示使用独立裁剪区域，收起时跟随岛体下沿。
         let floating_toast=if self.toast_below && self.toast.is_some() {

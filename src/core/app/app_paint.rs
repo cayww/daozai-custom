@@ -178,6 +178,8 @@ impl App {
         if crate::wgc::settling() {return false;}
         if !self.open || self.reveal<0.6 {return false;}
         if self.task_dialog.is_some() {return false;}
+        // 通知页 / 审批页接管面板时，底层页面的翻页、设置和其它控件透镜不能透出来。
+        if self.notifications_open || self.approval_open {return false;}
         // 展开动画一揭开内容（reveal>=0.6）就放行 GPU 透镜，整段展开都有真玻璃；
         // 不再等 progress>=0.985，否则展开期只能画矢量淡底，接管帧质感会跳。
         true
@@ -290,7 +292,11 @@ impl App {
         // 岛内控件玻璃透镜：把本帧控件几何发布给 D3D11 渲染循环（crect/cprm）。
         // glass_controls 已含展开入场弹簧 ctl_scale —— 白边会随展开连续变细，
         // 而不是像旧迁移版那样透镜整层缺失、只剩 egui 边框突然消失。
-        crate::gpu_glass::set_controls(&self.glass_controls(origin));
+        if self.notifications_open || self.approval_open {
+            crate::gpu_glass::set_controls(&[]);
+        } else {
+            crate::gpu_glass::set_controls(&self.glass_controls(origin));
+        }
         // 融球水滴搜索：把弹簧几何写进 shader uniform。中心/半宽高是面板局部逻辑点，
         // 加上 content_origin 换成窗口内逻辑点（runtime 再 ×ppp）。锚点=面板上沿 y=8。
         // 只在剪贴板页、水滴成形/缩回途中打开开关。
@@ -1159,20 +1165,25 @@ impl App {
             return;
         }
         for (i, (kind, title, body, time)) in rows.iter().take(4).enumerate() {
-            let y = 70.0 + i as f32 * 26.0;
-            c.fill(42.0, y, 336.0, 23.0, 6.0, Color32::from_rgba_unmultiplied(38, 40, 44, 225));
+            let y = 72.0 + i as f32 * 28.0;
+            c.fill(42.0, y, 336.0, 24.0, 6.0, Color32::from_rgba_unmultiplied(38, 40, 44, 235));
             let (tag, color) = match kind {
                 1 => (crate::t!("appr.apps"), theme::BLUE),
                 2 => ("Agent", Color32::from_rgb(255, 178, 72)),
                 _ => (crate::t!("appr.mail"), Color32::from_rgb(120, 210, 160)),
             };
-            c.text(50.0, y + 6.0, tag, 9.0, W::Bold, color, H::Left);
-            let title_text = c.fit(title, 9.5, W::Semibold, 150.0);
-            c.text(82.0, y + 6.0, &title_text, 9.5, W::Semibold, theme::WHITE, H::Left);
-            let body_text = c.fit(body, 9.0, W::Regular, 130.0);
-            c.text(230.0, y + 6.0, &body_text, 9.0, W::Regular, theme::GRAY, H::Left);
+            c.text(50.0, y + 7.0, tag, 8.5, W::Bold, color, H::Left);
+            let title_w = if time.is_empty() { 150.0 } else { 120.0 };
+            let title_text = c.fit(title, 9.0, W::Semibold, title_w);
+            c.text(82.0, y + 7.0, &title_text, 9.0, W::Semibold, theme::WHITE, H::Left);
+            let body_x = 82.0 + title_w + 8.0;
+            let body_w = if time.is_empty() { 336.0 + 42.0 - body_x - 10.0 } else { 330.0 - body_x };
+            if body_w > 30.0 {
+                let body_text = c.fit(body, 8.5, W::Regular, body_w);
+                c.text(body_x, y + 7.0, &body_text, 8.5, W::Regular, theme::GRAY, H::Left);
+            }
             if !time.is_empty() {
-                c.text(348.0, y + 6.0, time, 8.5, W::Regular, theme::GRAY, H::Right);
+                c.text(348.0, y + 7.0, time, 8.0, W::Regular, theme::GRAY, H::Right);
             }
         }
     }
