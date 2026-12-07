@@ -1164,28 +1164,36 @@ impl App {
             c.text(42.0, 88.0, crate::t!("appr.no_notifications"), 11.0, W::Regular, theme::GRAY, H::Left);
             return;
         }
-        let visible = 3usize;
+        let visible = 4usize;
         self.notifications_scroll = self.notifications_scroll.min(rows.len().saturating_sub(visible));
         for (i, (kind, title, body, time)) in rows.iter().skip(self.notifications_scroll).take(visible).enumerate() {
-            let y = 72.0 + i as f32 * 38.0;
-            c.fill(42.0, y, 336.0, 35.0, 7.0, Color32::from_rgba_unmultiplied(38, 40, 44, 235));
+            let y = 72.0 + i as f32 * 42.0;
+            c.fill(42.0, y, 336.0, 38.0, 7.0, Color32::from_rgba_unmultiplied(38, 40, 44, 235));
             let (tag, color) = match kind {
                 1 => (crate::t!("appr.apps"), theme::BLUE),
                 2 => ("Agent", Color32::from_rgb(255, 178, 72)),
                 _ => (crate::t!("appr.mail"), Color32::from_rgb(120, 210, 160)),
             };
-            c.text(50.0, y + 8.0, tag, 8.5, W::Bold, color, H::Left);
-            let title_text = c.fit(title, 9.5, W::Semibold, 250.0);
-            c.text(82.0, y + 8.0, &title_text, 9.5, W::Semibold, theme::WHITE, H::Left);
+            c.text(50.0, y + 10.0, tag, 8.5, W::Bold, color, H::Left);
+            // 标题给时间留出右侧空间，避免长邮件主题压到时间上。
+            let title_text = c.fit(title, 9.0, W::Semibold, 205.0);
+            c.text(82.0, y + 10.0, &title_text, 9.0, W::Semibold, theme::WHITE, H::Left);
             if !time.is_empty() {
-                c.text(348.0, y + 8.0, time, 8.5, W::Regular, theme::GRAY, H::Right);
+                let time_text = c.fit(time, 8.5, W::Regular, 58.0);
+                c.text(348.0, y + 10.0, &time_text, 8.5, W::Regular, theme::GRAY, H::Right);
             }
             let body_text = c.fit(body, 9.0, W::Regular, 290.0);
-            c.text(82.0, y + 23.0, &body_text, 9.0, W::Regular, theme::GRAY, H::Left);
+            c.text(82.0, y + 25.0, &body_text, 9.0, W::Regular, theme::GRAY, H::Left);
         }
         if rows.len() > visible {
-            c.text(348.0, 176.0, &format!("{}/{}", self.notifications_scroll + 1,
-                rows.len().div_ceil(visible)), 8.0, W::Regular, theme::GRAY, H::Right);
+            let track_y = 72.0; let track_h = 164.0;
+            c.fill(382.0, track_y, 4.0, track_h, 2.0, Color32::from_white_alpha(28));
+            let pages = rows.len().div_ceil(visible).max(1);
+            let thumb_h = (track_h * visible as f32 / rows.len() as f32).max(18.0);
+            let thumb_y = track_y + (track_h - thumb_h) * self.notifications_scroll as f32 / (pages - 1).max(1) as f32;
+            c.fill(382.0, thumb_y, 4.0, thumb_h, 2.0, Color32::from_white_alpha(150));
+            c.text(42.0, 226.0, &format!("{}/{}", self.notifications_scroll + 1, pages),
+                8.0, W::Regular, theme::GRAY, H::Left);
         }
     }
 

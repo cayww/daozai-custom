@@ -291,7 +291,8 @@ impl App {
         #[cfg(windows)]
         if self.plugin_notice_detail_open() { return crate::plugin_notice_ui::DETAIL_HEIGHT; }
         // 通知页 / 审批页是覆盖页，不能随底层页面高度变化，否则滚轮或切页会让面板忽大忽小。
-        if self.notifications_open || self.approval_open {
+        if self.notifications_open { return PH + 96.0; }
+        if self.approval_open {
             return PH + if self.page_shortcuts_enabled() { PAGE_SHORTCUT_ROW_H } else { 0.0 };
         }
         self.page_content_height() + if self.page_shortcuts_enabled() { PAGE_SHORTCUT_ROW_H } else { 0.0 }
