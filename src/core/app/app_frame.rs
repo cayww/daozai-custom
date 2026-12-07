@@ -539,7 +539,13 @@ impl App {
             self.last_cursor = env.cursor;
         }
         self.handle_escape(&ctx);
-        if self.notifications_open || self.approval_open {
+        if self.notifications_open {
+            let scroll = raw_scroll_y(&ctx);
+            if scroll > 0.0 { self.notifications_scroll = self.notifications_scroll.saturating_add(1); }
+            else if scroll < 0.0 { self.notifications_scroll = self.notifications_scroll.saturating_sub(1); }
+            if scroll != 0.0 { crate::core::frame::clear_wheel_events(&ctx); }
+            self.wheel.reset();
+        } else if self.approval_open {
             self.wheel.reset();
             crate::core::frame::clear_wheel_events(&ctx);
         } else if !plugin_notice_detail && (!self.is_editing() || self.todo_choosing) && page_hover && self.open && self.reveal > 0.95 {

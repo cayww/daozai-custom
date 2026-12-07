@@ -1134,7 +1134,7 @@ impl App {
                 if active { Color32::from_white_alpha(230) } else { theme::BTN_HOVER });
             let ink = if active { Color32::from_rgb(24, 27, 33) } else { theme::WHITE };
             b.text(x + w / 2.0, 55.8, label, 9.5, W::Semibold, ink, H::Center);
-            if r.clicked() { self.notifications_tab = i as u8; }
+            if r.clicked() { self.notifications_tab = i as u8; self.notifications_scroll = 0; }
             x += w + 7.0;
         }
 
@@ -1164,27 +1164,28 @@ impl App {
             c.text(42.0, 88.0, crate::t!("appr.no_notifications"), 11.0, W::Regular, theme::GRAY, H::Left);
             return;
         }
-        for (i, (kind, title, body, time)) in rows.iter().take(4).enumerate() {
-            let y = 72.0 + i as f32 * 28.0;
-            c.fill(42.0, y, 336.0, 24.0, 6.0, Color32::from_rgba_unmultiplied(38, 40, 44, 235));
+        let visible = 3usize;
+        self.notifications_scroll = self.notifications_scroll.min(rows.len().saturating_sub(visible));
+        for (i, (kind, title, body, time)) in rows.iter().skip(self.notifications_scroll).take(visible).enumerate() {
+            let y = 72.0 + i as f32 * 38.0;
+            c.fill(42.0, y, 336.0, 35.0, 7.0, Color32::from_rgba_unmultiplied(38, 40, 44, 235));
             let (tag, color) = match kind {
                 1 => (crate::t!("appr.apps"), theme::BLUE),
                 2 => ("Agent", Color32::from_rgb(255, 178, 72)),
                 _ => (crate::t!("appr.mail"), Color32::from_rgb(120, 210, 160)),
             };
-            c.text(50.0, y + 7.0, tag, 8.5, W::Bold, color, H::Left);
-            let title_w = if time.is_empty() { 150.0 } else { 120.0 };
-            let title_text = c.fit(title, 9.0, W::Semibold, title_w);
-            c.text(82.0, y + 7.0, &title_text, 9.0, W::Semibold, theme::WHITE, H::Left);
-            let body_x = 82.0 + title_w + 8.0;
-            let body_w = if time.is_empty() { 336.0 + 42.0 - body_x - 10.0 } else { 330.0 - body_x };
-            if body_w > 30.0 {
-                let body_text = c.fit(body, 8.5, W::Regular, body_w);
-                c.text(body_x, y + 7.0, &body_text, 8.5, W::Regular, theme::GRAY, H::Left);
-            }
+            c.text(50.0, y + 8.0, tag, 8.5, W::Bold, color, H::Left);
+            let title_text = c.fit(title, 9.5, W::Semibold, 250.0);
+            c.text(82.0, y + 8.0, &title_text, 9.5, W::Semibold, theme::WHITE, H::Left);
             if !time.is_empty() {
-                c.text(348.0, y + 7.0, time, 8.0, W::Regular, theme::GRAY, H::Right);
+                c.text(348.0, y + 8.0, time, 8.5, W::Regular, theme::GRAY, H::Right);
             }
+            let body_text = c.fit(body, 9.0, W::Regular, 290.0);
+            c.text(82.0, y + 23.0, &body_text, 9.0, W::Regular, theme::GRAY, H::Left);
+        }
+        if rows.len() > visible {
+            c.text(348.0, 176.0, &format!("{}/{}", self.notifications_scroll + 1,
+                rows.len().div_ceil(visible)), 8.0, W::Regular, theme::GRAY, H::Right);
         }
     }
 
@@ -1196,7 +1197,7 @@ impl App {
         let (nh,_np)=c.hover_t(&notices);
         c.circle(278.0,18.0,13.0,Color32::from_white_alpha((nh*24.0) as u8));
         paint::bell(&c,278.0,18.0,theme::WHITE,0.0);
-        if notices.clicked(){self.notifications_open=true;self.notifications_tab=0;}
+        if notices.clicked(){self.notifications_open=true;self.notifications_tab=0;self.notifications_scroll=0;}
         let settings=c.hit(380.0,4.0,28.0,28.0,"page-settings").on_hover_text(format!("打开{}设置窗口",self.navigation_page_name(self.page)));
         let (hover,_press)=c.hover_t(&settings);
         // 齿轮：玻璃（上了 GPU 就由着色器画）+ 图标一起走弹簧缩放。
