@@ -3675,3 +3675,13 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 提交 `70963c82 fix: 通知范围提示移到标签栏右侧`。已部署运行版 sha256 `BA74B6C6E8E5F96C89A397395F9D990C85E6D74A182FF81786EB562CBAF00BF8`。
 - dev-release 包：zip `488d00bc9f4f95b6a333edb32602f2ca90fd345e0ae3c12f76783379c8c9d182`；setup `d50c2bb991c48d2d047dc9e9fe6ae0cb965070f926d7286f529d0c5416f4a451`。
 - 提供并触发审批演示脚本 `C:/Users/cay/WorkBuddy/2026-12-03-17-36-06/trigger_approval_demo.py`，请求保持 120 秒等待决策。
+
+### 7.0zzzzz-bbr 审批面板改为 BrimDeck 左右分栏（2026-12-08 02:48，dev-release 打包并部署）
+
+- 用户指出应直接看 BrimDeck 源码通知页布局，而非仅凭截图。
+- 阅读 BrimDeck `MainWindow.NoticeColumns.cs` 全文，以及 `MainWindow.Notices.cs` 的 `BuildNotices`(980-1004)、`FocusColumn`(1052-1143)、`FocusButtons`(1454-1531) 相关片段；布局为左焦点列 + 右列表列，主按钮靠右，额外审批动作收进「更多 ▾」。
+- 岛仔审批页改为同构左右分栏：左侧详情 + 主按钮行（拒绝 / 更多▾ / 允许），右侧待处理列表可点选；额外 suggestions 和「在工具中处理」在「更多」里展开。
+- 新增 i18n keys `appr.more` / `appr.pending`。
+- 提交 `9205687f refactor: 审批面板改为 BrimDeck 左右分栏`。已部署运行版 sha256 `AD3C07C943430E1CDE3A9C74AD101AC48D3D6C16E3162BF02CAE116B2DE0C96D`。
+- dev-release 包：zip `5c7167b77e7161113d923b31df9df23cb5edc4aa74957c9f5b88ea69191ec5df`；setup `76e2764b05223317055ac9b4cdf8403056c83ba7becc4db3c21c72271e5a6945`。
+- 已再次触发 Claude suggestions 审批演示，请求保持 120 秒等待决策。
