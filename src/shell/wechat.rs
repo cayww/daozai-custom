@@ -304,6 +304,42 @@ unsafe fn reveal_taskbar(ui:&windows::Win32::UI::Accessibility::IUIAutomation,ta
     wait()
 }
 
+/// 打开 Windows 系统托盘的「显示隐藏图标」面板。
+/// 在后台线程调用，会阻塞至多约 2 秒等待面板出现。
+pub(crate) fn open_hidden_icons()->Result<(),String>{
+    use windows::{core::Interface,Win32::{System::Com::*,UI::{Accessibility::*,HiDpi::*}}};
+    unsafe {
+        CoInitializeEx(None,COINIT_MULTITHREADED).ok().map_err(|_|"无法初始化 Windows 自动化".to_string())?;
+        let dpi=SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let result=(||{
+            let taskbar=FindWindowW(w!("Shell_TrayWnd"),PCWSTR::null()).map_err(|_|"找不到任务栏".to_string())?;
+            if taskbar.0.is_null(){return Err("找不到任务栏".into());}
+            let ui:IUIAutomation=CoCreateInstance(&CUIAutomation8,None,CLSCTX_INPROC_SERVER).map_err(|_|"无法创建 Windows 自动化".to_string())?;
+            if let Ok(timed)=ui.cast::<IUIAutomation2>(){let _=timed.SetConnectionTimeout(2500);let _=timed.SetTransactionTimeout(2500);}
+            let visible=||->bool{
+                [w!("TopLevelWindowForOverflowXamlIsland"),w!("NotifyIconOverflowWindow")].into_iter()
+                    .any(|class|FindWindowExW(HWND::default(),None,class,PCWSTR::null()).map_or(false,|h|IsWindowVisible(h).as_bool()))
+            };
+            if visible(){return Ok(());}
+            if taskbar_autohide() && !reveal_taskbar(&ui,taskbar){return Err("任务栏暂时无法展开".into());}
+            let button=tray_overflow_button(&ui,taskbar).ok_or_else(||"找不到隐藏图标按钮，可能没有隐藏图标或 Windows 已关闭该菜单".to_string())?;
+            if visible(){return Ok(());}
+            let invoked=button.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId)
+                .and_then(|pattern|pattern.Invoke()).is_ok();
+            if !invoked{return Err("无法打开隐藏图标面板".into());}
+            let until=Instant::now()+Duration::from_millis(1500);
+            while Instant::now()<until {
+                if visible(){return Ok(());}
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err("面板未确认打开，可按 Win+B 后按 Enter".into())
+        })();
+        if !dpi.0.is_null(){let _=SetThreadDpiAwarenessContext(dpi);}
+        CoUninitialize();
+        result
+    }
+}
+
 unsafe fn tray_overflow_button(ui:&windows::Win32::UI::Accessibility::IUIAutomation,taskbar:HWND)->Option<windows::Win32::UI::Accessibility::IUIAutomationElement>{
     use windows::Win32::UI::Accessibility::*;
     let usable=|item:&IUIAutomationElement|item.CurrentIsEnabled().is_ok_and(|b|b.as_bool())

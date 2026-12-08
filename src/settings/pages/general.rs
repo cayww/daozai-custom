@@ -26,6 +26,43 @@ impl crate::app::App {
             }
         });
     });
+    #[cfg(windows)]
+    {
+        settings_label(ui,crate::t!("tray.system_tray"));
+        settings_card(ui,|ui|{
+            let state_id=ui.make_persistent_id("windows-hidden-icons-action");
+            #[derive(Clone,Copy,PartialEq)]
+            enum HiddenState{Ready,Opening,Failed}
+            let state=ui.data_mut(|data|data.get_temp::<HiddenState>(state_id).unwrap_or(HiddenState::Ready));
+            let button=ui.add_enabled(state!=HiddenState::Opening,egui::Button::new(crate::t!("tray.show_hidden_icons")))
+                .on_hover_text(crate::t!("tray.panel_opens_on_tray_screen"));
+            if button.clicked(){
+                let ctx=ui.ctx().clone();
+                let viewport=ctx.viewport_id();
+                ui.data_mut(|data|data.insert_temp(state_id,HiddenState::Opening));
+                if std::thread::Builder::new().name("windows-hidden-icons".into()).spawn(move||{
+                    let result=crate::wechat::open_hidden_icons();
+                    let state=match result{Ok(())=>HiddenState::Ready,Err(message)=>{
+                        ctx.data_mut(|data|data.insert_temp(egui::Id::new("windows-hidden-icons-error"),message));
+                        HiddenState::Failed
+                    }};
+                    ctx.data_mut(|data|data.insert_temp(state_id,state));
+                    ctx.request_repaint_of(viewport);
+                }).is_err(){
+                    ui.data_mut(|data|data.insert_temp(state_id,HiddenState::Failed));
+                }
+                ui.ctx().request_repaint();
+            }
+            match state{
+                HiddenState::Opening=>{ui.label(crate::t!("tray.opening_tray"));},
+                HiddenState::Failed=>{
+                    let message=ui.data(|data|data.get_temp::<String>(egui::Id::new("windows-hidden-icons-error")).unwrap_or_default());
+                    if !message.is_empty(){settings_hint(ui,&message);}
+                },
+                HiddenState::Ready=>{},
+            }
+        });
+    }
     settings_label(ui,crate::t!("extras.settings_appearance"));
     settings_card(ui,|ui|{
         use crate::settings_theme::SettingsTheme;

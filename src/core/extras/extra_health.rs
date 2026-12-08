@@ -45,6 +45,20 @@ impl App {
             self.hud_notice = None;
         }
     }
+    /// 专注/休息完成提醒是否需要在岛内持续显示直到确认。
+    pub(crate) fn focus_completion_visible(&self) -> bool {
+        self.open && self.pomo.completion_pending && self.settings.notifications && !self.fullscreen_hidden
+    }
+    /// 确认专注完成提醒：清掉待处理状态并移除对应提醒。
+    pub(crate) fn confirm_focus_completion(&mut self) {
+        self.pomo.completion_pending = false;
+        let is_focus = |a: &crate::extras::Alert| {
+            a.source == crate::extras::AlertSource::Internal && a.page == crate::app::FOCUS_PAGE
+        };
+        self.alerts.retain(|a| !is_focus(a));
+        if self.notice.as_ref().is_some_and(is_focus) { self.notice = None; }
+        if self.hud_notice.as_ref().is_some_and(is_focus) { self.hud_notice = None; }
+    }
     pub(crate) fn phase_secs(&self, phase: Phase) -> f32 {
         (match phase {
             Phase::Focus => self.settings.focus_minutes,

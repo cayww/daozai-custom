@@ -1080,6 +1080,7 @@ impl App {
                         return;
                     }
                     if is_focus {
+                        self.pomo.completion_pending = false;
                         self.pomo.running = true;
                     } else if a.page < 6 {
                         self.show_page(a.page);

@@ -29,6 +29,14 @@ app.break:
   zh-CN: "休息"
   en: "Break"
 
+app.focus_done_ack:
+  zh-CN: "专注时间到 · 点击确认"
+  en: "Focus finished · Click to acknowledge"
+
+app.focus_break_done_ack:
+  zh-CN: "休息时间到 · 点击确认"
+  en: "Break finished · Click to acknowledge"
+
 app.click_to_acknowledge_and_reset:
   zh-CN: "%{arg0} · 点击确认，重新计时"
   en: "%{arg0} · Click to acknowledge and reset"
@@ -680,6 +688,22 @@ system.windows_denied_notification_access_you_can_chang:
 system.windows_notifications_are_off_turn_them_on_and_r:
   zh-CN: "Windows 系统通知已关闭，请开启后重新连接"
   en: "Windows notifications are off. Turn them on and reconnect."
+
+tray.system_tray:
+  zh-CN: "系统托盘"
+  en: "System tray"
+
+tray.show_hidden_icons:
+  zh-CN: "显示隐藏的图标"
+  en: "Show hidden icons"
+
+tray.panel_opens_on_tray_screen:
+  zh-CN: "面板会在 Windows 托盘所在的屏幕打开。"
+  en: "The panel opens on the screen with the Windows tray."
+
+tray.opening_tray:
+  zh-CN: "正在打开 Windows 托盘…"
+  en: "Opening the Windows tray…"
 
 tray.about_daozai:
   zh-CN: "关于岛仔"

@@ -236,13 +236,13 @@ impl App {
         for (row, index) in shown.iter().copied().skip(self.clip_first).take(rows).enumerate() {
             let clip = &items[index];
             let y = if searching { 62.0 } else { 44.0 } + row as f32 * 22.5;
-            let r = c.hit(48.0, y - 10.0, 323.0, 20.0, ("clip", index, clip.text.len(), clip.at.as_str()));
+            let r = c.hit(48.0, y - 10.0, 254.0, 20.0, ("clip", index, clip.text.len(), clip.at.as_str()));
             let (h, _) = c.hover_t(&r);
             let selected = searching && self.clip_typing && self.clip_first+row == self.clip_sel;
             if selected {
-                c.fill(48.0, y - 10.0, 323.0, 20.0, 7.0, Color32::from_white_alpha(26));
+                c.fill(48.0, y - 10.0, 254.0, 20.0, 7.0, Color32::from_white_alpha(26));
             } else if h > 0.01 {
-                c.fill(48.0, y - 10.0, 323.0, 20.0, 7.0, Color32::from_white_alpha((12.0 * h) as u8));
+                c.fill(48.0, y - 10.0, 254.0, 20.0, 7.0, Color32::from_white_alpha((12.0 * h) as u8));
             }
             if clip.pinned {
                 paint::pin(c, 58.0, y, 9.0, theme::BLUE);
@@ -272,9 +272,10 @@ impl App {
                 }
                 label_x = 88.0;
             }
-            let text = c.fit(&crate::clipboard::preview(&clip.text), size::BODY, W::Regular, 222.0 - (label_x - 68.0));
+            // 文字区止于 268，时间右对齐到 300，置顶/图钉/删除依次排在 302+，互不重叠。
+            let text = c.fit(&crate::clipboard::preview(&clip.text), size::BODY, W::Regular, 200.0 - (label_x - 68.0));
             c.text(label_x, y + 3.8, &text, size::BODY, W::Regular, Color32::from_gray(235), H::Left);
-            c.text(318.0, y + 3.5, &clip.at, size::TINY, W::Regular, theme::DIM, H::Right);
+            c.text(300.0, y + 3.5, &clip.at, size::TINY, W::Regular, theme::DIM, H::Right);
             let full_text = clip.text.clone();
             let r = r.on_hover_ui(move |ui| {
                 if let Some(tex) = &hover_tex {

@@ -1128,7 +1128,7 @@ impl App {
         let count=self.pending_messengers.len()+self.health_badges().len();
         #[cfg(windows)]
         let count=count+self.plugin_notice_ui.item_count();
-        count
+        count + usize::from(self.focus_completion_visible())
     }
     /// 收起时叠放的来源图标，每个客户端各占一个。
     pub(super) fn unread_sources(&self)->Vec<Messenger>{
@@ -1141,6 +1141,7 @@ impl App {
         let icons=self.unread_sources().len()+self.health_badges().len();
         #[cfg(windows)]
         let icons=icons+self.plugin_notice_ui.collapsed_count();
+        let icons=icons+usize::from(self.focus_completion_visible());
         let icons=icons as f32;
         if icons==0.0 {0.0}else{32.0+unread_step(horizontal)*(icons-1.0)}
     }
@@ -1214,7 +1215,8 @@ impl App {
         let health=self.health_badges();
         let health_offset=self.pending_messengers.len();
         #[cfg(windows)]
-        self.draw_plugin_notice_capsule(&inner,health_offset+health.len(),slot,height,self.messenger_scroll,UNREAD_W,cmds);
+        let health_len=health.len();
+        self.draw_plugin_notice_capsule(&inner,health_offset+health_len,slot,height,self.messenger_scroll,UNREAD_W,cmds);
         for (i,kind) in health.into_iter().enumerate() {
             let cy=2.0+slot*((health_offset+i) as f32+0.5)-self.messenger_scroll;
             if cy< -slot || cy>height+slot {continue;}
@@ -1222,6 +1224,18 @@ impl App {
             inner.circle(x+10.0,cy-9.0,2.6,Color32::from_rgb(255,59,48));
             let button=crate::quota_ui::bar_tooltip(inner.hit(0.0,cy-slot/2.0,UNREAD_W,slot,kind.id().to_string()),crate::t!("app.click_to_acknowledge_and_reset", arg0 = kind.label()));
             if button.clicked(){self.confirm_health_reminder(kind);}
+        }
+        // 专注/休息完成提醒：未确认前持续占用一个徽标位，点击确认。
+        if self.focus_completion_visible() {
+            let k=health_offset+health_len;
+            let cy=2.0+slot*((k as f32)+0.5)-self.messenger_scroll;
+            if cy>=-slot && cy<=height+slot {
+                let label=if self.pomo.phase==Phase::Rest {crate::t!("app.focus_break_done_ack")}else{crate::t!("app.focus_done_ack")};
+                inner.circle(x,cy,7.0,Color32::from_rgb(255,59,48));
+                inner.centered_text(x,cy,"!",10.0,W::Bold,Color32::WHITE,H::Center);
+                let button=crate::quota_ui::bar_tooltip(inner.hit(0.0,cy-slot/2.0,UNREAD_W,slot,"focus-completion"),label.to_string());
+                if button.clicked(){self.confirm_focus_completion();}
+            }
         }
         if max_scroll>0.0 {
             // 还有没露出的图标：上下边缘各一条淡淡的指示。
@@ -1238,6 +1252,8 @@ impl App {
         let icons=sources.len()+health.len();
         #[cfg(windows)]
         let icons=icons+self.plugin_notice_ui.collapsed_count();
+        let focus_pending=self.focus_completion_visible();
+        let icons=icons+usize::from(focus_pending);
         let step=unread_step(horizontal);
         let at=|k:usize|if horizontal {(16.0+step*k as f32,14.0)}else{(16.0,14.0+step*k as f32)};
         for k in 0..sources.len() {
@@ -1260,8 +1276,9 @@ impl App {
             if button.clicked(){self.reveal_unread();}
         }
         // 上游 v0.6.70：插件通知的收起徽标接着消息/额度图标排布，各自可点开。
+        let health_len=health.len();
         #[cfg(windows)]
-        self.draw_plugin_notice_stack(c,horizontal,sources.len()+health.len(),step,length,cmds);
+        self.draw_plugin_notice_stack(c,horizontal,sources.len()+health_len,step,length,cmds);
         for (i,kind) in health.into_iter().enumerate() {
             let k=sources.len()+i;
             let (x,y)=at(k);
@@ -1269,6 +1286,16 @@ impl App {
             let end=if k+1==icons{length}else{(if horizontal{x}else{y})+step/2.0};
             let button=if horizontal{c.hit(start,0.0,end-start,BAR_H,kind.id().to_string())}else{c.hit(0.0,start,32.0,end-start,kind.id().to_string())};
             if crate::quota_ui::bar_tooltip(button,crate::t!("app.click_to_acknowledge_and_reset", arg0 = kind.label())).clicked(){self.confirm_health_reminder(kind);}
+        }
+        if focus_pending {
+            let k=sources.len()+health_len;
+            let (x,y)=at(k);
+            let start=if k==0{0.0}else{(if horizontal{x}else{y})-step/2.0};
+            let end=if k+1==icons{length}else{(if horizontal{x}else{y})+step/2.0};
+            c.circle(x,y,7.0,Color32::from_rgb(255,59,48));
+            c.centered_text(x,y,"!",10.0,W::Bold,Color32::WHITE,H::Center);
+            let button=if horizontal{c.hit(start,0.0,end-start,BAR_H,"focus-completion")}else{c.hit(0.0,start,32.0,end-start,"focus-completion")};
+            if crate::quota_ui::bar_tooltip(button,crate::t!("app.focus_done_ack").to_string()).clicked(){self.confirm_focus_completion();}
         }
     }
     /// 展开面板，让旁边的未读胶囊露出来。

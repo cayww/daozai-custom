@@ -385,6 +385,8 @@ pub(crate) struct Pomo {
     pub phase: Phase,
     pub remaining: f32,
     pub running: bool,
+    /// 专注/休息完成的提醒尚未确认：收起态以红点徽标持续显示，直到用户确认。
+    pub(crate) completion_pending: bool,
 }
 
 /// 本地歌词（酷狗、汽水）每 5 秒复查，最多约 1 分钟；网络失败每 30 秒重试，最多约 5 分钟。手动点重试会重新计数。
@@ -1301,7 +1303,7 @@ impl App {
             fullscreen_hidden: false,
             sit_start: 0.0,
             sit_t: Spring::new(1.0, 400.0, 0.8),
-            pomo: Pomo { phase: Phase::Focus, remaining: focus_seconds, running: false }, settings_editing:false,
+            pomo: Pomo { phase: Phase::Focus, remaining: focus_seconds, running: false, completion_pending: false }, settings_editing:false,
             ring_shown: Spring::new(1.0, 160.0, 0.95),
             reset_spin: Spring::new(0.0, 160.0, 0.82),
             adding: false,
@@ -1715,7 +1717,7 @@ impl App {
         }
         #[cfg(feature="sdk-js")]
         let mut focus_finished=None;
-        if self.pomo.running && !self.module_on(FOCUS_PAGE) {self.pomo.running=false;}
+        if !self.module_on(FOCUS_PAGE) {self.pomo.running=false;self.pomo.completion_pending=false;}
         // 只统计真正在跑的专注阶段：暂停不计，攒满一分钟落盘一次。
         if self.pomo.running && self.pomo.phase==Phase::Focus {
             self.focus_pending += elapsed as f32;
@@ -1743,6 +1745,7 @@ impl App {
                 self.pomo.phase = next;
                 self.pomo.remaining = self.phase_secs(next);
                 self.pomo.running = false;
+                self.pomo.completion_pending = self.settings.notifications;
                 let reminder = match next {
                     Phase::Focus => crate::t!("app.time_to_focus"),
                     Phase::Rest => crate::t!("app.time_for_a_break"),
