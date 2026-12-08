@@ -3685,3 +3685,14 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 提交 `9205687f refactor: 审批面板改为 BrimDeck 左右分栏`。已部署运行版 sha256 `AD3C07C943430E1CDE3A9C74AD101AC48D3D6C16E3162BF02CAE116B2DE0C96D`。
 - dev-release 包：zip `5c7167b77e7161113d923b31df9df23cb5edc4aa74957c9f5b88ea69191ec5df`；setup `76e2764b05223317055ac9b4cdf8403056c83ba7becc4db3c21c72271e5a6945`。
 - 已再次触发 Claude suggestions 审批演示，请求保持 120 秒等待决策。
+
+### 7.0zzzzz-bbs 审批列表与详情页左右分栏（2026-12-08 14:25，按要求不测试直接打包）
+
+- 用户要求把审批页与审批详情页也按 BrimDeck `MainWindow.Notices.cs` / `MainWindow.NoticeColumns.cs` 思路改成左右分栏，明确不跑全量测试，直接打包。
+- 设置页「待处理审批」改为左侧待处理列表 + 右侧详情/动作；右侧主「允许」靠右，额外 suggestions 与「在终端中处理」收进「更多 ▾」。
+- Codex live 审批详情页改为左侧请求详情/回答区 + 右侧待处理请求列表，点列表切换当前详情；不再用上一条/下一条按钮。
+- 新增 i18n keys：`codex_live_ui.shared_disabled` / `connecting` / `no_pending` / `unavailable` / `custom_answer` / `input_answer` / `session` / `session_turn`；复用 `appr.pending` / `appr.more`。
+- 按用户要求未跑全量测试；`cargo check --locked --features sdk-js,sdk-material --all-targets` 通过，打包脚本 dev-release 编译成功。
+- 提交 `eb0af05b refactor: 审批列表与详情页改为左右分栏`。
+- dev-release 包：zip `afac7c8d3082c70487d33fb563b04a27c3b174a28e9025099eab6dea5b4dba8f`；setup `d073276bd7a6ac94e417e98f98bd9998994e2fa882debcab10a9abbae50c8c8b`。
+- 已重启运行版 sha256 `2500FEA23A5D1271722AC77DE0020F3E02E07E5DF0683E04C6EEBE9491E354E2`。
