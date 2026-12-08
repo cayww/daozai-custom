@@ -2,38 +2,86 @@
 $ErrorActionPreference = 'Stop'
 # 更新只使用当前 PowerShell 自带模块，避免继承其他终端版本的模块路径。
 $env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
-$cacheRoot = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'Daozai\Updates')).TrimEnd('\')
+$cacheAlias = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'Daozai\Updates')).TrimEnd('\')
 $workRoot = [IO.Path]::GetFullPath($WorkPath).TrimEnd('\')
 $target = [IO.Path]::GetFullPath($TargetExe)
 $targetDir = Split-Path $target -Parent
-$guid = [Guid]::NewGuid().ToString('N')
-$stagedMain = Join-Path $targetDir ('daozai-update-' + $guid + '.exe')
-$stagedHalo = Join-Path $targetDir ('daozai-halo-update-' + $guid + '.exe')
-$stagedProbe = Join-Path $targetDir ('hid-probe-update-' + $guid + '.exe')
-$stagedBridge = Join-Path $targetDir ('daozai-bridge-update-' + $guid + '.exe')
-$stagedSw = Join-Path $targetDir ('sw-update-' + $guid + '.js')
-$stagedManifest = Join-Path $targetDir ('manifest-update-' + $guid + '.json')
-$backupMain = Join-Path $workRoot 'previous.exe'
-$backupHalo = Join-Path $workRoot 'previous-halo.exe'
-$backupProbe = Join-Path $workRoot 'previous-hid-probe.exe'
-$backupBridge = Join-Path $workRoot 'previous-bridge.exe'
-$backupSw = Join-Path $workRoot 'previous-sw.js'
-$backupManifest = Join-Path $workRoot 'previous-manifest.json'
+$stagedMain = $null
+$workChecked = $false
 $plans = @()
 $done = @()
 $exited = $false
-function Assert-PlainPath([string]$PathToCheck) {
+function Test-LinkedPath([string]$PathToCheck) {
     $ancestor = [IO.Path]::GetFullPath($PathToCheck)
     while ($ancestor) {
-        if ((Test-Path -LiteralPath $ancestor) -and ((Get-Item -LiteralPath $ancestor -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw '更新目录不能包含目录链接。' }
+        if ((Test-Path -LiteralPath $ancestor) -and ((Get-Item -LiteralPath $ancestor -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $true }
         $ancestor = Split-Path $ancestor -Parent
     }
+    return $false
+}
+function Assert-PlainPath([string]$PathToCheck) {
+    if (Test-LinkedPath $PathToCheck) { throw '更新目录不能包含目录链接。' }
+}
+function Resolve-UpdateRoot([string]$Directory) {
+    $path = [IO.Path]::GetFullPath($Directory)
+    if ($path.Length -gt [IO.Path]::GetPathRoot($path).Length) { $path = $path.TrimEnd('\') }
+    if (-not (Test-LinkedPath $path)) { return $path }
+    # Windows PowerShell 5.1 的 Resolve-Path 不会展开父目录联接，按目录句柄取得最终路径。
+    if (-not ('DaozaiUpdatePath' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
+public static class DaozaiUpdatePath {
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    private static extern SafeFileHandle CreateFile(string path, uint access, uint share, IntPtr security,
+        uint disposition, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    private static extern uint GetFinalPathNameByHandle(SafeFileHandle handle, StringBuilder name, uint size, uint flags);
+    public static string Directory(string path) {
+        using (var file = CreateFile(path, 0, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero)) {
+            if (file.IsInvalid) throw new Win32Exception();
+            var name = new StringBuilder(32768);
+            uint size = GetFinalPathNameByHandle(file, name, (uint)name.Capacity, 0);
+            if (size == 0) throw new Win32Exception();
+            if (size >= name.Capacity) throw new PathTooLongException();
+            string result = name.ToString();
+            if (result.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)) return @"\\" + result.Substring(8);
+            if (result.StartsWith(@"\\?\", StringComparison.Ordinal) && result.Length > 5 && result[5] == ':') return result.Substring(4);
+            return result;
+        }
+    }
+}
+'@
+    }
+    return [DaozaiUpdatePath]::Directory($path)
 }
 try {
-    if (-not $workRoot.StartsWith($cacheRoot + '\', [StringComparison]::OrdinalIgnoreCase)) { throw '更新缓存目录无效。' }
+    if (-not $workRoot.StartsWith($cacheAlias + '\', [StringComparison]::OrdinalIgnoreCase)) { throw '更新缓存目录无效。' }
+    # 仅解析系统配置根和当前程序所在目录；专用缓存内的目录与目标文件继续逐项检查。
+    $cacheRoot = Join-Path (Resolve-UpdateRoot $env:LOCALAPPDATA) 'Daozai\Updates'
+    $workRoot = Join-Path $cacheRoot $workRoot.Substring($cacheAlias.Length + 1)
     Assert-PlainPath $workRoot
+    $workChecked = $true
+    $targetDir = Resolve-UpdateRoot $targetDir
+    $target = Join-Path $targetDir ([IO.Path]::GetFileName($target))
     Assert-PlainPath $target
     if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { throw '找不到当前程序。' }
+    $guid = [Guid]::NewGuid().ToString('N')
+    $stagedMain = Join-Path $targetDir ('daozai-update-' + $guid + '.exe')
+    $stagedHalo = Join-Path $targetDir ('daozai-halo-update-' + $guid + '.exe')
+    $stagedProbe = Join-Path $targetDir ('hid-probe-update-' + $guid + '.exe')
+    $stagedBridge = Join-Path $targetDir ('daozai-bridge-update-' + $guid + '.exe')
+    $stagedSw = Join-Path $targetDir ('sw-update-' + $guid + '.js')
+    $stagedManifest = Join-Path $targetDir ('manifest-update-' + $guid + '.json')
+    $backupMain = Join-Path $workRoot 'previous.exe'
+    $backupHalo = Join-Path $workRoot 'previous-halo.exe'
+    $backupProbe = Join-Path $workRoot 'previous-hid-probe.exe'
+    $backupBridge = Join-Path $workRoot 'previous-bridge.exe'
+    $backupSw = Join-Path $workRoot 'previous-sw.js'
+    $backupManifest = Join-Path $workRoot 'previous-manifest.json' 
     $version = (Get-Content -LiteralPath (Join-Path $workRoot 'version.txt') -Raw).Trim()
     if ($version -notmatch '^\d+\.\d+\.\d+$') { throw '更新版本号无效。' }
     $archive = Join-Path $workRoot 'update.zip'
@@ -121,8 +169,10 @@ try {
         }
     }
     if (-not $exited) {
-        if ($workRoot.StartsWith($cacheRoot + '\', [StringComparison]::OrdinalIgnoreCase)) {
-            [IO.File]::WriteAllText((Join-Path $workRoot 'error.txt'), $message)
+        if ($workChecked) {
+            $errorPath = Join-Path $workRoot 'error.txt'
+            Assert-PlainPath $errorPath
+            [IO.File]::WriteAllText($errorPath, $message)
         }
         exit 1
     }
