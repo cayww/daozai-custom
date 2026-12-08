@@ -321,16 +321,45 @@ impl crate::app::App {
     settings_card(ui,|ui|{
         let pending=crate::agent_approval::service().map(|s|s.pending()).unwrap_or_default();
         if pending.is_empty(){ui.label(crate::t!("extras.no_pending_approval_requests"));}
-        for req in pending{
-            ui.label(egui::RichText::new(format!("{} · {}",match req.agent{crate::agent_approval::Agent::ClaudeCode=>"Claude Code",crate::agent_approval::Agent::Codex=>"Codex",crate::agent_approval::Agent::WorkBuddy=>"WorkBuddy"},req.tool_name)).size(12.5).strong());
-            ui.label(egui::RichText::new(&req.summary).size(11.5).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
-            ui.horizontal(|ui|{
-                if ui.button(crate::t!("custom_page.allow")).clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Allow));}
-                for (i, suggestion) in req.suggestions.iter().enumerate() { if ui.button(&suggestion.label).clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Always(i)));} }
-                if ui.button(crate::t!("custom_page.deny")).clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Deny));}
-                if ui.button(crate::t!("custom_page.handle_in_terminal")).clicked(){crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Terminal));}
+        else {
+            let mut selected=self.approval_detail_selected.min(pending.len()-1);
+            ui.columns(2,|cols|{
+                // 左栏：待处理列表（BrimDeck NoticeColumns 思路）
+                cols[0].label(egui::RichText::new(crate::t!("appr.pending")).size(12.0).strong());
+                for (i,req) in pending.iter().enumerate(){
+                    let agent=match req.agent{
+                        crate::agent_approval::Agent::ClaudeCode=>"Claude Code",
+                        crate::agent_approval::Agent::Codex=>"Codex",
+                        crate::agent_approval::Agent::WorkBuddy=>"WorkBuddy",
+                    };
+                    if cols[0].selectable_label(i==selected,format!("{agent} · {}",req.tool_name)).clicked(){selected=i;}
+                    cols[0].label(egui::RichText::new(&req.summary).size(11.0).color(settings_color(cols[0].ctx(),Color32::from_gray(180),Color32::from_gray(75))));
+                }
+                // 右栏：当前请求详情与动作，主按钮靠右。
+                cols[1].separator();
+                let req=&pending[selected];
+                cols[1].label(egui::RichText::new(&req.title).size(12.5).strong());
+                cols[1].label(egui::RichText::new(&req.code).size(11.5).color(settings_color(cols[1].ctx(),Color32::from_gray(200),Color32::from_gray(90))));
+                cols[1].horizontal(|ui|{
+                    if ui.button(crate::t!("custom_page.deny")).clicked(){
+                        crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Deny));
+                    }
+                    ui.collapsing(crate::t!("appr.more"),|ui|{
+                        for (i,suggestion) in req.suggestions.iter().enumerate(){
+                            if ui.button(&suggestion.label).clicked(){
+                                crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Always(i)));
+                            }
+                        }
+                        if ui.button(crate::t!("custom_page.handle_in_terminal")).clicked(){
+                            crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Terminal));
+                        }
+                    });
+                    if ui.button(crate::t!("custom_page.allow")).clicked(){
+                        crate::agent_approval::service().map(|s|s.decide(req.id,crate::agent_approval::Decision::Allow));
+                    }
+                });
             });
-            ui.separator();
+            self.approval_detail_selected=selected;
         }
     });
     }
