@@ -3716,3 +3716,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 按用户要求未跑全量测试；`cargo check --locked --features sdk-js,sdk-material --all-targets` 通过，dev-release 打包成功。
 - 提交 `c3129e75 fix: 审批按钮改用逻辑坐标并移到底部`。已部署运行版 sha256 `3AC10058834FFFEC7FA6AE9160160A6A9C1E130EA3F54BDB7EB672B5CBC229EE`，并触发审批演示验证。
 - dev-release 包：zip `0d085155dedb8787ef6298fc80fcb4a5d6777ce59f3b808a55a1c3b9950cf637`；setup `7898dd3898d8a173d54c9b49506995769c8844b86ea0073044f62c0008b5fa43`。
+
+### 7.0zzzzz-bbv 通知范围提示右对齐修复（2026-12-08 14:41，按要求不测试直接打包）
+
+- 用户截图指出「显示 1-4 / 共 12 条」压住分类标签。根因：`H::Right` 的 x 是右边缘，之前写 300 导致文字右边缘在 300，压到「邮箱」标签。
+- 修复：右边缘改为 378（内容区右边界），同一 y=55，文字完整落在分类栏右侧。
+- 按用户要求未跑全量测试；`cargo check --locked --features sdk-js,sdk-material --all-targets` 通过，dev-release 打包成功。
+- 提交 `18c8f86e fix: 通知范围提示右对齐避免压住分类`。已部署运行版 sha256 `AFFE6645B3DF79C343A66A1205C3CE86FE7D55E392645DB81264F471FAC97068`。
+- dev-release 包：zip `c463588a7a1fa52f585fba328ffec2b0aa419e2b70a76f8b66f603b8e9ecaf36`；setup `034eaf52b759cb99cbf13a268c1bec0b062e69dd37bcdab539c007e632136807`。
