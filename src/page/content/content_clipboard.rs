@@ -231,8 +231,8 @@ impl App {
             if self.clip_sel>=self.clip_first+rows { self.clip_first=self.clip_sel+1-rows; }
             if enter { self.copy_clip(&items[shown[self.clip_sel]], _cmds); }
         }
-        // 0 复制 1 置顶 2 固定 3 删除；按完整文字定位，避免排序/过滤后索引错位。
-        let mut action: Option<(String, u8)> = None;
+        // 0 复制 1 置顶 2 固定 3 删除；按稳定 uid 定位，避免重复文字串到别的记录。
+        let mut action: Option<(u64, u8)> = None;
         for (row, index) in shown.iter().copied().skip(self.clip_first).take(rows).enumerate() {
             let clip = &items[index];
             let y = if searching { 62.0 } else { 44.0 } + row as f32 * 22.5;
@@ -300,8 +300,8 @@ impl App {
                     ui.label(crate::t!("pages.click_to_copy"));
                 }
             });
-            let key = clip.text.clone();
-            let widget_key = egui::Id::new(&key);
+            let uid = clip.uid;
+            let widget_key = egui::Id::new(uid);
             let topped = clip.top_order.is_some();
             let top = c.hit(302.0, y - 9.0, 18.0, 18.0, ("clip-top", widget_key)).on_hover_text(crate::t!("pages.clipboard_top"));
             let top_color = if topped || top.hovered() { theme::BLUE } else { theme::GRAY };
@@ -312,28 +312,28 @@ impl App {
             let pin = c.hit(323.0, y - 9.0, 18.0, 18.0, ("clip-pin", widget_key)).on_hover_text(if clip.pinned { "取消固定" } else { "固定（清空时保留）" });            paint::pin(c, 332.0, y, 9.0, if clip.pinned || pin.hovered() { theme::BLUE } else { theme::GRAY });
             let delete = c.hit(345.0, y - 9.0, 17.0, 18.0, ("clip-delete", widget_key)).on_hover_text(crate::t!("pages.delete_item"));
             paint::close(c, 353.5, y, 2.4, theme::GRAY);
-            if delete.clicked() { action = Some((key.clone(), 3)); }
-            else if pin.clicked() { action = Some((key.clone(), 2)); }
-            else if top.clicked() { action = Some((key.clone(), 1)); }
-            else if r.clicked() { action = Some((key, 0)); }
+            if delete.clicked() { action = Some((uid, 3)); }
+            else if pin.clicked() { action = Some((uid, 2)); }
+            else if top.clicked() { action = Some((uid, 1)); }
+            else if r.clicked() { action = Some((uid, 0)); }
         }
         match action {
-            Some((key, 0)) => {
-                if let Some(clip) = items.iter().find(|c| c.text == key) { self.copy_clip(clip, _cmds); }
+            Some((uid, 0)) => {
+                if let Some(clip) = items.iter().find(|c| c.uid == uid) { self.copy_clip(clip, _cmds); }
             }
-            Some((key, 1)) => {
-                if self.clipboard.lock().toggle_top(&key).is_some_and(|v| v) { self.clip_first = 0; }
+            Some((uid, 1)) => {
+                if self.clipboard.lock().toggle_top(uid).is_some_and(|v| v) { self.clip_first = 0; }
                 c.ui.ctx().request_repaint();
             }
-            Some((key, 2)) => {
+            Some((uid, 2)) => {
                 let mut history = self.clipboard.lock();
-                let limit = history.position(&key).is_some_and(|index| !history.toggle_pin(index));
+                let limit = history.position_uid(uid).is_some_and(|index| !history.toggle_pin(index));
                 drop(history);
                 if limit { self.say(crate::t!("pages.up_to_max_pinned_items", max = crate::clipboard::MAX_PINNED)); }
             }
-            Some((key, _)) => {
+            Some((uid, _)) => {
                 let mut history = self.clipboard.lock();
-                if let Some(index) = history.position(&key) { history.remove(index); }
+                if let Some(index) = history.position_uid(uid) { history.remove(index); }
             }
             None => {}
         }

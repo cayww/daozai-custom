@@ -8,8 +8,13 @@
 //! - Windows 上用 `AddClipboardFormatListener` 等系统通知，没有轮询；
 //!   监听线程只在剪贴板真正变化时醒来。
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+
+/// 每条剪贴板记录的稳定唯一 id。文字可重复（图片按尺寸生成的描述更易重复），
+/// 因此界面交互与置顶/固定/删除都必须按 uid 定位，不能按文字。
+static NEXT_UID: AtomicU64 = AtomicU64::new(1);
+fn next_uid() -> u64 { NEXT_UID.fetch_add(1, Ordering::Relaxed) }
 
 /// 未固定条目的上限；固定的不占这个名额。
 pub const MAX_RECENT: usize = 30;
@@ -19,6 +24,7 @@ pub const MAX_PINNED: usize = 20;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Clip {
+    pub uid: u64,
     pub text: String,
     /// 本地时间 `HH:MM`。
     pub at: String,
@@ -105,7 +111,7 @@ impl History {
         let item = match self.position(text) {
             Some(0) => return false,
             Some(i) => self.items.remove(i),
-            None => Clip { text: String::new(), at: String::new(), pinned: false, top_order: None, saved_at: now_secs(), image: None },
+            None => Clip { uid: next_uid(), text: String::new(), at: String::new(), pinned: false, top_order: None, saved_at: now_secs(), image: None },
         };
         let item = Clip { text: text.to_string(), at: at.to_string(), ..item };
         self.items.insert(0, item);
@@ -119,7 +125,7 @@ impl History {
     /// 与文字共用 24h/固定/上限规则。返回是否真的插入。
     pub fn push_image(&mut self, meta: ImageMeta, at: &str) -> bool {
         let text = format!("图片 {}×{}", meta.width, meta.height);
-        self.items.insert(0, Clip { text, at: at.to_string(), pinned: false, top_order: None, saved_at: now_secs(), image: Some(meta) });
+        self.items.insert(0, Clip { uid: next_uid(), text, at: at.to_string(), pinned: false, top_order: None, saved_at: now_secs(), image: Some(meta) });
         let mut recent = 0;
         self.items.retain(|c| c.pinned || { recent += 1; recent <= MAX_RECENT });
         self.changed();
@@ -131,6 +137,11 @@ impl History {
         self.items.iter().position(|clip| clip.text == text)
     }
 
+    /// 稳定唯一 id 定位。界面交互一律按 uid，避免重复文字串到别的记录。
+    pub(crate) fn position_uid(&self, uid: u64) -> Option<usize> {
+        self.items.iter().position(|clip| clip.uid == uid)
+    }
+
     /// 显示顺序：置顶条目在前（按 top_order 升序），其余保持最近复制顺序。
     pub(crate) fn display_items(&self) -> Vec<Clip> {
         let mut items = self.items.clone();
@@ -139,8 +150,8 @@ impl History {
     }
 
     /// 切换置顶。返回 Some(true/false) 表示现在是否置顶，None 表示未找到该记录。
-    pub(crate) fn toggle_top(&mut self, text: &str) -> Option<bool> {
-        let index = self.position(text)?;
+    pub(crate) fn toggle_top(&mut self, uid: u64) -> Option<bool> {
+        let index = self.position_uid(uid)?;
         let topped = self.items[index].top_order.take().is_none();
         if topped {
             for order in self.items.iter_mut().filter_map(|clip| clip.top_order.as_mut()) {
@@ -184,7 +195,7 @@ impl History {
 
     fn to_json(&self) -> Vec<u8> {
         let rows: Vec<_> = self.items.iter().map(|c| {
-            let mut row = serde_json::json!({"pinned": c.pinned, "top_order": c.top_order, "text": c.text, "at": c.at, "saved_at": c.saved_at});
+            let mut row = serde_json::json!({"uid": c.uid, "pinned": c.pinned, "top_order": c.top_order, "text": c.text, "at": c.at, "saved_at": c.saved_at});
             if let Some(im) = &c.image {
                 row["image"] = serde_json::json!({"file": im.file, "width": im.width, "height": im.height});
             }
@@ -207,6 +218,7 @@ impl History {
                 })
             });
             Some(Clip {
+                uid: row.get("uid").and_then(|v| v.as_u64()).unwrap_or_else(next_uid),
                 text: row.get("text")?.as_str()?.to_string(),
                 at: row.get("at").and_then(|v| v.as_str()).unwrap_or("").to_string(),
                 pinned: row.get("pinned").and_then(|v| v.as_bool()).unwrap_or(true),
@@ -798,6 +810,23 @@ mod tests {
         assert_eq!(back.items, h.items);
         assert_eq!(preview(&back.items[1].text), "第一行 第二行 末尾");
         assert!(History::from_json(b"not json").items.is_empty());
+    }
+
+    #[test]
+    fn duplicate_text_clips_have_distinct_uid_and_toggle_independently() {
+        // 两张同尺寸图片会产生相同 text；按 uid 定位必须互不影响。
+        let mut h = History::default();
+        assert!(h.push_image(ImageMeta { file: "a.png".into(), width: 1920, height: 1080 }, "08:00"));
+        assert!(h.push_image(ImageMeta { file: "b.png".into(), width: 1920, height: 1080 }, "08:01"));
+        assert_eq!(h.items[0].text, h.items[1].text, "两张同尺寸图片描述相同");
+        assert_ne!(h.items[0].uid, h.items[1].uid, "uid 必须唯一");
+        let top_uid = h.items[1].uid;
+        assert_eq!(h.toggle_top(top_uid), Some(true));
+        assert!(h.items[1].top_order.is_some());
+        assert!(h.items[0].top_order.is_none(), "点第二条的置顶不能影响第一条");
+        let back = History::from_json(&h.to_json());
+        assert_eq!(back.items[1].uid, top_uid);
+        assert!(back.items[1].top_order.is_some() && back.items[0].top_order.is_none());
     }
 
     #[test]
