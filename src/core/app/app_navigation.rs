@@ -130,7 +130,9 @@ impl App {
             self.page=fallback;
             self.page_from=self.page;
             self.page_from_offset=0.0;
-            self.page_from_elapsed=PAGE_TURN_DURATION;
+            self.page_from_opacity=0.0;
+            self.page_from_title_opacity=0.0;
+            self.page_to_offset=0.0;
             self.page_t0=self.t-1.0;
             self.subpage=None;
             self.cancel_edit();
@@ -197,14 +199,23 @@ impl App {
         }
         self.music_volume_open=false;
         self.subpage=None;
-        // 连点时，尚在滑入的页面从当前的位置和透明度开始淡出。
         let elapsed = self.page_e();
-        self.page_from_offset = self.page_slide_offset(elapsed);
-        self.page_from_elapsed = elapsed;
-        self.page_from = self.page;
+        let outgoing = self.page_outgoing_opacity(elapsed);
+        let returning = outgoing > 0.5 && page == self.page_from;
+        let next_offset = if returning { self.page_from_offset } else { dir * PAGE_SLIDE };
+        // 连续切页时保留较亮的一页淡出。若切回它，让它从原位置接回正文。
+        if outgoing > 0.5 && !returning {
+            self.page_from_opacity = outgoing;
+            self.page_from_title_opacity = self.page_outgoing_title_opacity(elapsed);
+        } else {
+            self.page_from_offset = self.page_slide_offset(elapsed);
+            self.page_from_opacity = 1.0 - outgoing;
+            self.page_from_title_opacity = Self::page_header_alpha(elapsed);
+            self.page_from = self.page;
+        }
         self.page = page;
         if page==CALENDAR_PAGE {self.request_calendar_month(false);}
-        self.page_dir = dir;
+        self.page_to_offset = next_offset;
         self.page_t0 = self.t;
         self.dots_target();
         self.cancel_edit();
@@ -215,7 +226,16 @@ impl App {
     }
 
     pub(super) fn page_slide_offset(&self, elapsed: f32) -> f32 {
-        self.page_dir * PAGE_SLIDE * (1.0 - smoothstep(0.0, PAGE_TURN_DURATION, elapsed))
+        self.page_to_offset * (1.0 - smoothstep(0.0, PAGE_TURN_DURATION, elapsed))
+    }
+
+    pub(super) fn page_outgoing_opacity(&self, elapsed: f32) -> f32 {
+        if self.page_from == self.page || !self.module_on(self.page_from) { return 0.0; }
+        self.page_from_opacity * (1.0 - smoothstep(0.0, 0.20, elapsed))
+    }
+
+    pub(super) fn page_outgoing_title_opacity(&self, elapsed: f32) -> f32 {
+        self.page_from_title_opacity * (1.0 - smoothstep(0.0, 0.10, elapsed))
     }
 
     pub(super) fn page_slide_alpha(elapsed: f32) -> f32 {

@@ -754,7 +754,8 @@ pub struct App {
     pub(crate) page: usize,
     page_from: usize,
     page_from_offset: f32,
-    page_from_elapsed: f32,
+    page_from_opacity: f32,
+    page_from_title_opacity: f32,
     #[cfg(feature="sdk-js")]
     status_pages: Vec<(String, String)>,
     #[cfg(feature="sdk-js")]
@@ -766,7 +767,7 @@ pub struct App {
     #[cfg(feature="sdk-js")]
     pinned_horizontal_width: f32,
     page_scroll_area: Option<Rect>,
-    page_dir: f32,
+    page_to_offset: f32,
     page_t0: f64,
     /// 邮件页「全部/未读」指示器的滑动弹簧（0=全部，1=未读；Pack-v2 demo 300/0.5）。
     mail_tab: Spring,
@@ -1228,7 +1229,8 @@ impl App {
             page: initial_page,
             page_from: initial_page,
             page_from_offset: 0.0,
-            page_from_elapsed: PAGE_TURN_DURATION,
+            page_from_opacity: 0.0,
+            page_from_title_opacity: 0.0,
             #[cfg(feature="sdk-js")]
             status_pages,
             #[cfg(feature="sdk-js")]
@@ -1240,7 +1242,7 @@ impl App {
             #[cfg(feature="sdk-js")]
             pinned_horizontal_width: WIN_W,
             page_scroll_area: None,
-            page_dir: 1.0,
+            page_to_offset: 0.0,
             page_t0: -10.0,
             old_page_render: false,
             was_open: false,

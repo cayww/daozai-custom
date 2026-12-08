@@ -905,6 +905,20 @@ impl Budget<'_> {
                     return Err("画布文字最多 2000 字".into());
                 }
             }
+            if !hover.details.is_empty()
+                && (hover.hint.is_none()
+                    || raw.hit.is_none()
+                    || hover.details.len() > 10
+                    || hover.details.iter().any(|line| !crate::plugin_status::valid_text(line, 96)))
+            {
+                return Err("画布悬停详情需要可聚焦的点击区域及 1 至 10 行有效文字".into());
+            }
+            for line in &hover.details {
+                self.text += line.chars().count();
+            }
+            if self.text > MAX_TEXT {
+                return Err("画布文字最多 2000 字".into());
+            }
         }
         if let Some(scroll) = &raw.scroll {
             if !matches!(kind, Kind::Group { clip: Some(_), .. }) || !scroll.valid() {

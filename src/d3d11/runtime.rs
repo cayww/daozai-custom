@@ -295,8 +295,8 @@ fn dlog(msg: &str) {
 
 /// WGC 重建失败后的退避重试状态。抽出来是为了让「退避递增/封顶、失败不 latch、
 /// 成功清零」这些自愈规则能脱离 Win32 会话做单测——生产代码与测试共用同一份逻辑。
-const WGC_RETRY_BASE_MS: u64 = 200;
-const WGC_RETRY_MAX_MS: u64 = 2000;
+const WGC_RETRY_BASE_MS: u64 = 500;
+const WGC_RETRY_MAX_MS: u64 = 8000;
 
 #[derive(Debug)]
 struct WgcRetry {
@@ -1180,13 +1180,13 @@ mod wgc_retry_tests {
     fn backoff_doubles_until_capped() {
         let mut retry = WgcRetry::new();
         let t = Instant::now();
-        // 失败不 latch：每次失败都能重新排期，等待时长 200/400/800/1600/2000 封顶。
-        assert_eq!(retry.schedule(t), 200);
-        assert_eq!(retry.schedule(t), 400);
-        assert_eq!(retry.schedule(t), 800);
-        assert_eq!(retry.schedule(t), 1600);
+        // 失败不 latch：每次失败都能重新排期，等待时长 500/1000/2000/4000/8000 封顶。
+        assert_eq!(retry.schedule(t), 500);
+        assert_eq!(retry.schedule(t), 1000);
+        assert_eq!(retry.schedule(t), 2000);
+        assert_eq!(retry.schedule(t), 4000);
         for _ in 0..4 { assert_eq!(retry.schedule(t), WGC_RETRY_MAX_MS); }
-        assert_eq!(WGC_RETRY_BASE_MS, 200);
+        assert_eq!(WGC_RETRY_BASE_MS, 500);
     }
 
     #[test]
@@ -1195,18 +1195,18 @@ mod wgc_retry_tests {
         let t = Instant::now();
         assert!(!retry.pending());
         assert!(!retry.due(t), "无待重试时刻不应到期");
-        assert_eq!(retry.schedule(t), 200);
+        assert_eq!(retry.schedule(t), 500);
         assert!(retry.pending());
-        assert!(!retry.due(t + Duration::from_millis(199)), "未到时间不重建");
-        assert!(retry.due(t + Duration::from_millis(200)), "到点触发重建");
+        assert!(!retry.due(t + Duration::from_millis(499)), "未到时间不重建");
+        assert!(retry.due(t + Duration::from_millis(500)), "到点触发重建");
     }
 
     #[test]
     fn success_clears_pending_and_resets_backoff() {
         let mut retry = WgcRetry::new();
         let t = Instant::now();
-        retry.schedule(t);          // 200
-        retry.schedule(t);          // 400
+        retry.schedule(t);          // 500
+        retry.schedule(t);          // 1000
         assert!(retry.pending());
         retry.clear();
         assert!(!retry.pending(), "重建成功后不再挂着重试");
@@ -1218,7 +1218,7 @@ mod wgc_retry_tests {
     fn pending_guard_prevents_rebuild_storm() {
         let mut retry = WgcRetry::new();
         let t = Instant::now();
-        // size_mismatch 每帧都会来；只要已有待重试就不能重复排期，否则退避永远停在 200ms。
+        // size_mismatch 每帧都会来；只要已有待重试就不能重复排期，否则退避永远停在 500ms。
         let first = retry.schedule(t);
         assert!(!retry.due(t + Duration::from_millis(199)));
         if !retry.pending() { retry.schedule(t); }

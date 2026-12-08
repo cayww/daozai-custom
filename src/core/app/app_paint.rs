@@ -197,10 +197,8 @@ impl App {
         if !self.ctl_glass_ready_for_controls() {return Vec::new();}
         let e=self.page_e();
         let in_tx=self.page_from!=self.page && e<PAGE_TURN_DURATION;
-        let old_a=if in_tx {
-            Self::page_slide_alpha(self.page_from_elapsed)*(1.0-smoothstep(0.0,0.16,e))
-        }else{0.0};
-        let new_a=if in_tx {Self::page_slide_alpha(e)}else{1.0};
+        let old_a=if in_tx { self.page_outgoing_opacity(e) } else {0.0};
+        let new_a=if in_tx {1.0-old_a} else {1.0};
         // 日程编辑器整页替换 panel_body（不走 in_tx 的内容滑移），透镜保持原位；
         // 只在真正的翻页过渡里跟随 page_slide_tx()。
         let tx=if self.calendar.draft.is_none() {self.page_slide_tx()}else{0.0};
@@ -585,7 +583,9 @@ impl App {
             if self.open || self.h.pos > start + 0.5 {
                 let k = ((self.h.pos - start) / (full - start).max(1.0)).clamp(0.0, 1.0);
                 let ease = 1.0 - (1.0 - k) * (1.0 - k);
-                self.w.pos = lerp(from, PW, ease);
+                let width = lerp(from, PW, ease);
+                // 展开时切到更高的页面，不能把已经收窄的宽度重新拉向常驻条。
+                self.w.pos = if self.open { width.min(prev_w.max(PW)) } else { width };
                 self.w.vel = 0.0;
                 self.w.target = if self.open {PW} else {bw};
             }
@@ -1284,13 +1284,12 @@ impl App {
         let e = self.page_e();
         let in_tx = e < PAGE_TURN_DURATION && self.page_from != self.page;
         if in_tx {
-            // 上游 v0.6.70：旧页停在切页瞬间的位置淡出，新页朝目标单向滑入。
-            // 标题独立控制透明度、先退后进，避免两页汉字在中间帧叠成重影。
-            let old_a = Self::page_slide_alpha(self.page_from_elapsed) * (1.0 - smoothstep(0.0, 0.16, e));
-            let new_a = Self::page_slide_alpha(e);
+            // 两页共用一条淡入淡出曲线，避免正文同时过暗。
+            let old_a = self.page_outgoing_opacity(e);
+            let new_a = 1.0 - old_a;
             if old_a > 0.0 {
                 let oc = c.faded(old_a).ghost();
-                let old_header = c.faded(Self::page_header_alpha(self.page_from_elapsed) * (1.0 - smoothstep(0.0, 0.10, e))).ghost();
+                let old_header = c.faded(self.page_outgoing_title_opacity(e)).ghost();
                 self.page_title(self.page_from, &old_header);
                 // 旧页控件走矢量玻璃（ctl_on_gpu 对 old_page_render 返回 false），
                 // 矢量片没有折射但白边恒定（glass_chrome），随 old_a 一起淡出；
