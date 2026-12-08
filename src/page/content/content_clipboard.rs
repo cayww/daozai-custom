@@ -133,7 +133,12 @@ impl App {
         // 只在版本变化时重建快照：之前是每帧把整份历史（最多 30×2 万字）克隆一遍。
         let version=self.clipboard.version();
         if self.clip_snapshot.0!=version { self.clip_snapshot=self.clipboard.snapshot(); }
-        let items=self.clip_snapshot.1.clone();
+        // 置顶条目按 top_order 排到前面；其余保持最近复制顺序。
+        let items = {
+            let mut v = (*self.clip_snapshot.1).clone();
+            v.sort_by_key(|clip| (clip.top_order.is_none(), clip.top_order));
+            v
+        };
         let query = self.clip_query.trim().to_lowercase();
         let shown: Vec<usize> = if query.is_empty() {
             (0..items.len()).collect()
@@ -226,7 +231,8 @@ impl App {
             if self.clip_sel>=self.clip_first+rows { self.clip_first=self.clip_sel+1-rows; }
             if enter { self.copy_clip(&items[shown[self.clip_sel]], _cmds); }
         }
-        let mut action: Option<(usize, u8)> = None; // 0 复制 1 固定 2 删除
+        // 0 复制 1 置顶 2 固定 3 删除；按完整文字定位，避免排序/过滤后索引错位。
+        let mut action: Option<(String, u8)> = None;
         for (row, index) in shown.iter().copied().skip(self.clip_first).take(rows).enumerate() {
             let clip = &items[index];
             let y = if searching { 62.0 } else { 44.0 } + row as f32 * 22.5;
@@ -293,18 +299,41 @@ impl App {
                     ui.label(crate::t!("pages.click_to_copy"));
                 }
             });
-            let pin = c.hit(323.0, y - 9.0, 18.0, 18.0, ("clip-pin", index)).on_hover_text(if clip.pinned { "取消固定" } else { "固定（清空时保留）" });            paint::pin(c, 332.0, y, 9.0, if clip.pinned || pin.hovered() { theme::BLUE } else { theme::GRAY });
-            let delete = c.hit(345.0, y - 9.0, 17.0, 18.0, ("clip-delete", index)).on_hover_text(crate::t!("pages.delete_item"));
+            let key = clip.text.clone();
+            let widget_key = egui::Id::new(&key);
+            let topped = clip.top_order.is_some();
+            let top = c.hit(302.0, y - 9.0, 18.0, 18.0, ("clip-top", widget_key)).on_hover_text(crate::t!("pages.clipboard_top"));
+            let top_color = if topped || top.hovered() { theme::BLUE } else { theme::GRAY };
+            c.seg((306.5, y - 4.5), (315.5, y - 4.5), 1.2, top_color);
+            c.seg((311.0, y - 1.5), (311.0, y + 5.0), 1.2, top_color);
+            c.seg((311.0, y - 1.5), (307.9, y + 1.5), 1.2, top_color);
+            c.seg((311.0, y - 1.5), (314.1, y + 1.5), 1.2, top_color);
+            let pin = c.hit(323.0, y - 9.0, 18.0, 18.0, ("clip-pin", widget_key)).on_hover_text(if clip.pinned { "取消固定" } else { "固定（清空时保留）" });            paint::pin(c, 332.0, y, 9.0, if clip.pinned || pin.hovered() { theme::BLUE } else { theme::GRAY });
+            let delete = c.hit(345.0, y - 9.0, 17.0, 18.0, ("clip-delete", widget_key)).on_hover_text(crate::t!("pages.delete_item"));
             paint::close(c, 353.5, y, 2.4, theme::GRAY);
-            if delete.clicked() { action = Some((index, 2)); }
-            else if pin.clicked() { action = Some((index, 1)); }
-            else if r.clicked() { action = Some((index, 0)); }
+            if delete.clicked() { action = Some((key.clone(), 3)); }
+            else if pin.clicked() { action = Some((key.clone(), 2)); }
+            else if top.clicked() { action = Some((key.clone(), 1)); }
+            else if r.clicked() { action = Some((key, 0)); }
         }
         match action {
-            Some((index, 0)) => self.copy_clip(&items[index], _cmds),            Some((index, 1)) => {
-                if !self.clipboard.lock().toggle_pin(index) { self.say(crate::t!("pages.up_to_max_pinned_items", max = crate::clipboard::MAX_PINNED)); }
+            Some((key, 0)) => {
+                if let Some(clip) = items.iter().find(|c| c.text == key) { self.copy_clip(clip, _cmds); }
             }
-            Some((index, _)) => { self.clipboard.lock().remove(index); }
+            Some((key, 1)) => {
+                if self.clipboard.lock().toggle_top(&key).is_some_and(|v| v) { self.clip_first = 0; }
+                c.ui.ctx().request_repaint();
+            }
+            Some((key, 2)) => {
+                let mut history = self.clipboard.lock();
+                let limit = history.position(&key).is_some_and(|index| !history.toggle_pin(index));
+                drop(history);
+                if limit { self.say(crate::t!("pages.up_to_max_pinned_items", max = crate::clipboard::MAX_PINNED)); }
+            }
+            Some((key, _)) => {
+                let mut history = self.clipboard.lock();
+                if let Some(index) = history.position(&key) { history.remove(index); }
+            }
             None => {}
         }
         // 搜索框最后画：它浮在卡片上沿，画在卡片之前会被卡片底色盖掉。

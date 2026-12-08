@@ -34,6 +34,18 @@ unsafe fn visible_wechat_window(unread:Unread,paths:&[String],check_owner:bool)-
     account_main_window(unread.pid,unread.source,paths)
 }
 
+/// 第三方任务栏隐藏了托盘按钮时，只恢复产生本次提醒的微信主窗口。
+unsafe fn hidden_notified_main(unread:Unread,paths:&[String])->Option<HWND>{
+    use windows::Win32::Graphics::Gdi::{MonitorFromWindow,MONITOR_DEFAULTTONULL};
+    let window=HWND(unread.window as *mut _);
+    if unread.pid==0 || !IsWindow(window).as_bool() || IsWindowVisible(window).as_bool()
+        || GetWindow(window,GW_OWNER).is_ok() || !matches(window,paths)
+        || account_pid(window_pid(window),paths)!=unread.pid {return None;}
+    let rect=window_rect(window);
+    if rect.right-rect.left<300 || rect.bottom-rect.top<300 || MonitorFromWindow(window,MONITOR_DEFAULTTONULL).0.is_null(){return None;}
+    wechat_main_frame(&class_name(window),GetWindowLongW(window,GWL_STYLE) as u32,GetWindowLongW(window,GWL_EXSTYLE) as u32).then_some(window)
+}
+
 pub(crate) fn open_wechat(unread:Unread,paths:&[String],allow_tray:bool,shortcut:Option<WechatWakeShortcut>)->Result<(),OpenError>{
     unsafe{
         if let Some(target)=visible_wechat_window(unread,paths,shortcut.is_some()){
@@ -478,7 +490,14 @@ fn open_wechat_from_tray_impl(unread:Unread,shortcut_sent:bool)->Result<(),Strin
             let pressed=target.as_ref().is_some_and(invoke);
             if !pressed{
                 if overflow_open().is_some(){if let Some(button)=opened{let _=invoke(&button);}}
-                return Err(log.fail("T1","无法唯一确认该账号的托盘按钮，请手动打开微信"));
+                if let Some(window)=hidden_notified_main(unread,&paths) {
+                    if ShowWindowAsync(window,SW_RESTORE).as_bool() {
+                        let _=SetForegroundWindow(window);
+                        wake_step("托盘按钮不可用，已请求还原提醒对应的微信主窗口");
+                        return confirmed(account.pid,&mut log);
+                    }
+                }
+                return Err(log.fail("T1","未找到该账号的托盘按钮或主窗口，可在岛仔设置中选择微信唤起快捷键"));
             }
             return confirmed(account.pid,&mut log);
         };
@@ -914,6 +933,22 @@ mod tests {
         for owner in [100,200,300,400]{assert_eq!(account_tray_pid(owner+1,&[100,200,300,400],&parents),Some(owner));}
         assert_eq!(account_tray_pid(50,&[100,200,300,400],&parents),None);
     }
+    #[test]
+    fn hidden_alert_window_requires_the_same_account_and_installation(){let _windows=crate::test_locks::native_windows();unsafe{
+        use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+        unsafe extern "system" fn proc(h:HWND,m:u32,w:WPARAM,l:LPARAM)->LRESULT{DefWindowProcW(h,m,w,l)}
+        let instance=GetModuleHandleW(None).unwrap().into();
+        let class=w!("WeChatMainWndForPC");
+        RegisterClassW(&WNDCLASSW{lpfnWndProc:Some(proc),hInstance:instance,lpszClassName:class,..Default::default()});
+        let window=CreateWindowExW(WINDOW_EX_STYLE(0),class,w!("微信"),WS_OVERLAPPEDWINDOW,64,64,600,500,None,None,instance,None).unwrap();
+        let paths=[normalized(&std::env::current_exe().unwrap().to_string_lossy())];
+        let unread=Unread{source:crate::app::Messenger::Wechat,pid:std::process::id(),window:window.0 as isize};
+        assert_eq!(hidden_notified_main(unread,&paths),Some(window));
+        assert!(hidden_notified_main(Unread{pid:0,..unread},&paths).is_none());
+        assert!(hidden_notified_main(unread,&[]).is_none());
+        DestroyWindow(window).unwrap();
+        assert!(hidden_notified_main(unread,&paths).is_none());
+    }}
     #[test]
     fn offscreen_wechat_frame_is_not_treated_as_open(){let _windows=crate::test_locks::native_windows();unsafe{
         // 复现双开主号：有一个「可见」但不在任何显示器上的微信窗口，过去会被当成主窗口「切换」过去，用户什么也看不到。

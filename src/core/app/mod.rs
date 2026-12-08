@@ -1755,12 +1755,20 @@ impl App {
         self.reset_spin.step(dt);
         self.todo_pop.step(dt);
 
-        if self.module_on(WATER_PAGE) && self.water.remind && !self.health_pending[HealthReminder::Water as usize] && self.water.percent() < 100.0 && self.remind_window(env) && self.t - self.last_reminder >= self.settings.water_minutes as f64 * 60.0 {
+        // 关闭提醒时清掉待处理状态，避免静音期间提前消耗到点提醒；保留计时，恢复后能正常触发。
+        if !self.settings.notifications && self.health_pending.iter().any(|pending| *pending) {
+            self.health_pending = [false, false];
+            crate::model::save_health_pending(self.health_pending);
+            self.alerts.retain(|a| a.health().is_none());
+            if self.notice.as_ref().is_some_and(|a| a.health().is_some()) { self.notice = None; }
+        }
+        let health_reminders_active = self.settings.notifications && self.module_on(WATER_PAGE) && self.remind_window(env);
+        if health_reminders_active && self.water.remind && !self.health_pending[HealthReminder::Water as usize] && self.water.percent() < 100.0 && self.t - self.last_reminder >= self.settings.water_minutes as f64 * 60.0 {
             self.alert("喝水时间到了", crate::t!("app.take_a_break_and_drink_ml_of_water", arg0 = self.settings.serving_ml), 2, true);
         }
         // 专注阶段不打断，等专注结束（通常正好进入休息）再提醒。
         let focusing = self.pomo.running && self.pomo.phase == Phase::Focus;
-        if self.module_on(WATER_PAGE) && self.settings.sit_remind && !self.health_pending[HealthReminder::Sit as usize] && !focusing && self.remind_window(env) && self.t >= self.sit_due() {
+        if health_reminders_active && self.settings.sit_remind && !self.health_pending[HealthReminder::Sit as usize] && !focusing && self.t >= self.sit_due() {
             self.alert(SIT_TITLE, crate::t!("app.get_up_and_take_a_short_walk"), 2, true);
         }
         let now = format!("{} {}", env.today, env.clock.get(..5).unwrap_or("00:00"));

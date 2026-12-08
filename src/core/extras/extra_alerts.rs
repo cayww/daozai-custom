@@ -36,6 +36,8 @@ impl App {
             .into_iter()
             .find(|kind| title == kind.title())
         {
+            // 静音时不占用待处理状态，恢复提醒后仍能正常弹出。
+            if !self.settings.notifications { return; }
             if self.health_pending[kind as usize] {
                 return;
             }

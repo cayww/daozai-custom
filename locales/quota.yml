@@ -17,6 +17,10 @@ quota.box:
   zh-CN: "方盒"
   en: "Box"
 
+quota.cherry_blossom:
+  zh-CN: "樱花"
+  en: "Cherry blossom"
+
 quota.custom_query:
   zh-CN: "自定义查询"
   en: "Custom query"

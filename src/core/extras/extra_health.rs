@@ -3,7 +3,7 @@ use super::*;
 
 impl App {
     pub(crate) fn health_badges(&self) -> Vec<HealthReminder> {
-        if self.fullscreen_hidden || !self.module_on(crate::app::WATER_PAGE) {
+        if !self.settings.notifications || self.fullscreen_hidden || !self.module_on(crate::app::WATER_PAGE) {
             return Vec::new();
         }
         HealthReminder::ALL

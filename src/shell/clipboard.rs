@@ -23,6 +23,8 @@ pub struct Clip {
     /// 本地时间 `HH:MM`。
     pub at: String,
     pub pinned: bool,
+    /// 置顶条目按此值升序显示，0 表示最近置顶。
+    pub(crate) top_order: Option<u64>,
     /// 最后复制的 Unix 秒，用于清理 24 小时前的未固定内容。
     /// 固定条目永远保留，不因这个字段被清理。
     pub saved_at: i64,
@@ -100,12 +102,13 @@ impl History {
     /// 新内容放最前；同样的文字只留一条（移到最前、保留固定状态）。
     pub fn push(&mut self, text: &str, at: &str) -> bool {
         if text.trim().is_empty() || text.chars().count() > MAX_CHARS { return false; }
-        let pinned = match self.items.iter().position(|c| c.text == text) {
+        let item = match self.position(text) {
             Some(0) => return false,
-            Some(i) => self.items.remove(i).pinned,
-            None => false,
+            Some(i) => self.items.remove(i),
+            None => Clip { text: String::new(), at: String::new(), pinned: false, top_order: None, saved_at: now_secs(), image: None },
         };
-        self.items.insert(0, Clip { text: text.to_string(), at: at.to_string(), pinned, saved_at: now_secs(), image: None });
+        let item = Clip { text: text.to_string(), at: at.to_string(), ..item };
+        self.items.insert(0, item);
         let mut recent = 0;
         self.items.retain(|c| c.pinned || { recent += 1; recent <= MAX_RECENT });
         self.changed();
@@ -116,11 +119,37 @@ impl History {
     /// 与文字共用 24h/固定/上限规则。返回是否真的插入。
     pub fn push_image(&mut self, meta: ImageMeta, at: &str) -> bool {
         let text = format!("图片 {}×{}", meta.width, meta.height);
-        self.items.insert(0, Clip { text, at: at.to_string(), pinned: false, saved_at: now_secs(), image: Some(meta) });
+        self.items.insert(0, Clip { text, at: at.to_string(), pinned: false, top_order: None, saved_at: now_secs(), image: Some(meta) });
         let mut recent = 0;
         self.items.retain(|c| c.pinned || { recent += 1; recent <= MAX_RECENT });
         self.changed();
         true
+    }
+
+    /// 完整文字是去重键。界面在持锁时按此键定位要操作的记录。
+    pub(crate) fn position(&self, text: &str) -> Option<usize> {
+        self.items.iter().position(|clip| clip.text == text)
+    }
+
+    /// 显示顺序：置顶条目在前（按 top_order 升序），其余保持最近复制顺序。
+    pub(crate) fn display_items(&self) -> Vec<Clip> {
+        let mut items = self.items.clone();
+        items.sort_by_key(|clip| (clip.top_order.is_none(), clip.top_order));
+        items
+    }
+
+    /// 切换置顶。返回 Some(true/false) 表示现在是否置顶，None 表示未找到该记录。
+    pub(crate) fn toggle_top(&mut self, text: &str) -> Option<bool> {
+        let index = self.position(text)?;
+        let topped = self.items[index].top_order.take().is_none();
+        if topped {
+            for order in self.items.iter_mut().filter_map(|clip| clip.top_order.as_mut()) {
+                *order = order.saturating_add(1);
+            }
+            self.items[index].top_order = Some(0);
+        }
+        self.changed();
+        Some(topped)
     }
 
     pub fn remove(&mut self, index: usize) {
@@ -155,7 +184,7 @@ impl History {
 
     fn to_json(&self) -> Vec<u8> {
         let rows: Vec<_> = self.items.iter().map(|c| {
-            let mut row = serde_json::json!({"pinned": c.pinned,"text": c.text, "at": c.at, "saved_at": c.saved_at});
+            let mut row = serde_json::json!({"pinned": c.pinned, "top_order": c.top_order, "text": c.text, "at": c.at, "saved_at": c.saved_at});
             if let Some(im) = &c.image {
                 row["image"] = serde_json::json!({"file": im.file, "width": im.width, "height": im.height});
             }
@@ -181,6 +210,7 @@ impl History {
                 text: row.get("text")?.as_str()?.to_string(),
                 at: row.get("at").and_then(|v| v.as_str()).unwrap_or("").to_string(),
                 pinned: row.get("pinned").and_then(|v| v.as_bool()).unwrap_or(true),
+                top_order: row.get("top_order").and_then(|v| v.as_u64()),
                 saved_at: row.get("saved_at").and_then(|v| v.as_i64()).unwrap_or_else(now_secs),
                 image,
             })

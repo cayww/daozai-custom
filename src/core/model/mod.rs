@@ -466,6 +466,16 @@ mod tests {
     }
 
     #[test]
+    fn todo_preserves_literal_reminder_prefix(){
+        use super::TodoList;
+        for text in ["@due: 复查合同", "@due:2026-12-08 09:00|0|整理"] {
+            let list=TodoList{items:vec![TodoItem::new(text)]};
+            let restored=TodoList::parse(&list.serialize());
+            assert_eq!(restored.items[0].text,text,"字面 @due: 前缀不应被当成提醒字段丢掉");
+        }
+    }
+
+    #[test]
     fn human_size_formats_units() {
         assert_eq!(human_size(0), "0 B");
         assert_eq!(human_size(512), "512 B");

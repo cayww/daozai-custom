@@ -173,6 +173,10 @@ pages.delete:
   zh-CN: "删除"
   en: "Delete"
 
+pages.clipboard_top:
+  zh-CN: "置顶显示"
+  en: "Move to top"
+
 pages.delete_item:
   zh-CN: "删除这条记录"
   en: "Delete item"
