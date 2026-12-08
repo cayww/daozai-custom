@@ -3798,3 +3798,13 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 提交 db15d565 feat: 补专注完成确认、隐藏图标入口、剪贴板布局与设备清单。
 - 已部署运行版 sha256 4EB2D98EE2D347C3F7C83888CA0DBD852D0D88CE7006CACEB6924B0FB13BEFB5。
 - dev-release 包：zip 8a30781c244786bb60dcc9e88fa9ccf0adc8dc353f23a0718d77bc8bc8b3cab4；setup 96c16eab1c7f516fa142a0332824fd341d284137d534e6e01c9c92ba50af7a69。
+
+### 7.0zzzzz-bcb 剪贴板置顶/固定点击串行修复（2026-12-09 01:08）
+
+- 用户反馈：点下面条目的置顶/固定，上面条目也可能被设成置顶或固定。
+- 根因：界面按「完整文字」定位记录——`widget_key=egui::Id::new(&key)` 使同文字条目按钮 id 相同、交互串台；`position(&key)` 总返回第一个匹配。而 `push_image` 按尺寸生成描述（如「图片 1920×1080」）不去重，同尺寸图片必然同文字。
+- 修复：给 Clip 加稳定唯一 `uid`（AtomicU64 生成、随 clipboard.json 持久化、旧数据加载时补分配）；按钮 widget id 与复制/置顶/固定/删除操作全部改为按 uid 定位；`push()` 去重仍按文字（保留原语义）。新增回归测试 duplicate_text_clips_have_distinct_uid_and_toggle_independently。
+- dev-release 全量测试：1808 passed / 0 failed / 145 ignored。
+- 提交 4dc8280b fix: 剪贴板按唯一 uid 定位，修复同文字条目置顶/固定串行。
+- 已部署运行版 sha256 E3350C77A69DA6032D8521F702158D9A43EB680CD59B71743189FD222B59D2AA。
+- dev-release 包：zip 573e49339be67986b3040870d3e52b0876cb323fbbd77bed33508ad7df0d1dc6；setup 01059695e3b78fc0dd8f951cdf1e89c2f7b4bd2f1e2548900f5b1958a04b0461。
