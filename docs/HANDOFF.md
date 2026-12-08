@@ -3825,3 +3825,13 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 部分落地：#91 授权/诊断大部分已在，缺 SourceFailure；#92 contains_secret 已在。
 - 详细对照表：remaining12_recheck_2026-12-09.md。
 - 本轮只做核查，未改源码。运行版 sha256 E3350C77A69DA6032D8521F702158D9A43EB680CD59B71743189FD222B59D2AA 未变。
+
+### 7.0zzzzz-bcd SDK 四件套硬做尝试与回退（2026-12-09 01:46）
+
+- 用户要求整块搬 #88/#91/#92/#93 并跑全量测试。
+- 实施：备份分支 backup-before-sdk-20261209-0137；下载上游 8f8652d 最终版新增模块（source_write.rs/plugin_apps.rs/plugin_quota_read.rs/plugin_selection.rs）；覆盖无定制改动的 source_secrets.rs/source_https.rs/source_read.rs/capabilities.rs；在 local.rs/local_ui.rs 手工补 LoopbackActions 枚举、OfflineWithReason、Record.launch_apps/quota_accounts、LocalPlugins 字段与初始化、read_single 参数、match 分支。
+- 结果：cargo check 通过，但所有新模块函数均为 never used——功能未接入运行时。要接通需改 plugin_interactions.rs 的 Call 枚举（WriteResult/Selection）、local.rs 的 render_input/render loop、local_ui.rs 授权 UI、src/app.rs 额度刷新。
+- 关键障碍：plugin_interactions.rs 有定制独有逻辑（i18n crate::t!、status_height 签名少 native_page_dots、常驻组件 owner_on 条件、硬编码 16_666_667 帧间隔），上游覆盖会破坏现有 20+ 示例插件与用户已装 3 个插件；逐函数合并需改 24 文件约 3000 行且无法验证（当前无插件使用这些能力）。
+- 决定：半接入（编译过但功能残废 + 潜在行为变化）比不做更危险，已 git reset --hard 回退到 980d950c，删除 untracked 新模块，工作区干净，cargo check 通过。
+- 保留：#40 更新脚本目录联接解析（980d950c，BOM 测试通过，运行版二进制未变无需重打包）。
+- 结论：#88/#91/#92/#93 保持未做。若将来有插件实际需要这些能力，再对着那个插件逐函数合并并验证。
