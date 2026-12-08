@@ -473,30 +473,6 @@ codex_live_ui.send_answer:
   zh-CN: "发送答案"
   en: "Send answer"
 
-codex_live_ui.shared_disabled:
-  zh-CN: "共享连接未开启"
-  en: "Shared connection is off"
-codex_live_ui.connecting:
-  zh-CN: "正在连接 Codex"
-  en: "Connecting to Codex"
-codex_live_ui.no_pending:
-  zh-CN: "暂无待处理请求"
-  en: "No pending requests"
-codex_live_ui.unavailable:
-  zh-CN: "共享连接不可用"
-  en: "Shared connection unavailable"
-codex_live_ui.custom_answer:
-  zh-CN: "自填答案"
-  en: "Custom answer"
-codex_live_ui.input_answer:
-  zh-CN: "输入答案"
-  en: "Type your answer"
-codex_live_ui.session:
-  zh-CN: "会话 %{id}"
-  en: "Session %{id}"
-codex_live_ui.session_turn:
-  zh-CN: "会话 %{id} · 轮次 %{turn}"
-  en: "Session %{id} · turn %{turn}"
 codex_live_ui.waiting_for_codex_approval:
   zh-CN: "等待 Codex 确认"
   en: "Waiting for Codex approval"

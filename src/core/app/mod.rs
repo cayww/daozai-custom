@@ -967,7 +967,6 @@ pub struct App {
     pub(crate) liquid_cfg_tab:u8,
     /// 「自定义与集成」页的分类分页（0=网易云 1=手机 2=浏览器 3=MAA），不写 settings.txt。
     pub(crate) custom_cfg_tab:u8,
-    pub(crate) approval_detail_selected: usize,
     /// 液态玻璃配置弹窗里的「预览形态」：false=展开态（默认，弹窗开着时强制展开），
     /// true=收起态（强制收回胶囊）。只影响调参时的取景，不写入 settings.txt。
     pub(crate) liquid_preview_collapsed:bool,
@@ -1377,7 +1376,6 @@ impl App {
             liquid_cfg_open:false,
             liquid_cfg_tab:0,
             custom_cfg_tab:0,
-            approval_detail_selected:0,
             liquid_preview_collapsed:false,
             browser_prefs:model::BridgePrefs::load(),
             maa:crate::state::MaaState::default(),

@@ -106,10 +106,10 @@ impl Panel {
         ui.add_enabled_ui(c.live, |ui| {
             if current.is_empty() {
                 let status = match client.status() {
-                    ConnectionStatus::Disabled => crate::t!("codex_live_ui.shared_disabled"),
-                    ConnectionStatus::Connecting => crate::t!("codex_live_ui.connecting"),
-                    ConnectionStatus::Connected => crate::t!("codex_live_ui.no_pending"),
-                    ConnectionStatus::Unavailable => crate::t!("codex_live_ui.unavailable"),
+                    ConnectionStatus::Disabled => "共享连接未开启",
+                    ConnectionStatus::Connecting => "正在连接 Codex",
+                    ConnectionStatus::Connected => "暂无待处理请求",
+                    ConnectionStatus::Unavailable => "共享连接不可用",
                 };
                 ui.label(title(status));
                 return;
@@ -118,81 +118,96 @@ impl Panel {
                 .iter()
                 .position(|request| self.selected == Some(request.id))
                 .unwrap_or(0);
-            let mut pick = None;
-            ui.columns(2, |cols| {
-                // 左栏：当前请求详情（BrimDeck FocusColumn）。
-                let left = &mut cols[0];
-                left.label(title(&current[index].title));
-                left.horizontal(|ui| {
-                    ui.label(RichText::new(request_scope(&current[index])).small().color(theme::GRAY));
-                    if ui.small_button(crate::t!("codex_live_page.back_to_session")).clicked() {
-                        let _ = crate::sdk_spike::codex_tasks::open_thread(&current[index].thread_id);
+            ui.horizontal(|ui| {
+                ui.label(title(&current[index].title));
+                if current.len() == 1 {
+                    return;
+                }
+                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                    if ui
+                        .add_enabled(index + 1 < current.len(), egui::Button::new(crate::t!("codex_live_ui.next")))
+                        .clicked()
+                    {
+                        self.select(Some(current[index + 1].id));
                     }
+                    if ui
+                        .add_enabled(index != 0, egui::Button::new(crate::t!("codex_live_ui.previous")))
+                        .clicked()
+                    {
+                        self.select(Some(current[index - 1].id));
+                    }
+                    ui.label(format!("{} / {}", index + 1, current.len()));
                 });
-                let requested = current[index].id;
-                let body_size = (left.clip_rect().bottom() - left.cursor().top()).max(48.0) - 38.0;
-                ScrollArea::vertical()
-                    .id_salt(("codex-live-body", requested))
-                    .max_height(body_size)
-                    .auto_shrink([false, false])
-                    .show(left, |ui| match &current[index].kind {
-                        RequestKind::Approval { details, .. } => {
-                            ui.add(egui::Label::new(RichText::new(details).color(theme::WHITE)).wrap());
-                        }
-                        RequestKind::Questions(questions) => {
-                            for (qindex, question) in questions.iter().enumerate() {
-                                if qindex != 0 { ui.separator(); }
-                                self.question(
-                                    ui,
-                                    question,
-                                    requested,
-                                    !current[index].submitting && current[index].error.is_none(),
-                                    &mut interaction,
-                                );
-                            }
-                        }
-                    });
-                left.add_space(4.0);
-                left.horizontal(|ui| {
-                    if let Some(error) = &current[index].error {
-                        ui.label(RichText::new(error).color(theme::RED_TOP));
-                        return;
-                    }
-                    if current[index].submitting {
-                        ui.label(crate::t!("codex_live_ui.waiting_for_codex_approval"));
-                        return;
-                    }
-                    reply = match &current[index].kind {
-                        RequestKind::Approval { can_approve, can_deny, .. } => {
-                            approval_buttons(ui, *can_approve, *can_deny)
-                        }
-                        RequestKind::Questions(questions) => {
-                            let answers = self.collect(questions);
-                            if ui.add_enabled(answers.is_some(), egui::Button::new(crate::t!("codex_live_ui.send_answer"))).clicked() {
-                                answers.map(Reply::Answers)
-                            } else { None }
-                        }
-                    }.map(|reply| (requested, reply));
-                });
-
-                // 右栏：待处理请求列表，点选切换左栏详情（BrimDeck ListColumn）。
-                let right = &mut cols[1];
-                right.separator();
-                right.label(RichText::new(crate::t!("appr.pending")).size(theme::size::SMALL).strong());
-                ScrollArea::vertical()
-                    .id_salt("codex-live-list")
-                    .max_height(body_size + 38.0)
-                    .auto_shrink([false, false])
-                    .show(right, |ui| {
-                        for (i, request) in current.iter().enumerate() {
-                            if ui.selectable_label(i == index, &request.title).clicked() {
-                                pick = Some(request.id);
-                            }
-                            ui.label(RichText::new(request_scope(request)).small().color(theme::GRAY));
-                        }
-                    });
             });
-            if let Some(id) = pick { self.select(Some(id)); }
+            let request = current
+                .iter()
+                .find(|request| Some(request.id) == self.selected)
+                .unwrap();
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(request_scope(request))
+                        .small()
+                        .color(theme::GRAY),
+                );
+                if ui.small_button(crate::t!("codex_live_page.back_to_session")).clicked() {
+                    let _ = crate::sdk_spike::codex_tasks::open_thread(&request.thread_id);
+                }
+            });
+            let requested = request.id;
+            let body_size = (area.bottom() - ui.cursor().top()).max(48.0) - 38.0;
+            ScrollArea::vertical()
+                .id_salt(("codex-live-body", requested))
+                .max_height(body_size)
+                .auto_shrink([false, false])
+                .show(ui, |ui| match &request.kind {
+                    RequestKind::Approval { details, .. } => {
+                        ui.add(egui::Label::new(RichText::new(details).color(theme::WHITE)).wrap());
+                    }
+                    RequestKind::Questions(questions) => {
+                        for (index, question) in questions.iter().enumerate() {
+                            if index != 0 {
+                                ui.separator();
+                            }
+                            self.question(
+                                ui,
+                                question,
+                                requested,
+                                !request.submitting && request.error.is_none(),
+                                &mut interaction,
+                            );
+                        }
+                    }
+                });
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                if let Some(error) = &request.error {
+                    ui.label(RichText::new(error).color(theme::RED_TOP));
+                    return;
+                }
+                if request.submitting {
+                    ui.label(crate::t!("codex_live_ui.waiting_for_codex_approval"));
+                    return;
+                }
+                reply = match &request.kind {
+                    RequestKind::Approval {
+                        can_approve,
+                        can_deny,
+                        ..
+                    } => approval_buttons(ui, *can_approve, *can_deny),
+                    RequestKind::Questions(questions) => {
+                        let answers = self.collect(questions);
+                        if ui
+                            .add_enabled(answers.is_some(), egui::Button::new(crate::t!("codex_live_ui.send_answer")))
+                            .clicked()
+                        {
+                            answers.map(Reply::Answers)
+                        } else {
+                            None
+                        }
+                    }
+                }
+                .map(|reply| (requested, reply));
+            });
         });
         if let Some((id, reply)) = reply {
             client.submit(id, reply);
@@ -257,7 +272,7 @@ impl Panel {
                 let edit = ui.add(
                     egui::TextEdit::multiline(answer)
                         .id(Id::unique(("codex-live-answer", request, &question.id)))
-                        .hint_text(crate::t!("codex_live_ui.input_answer"))
+                        .hint_text("输入答案")
                         .desired_rows(2)
                         .desired_width(f32::INFINITY)
                         .char_limit(1024),
@@ -281,8 +296,8 @@ fn request_scope(request: &PendingRequest) -> String {
     };
     let thread = short(&request.thread_id);
     match request.turn_id.as_deref() {
-        Some(turn) => crate::t!("codex_live_ui.session_turn", id = thread, turn = short(turn)),
-        None => crate::t!("codex_live_ui.session", id = thread),
+        Some(turn) => format!("会话 {thread} · 轮次 {}", short(turn)),
+        None => format!("会话 {thread}"),
     }
 }
 
