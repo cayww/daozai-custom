@@ -1177,12 +1177,17 @@ impl App {
             }
         }
         if tab == 0 || tab == 2 {
+            // 待处理审批优先出现在通知页最前，点击可重新打开岛内审批页。
+            if let Some(service) = crate::agent_approval::service() {
+                for req in service.pending() {
+                    rows.push((4, crate::t!("appr.awaiting_approval_tool", tool = req.tool_name), req.summary.clone(), String::new()));
+                }
+                for req in service.pending_questions() {
+                    rows.push((4, crate::t!("appr.awaiting_answer").to_owned(), req.questions.first().map(|q| q.prompt.clone()).unwrap_or_default(), String::new()));
+                }
+            }
             for status in self.statuses_for_render().iter().take(3) {
                 rows.push((2, status.text.clone(), status.detail.clone(), String::new()));
-            }
-            if let Some(service) = crate::agent_approval::service() {
-                for req in service.pending() { rows.push((2, crate::t!("appr.awaiting_approval_tool", tool = req.tool_name), req.summary.clone(), String::new())); }
-                for req in service.pending_questions() { rows.push((2, crate::t!("appr.awaiting_answer").to_owned(), req.questions.first().map(|q| q.prompt.clone()).unwrap_or_default(), String::new())); }
             }
         }
         if tab == 0 || tab == 3 {
@@ -1202,6 +1207,7 @@ impl App {
             let (tag, color) = match kind {
                 1 => (crate::t!("appr.apps"), theme::BLUE),
                 2 => ("Agent", Color32::from_rgb(255, 178, 72)),
+                4 => (crate::t!("appr.approval_tag"), Color32::from_rgb(255, 116, 116)),
                 _ => (crate::t!("appr.mail"), Color32::from_rgb(120, 210, 160)),
             };
             c.text(50.0, y + 10.0, tag, 8.5, W::Bold, color, H::Left);
@@ -1214,6 +1220,11 @@ impl App {
             }
             let body_text = c.fit(body, 9.0, W::Regular, 290.0);
             c.text(82.0, y + 25.0, &body_text, 9.0, W::Regular, theme::GRAY, H::Left);
+            let row_hit = c.hit(42.0, y, 336.0, 38.0, &format!("notice-row-{}-{i}", self.notifications_tab));
+            if row_hit.clicked() && *kind == 4 {
+                self.notifications_open = false;
+                self.approval_open = true;
+            }
         }
         if rows.len() > visible {
             let track_y = 72.0; let track_h = 164.0;
@@ -1239,6 +1250,9 @@ impl App {
         let (nh,_np)=c.hover_t(&notices);
         c.circle(278.0,18.0,13.0,Color32::from_white_alpha((nh*24.0) as u8));
         paint::bell(&c,278.0,18.0,theme::WHITE,0.0);
+        if crate::agent_approval::service().is_some_and(|svc| !svc.pending().is_empty() || !svc.pending_questions().is_empty()) {
+            c.circle(374.0, 10.0, 4.0, Color32::from_rgb(255, 90, 90));
+        }
         if notices.clicked(){self.notifications_open=true;self.notifications_tab=0;self.notifications_scroll=0;}
         let settings=c.hit(380.0,4.0,28.0,28.0,"page-settings").on_hover_text(format!("打开{}设置窗口",self.navigation_page_name(self.page)));
         let (hover,_press)=c.hover_t(&settings);

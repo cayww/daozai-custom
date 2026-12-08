@@ -108,3 +108,7 @@ appr.more:
 appr.pending:
   zh-CN: "待处理"
   en: "Pending"
+
+appr.approval_tag:
+  zh-CN: "审批"
+  en: "Approval"
