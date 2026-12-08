@@ -3739,3 +3739,36 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1802 passed / 0 failed / 145 ignored**。
 - 提交 `bf835a7c feat: 移植已批准的上游修复`。已部署运行版 sha256 `112976EEC675FB515B723F5CA2FC856666B2C98E302FB03B31B2566C44DDD396`。
 - dev-release 包：zip `ba39b3c5f3b8122b7ac7ef59947374585e1e58ddc326de70a398b1eaeb377418`；setup `f98809458a84de7a356389ab9006d8a687222583d250540995513763afa827c2`。
+
+### 7.0zzzzz-bbz 第二批已批准上游提交移植（2026-12-09 00:45）
+
+- 用户点名 23 个提交，要求能融合的就地融合，冲突过大的暂放评估。
+- 已融合 5 个：
+  - e20cd1fa4f 兼容计费接口显示剩余百分比（Scope::Billing + percent_limit，兼容旧 Unknown 缓存）；樱花图标枚举 + SVG + i18n quota.cherry_blossom。
+  - e4701dcaee 微信托盘按钮缺失时回退还原提醒账号的主窗口（hidden_notified_main）。
+  - 23853378c7 剪贴板历史条目独立置顶：Clip 加 top_order，新增 position/display_items/toggle_top；UI 按完整文字键定位，新增置顶按钮 + i18n pages.clipboard_top；保留定制版搜索/图片/液态玻璃逻辑。
+  - 91852a11eb 酷狗切歌串进度 + 播放滑块回读：player_seek 加 kugou_scale/kugou_progress；smtc 加 KugouTimeline，seek 改三级回读（系统进度 → UI 滑块 → 本机接口）。
+  - 6c3f4ae8db 部分：全局静音时清理 health_pending，恢复后正常提醒；待办字面 @due: 前缀用 @plain: 转义保留（含回归测试）。BLE 深层合并逻辑未动。
+- 已在定制版存在等价实现，未改：待办双行（3ff59e6bbf）、输入状态灯系列（27/35/43/48）。
+- 暂放（冲突过大，待用户评估）：电量端点 4 个（Python provider vs Rust halo-rust）、集市缓存 3 个（无 market 模块）、托盘用语/开关 3 个（无 hidden_icons_action 卡片）、专注提醒 1 个（无 completion_pending 字段）、插件多凭据 1 个（无 source_secrets 架构）、常驻胶囊快捷动作 1 个（无 PinnedPress 体系）。
+
+| # | SHA | 提交 | 处理 |
+|---|---|---|---|
+| 65 | e20cd1fa4f | 兼容计费剩余比例 + 樱花图标 | 已融合 |
+| 66 | e4701dcaee | 微信托盘按钮缺失回退主窗口 | 已融合 |
+| 69 | 23853378c7 | 剪贴板历史条目独立置顶 | 已融合（数据层 + 置顶按钮，按文字键定位） |
+| 64 | 91852a11eb | 酷狗切歌串进度 + 滑块回读 | 已融合 |
+| 84 | 6c3f4ae8db | 健康提醒静音清理 + 待办字面提醒前缀保留 | 部分融合（Rust 侧逻辑，BLE 深层未动） |
+| 11 | 3ff59e6bbf | 待办两行显示 | 定制版已存在等价实现 |
+| 27/35/43/48 | c69bca7f3f 等 | 输入状态灯系列 | 核心接口已在，剩示例插件 JS 资源 |
+| 63/67/68/85 | c379c4da0f 等 | 小米/迈从/Flow2/V9 电量端点 | 暂放：上游改 Python halo-battery provider，定制版是 Rust halo-rust，算法无对应 |
+| 2/38/50 | 2e14b1a0b4 等 | 插件集市封面/头像缓存及验收 | 暂放：定制版无 market 模块 |
+| 58/70/80 | 18c4488914 等 | 托盘用语/开关 | 暂放：定制版无 hidden_icons_action 设置卡片，结构不同 |
+| 74 | 20517ee6eb | 收起态确认专注提醒 | 暂放：定制版 Pomo 无 completion_pending 字段 |
+| 15 | 53d0908125 | 插件多凭据与 AI 报表 | 暂放：改插件 SDK source_secrets，定制版无对应授权架构 |
+| 25 | e07b309a52 | 常驻胶囊快捷动作 | 暂放：改 spike/pinned.rs + 画布 SDK，定制版无 PinnedPress 体系 |
+
+- dev-release 全量测试：1807 passed / 0 failed / 145 ignored。
+- 提交 f29caf53 feat: 移植第二批已批准的上游修复。
+- 已部署运行版 sha256 4AFA2161D37CD3AF203561400277384B8EA2F2A56C08C010C873B2A895005470。
+- dev-release 包：zip df0df0f533fd0589e7cf7402fe7beb3cc2d9e22e3218309b04e74a3449503ffd；setup 805227c8f87e380eb5c17082a771a9d342f96db95d0fa95e2a66934b4ffb6874。
