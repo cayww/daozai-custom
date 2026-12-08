@@ -3772,3 +3772,29 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 提交 f29caf53 feat: 移植第二批已批准的上游修复。
 - 已部署运行版 sha256 4AFA2161D37CD3AF203561400277384B8EA2F2A56C08C010C873B2A895005470。
 - dev-release 包：zip df0df0f533fd0589e7cf7402fe7beb3cc2d9e22e3218309b04e74a3449503ffd；setup 805227c8f87e380eb5c17082a771a9d342f96db95d0fa95e2a66934b4ffb6874。
+
+### 7.0zzzzz-bca 第三批暂放项继续完善（2026-12-09 00:56）
+
+- 用户要求「不看成本，只看能不能实现、有没有用，少东西就补」，对上批暂放的 12 个继续处理。
+- 已融合/部分融合：
+  - `20517ee6eb` 专注完成提醒确认：Pomo 加 completion_pending，完成时置位；收起态与展开态各加一个红点徽标（focus-completion），点击确认清 pending 并移除专注提醒；notice「开始」按钮同步清除；关闭焦点模块清理；i18n app.focus_done_ack / focus_break_done_ack。
+  - `18c4488914`/`cefc13a260` 托盘入口：新增 `crate::wechat::open_hidden_icons()`（基于现有 tray_overflow_button/reveal_taskbar，COM + DPI + Invoke + 面板确认），设置页新增「系统托盘」卡片与「显示隐藏的图标」按钮（后台线程 + 错误提示），i18n tray.*。岛上托盘按钮（80）因标题栏 278/374/380/394 已有铃铛/审批红点/设置控件、326 附近是置物架，位置冲突，未做。
+  - `c379c4da0f` 等设备清单：builtin-usb-receivers.json 补 29 个新设备（达尔优 EM905、雷柏 MT760mini、小米鼠标 3、Flow 2、V9 Turbo+ 等）。Rust halo-rust 侧新协议（areson/rapoo）未实现，需实机设备才能验证。
+- 用户截图反馈剪贴板时间/图标重叠：置顶按钮 x=302 与时间 x=318 右对齐冲突；修复为文字区缩到 200 宽、时间右对齐 300、整行热区 323→254，互不重叠。
+- 未落地（非成本，是缺整个子系统且无使用场景）：集市缓存（无 market 模块）、插件多凭据/AI 报表（需新建 quota source SDK + 多凭据交换 + JS 运行时）、常驻胶囊快捷动作（pinned 只读无 action 通道）。
+
+| # | SHA | 提交 | 处理 |
+|---|---|---|---|
+| 74 | 20517ee6eb | 专注完成提醒确认 | 已融合（完整机制：Pomo.completion_pending + 收起/展开红点徽标 + 点击确认） |
+| 58/70/80 | 18c4488914 等 | 托盘入口用语/开关 | 部分融合（设置页新增「系统托盘」卡片 + 「显示隐藏的图标」按钮，基于现有 tray_overflow_button；岛上托盘按钮因标题栏位置冲突未做） |
+| 63/67/68/85 | c379c4da0f 等 | 电量端点设备 | 部分融合（builtin-usb-receivers.json 补 29 个新设备条目；Rust provider 协议层未做，新协议 areson/rapoo 需实机设备验证） |
+| 11 | 3ff59e6bbf | 待办两行 | 定制版已存在等价实现 |
+| 27/35/43/48 | c69bca7f3f 等 | 输入状态灯系列 | 核心接口已在，剩示例插件 JS 资源 |
+| 2/38/50 | 2e14b1a0b4 等 | 集市封面/头像缓存 | 未落地：定制版无插件集市（market）模块，无使用场景 |
+| 15 | 53d0908125 | 插件多凭据与 AI 报表 | 未落地：需新建插件额度数据源 + 多凭据交换子系统 + JS 运行时 API，属新功能非移植 |
+| 25 | e07b309a52 | 常驻胶囊快捷动作 | 未落地：定制版 pinned 是只读常驻画布，无 action 执行通道 |
+
+- dev-release 全量测试：1807 passed / 0 failed / 145 ignored。
+- 提交 db15d565 feat: 补专注完成确认、隐藏图标入口、剪贴板布局与设备清单。
+- 已部署运行版 sha256 4EB2D98EE2D347C3F7C83888CA0DBD852D0D88CE7006CACEB6924B0FB13BEFB5。
+- dev-release 包：zip 8a30781c244786bb60dcc9e88fa9ccf0adc8dc353f23a0718d77bc8bc8b3cab4；setup 96c16eab1c7f516fa142a0332824fd341d284137d534e6e01c9c92ba50af7a69。
