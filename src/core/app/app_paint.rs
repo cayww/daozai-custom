@@ -1036,31 +1036,26 @@ impl App {
             if req.holds {
                 extra.push((crate::t!("appr.handle_in_agent", agent = agent), Decision::Terminal, false));
             }
-            let deny_click = c.hit(42.0, 118.0, 52.0, 22.0, &format!("approval-deny-{}", req.id));
-            let more_click = c.hit(102.0, 118.0, 58.0, 22.0, &format!("approval-more-{}", req.id));
-            let allow_click = c.hit(168.0, 118.0, 82.0, 22.0, &format!("approval-allow-{}", req.id));
-            for (hit, id, label, primary) in [
-                (&deny_click, "approval-deny-btn", crate::t!("appr.deny"), false),
-                (&more_click, "approval-more-btn", crate::t!("appr.more"), false),
-                (&allow_click, "approval-allow-btn", crate::t!("appr.allow"), true),
-            ] {
-                let rect = hit.rect;
-                let (_, b) = crate::paint::capsule(c, rect.min.x, rect.min.y, rect.width(), rect.height(),
-                    id, if primary { theme::WHITE } else { theme::BTN },
-                    if primary { Color32::from_white_alpha(230) } else { theme::BTN_HOVER });
-                let ink = if primary { Color32::from_rgb(24, 27, 33) } else { theme::WHITE };
-                b.text(rect.center().x, rect.min.y + 15.4, label, 9.5, W::Semibold, ink, H::Center);
-            }
-            if deny_click.clicked() {
-                let id = req.id;
-                service.decide(id, Decision::Deny);
-                self.approval_selected = 0; self.approval_more_open = false;
-                if service.pending().is_empty() && service.pending_questions().is_empty() { self.approval_open = false; }
-                return;
-            }
-            if more_click.clicked() { self.approval_more_open = !self.approval_more_open; }
+            // 注意：capsule 要逻辑坐标；不能直接拿 hit.rect（屏幕坐标）再画一遍，否则按钮会整体右移。
+            let mut deny = false;
+            let mut toggle_more = false;
+            let mut allow = false;
+            let (r, b) = crate::paint::capsule(c, 42.0, 184.0, 52.0, 22.0,
+                &format!("approval-deny-{}", req.id), theme::BTN, theme::BTN_HOVER);
+            b.text(68.0, 199.4, crate::t!("appr.deny"), 9.5, W::Semibold, theme::WHITE, H::Center);
+            deny |= r.clicked();
+            let (r, b) = crate::paint::capsule(c, 102.0, 184.0, 58.0, 22.0,
+                &format!("approval-more-{}", req.id), theme::BTN, theme::BTN_HOVER);
+            b.text(131.0, 199.4, crate::t!("appr.more"), 9.5, W::Semibold, theme::WHITE, H::Center);
+            toggle_more |= r.clicked();
+            let (r, b) = crate::paint::capsule(c, 170.0, 184.0, 80.0, 22.0,
+                &format!("approval-allow-{}", req.id), theme::WHITE, Color32::from_white_alpha(230));
+            b.text(210.0, 199.4, crate::t!("appr.allow"), 9.5, W::Semibold,
+                Color32::from_rgb(24, 27, 33), H::Center);
+            allow |= r.clicked();
+
             if self.approval_more_open && !extra.is_empty() {
-                if let Some(decision) = self.draw_approval_buttons(c, 42.0, 208.0, &extra, 148.0, &format!("approval-extra-{}", req.id)) {
+                if let Some(decision) = self.draw_approval_buttons(c, 42.0, 208.0, &extra, 118.0, &format!("approval-extra-{}", req.id)) {
                     let id = req.id;
                     service.decide(id, decision);
                     self.approval_selected = 0; self.approval_more_open = false;
@@ -1068,7 +1063,15 @@ impl App {
                     return;
                 }
             }
-            if allow_click.clicked() {
+            if deny {
+                let id = req.id;
+                service.decide(id, Decision::Deny);
+                self.approval_selected = 0; self.approval_more_open = false;
+                if service.pending().is_empty() && service.pending_questions().is_empty() { self.approval_open = false; }
+                return;
+            }
+            if toggle_more { self.approval_more_open = !self.approval_more_open; }
+            if allow {
                 let id = req.id;
                 service.decide(id, Decision::Allow);
                 self.approval_selected = 0; self.approval_more_open = false;
