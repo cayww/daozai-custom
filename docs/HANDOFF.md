@@ -3816,3 +3816,12 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 实际状态：这三个提交的能力早已落地（提交 70923e40 合入已验收的插件集市缓存优化）：
   cached_official_image 磁盘缓存、MARKET_REFRESH_INTERVAL 5分钟冷却、last_sync_attempt 替代 initialized、sync_stamp_path/recently_synced、索引未变不重写、prune_official_images、重复测试已删。
 - 结论：这 3 个提交应记为「已落地」，无需移植。工作区未做任何改动。
+
+### 7.0zzzzz-bcc 12条待定提交重新核查（2026-12-09 01:26）
+
+- 按 src/ + spike/ 双目录标准重新核查上轮列出的 12 条待定提交，逐条读 patch 核心改动并核对定制版实现。
+- 结果：7 条其实已落地或等价——#12 高刷(interaction_interval/display_layout)、#73 专注提醒(第三批 completion_pending)、#45 自动更新开关(about.rs 首屏)、#59 DX12→Vulkan(已做D3D11等价防护)、#60 通知重试(第一批已移植)、#55/#95 发布准备(不适用)。此前误判为未做。
+- 真正未完成且有价值的 4 条：#40 更新重定向目录修复(installer/update.ps1 缺 Resolve-UpdateRoot/GetFinalPathNameByHandle/-NoRestart)；#88 插件本机回环写动作(读能力 SourceGrant::Loopback 已在，WriteSource/WriteRequest 未见)；#92 写回响应隔离(write_with_response 未见)；#93 划词/本机应用/图标接口(deliver_selection/plugin_apps/app_image_key 未见)。
+- 部分落地：#91 授权/诊断大部分已在，缺 SourceFailure；#92 contains_secret 已在。
+- 详细对照表：remaining12_recheck_2026-12-09.md。
+- 本轮只做核查，未改源码。运行版 sha256 E3350C77A69DA6032D8521F702158D9A43EB680CD59B71743189FD222B59D2AA 未变。
