@@ -3724,3 +3724,18 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 按用户要求未跑全量测试；`cargo check --locked --features sdk-js,sdk-material --all-targets` 通过，dev-release 打包成功。
 - 提交 `18c8f86e fix: 通知范围提示右对齐避免压住分类`。已部署运行版 sha256 `AFFE6645B3DF79C343A66A1205C3CE86FE7D55E392645DB81264F471FAC97068`。
 - dev-release 包：zip `c463588a7a1fa52f585fba328ffec2b0aa419e2b70a76f8b66f603b8e9ecaf36`；setup `034eaf52b759cb99cbf13a268c1bec0b062e69dd37bcdab539c007e632136807`。
+
+### 7.0zzzzz-bby 应用已批准的上游提交（2026-12-09 00:08）
+
+- 用户批准合并表中「采用 / 择优 / 重点移植」共 15 个提交。
+- 实际移植/等价处理：
+  - `84f4ec9cfa` Windows 通知订阅/读取失败退避：新增 `src/features/system/notification_cadence.rs`，重构 `src/features/system.rs` 的等待窗口与日志退避。
+  - `5b5fe93f63` 混合 DPI 设置窗口：改 `src/ui/settings_window.rs` 为先移动、再按逻辑尺寸设置最小/当前大小；放宽测试断言以兼容定制版额外 viewport 命令。
+  - `36a0550c4b` 切页跳宽/闪暗：改 `page_from_opacity/page_from_title_opacity/page_to_offset`，旧页淡出与新页淡入共用曲线；展开切页不再把宽度拉回常驻条。
+  - `81d6cf6b45` D3D11 等价防护：定制版不用 sdk-material/wgpu，改用 D3D11 WGC 已有重试机制；退避从 200–2000ms 调整为 500–8000ms。
+  - `2dcc832239` 插件画布悬停详情：`Hover.details` + 校验 + 多行详情覆盖层（引线/截断/裁剪）。
+- 已在定制版存在等价实现，无需再改：`04ef70592a`（Gemini/Grok 额度文案与解析）、`6ab12b1446`（QWeather 逐小时）、`5c9ae31fd4`（截图排除只遮敏感值不禁用按钮）、`6a5abe051f` 的天气 DST 处理、`28f91edfaa` 的基础点击穿透。
+- 无有效落点/冲突成本过高，本轮未硬合：`262bf87485`（无 vendor/egui-winit，已由 5b 的逻辑尺寸处理覆盖）、`6a5abe051f` 的集市头像（无对应 market 模块）、`d75052222b`（无对应 market/cli 模块）、`75e78f17e7`/`03acfe114a`（插件动作队列与表单草稿大重构）、`31f15ee263`（已有 fullscreen 隐藏，独立游戏防误触开关需单独设计）。
+- dev-release 全量测试：`cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1802 passed / 0 failed / 145 ignored**。
+- 提交 `bf835a7c feat: 移植已批准的上游修复`。已部署运行版 sha256 `112976EEC675FB515B723F5CA2FC856666B2C98E302FB03B31B2566C44DDD396`。
+- dev-release 包：zip `ba39b3c5f3b8122b7ac7ef59947374585e1e58ddc326de70a398b1eaeb377418`；setup `f98809458a84de7a356389ab9006d8a687222583d250540995513763afa827c2`。
