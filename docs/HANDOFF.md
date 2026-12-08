@@ -3808,3 +3808,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 提交 4dc8280b fix: 剪贴板按唯一 uid 定位，修复同文字条目置顶/固定串行。
 - 已部署运行版 sha256 E3350C77A69DA6032D8521F702158D9A43EB680CD59B71743189FD222B59D2AA。
 - dev-release 包：zip 573e49339be67986b3040870d3e52b0876cb323fbbd77bed33508ad7df0d1dc6；setup 01059695e3b78fc0dd8f951cdf1e89c2f7b4bd2f1e2548900f5b1958a04b0461。
+
+### 勘误：插件市场缓存提交的判定（2026-12-09 01:22）
+
+- 之前第二、三批把 2e14b1a0b4 / 7c056f80c0 / f0d26589fc（集市封面/头像缓存）判为「定制版无 market 模块，不可落地」——这是错误判断。
+- 根因：只 grep 了 src/，漏看 spike/ 目录。定制版市场代码在 spike/market.rs(46KB)、market_state.rs(39KB)、market_browse_ui.rs(62KB) 等完整实现。
+- 实际状态：这三个提交的能力早已落地（提交 70923e40 合入已验收的插件集市缓存优化）：
+  cached_official_image 磁盘缓存、MARKET_REFRESH_INTERVAL 5分钟冷却、last_sync_attempt 替代 initialized、sync_stamp_path/recently_synced、索引未变不重写、prune_official_images、重复测试已删。
+- 结论：这 3 个提交应记为「已落地」，无需移植。工作区未做任何改动。
