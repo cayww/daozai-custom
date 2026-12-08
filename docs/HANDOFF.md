@@ -3708,3 +3708,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 提交：`d604e3fe Revert "refactor: 审批列表与详情页改为左右分栏"`、`73c13dc1 fix: 通知页显示待处理审批并支持打开审批页`。
 - dev-release 包：zip `9cb28d001373f907be4a305e1b427f8b571177907a49465bae93163f5d87c8b9`；setup `d0133c2cb182f6092336d18c8a25448e932b309fe6842fa2336dc1b061e15a35`。
 - 已重启运行版 sha256 `406D8941E1502895B6F87D10B9C3512C276DA0FAFD1D396DC72B1D06E798D359`，并触发 Claude 审批演示验证首次自动弹出。
+
+### 7.0zzzzz-bbu 审批按钮坐标修复（2026-12-08 14:38，按要求不测试直接打包）
+
+- 用户截图指出岛内审批页按钮整体右移、留白过多。根因：用 `hit.rect`（屏幕坐标）再传给 `capsule`（逻辑坐标），造成二次缩放。
+- 修复：按钮直接用逻辑坐标 `42/102/170` 绘制胶囊，按钮行下移到 `y=184`；额外 suggestions 在「更多」展开时显示在按钮上方。
+- 按用户要求未跑全量测试；`cargo check --locked --features sdk-js,sdk-material --all-targets` 通过，dev-release 打包成功。
+- 提交 `c3129e75 fix: 审批按钮改用逻辑坐标并移到底部`。已部署运行版 sha256 `3AC10058834FFFEC7FA6AE9160160A6A9C1E130EA3F54BDB7EB672B5CBC229EE`，并触发审批演示验证。
+- dev-release 包：zip `0d085155dedb8787ef6298fc80fcb4a5d6777ce59f3b808a55a1c3b9950cf637`；setup `7898dd3898d8a173d54c9b49506995769c8844b86ea0073044f62c0008b5fa43`。
