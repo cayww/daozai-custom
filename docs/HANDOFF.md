@@ -3835,3 +3835,14 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 决定：半接入（编译过但功能残废 + 潜在行为变化）比不做更危险，已 git reset --hard 回退到 980d950c，删除 untracked 新模块，工作区干净，cargo check 通过。
 - 保留：#40 更新脚本目录联接解析（980d950c，BOM 测试通过，运行版二进制未变无需重打包）。
 - 结论：#88/#91/#92/#93 保持未做。若将来有插件实际需要这些能力，再对着那个插件逐函数合并并验证。
+
+### 7.0zzzzz-bce 收尾：更新 skill、打包与文案草稿（2026-12-09 01:50）
+
+- 用户决定：备份分支 `backup-before-sdk-20261209-0137` 保留不删；SDK 四件套暂不做，先记住。
+- 更新 skill `daozai-custom-build/SKILL.md`：新增「移植上游单个/批量提交」一节，记录这次的方法步骤——先备份分支、src/ + spike/ 双目录核查是否已落地、逐条分类（已落地/独立可移植/深度耦合暂放）、B 类用幂等 Python 脚本改（保留 CRLF/BOM、锚点断言）、每步 cargo check、C 类判据（3way 大面积失败+never used 时回退）、收尾全量测试与文档。
+- dev-release 全量测试：1808 passed / 0 failed / 145 ignored（打包前跑）。
+- 打包 dev-release：`installer/build-innosetup.ps1 -CargoProfile dev-release`。
+  - setup sha256 `47a394bd314e47a68de8a04f8f8bcc39c6844c7555fcd203ea378fad1248c8d3`
+  - zip sha256 `1b7f4da01d371db2fbd714d586286eb83683b97484d95254c48fd6aac1b7e162`
+  - 新 exe sha256 `AFD6AB4871CB357751BC6C872DD8D3B005D37CD1B5227FBF38100D124C7F3381`（含 #40 update.ps1 编入二进制，与上一运行版 E3350C77 不同）。
+- 更新文案草稿：`docs/UPDATE-NOTES-DRAFT-2026-12-09.md`（推送短文案 + 发布说明草稿），**未上传**：未改 RELEASE-*.md / updates/latest.json，未创建 release，未部署新包。运行版仍是 E3350C77（已重启 pid 2276）。
