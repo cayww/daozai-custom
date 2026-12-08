@@ -3696,3 +3696,15 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 提交 `eb0af05b refactor: 审批列表与详情页改为左右分栏`。
 - dev-release 包：zip `afac7c8d3082c70487d33fb563b04a27c3b174a28e9025099eab6dea5b4dba8f`；setup `d073276bd7a6ac94e417e98f98bd9998994e2fa882debcab10a9abbae50c8c8b`。
 - 已重启运行版 sha256 `2500FEA23A5D1271722AC77DE0020F3E02E07E5DF0683E04C6EEBE9491E354E2`。
+
+### 7.0zzzzz-bbt 撤回设置页审批布局，改为岛内通知页审批入口（2026-12-08 14:33，按要求不测试直接打包）
+
+- 用户明确纠正：审批要显示在岛上，不是设置里；通知页里如果有未处理审批要能看到；审批第一次未处理要自动弹出专门审批页。
+- 已 `git revert eb0af05b`，撤回上一轮对设置页「待处理审批」与 Codex live 详情页的左右分栏改动，恢复原来设置页。
+- 岛内通知页：待处理审批 / 待回答问题以独立红色「审批」标签置顶显示于「全部 / Agent」；点击该行会关闭通知页并打开岛内专门审批页。铃铛在有待处理审批时显示红点。
+- 新审批首次到达时仍自动打开岛内审批页（既有 `agent_alerted` 去重逻辑保持）。
+- 新增 i18n key `appr.approval_tag`，未使用 `crate::tr!`。
+- 按用户要求未跑全量测试；`cargo check --locked --features sdk-js,sdk-material --all-targets` 通过，dev-release 打包成功。
+- 提交：`d604e3fe Revert "refactor: 审批列表与详情页改为左右分栏"`、`73c13dc1 fix: 通知页显示待处理审批并支持打开审批页`。
+- dev-release 包：zip `9cb28d001373f907be4a305e1b427f8b571177907a49465bae93163f5d87c8b9`；setup `d0133c2cb182f6092336d18c8a25448e932b309fe6842fa2336dc1b061e15a35`。
+- 已重启运行版 sha256 `406D8941E1502895B6F87D10B9C3512C276DA0FAFD1D396DC72B1D06E798D359`，并触发 Claude 审批演示验证首次自动弹出。
