@@ -3846,3 +3846,17 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   - zip sha256 `1b7f4da01d371db2fbd714d586286eb83683b97484d95254c48fd6aac1b7e162`
   - 新 exe sha256 `AFD6AB4871CB357751BC6C872DD8D3B005D37CD1B5227FBF38100D124C7F3381`（含 #40 update.ps1 编入二进制，与上一运行版 E3350C77 不同）。
 - 更新文案草稿：`docs/UPDATE-NOTES-DRAFT-2026-12-09.md`（推送短文案 + 发布说明草稿），**未上传**：未改 RELEASE-*.md / updates/latest.json，未创建 release，未部署新包。运行版仍是 E3350C77（已重启 pid 2276）。
+
+### 7.0zzzzz-bf v1.4.14 正式发布（双端，2026-12-09 12:30）
+
+- 用户要求版本号从 1.4.13 改到 1.4.14，重新打包并上传（正式发版）。线上原最新为 v1.4.13；v1.4.13 只有本地 tag，本次直接发 1.4.14。
+- 版本落点：`Cargo.toml` + `Cargo.lock` 1.4.13→1.4.14（`--locked` 下 lock 必须同步改）。文案 `RELEASE-1.4.14.md`（由 `UPDATE-NOTES-DRAFT-2026-12-09.md` 定稿）、`CHANGELOG.md`、`updates/latest.json` 全部对齐。
+- release 全量测试：`cargo test --locked --release --lib -- --test-threads=1` = **1808 passed / 0 failed / 145 ignored**。
+- 正式包 `installer/build-innosetup.ps1 -CargoProfile release`：setup `Daozai-Setup-v1.4.14-x64.exe` 15,854,610 B sha256 `2b4d7612ade0ce9265f8b34c23be52676457991ddba19d585cb0d06d54f3a950`；zip `Daozai-v1.4.14-windows-x64.zip` 18,357,595 B sha256 `0b4a1ebb4f68f474c14352470d04305e83ae30ccca79c54d3d39b24d35c6c18b`；扩展 zip sha256 `2f81f20a075fbd29eb41d8bfd3341b5549c744fdc568a07a9760533074a6dd52`；release exe sha256 前 16 `2769b9ddc5dc8d886`。
+- 提交 `01f2adb4 release: v1.4.14`；annotated tag `v1.4.14`。
+- 推送：GitHub `origin`（cayww/daozai-custom）main + tag；Gitee `gitee`（ireinasuki/daozai-custom）main + master + tag。fast-forward，无冲突。
+- GitHub Release id `474679832`（https://github.com/cayww/daozai-custom/releases/tag/v1.4.14），4 附件 id 853694806/853695662/853696032/853696095（setup/zip/扩展/RELEASE）。
+- Gitee Release id `1427279`，4 附件 id 4060494/4060496/4060497/4060498（+2 源码包）。坑：Gitee 建 release 必须带 `target_commitish`（否则 400 "target_commitish is missing"），附件端点是 `/releases/{id}/attach_files` + multipart `file` 字段。
+- 验证：GitHub release 页 200、4 附件齐、zip 匿名下载 18,357,595 B 哈希与本地一致；Gitee release API 200、4 附件齐、zip 匿名下载哈希一致。Gitee 网页 302 是登录跳转，API 与下载正常。
+- **未部署安装**：按惯例只发 release，不替换本地运行版（运行版仍 E3350C77，进程已停）。
+- token：GitHub `gho_` OAuth 走 git credential manager + REST API；Gitee oauth2 token 32 位。大附件用 `curl --data-binary` + `--retry-all-errors`（Python urllib 传 9MB+ POST 会被代理断连）。
