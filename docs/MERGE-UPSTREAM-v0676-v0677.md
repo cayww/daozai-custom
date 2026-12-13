@@ -291,3 +291,18 @@ MCP 接入、CalDAV 独立同步、全局呼出快捷键、时光岛漫游、wgp
 - 未移植「自定义穿透按键」设置（`MousePassthroughKey`）：上游最终版已简化为固定 F9，定制版按最终行为实现。
 
 验证：`cargo check --locked --all-targets` 通过；dev-release lib **1840 passed / 0 failed / 153 ignored**、bin **13 passed / 0 failed**。提交 `85c7927e`。仍未合 main、未推送、未打包、未部署。
+
+---
+
+## 14. 第六阶段：全局呼出快捷键（2026-12-13 13:50）
+
+按「一个一个接入」先从 `80df9f08` 开始。
+
+- **组合键类型**：定制版保留 `WechatWakeShortcut`，新增别名 `KeyCombination`、`DEFAULT_ISLAND_HOTKEY = Ctrl+Shift+F11`、`parse_island()`（排除保留给调试器的 F12）。
+- **设置持久化**：`Settings` 新增 `island_hotkey_enabled` / `island_hotkey`，读写 `settings.txt`。
+- **原生注册**：`Window::set_island_hotkey()` / `take_island_hotkey()`；`RegisterHotKey` + `WM_HOTKEY` 子类过程；改绑时先注册新键、失败保留旧键，Drop 时注销；窗口创建时按设置自动注册。
+- **状态机**：`Env.island_hotkey_pressed` 每帧消费；App 新增 `hotkey_waiting_for_mouse` / `island_hotkey_error` 与 `Cmd::SetIslandHotkey`；热键再按收起并立即关闭插件详情/键盘，展开后等鼠标进入才恢复悬停语义；`morph()` 的第二参数由 `inside` 改为 `close_now`。
+- **设置 UI**：通用页新增「快捷键」卡片（开关 + 组合键输入框 + 应用按钮 + 注册失败提示），7 个 i18n key 已加 zh-CN/en。
+- 适配差异：定制版已有 `WechatWakeShortcut` 而非上游泛化后的类型，用别名兼容；未搬上游的录音式快捷键控件，改为手工输入。
+
+验证：`cargo check --locked --all-targets` 通过；dev-release lib **1840 passed / 0 failed / 153 ignored**、bin **13 passed / 0 failed**。提交 `8fef9612`。仍未合 main、未推送、未打包、未部署。

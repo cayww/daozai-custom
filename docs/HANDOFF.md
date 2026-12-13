@@ -3925,3 +3925,9 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 落点：`core/app`（字段与方法）、`shell/tray.rs`（菜单 + i18n `tray.mouse_click_through`）、`main.rs`（事件与命中区）、`shell/native.rs`（ClickThroughHold + 样式位）、`ui/input.rs`（F9 钩子）。上游 `composition.rs` / `layered.rs` 补丁因定制版不启用分层读回而无需移植。
 - 适配差异：egui 0.38 无 `Event::Screenshot`；`cancel_page_scroll()` 改为清空 `page_scroll_area`；`poll_tray()` 需传 ctx；自定义按键设置在上游最终版已简化为固定 F9。
 - 验证：`cargo check --locked --all-targets` 通过；dev-release lib **1840 passed / 0 failed / 153 ignored**、bin **13 passed / 0 failed**。提交 `85c7927e`。未合 main、未推送、未打包、未部署。
+
+### 7.0zzzzz-bl 全局呼出快捷键（2026-12-13 13:50，分支 `merge-v0677-full`）
+
+- 按「一个一个接入」先补 `80df9f08`：`KeyCombination` 别名 + `DEFAULT_ISLAND_HOTKEY` / `parse_island()`；`Settings` 持久化；`RegisterHotKey` / `WM_HOTKEY` / 改绑失败保留旧键；App 热键状态机与 `Cmd::SetIslandHotkey`；通用设置页快捷键卡片 + 7 个 i18n key。
+- 适配：定制版保留 `WechatWakeShortcut` 类型名，用别名接上游；未搬录音式控件，改手工输入组合键；`morph()` 第二参数改为 `close_now`。
+- 验证：`cargo check --locked --all-targets` 通过；dev-release lib **1840 passed / 0 failed / 153 ignored**、bin **13 passed / 0 failed**。提交 `8fef9612`。未合 main、未推送、未打包、未部署。
