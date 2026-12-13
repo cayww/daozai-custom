@@ -44,6 +44,55 @@ pub fn startup(stage:&str) {
 }
 
 static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+/// 图形设备信息（由图形栈在初始化时写入），只用于异常日志分类，不上传。
+static GRAPHICS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// 记录当前图形设备信息，供崩溃日志区分呈现错误与真实显存耗尽。
+pub fn graphics(details: impl Into<String>) {
+    let _ = GRAPHICS.set(details.into());
+}
+
+const WGPU_RESOURCE_CREATION_FAILED: &str = "Creation of a resource failed for a reason other than running out of memory.";
+
+fn present_cause<'a>(location: &str, message: &'a str) -> Option<&'a str> {
+    let file = location.rsplit(['/', '\\']).next()?;
+    if !file.starts_with("wgpu_core.rs:") || !message.starts_with("Error in Surface::present:") {
+        return None;
+    }
+    Some(message.split_once("Caused by:\n").and_then(|(_, causes)| causes.lines().next()).unwrap_or("").trim())
+}
+
+/// wgpu 显存耗尽判定：只认真正的内存不足，不把呈现/设备错误误判为内存问题。
+fn wgpu_out_of_memory(location: &str, message: &str) -> bool {
+    if let Some(cause) = present_cause(location, message) {
+        return cause == "Not enough memory left.";
+    }
+    location.contains("wgpu") && message.lines().any(|line| {
+        line.trim() != WGPU_RESOURCE_CREATION_FAILED
+            && (line.contains("OutOfMemory") || line.contains("out of memory") || line.contains("Not enough memory"))
+    })
+}
+
+fn panic_details(location: &str, message: &str, backtrace: impl std::fmt::Display) -> String {
+    let mut details = format!("代码位置：{location}\n");
+    if let Some(cause) = present_cause(location, message) {
+        // 只写固定类别，原始错误可能含有应用内容或纹理标签。
+        let reason = match cause {
+            "Parent device is lost" => "图形设备丢失",
+            "Not enough memory left." => "图形内存不足",
+            "Surface is invalid" => "呈现表面无效",
+            "Surface is not configured for presentation" => "呈现表面尚未配置",
+            "Surface image is already acquired" => "呈现图像已获取",
+            "Texture has been destroyed" => "呈现纹理已销毁",
+            WGPU_RESOURCE_CREATION_FAILED => "图形资源创建失败",
+            cause if cause.starts_with("Device with '") && cause.ends_with("' label is invalid.") => "图形设备已失效",
+            _ => "未识别的呈现错误",
+        };
+        let graphics = GRAPHICS.get().map(String::as_str).unwrap_or_default();
+        details.push_str(&format!("图形操作：Surface::present\n错误类别：{reason}\n{graphics}"));
+    }
+    format!("{details}调用栈：\n{backtrace}")
+}
 
 /// 第二个进程被单实例挡下时记一笔：开机时若有两个自启项各拉起一次，
 /// 这里会留下时间和参数，直接看出是谁又拉起了一遍。只保留最近 20 条。
@@ -181,8 +230,11 @@ pub fn install() {
         // 不写入 panic 的数据载荷，避免把邮件、凭据或登录信息带进日志。
         let location = info.location().map(|p| format!("{}:{}:{}", p.file(), p.line(), p.column()))
             .unwrap_or_else(|| "未知".into());
-        let details = format!("代码位置：{location}\n调用栈：\n{}", std::backtrace::Backtrace::force_capture());
-        // DX12 内存耗尽：下次启动改用 Vulkan，避免重启后再涨一次。
+        let message = info.payload_as_str().unwrap_or_default();
+        let mut details = panic_details(&location, message, std::backtrace::Backtrace::force_capture());
+        if wgpu_out_of_memory(&location, message) {
+            details.push_str("\n判断：图形内存不足。\n");
+        }
         if std::thread::current().name() == Some("main") && relaunch_after_failure("程序异常") {
             let _ = write_report(&diagnostics_dir(), "岛仔发生异常，已自动重新启动。", &details);
             return;
@@ -197,6 +249,41 @@ mod tests {
 
     fn directory(name: &str) -> PathBuf {
         std::env::temp_dir().join(format!("daozai-diagnostics-{}-{name}", std::process::id()))
+    }
+
+    #[test]
+    fn only_actual_wgpu_memory_exhaustion_is_classified_as_memory() {
+        let source = "wgpu_core.rs:3494:38";
+        let error = |cause: &str| format!("Error in Surface::present: Validation Error\n\nCaused by:\n  {cause}\n");
+        assert!(!wgpu_out_of_memory(source, &error(WGPU_RESOURCE_CREATION_FAILED)));
+        assert!(wgpu_out_of_memory(source, &error("Not enough memory left.")));
+        assert!(!wgpu_out_of_memory(source, &error("Parent device is lost")));
+        assert!(!wgpu_out_of_memory(source, &error("Device with 'out of memory' label is invalid.")));
+        assert!(wgpu_out_of_memory(source, "Error in Device::poll: OutOfMemory"));
+        assert!(!wgpu_out_of_memory("src/main.rs:1:1", "OutOfMemory"));
+    }
+
+    #[test]
+    fn present_failure_records_only_the_error_category() {
+        let location = r"cargo\registry\src\wgpu-24.0.5\src\backend\wgpu_core.rs:3494:38";
+        for (cause, expected) in [
+            ("Parent device is lost", "图形设备丢失"),
+            ("Not enough memory left.", "图形内存不足"),
+            ("Surface is not configured for presentation", "呈现表面尚未配置"),
+            ("Device with 'unknown sensitive value' label is invalid.", "图形设备已失效"),
+            ("Surface is invalid", "呈现表面无效"),
+            ("Surface image is already acquired", "呈现图像已获取"),
+            (WGPU_RESOURCE_CREATION_FAILED, "图形资源创建失败"),
+            ("Texture has been destroyed", "呈现纹理已销毁"),
+            ("unknown sensitive value", "未识别的呈现错误"),
+        ] {
+            let message = format!("Error in Surface::present: Validation Error\n\nCaused by:\n  {cause}\n");
+            let details = panic_details(location, &message, "stack");
+            assert!(details.contains(expected), "{details}");
+            assert!(!details.contains("unknown sensitive value"), "{details}");
+        }
+        assert_eq!(panic_details(location, "Error in Device::poll: unknown sensitive value", "stack"),
+            format!("代码位置：{location}\n调用栈：\nstack"));
     }
 
     #[test]
