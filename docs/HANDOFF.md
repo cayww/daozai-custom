@@ -3997,3 +3997,9 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 坑：global.json 锁 .NET 10.0.405（本机原 10.0.404），装到 ~/.dotnet 并前置 PATH 解决；`*>&1 | Tee-Object` 会把 dotnet stderr 进度误判为错误，勿用。
 - diagnostics_archive.ps1 在 PS5.1 下清理中文文件名失败（基线既有，CI pwsh 无碍），主流程通过；直接跑 --collect-diagnostics 退出码 0、产出 95KB 包。
 - 未正式发布/推送/部署。详见合并文档 §23。
+
+
+### 7.0zzzzz-bw 时光岛设置页修复 + 设备图标补全（2026-12-13 20:12）
+- 修复：时光岛设置页正文落到关于页——extra_settings.rs 的 match 缺 tab=20 分支。新建 settings/pages/time_island.rs（关联功能列表），加分支 + 专属 svg 图标 + 回归测试。提交 `f78dc52f`。
+- 补全：device_icon_tinted 原来只有 6 类专属图标，照搬上游补到 24 类（耳塞/耳夹/骨传导/助听器/触控板/手写笔/手表/手环/2.4G 接收器等），测试图标列表同步扩到 24。提交 `ab430f41`。
+- 验证：check 全目标通过；lib 1849/0/153、bin 13/0/0。当前 dev-release 包在修复前生成，需重打才含这些修复。详见合并文档 §24。

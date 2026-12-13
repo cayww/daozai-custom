@@ -503,3 +503,29 @@ MCP 接入、CalDAV 独立同步、全局呼出快捷键、时光岛漫游、wgp
 ### 23.3 说明
 
 dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 main、未推送、未部署。
+
+
+## 24. 时光岛设置页修复与设备图标补全（2026-12-13 20:12）
+
+### 24.1 时光岛设置页正文落到关于页（bug 修复）
+
+用户反馈点击时光岛页的「设置 ›」显示的是关于页。根因：移植时光岛时加了侧栏分组和 tab=20，但 `extra_settings.rs` 正文分发的 match 没有 tab=20 分支，落到 `_ => tab_about()`。
+
+- 新建 `src/settings/pages/time_island.rs`，照搬上游 `24bb3156` 的时光岛设置页（功能开关 + 「关联功能」列表：天气/日程/待办，各带跳转按钮和状态 chip）。
+- `extra_settings.rs` match 加 `SETTINGS_TAB_TIME_ISLAND` 分支；拷入上游 `time-island.svg` 侧栏图标并加映射（原先落到 about.svg）。
+- 加回归测试 `time_island_settings_tab_renders_its_own_body`，断言画出「关联功能」而非关于页。
+- 提交 `f78dc52f`。
+
+### 24.2 设备图标补全
+
+用户要求补全收起态无线设备图标。原 `device_icon_tinted` 只有 6 类专属图标（耳机/音箱/键盘/鼠标/手柄/手机），其余 17 类全用通用蓝牙图标兜底。
+
+- 照搬上游 `24bb3156` 的 `device_icon_source` 完整映射：24 类设备各有专属 SVG（耳塞/耳塞柄/耳夹/骨传导/助听器/麦克风/触控板/手写笔/演示器/遥控器/JoyCon/平板/手表/手环/健康/2.4G 接收器等）。
+- `device_icons_render_as_visible_svg` 测试的图标列表从 7 个扩到 24 个，验证每类 SVG 都能渲染为可见图像。
+- 页头大图标仍用通用蓝牙（`extras/mod.rs:2281`），那是页面图标非设备图标，保持不变。
+- 提交 `ab430f41`。
+
+### 24.3 验证
+
+- `cargo check --all-targets` 通过；dev-release 全量 lib **1849 通过 / 0 失败 / 153 忽略**，bin **13 通过 / 0 失败**；24 图标测试与时光岛设置页测试单独复跑通过。
+- 未合 main、未推送、未打包（上一版 dev-release 包在本次修复之前，如需最新包需重新打包）。
