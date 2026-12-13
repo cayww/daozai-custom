@@ -1,7 +1,7 @@
 # 上游 v0.6.76 / v0.6.77 合并与 D3D12 接入情况
 
-> 更新日期：2026-12-13 12:35
-> 分支：`merge-v0677-full`（基于 main `5a288fd4`，未合回 main、未推送、未打包、未部署）
+> 更新日期：2026-12-13 13:05  
+> 分支：`merge-v0677-full`（基于 main `5a288fd4`，未合回 main、未推送、未打包、未部署）  
 > 关联交接：`~/Desktop/HANDOFF.md` §7.0zzzzz-bg / §7.0zzzzz-bh
 
 ---
@@ -28,15 +28,15 @@ git fetch https://ghfast.top/https://github.com/Renly1994/xiaotang-daozai.git \
   '+refs/heads/*:refs/remotes/upstream/*'
 ```
 
-| 项 | 值 |
-|---|---|
-| upstream/main | `1dfb829a`（v0.6.77 之后一个提交） |
-| v0.6.75 | `8f8652d`（2026-12-06，上次已处理） |
-| v0.6.76 | `b3df39ee`（2026-12-11） |
-| v0.6.77 | `7df9a1db`（2026-12-12） |
-| 本次区间 | `8f8652d..upstream/main`：155 提交（74 功能提交）/ 146 文件 / +20679 行 |
-| 分叉状态 | main 相对 upstream：1074 ahead / 250 behind |
-| 备份分支 | `backup-before-merge-v0676-v0677` → `5a288fd4` |
+| 项             | 值                                                           |
+| ------------- | ----------------------------------------------------------- |
+| upstream/main | `1dfb829a`（v0.6.77 之后一个提交）                                  |
+| v0.6.75       | `8f8652d`（2026-12-06，上次已处理）                                 |
+| v0.6.76       | `b3df39ee`（2026-12-11）                                      |
+| v0.6.77       | `7df9a1db`（2026-12-12）                                      |
+| 本次区间          | `8f8652d..upstream/main`：155 提交（74 功能提交）/ 146 文件 / +20679 行 |
+| 分叉状态          | main 相对 upstream：1074 ahead / 250 behind                    |
+| 备份分支          | `backup-before-merge-v0676-v0677` → `5a288fd4`              |
 
 ---
 
@@ -66,42 +66,42 @@ git fetch https://ghfast.top/https://github.com/Renly1994/xiaotang-daozai.git \
 
 ### 4.2 小修
 
-| 上游提交 | 内容 | 落点 |
-|---|---|---|
-| `9060754e` | 迈从共用接收器命名 | `assets/builtin-usb-receivers.json`、`src/features/bt/receivers.rs`（`_ => listed`），同步测试期望 |
+| 上游提交       | 内容        | 落点                                                                                                                   |
+| ---------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
+| `9060754e` | 迈从共用接收器命名 | `assets/builtin-usb-receivers.json`、`src/features/bt/receivers.rs`（`_ => listed`），同步测试期望                             |
 | `b92476fc` | 剪映跨版本目录避让 | `src/ui/avoidance.rs`：新增 `jianying_install_root` / `same_app` / `stored_app_path` / `merge_saved_apps`；设置加载去重 + 回归测试 |
 
 ### 4.3 PR #235 中未采纳、已加回的优化
 
 PR #235（`cayww` → `Renly1994/xiaotang-daozai`）目前仍 open，head `a7ec4112`，主体提交 `beda038b`。上游 main 未采纳项与本次处理：
 
-| 优化 | 上游状态 | 本次处理 |
-|---|---|---|
-| `wants_frames()` 恒 false、不用分层读回 | 未采纳，仍为 `opaque_surface && layering != Unavailable` | 定制版 D3D11 栈本来就满足：`wants_frames()` 恒 false、`present_frame()` 返回 false，保持不动 |
-| DComp 建窗前预检 | 未采纳 | `vendor/egui-wgpu/src/winit.rs` 新增 `direct_composition_available()`（D3D11 → IDXGIDevice → DCompositionCreateDevice2 → CreateVisual，硬件/WARP 两轮） |
-| 窗口无 GDI 重定向表面 | 未采纳 | `vendor/egui-winit/src/lib.rs`：主岛窗口且 `DAOZAI_DCOMP` 存在时 `with_no_redirection_bitmap(true)` |
-| 无待重绘请求不忙等 | 部分采纳（仅 DComp 时 Wait） | `vendor/eframe/src/native/run.rs`：去掉 `ControlFlow::Poll`，无待重绘时明确 `ControlFlow::Wait` |
-| `MemoryHints::Manual(8–64MB)` | 未采纳，仍是 `MemoryUsage` | 新增 `src/d3d12/graphics.rs`：`configure()` 应用 Manual 块 + `max_non_sampler_bindings=65536`，`DAOZAI_WGPU_MEMHINTS` 可回退 |
-| `DAOZAI_DCOMP` 环境变量污染修复 | 未采纳 | `DcompEnvGuard`：启动期按预检设置，Drop 恢复原值 |
+| 优化                              | 上游状态                                               | 本次处理                                                                                                                                           |
+| ------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wants_frames()` 恒 false、不用分层读回 | 未采纳，仍为 `opaque_surface && layering != Unavailable` | 定制版 D3D11 栈本来就满足：`wants_frames()` 恒 false、`present_frame()` 返回 false，保持不动                                                                      |
+| DComp 建窗前预检                     | 未采纳                                                | `vendor/egui-wgpu/src/winit.rs` 新增 `direct_composition_available()`（D3D11 → IDXGIDevice → DCompositionCreateDevice2 → CreateVisual，硬件/WARP 两轮） |
+| 窗口无 GDI 重定向表面                   | 未采纳                                                | `vendor/egui-winit/src/lib.rs`：主岛窗口且 `DAOZAI_DCOMP` 存在时 `with_no_redirection_bitmap(true)`                                                     |
+| 无待重绘请求不忙等                       | 部分采纳（仅 DComp 时 Wait）                               | `vendor/eframe/src/native/run.rs`：去掉 `ControlFlow::Poll`，无待重绘时明确 `ControlFlow::Wait`                                                           |
+| `MemoryHints::Manual(8–64MB)`   | 未采纳，仍是 `MemoryUsage`                               | 新增 `src/d3d12/graphics.rs`：`configure()` 应用 Manual 块 + `max_non_sampler_bindings=65536`，`DAOZAI_WGPU_MEMHINTS` 可回退                             |
+| `DAOZAI_DCOMP` 环境变量污染修复         | 未采纳                                                | `DcompEnvGuard`：启动期按预检设置，Drop 恢复原值                                                                                                             |
 
 ---
 
 ## 5. 暂放项与原因（C 类）
 
-| 类别 | 代表提交 / 功能 | 暂放原因 |
-|---|---|---|
-| 时光岛 / 漫游 | `1d220e0b` 等 9 个提交 | 新子系统，与页面、宠物、置物架、天气深耦合 |
-| wgpu 玻璃透镜 | `901b1251` 等 8 个提交 | 依赖上游 app/material 运行时；定制液态玻璃是独立 D3D11 HLSL 实现 |
-| 3 款新皮肤 | `901b1251` | 皮肤系统已分叉 |
-| MCP 接入 | `31df2d1f` 等 | 新子系统，需新建桥与权限体系 |
-| CalDAV 独立设置 | `1a04215c`、`6a9b13e4` | 设置与账号模型不同 |
-| 全局呼出快捷键 | `80df9f08` | 与标题栏既有热区冲突，需单独设计 |
-| 圣诞桌面 vendor | `2c2e7dc0` 等 | 新增 .NET 子系统，与 D3D11 栈无关 |
-| 插件 SDK 四件套 | #88/#91/#92/#93 | 2026-12-09 已硬做尝试并回退（编译过但功能未接线，风险高） |
-| PawnIO .NET CPU 探针 | `2e3b0499` | 新增 .NET 运行时依赖 |
-| 性能进程名系列 | `e3c7ddde` 等 4 个 | 定制性能 UI 结构不同 |
-| 图形内存误判分类 | `0ce9c01f` | 定制诊断无 `graphics()` hook |
-| 鼠标穿透系列 | `1112bc79` 等 6 个 | 需改 native/input/tray，与既有点击语义冲突 |
+| 类别                 | 代表提交 / 功能             | 暂放原因                                          |
+| ------------------ | --------------------- | --------------------------------------------- |
+| 时光岛 / 漫游           | `1d220e0b` 等 9 个提交    | 新子系统，与页面、宠物、置物架、天气深耦合                         |
+| wgpu 玻璃透镜          | `901b1251` 等 8 个提交    | 依赖上游 app/material 运行时；定制液态玻璃是独立 D3D11 HLSL 实现 |
+| 3 款新皮肤             | `901b1251`            | 皮肤系统已分叉                                       |
+| MCP 接入             | `31df2d1f` 等          | 新子系统，需新建桥与权限体系                                |
+| CalDAV 独立设置        | `1a04215c`、`6a9b13e4` | 设置与账号模型不同                                     |
+| 全局呼出快捷键            | `80df9f08`            | 与标题栏既有热区冲突，需单独设计                              |
+| 圣诞桌面 vendor        | `2c2e7dc0` 等          | 新增 .NET 子系统，与 D3D11 栈无关                       |
+| 插件 SDK 四件套         | #88/#91/#92/#93       | 2026-12-09 已硬做尝试并回退（编译过但功能未接线，风险高）            |
+| PawnIO .NET CPU 探针 | `2e3b0499`            | 新增 .NET 运行时依赖                                 |
+| 性能进程名系列            | `e3c7ddde` 等 4 个      | 定制性能 UI 结构不同                                  |
+| 图形内存误判分类           | `0ce9c01f`            | 定制诊断无 `graphics()` hook                       |
+| 鼠标穿透系列             | `1112bc79` 等 6 个      | 需改 native/input/tray，与既有点击语义冲突                |
 
 ---
 
@@ -111,7 +111,7 @@ PR #235（`cayww` → `Renly1994/xiaotang-daozai`）目前仍 open，head `a7ec4
 
 - **代码与依赖共存**：上游 D3D12 材质栈完整存在于 `src/d3d12/`，依赖 vendored egui 0.31 系列已恢复并纳入 `Cargo.lock`。
 - **可独立编译**：`cargo check --features d3d12 --all-targets` 通过；默认 `cargo check --all-targets` 也通过。
-- **D3D11 优先**：默认 feature 不含 `d3d12`，主应用渲染仍走 D3D11 自绘栈 + HLSL 液态玻璃；`wants_frames()` 恒 false，无分层读回。
+- **D3D11 优先**：`d3d12` 已纳入默认 feature（只负责编译 D3D12 材质栈）；主应用运行时仍走 D3D11 自绘栈 + HLSL 液态玻璃，`wants_frames()` 恒 false，无分层读回。
 - **PR #235 优化已回补**：见 §4.3。
 
 ### 6.2 尚未做到（关键限制）
@@ -147,25 +147,25 @@ DAOZAI_DATA_DIR=E:/code/daozai-custom/merge-work/test-data \
   cargo test --locked --profile dev-release --features d3d12 --lib -- --test-threads=1
 ```
 
-| 场景 | 结果 |
-|---|---|
-| 默认 `cargo check --all-targets` | EXIT=0 |
-| `--features d3d12` `cargo check --all-targets` | EXIT=0 |
-| 默认 dev-release 全量 | **1809 passed / 0 failed / 145 ignored** |
-| `--features d3d12` dev-release 全量 | **1837 passed / 0 failed / 153 ignored** |
+| 场景                                             | 结果                                       |
+| ---------------------------------------------- | ---------------------------------------- |
+| 默认 `cargo check --all-targets`                 | EXIT=0                                   |
+| `--features d3d12` `cargo check --all-targets` | EXIT=0                                   |
+| 默认 dev-release 全量                              | **1809 passed / 0 failed / 145 ignored** |
+| `--features d3d12` dev-release 全量              | **1837 passed / 0 failed / 153 ignored** |
 
 ---
 
 ## 8. 提交记录
 
-| 提交 | 内容 |
-|---|---|
-| `afe9c69b` | `feat: 并入上游 D3D12 材质栈并与 D3D11 自绘栈共存` |
-| `7d72a078` | `feat: 移植上游迈从接收器命名与剪映跨版本避让修复` |
-| `0c5ec107` | `docs: 记录上游 v0.6.76/77 合并与 D3D12 栈移植` |
+| 提交         | 内容                                       |
+| ---------- | ---------------------------------------- |
+| `afe9c69b` | `feat: 并入上游 D3D12 材质栈并与 D3D11 自绘栈共存`     |
+| `7d72a078` | `feat: 移植上游迈从接收器命名与剪映跨版本避让修复`            |
+| `0c5ec107` | `docs: 记录上游 v0.6.76/77 合并与 D3D12 栈移植`    |
 | `09038394` | `perf: 加回 PR 235 的 D3D12 优化并保持 D3D11 默认` |
-| `4b81081e` | `docs: 记录 PR 235 D3D12 优化加回` |
-| 本文档 | `docs: 整理 v0.6.76/77 合并与 D3D12 接入文档` |
+| `4b81081e` | `docs: 记录 PR 235 D3D12 优化加回`             |
+| 本文档        | `docs: 整理 v0.6.76/77 合并与 D3D12 接入文档`     |
 
 均未合回 main，未推送，未打包，未部署。
 
@@ -182,7 +182,49 @@ DAOZAI_DATA_DIR=E:/code/daozai-custom/merge-work/test-data \
 
 ## 10. 待办
 
-- [ ] 决定是否为插件市场材质启用 `d3d12` feature（当前默认关闭）。
+- [x] 已启用 `d3d12` feature（默认编译），仅服务插件市场材质；运行时仍优先 D3D11。
 - [ ] D3D12 运行时接线（主循环 / material_layer / 抓屏排除）。
 - [ ] 实机验证 D3D12：DComp 透明交换链、轮廓裁剪、收起展开帧率、内存。
 - [ ] 视验证结果决定是否合回 main、是否打包 / 部署 / 发版。
+
+---
+
+## 11. 第三阶段：启用 D3D12、市场过滤与 C 类补移植（2026-12-13 13:05）
+
+### 11.1 启用 D3D12 并屏蔽插件市场液态玻璃
+
+- `Cargo.toml`：`default = ["sdk-js", "d3d12"]`。这只是**编译期启用** D3D12 材质栈；运行时仍优先 D3D11。
+- `spike/local.rs::material_plugin_blocked()`：从「屏蔽全部材质包」收窄为**只屏蔽液态玻璃插件 ID**（`cayww.liquid-glass` 及下划线变体），其余材质包允许进入安装流程，交给 D3D12 插件路径。
+- `spike/market.rs::Catalog::parse()`：在解析层 `retain` 掉液态玻璃条目，浏览列表、详情页、更新检查统一不再出现该插件；UI 层原有过滤保留作为双保险。
+- 定制版 `Skin::Liquid` 仍是内置 D3D11 HLSL 液态玻璃，不依赖市场插件。
+
+### 11.2 非插件 D3D12 外观改为 D3D11
+
+上游 `star_rain` / `deep_sea` / `glass_lens` 三款皮肤依赖 wgpu/D3D12 材质运行时。定制版在 `Skin::parse()` 做兼容映射，不引入对应渲染栈：
+
+| 上游皮肤键 | 映射到定制版 | 渲染路径 |
+|---|---|---|
+| `star_rain` | `Skin::Fluid` | D3D11 |
+| `deep_sea` | `Skin::Fluid` | D3D11 |
+| `glass_lens` | `Skin::Liquid` | D3D11 HLSL 液态玻璃 |
+
+新增单测 `upstream_d3d12_skin_keys_map_to_d3d11_skins` 锁定映射。
+
+### 11.3 C 类补移植：性能进程友好名称
+
+移植上游 `e3c7ddde` / `41f82e89` / `4e346433` / `2a557b59` 四个提交：
+
+- `Process` 新增 `created`、`system_title`、`presentation: ProcessPresentation`，`display_name()` 优先用 Windows 文件描述、系统进程固定标题，最后才回退到采样文件名；`executable_name()` 保留原始大小写与 `.exe` 后缀供悬停显示。
+- 采样器按 `(pid, created)` 缓存描述 / 路径 / 图标，核对创建时间防进程号复用；系统进程（`dwm.exe` / `svchost.exe`）仅在系统目录下才套用固定标题。
+- UI：榜单与悬停显示友好名，悬停保留原始文件名；内存页悬停提示同步改用 `display_name()`。
+- 新增 i18n key：`performance.desktop_window_manager`、`performance.service_host`（zh-CN / en）。
+
+### 11.4 仍暂放的 C 类
+
+时光岛、wgpu 玻璃透镜、MCP 接入、CalDAV 独立设置、全局呼出快捷键、圣诞桌面 vendor、插件 SDK 四件套、PawnIO .NET 探针、图形内存误判分类、鼠标穿透系列。原因见 §5。
+
+### 11.5 验证与提交
+
+- `cargo check --locked --all-targets` EXIT=0（默认已含 `d3d12`）。
+- dev-release 串行全量：**1840 passed / 0 failed / 153 ignored**。
+- 提交 `645f159f`（`feat: 启用 D3D12、过滤市场液态玻璃并补移植性能进程名`）。仍未合回 main、未推送、未打包、未部署。
