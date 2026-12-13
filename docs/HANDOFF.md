@@ -4017,3 +4017,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 修复：app_frame.rs 画 panel 处按岛体几何构造 Backdrop 注入；加回归测试并验证（禁用注入→测试失败，恢复→通过）。提交 `8b021336`。
 - 发现未改：visible_pages 默认时光岛/无线设备关闭（上游默认开），涉及老配置迁移，本轮未动。
 - 验证 lib 1852/0/153。需重新打包。详见合并文档 §26。
+
+
+### 7.0zzzzz-bz 时光岛默认开启/鼠标图标/温度兜底（2026-12-14 00:05）
+- 时光岛默认开启（visible_pages[11]=true + 老配置迁移），6 个测试显式关掉它维持原 9 页场景。
+- 2.4G 鼠标图标 bug：usb_battery 无条件覆盖 receiver_icon_kind，照上游改 or_else 保留 enhanced 识别；测试同步。
+- 温度兜底：新增 thermal_zone.rs（PDH 热区温度），优先级 PawnIO→CoreTemp→热区；performance_temperature 默认开。限制：热区非封装温度，可能偏低。
+- 验证 lib 1852/0/153、bin 13/0/0。提交 `bef2fb9c`。需重新打包。

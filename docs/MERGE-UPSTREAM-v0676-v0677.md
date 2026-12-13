@@ -561,3 +561,27 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - 加回归测试 `time_island_expanded_page_is_not_blank`（展开时光岛、demo 模式、断言画出「天气演示」标题）。**已验证测试有效性**：临时禁用注入 → 测试失败（空白），恢复 → 通过。
 - 发现（未改）：定制版 `visible_pages` 默认 `[true×9,false,false,false]`，时光岛(11)与无线设备(10)默认关闭；上游是 `[true×9,false,true,true]`。用户需手动开启时光岛才能看到。改默认值涉及老配置迁移，本轮未动。
 - 验证：全量 lib 1852/0/153（+1）。提交 `8b021336`（amend 规范化 CRLF 后）。需重新打包生效。
+
+
+## 27. 时光岛默认开启 / 鼠标图标 / 温度兜底（2026-12-14 00:05）
+
+用户反馈三点：时光岛想默认开启、CPU 温度读不出（没装 PawnIO 也没跑 Core Temp）、2.4G 鼠标显示成 U 盘图标。
+
+### 27.1 时光岛默认开启
+
+- `visible_pages` 默认值 `[true×9,false,false,false]` → `[true×9,false,false,true]`（只开时光岛 11，无线设备 10 保持定制版原状）。
+- 迁移逻辑照上游：老配置没有时光岛位时，开了多页的用户自动启用，只留一页保持精简。
+- 6 个导航/滚轮/点击测试原本假定「9 页」，改为显式关掉时光岛页维持原场景。全量 lib 1852/0/153。
+
+### 27.2 2.4G 鼠标图标显示 U 盘（真 bug）
+
+- 根因：`usb_battery.rs` 覆盖逻辑与上游不同——定制版无条件用 `native_icon_kind` 覆盖 `receiver_icon_kind`，上游用 `or_else` 保留已识别类型。enhanced 路径先识别出 Mouse，随后被 native 推断（该协议返回 None）覆盖，图标落回 Receiver24G（usb-receiver.svg，U 盘形状）。
+- 修复：照上游改为 `receiver_icon_kind.or_else(|| native_icon_kind(...))`；同步更新测试（图标在无新电量读数时应保留，不再回退）。
+- 另发现定制版缺上游 `AlienwareAw610m` 协议变体，超出本次范围未加。
+
+### 27.3 CPU 温度兜底
+
+- 用户没装 PawnIO 也没跑 Core Temp，两者都无数据源 → 温度显示「—」。新增 Windows 内置 PDH 热区温度兜底：新模块 `thermal_zone.rs` 读 `\Thermal Zone Information(*)\Temperature`（开尔文），取最高热区转摄氏度。
+- 读取优先级：PawnIO 封装温度 → Core Temp → 热区；`performance_temperature` 默认开启（新用户 + 老配置未显式写该键的都开）。
+- 限制：热区温度不等于 CPU 封装温度，台式机可能偏低或无该计数器；UI 未标注来源。要精确值仍需 PawnIO 或 Core Temp。
+- 提交 `bef2fb9c`。需重新打包生效。
