@@ -233,32 +233,33 @@ pub(crate) fn device_icon(c: &Card, kind: crate::bt::DeviceKind, x: f32, y: f32,
 /// 设备图标纹理是白色单色 SVG，`painter.image` 的 tint 会直接乘到纹理上；
 /// 浅色主题传墨色、深色主题传白色，就能和文字/其它图标一起切换。
 pub(crate) fn device_icon_tinted(c: &Card, kind: crate::bt::DeviceKind, x: f32, y: f32, size: f32, tint: Color32) {
+    // 照搬上游 24bb3156 的完整映射：每类设备用各自的 SVG，不再用通用蓝牙兜底。
+    use crate::bt::DeviceKind::*;
     let icon = match kind {
-        crate::bt::DeviceKind::Bone
-        | crate::bt::DeviceKind::Earbuds
-        | crate::bt::DeviceKind::Headphones => {
-            egui::include_image!("../../../assets/device-icons/headphones-round-bold.svg")
-        }
-        crate::bt::DeviceKind::Speaker => {
-            egui::include_image!("../../../assets/device-icons/speaker-bold.svg")
-        }
-        crate::bt::DeviceKind::Keyboard => {
-            egui::include_image!("../../../assets/device-icons/keyboard-bold.svg")
-        }
-        crate::bt::DeviceKind::Mouse => {
-            egui::include_image!("../../../assets/device-icons/mouse-bold.svg")
-        }
-        crate::bt::DeviceKind::Gamepad => {
-            egui::include_image!("../../../assets/device-icons/gamepad-bold.svg")
-        }
-        crate::bt::DeviceKind::Phone => {
-            egui::include_image!("../../../assets/device-icons/smartphone-bold.svg")
-        }
-        // 上游新增的设备类型（耳夹/骨传导/助听器等）先用通用蓝牙图标兜底，
-        // 保留定制版原有图标映射不因上游枚举扩展而编译失败。
-        _ => {
-            egui::include_image!("../../../assets/device-icons/bluetooth-linear.svg")
-        }
+        Headphones => egui::include_image!("../../../assets/device-icons/headphones-round-bold.svg"),
+        Earbuds => egui::include_image!("../../../assets/device-icons/earbuds.svg"),
+        EarbudsStem => egui::include_image!("../../../assets/device-icons/earbuds-stem.svg"),
+        EarbudsStemTips => egui::include_image!("../../../assets/device-icons/earbuds-stem-tips.svg"),
+        OpenEar => egui::include_image!("../../../assets/device-icons/open-ear.svg"),
+        Bone => egui::include_image!("../../../assets/device-icons/bone.svg"),
+        HearingAid => egui::include_image!("../../../assets/device-icons/hearing-aid.svg"),
+        Speaker => egui::include_image!("../../../assets/device-icons/speaker-bold.svg"),
+        Mic => egui::include_image!("../../../assets/device-icons/mic.svg"),
+        Keyboard => egui::include_image!("../../../assets/device-icons/keyboard-bold.svg"),
+        Mouse => egui::include_image!("../../../assets/device-icons/mouse-bold.svg"),
+        Trackpad => egui::include_image!("../../../assets/device-icons/trackpad.svg"),
+        Pen => egui::include_image!("../../../assets/device-icons/pen.svg"),
+        Presenter => egui::include_image!("../../../assets/device-icons/presenter.svg"),
+        Remote => egui::include_image!("../../../assets/device-icons/remote.svg"),
+        Gamepad => egui::include_image!("../../../assets/device-icons/gamepad-bold.svg"),
+        JoyCon => egui::include_image!("../../../assets/device-icons/joycon.svg"),
+        Phone => egui::include_image!("../../../assets/device-icons/smartphone-bold.svg"),
+        Tablet => egui::include_image!("../../../assets/device-icons/tablet.svg"),
+        Watch => egui::include_image!("../../../assets/device-icons/watch.svg"),
+        Band => egui::include_image!("../../../assets/device-icons/band.svg"),
+        Health => egui::include_image!("../../../assets/device-icons/health.svg"),
+        Receiver24G => egui::include_image!("../../../assets/device-icons/usb-receiver.svg"),
+        Other => egui::include_image!("../../../assets/device-icons/bluetooth-linear.svg"),
     };
     // 图像用连续矩形，不 snap 到物理像素（保留用户确认有效的改动）。
     let rect = c.rect_unsnapped(x, y, size, size);
@@ -1185,15 +1186,34 @@ mod tests {
 
     #[test]
     fn device_icons_render_as_visible_svg() {
+        // 与 device_icon_tinted 的完整映射一致：24 类设备各有专属 SVG。
         let icons: &[&[u8]] = &[
             include_bytes!("../../../assets/device-icons/headphones-round-bold.svg"),
+            include_bytes!("../../../assets/device-icons/earbuds.svg"),
+            include_bytes!("../../../assets/device-icons/earbuds-stem.svg"),
+            include_bytes!("../../../assets/device-icons/earbuds-stem-tips.svg"),
+            include_bytes!("../../../assets/device-icons/open-ear.svg"),
+            include_bytes!("../../../assets/device-icons/bone.svg"),
+            include_bytes!("../../../assets/device-icons/hearing-aid.svg"),
             include_bytes!("../../../assets/device-icons/speaker-bold.svg"),
+            include_bytes!("../../../assets/device-icons/mic.svg"),
             include_bytes!("../../../assets/device-icons/keyboard-bold.svg"),
             include_bytes!("../../../assets/device-icons/mouse-bold.svg"),
+            include_bytes!("../../../assets/device-icons/trackpad.svg"),
+            include_bytes!("../../../assets/device-icons/pen.svg"),
+            include_bytes!("../../../assets/device-icons/presenter.svg"),
+            include_bytes!("../../../assets/device-icons/remote.svg"),
             include_bytes!("../../../assets/device-icons/gamepad-bold.svg"),
+            include_bytes!("../../../assets/device-icons/joycon.svg"),
             include_bytes!("../../../assets/device-icons/smartphone-bold.svg"),
+            include_bytes!("../../../assets/device-icons/tablet.svg"),
+            include_bytes!("../../../assets/device-icons/watch.svg"),
+            include_bytes!("../../../assets/device-icons/band.svg"),
+            include_bytes!("../../../assets/device-icons/health.svg"),
+            include_bytes!("../../../assets/device-icons/usb-receiver.svg"),
             include_bytes!("../../../assets/device-icons/bluetooth-linear.svg"),
         ];
+        assert_eq!(icons.len(), 24, "每类设备都应有专属图标");
         for bytes in icons {
             let image = egui_extras::image::load_svg_bytes(bytes, &Default::default()).unwrap();
             assert!(image.pixels().iter().any(|p| p.a() > 0));
