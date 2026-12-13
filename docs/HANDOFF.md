@@ -34,6 +34,7 @@
 | **历史 / 预览** | 旧液态玻璃预览包、历史 HEAD、历史分支与发布记录见 §7 / §8，不作为现行流程。 |
 
 **一句话**：源码在 `E:\code\daozai-custom`，单 crate，main = 上游 + 全部定制 + 液态玻璃；现行打包只用 `installer/build-innosetup.ps1 -CargoProfile dev-release|release`。历史章节中的旧版本号与 D 盘路径只作史料，不代表现行流程。
+| **上游 v0.6.76/77 合并进行中（2026-12-13 12:05，分支 `merge-v0677-full`）** | 用户要求「尽量全移植」并把上游 D3D12 架构并入、与 D3D11 自绘栈共存。已恢复 upstream vendored egui 0.31 系列并以 Cargo 别名 `eframe_d3d12` 与默认 egui 0.38 共存，移植上游 `src/material/*`（约 3200 行 + WGSL）到 `src/d3d12/material/`，新增 `d3d12` feature；默认构建不受影响。另移植迈从接收器命名与剪映跨版本避让修复。dev-release 全量 **1809 通过 / 0 失败 / 145 忽略**；`cargo check --all-targets` 与 `--features d3d12 --all-targets` 均通过。**D3D12 尚未接入运行时**（实际渲染仍走 D3D11），未打包、未部署、未推送。见 §7.0zzzzz-bg。 |
 
 ---
 
@@ -3860,3 +3861,26 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 验证：GitHub release 页 200、4 附件齐、zip 匿名下载 18,357,595 B 哈希与本地一致；Gitee release API 200、4 附件齐、zip 匿名下载哈希一致。Gitee 网页 302 是登录跳转，API 与下载正常。
 - **未部署安装**：按惯例只发 release，不替换本地运行版（运行版仍 E3350C77，进程已停）。
 - token：GitHub `gho_` OAuth 走 git credential manager + REST API；Gitee oauth2 token 32 位。大附件用 `curl --data-binary` + `--retry-all-errors`（Python urllib 传 9MB+ POST 会被代理断连）。
+
+### 7.0zzzzz-bg 合并上游 v0.6.76/77（2026-12-13 12:05，分支 `merge-v0677-full`）
+
+**背景**：上次（12-09）已按「备份 → src/+spike/ 双目录核查 → A/B/C 分类 → 只移植可落地改动」处理过 v0.6.75；本次用户明确要求「尽量全移植」，并指定把上游 **D3D12 架构合进来、与 D3D11 自绘栈共存**。
+
+**上游获取**：`github.com` 直连被重置（curl 20s 超时），改走镜像 `git fetch https://ghfast.top/https://github.com/Renly1994/xiaotang-daozai.git '+refs/heads/*:refs/remotes/upstream/*'` 成功。upstream/main = `1dfb829a`；tag v0.6.75 `8f8652d`（12-06）、v0.6.76 `b3df39ee`（12-11）、v0.6.77 `7df9a1db`（12-12）。本次区间 `8f8652d..upstream/main`：155 提交（74 功能提交）/146 文件/+20679 行；main 相对 upstream 为 1074 ahead / 250 behind。备份分支 `backup-before-merge-v0676-v0677` → `5a288fd4`。
+
+**为什么没有整体 merge**：`git merge-tree --write-tree main upstream/main` 试算出 110 个冲突文件；实际 `git merge --no-commit --no-ff` 有 113 个未合并文件、约 500 个冲突块（src/main.rs 38、spike/plugin_interactions.rs 33、spike/pinned.rs 29、src/calendar/mod.rs 28…），且上游 `src/app.rs` 等与定制版目录化后的 `src/core/`、`src/ui/`、`src/features/` 重复。已 `git merge --abort`，改按模块移植，沿用上次经验。
+
+**D3D12 架构（已落地，代码级共存）**：
+- 从 upstream/main 恢复 `vendor/eframe`、`vendor/egui`、`vendor/egui-wgpu`、`vendor/egui-winit`、`vendor/wgpu-hal`（egui 0.31 / wgpu 24 dx12）。Cargo.toml 新增 `[patch.crates-io]` 指向这些 vendor；新增别名依赖 `eframe_d3d12 = { package = "eframe", path = "vendor/eframe" }` 与 feature `d3d12`，默认 egui 0.38（git daf857d）不变。
+- 上游 `src/material/*`（mod/backdrop/backdrop::duplication/controls/pipeline + 3 个 WGSL，约 3200 行）移植到 `src/d3d12/material/`，`eframe::` 机械改为 `eframe_d3d12::`；跨版本适配：`MaterialSpec` 补 `entry: ""`、egui 0.31→0.38 的 `ColorImage` 逐像素转换、`Rect/Pos2` 转换、WGSL include 路径改为 `../../../spike/...`。
+- `src/lib.rs` 加 `#[cfg(all(windows, feature = "d3d12"))] pub mod d3d12;`；`FrameOut` 加同名 cfg 的 `material_layer` 字段并在唯一构造点补 `None`；`native::Window` 加 `material_window()`（调 vendor 的 `direct_composition_active`）与 `ensure_material_capture_exclusion()`（当前返回 `Ok(false)`，定制栈无 capture-exclusion 管理器）。
+
+**小修移植**：`9060754e` 迈从共用接收器名称（`builtin-usb-receivers.json` 与 `receivers.rs` 的 `_ => listed`，同步更新既有测试期望）；`b92476fc` 剪映跨版本避让（`jianying_install_root` / `same_app` / `stored_app_path` / `merge_saved_apps`，设置加载时去重，新增回归测试）。坑：JSON 是 CRLF，首次 `write_text` 造成整文件 5228 行 diff，已 `git checkout --` 后用字节替换修正。
+
+**已落地无需再改**：`8df5c8b9` 剪贴板置顶、`c96ddcbc` 隐藏图标入口等 12-09 已处理。
+
+**暂放（C 类，未硬套）**：时光岛/漫游系列（9 提交，新子系统且与页面/宠物/置物架深耦合）、wgpu 玻璃透镜系列（8 提交，依赖上游 app/material 运行时，定制液态玻璃是独立 D3D11 HLSL）、3 款新皮肤、MCP 接入、CalDAV 独立设置、全局呼出快捷键、圣诞桌面 vendor、插件课程文件（SDK 四件套 12-09 已尝试并回退）、PawnIO .NET CPU 探针、性能进程名系列、图形内存误判分类（定制无 graphics hook）、鼠标穿透系列。
+
+**验证**：`cargo check --all-targets` 与 `cargo check --features d3d12 --all-targets` 均 EXIT=0；dev-release 串行全量 `cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1809 passed / 0 failed / 145 ignored**。提交 `afe9c69b`（D3D12）、`7d72a078`（小修）。**未打包、未部署、未推送 main。**
+
+**未完成 / 下步**：D3D12 目前是「依赖与代码共存且可编译」，**尚未接入运行时启动路径**——真正渲染仍走 D3D11；要实机可用需接 eframe 0.31 的 App 主循环，或把 wgpu 输出拷进 D3D11 交换链，并补完整的抓屏排除。不得把它当成已可用的 D3D12 渲染。
