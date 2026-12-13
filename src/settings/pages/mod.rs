@@ -16,3 +16,4 @@ pub(crate) mod mail;
 pub(crate) mod calendar;
 pub(crate) mod custom;
 pub(crate) mod about;
+pub(crate) mod time_island;

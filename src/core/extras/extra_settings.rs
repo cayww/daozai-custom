@@ -433,6 +433,7 @@ impl App {
             SETTINGS_TAB_CUSTOM => egui::include_image!("../../../assets/settings-icons/system/browser.svg"),
             SETTINGS_TAB_WIRELESS => egui::include_image!("../../../assets/settings-icons/system/wireless.svg"),
             SETTINGS_TAB_PERFORMANCE => egui::include_image!("../../../assets/settings-icons/system/performance.svg"),
+            SETTINGS_TAB_TIME_ISLAND => egui::include_image!("../../../assets/settings-icons/system/time-island.svg"),
             #[cfg(feature="sdk-js")]
             SETTINGS_TAB_PLUGINS => egui::include_image!("../../../assets/settings-icons/system/shelf.svg"),
             _ => egui::include_image!("../../../assets/settings-icons/system/about.svg"),
@@ -705,6 +706,7 @@ impl App {
                     7=>{ self.tab_mail(ui); }
                     8=>{ self.tab_calendar(ui); }
                     SETTINGS_TAB_CUSTOM=>{ self.tab_custom(ui); }
+                    SETTINGS_TAB_TIME_ISLAND=>{ self.tab_time_island(ui); }
                     _=>{ self.tab_about(ui); }
                     }
                 });

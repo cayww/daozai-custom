@@ -627,3 +627,17 @@ fn builtin_settings_navigation_clears_stale_plugin_page() {
     assert_eq!(h.app.settings_tab,crate::app::PAGE_SETTINGS_TABS[crate::app::MAIL_PAGE]);
     assert!(h.app.settings_open);
 }
+
+/// 时光岛设置页必须画自己的说明，不能落到关于页（tab 20 曾有此回归）。
+#[test]
+fn time_island_settings_tab_renders_its_own_body() {
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    let out = h.ctx.run_ui(egui::RawInput::default(), |ui| {
+        h.app.tab_time_island(ui);
+    });
+    let has = |label: &str| out.shapes.iter().any(|s| matches!(&s.shape,
+        egui::Shape::Text(t) if t.galley.text() == label));
+    assert!(has("关联功能"), "时光岛设置页应画出「关联功能」，实际正文未渲染");
+    assert!(!has("关于岛仔"), "时光岛设置页不应显示关于页内容");
+}
