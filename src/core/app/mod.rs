@@ -1576,7 +1576,7 @@ impl App {
 
     /// 当前皮肤是不是「液态玻璃」：只有它用玻璃控件（其他皮肤没有折射层，
     /// 半透明玻璃片会露出后面的壁纸，反而更脏）。
-    pub(crate) fn glassy(&self)->bool{self.settings.skin==model::Skin::Liquid}
+    pub(crate) fn glassy(&self)->bool{self.settings.skin.is_gpu_glass()}
 
     // ---------------------------------------------------------------
     // 顶栏：电池 + 日期 + 时钟。药丸里的电池与时钟会「飞」到顶栏位置（共享元素过渡）。

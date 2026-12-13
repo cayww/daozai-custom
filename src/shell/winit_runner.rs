@@ -212,7 +212,7 @@ impl DaozaiApp {
             .unwrap_or(1.0);
         let ppp = w.scale_factor() as f32 * scale;
         let liquid = self.shell.as_ref()
-            .is_some_and(|s| s.app.settings.skin == daozai::model::Skin::Liquid);
+            .is_some_and(|s| s.app.settings.skin.is_gpu_glass());
         // 液态 WGC 需要排除自身；非液态不抓屏，必须允许截图/录屏。
         if self.capture_exclusion != Some(liquid) {
             if let Some(hwnd) = Self::hwnd(w) {

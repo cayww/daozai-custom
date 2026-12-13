@@ -257,7 +257,7 @@ pub(crate) fn frame_timing(last_t: Option<f64>, now: f64) -> (f32, f32) {
 
 /// 液态玻璃抓屏节拍：有形变/按压/悬停时每帧抓，静止时降频；非液态皮肤为 0。
 pub(crate) fn glass_tick(skin: model::Skin, morph: f32, ctl_down: bool, cursor_in_window: bool) -> u8 {
-    if skin != model::Skin::Liquid { return 0; }
+    if !skin.is_gpu_glass() { return 0; }
     if morph > 0.01 || ctl_down || cursor_in_window { 1 } else { 3 }
 }
 

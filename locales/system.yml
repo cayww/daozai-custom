@@ -940,3 +940,21 @@ updates.what_s_new:
 updates.you_have_the_latest_version:
   zh-CN: "当前已是最新版本"
   en: "You have the latest version"
+model.star_rain:
+  zh-CN: "星雨"
+  en: "Star Rain"
+model.star_rain_description:
+  zh-CN: "深紫夜空里缓缓闪烁的星点"
+  en: "Slowly twinkling stars over a deep violet night sky"
+model.glass_lens:
+  zh-CN: "玻璃透镜"
+  en: "Glass Lens"
+model.glass_lens_description:
+  zh-CN: "暗色棚灯光学，边缘折射聚成亮斑"
+  en: "Dark studio optics with refracted edge highlights"
+model.deep_sea:
+  zh-CN: "深海"
+  en: "Deep Sea"
+model.deep_sea_description:
+  zh-CN: "深邃蓝渐变，缓慢流动的波纹"
+  en: "Deep blue gradient with slowly drifting ripples"

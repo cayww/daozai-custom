@@ -12,11 +12,24 @@ pub enum Skin {
     GlassDark,
     Fluid,
     Liquid,
+    /// 星雨：深色底 + 缓慢闪烁的星点（D3D11 egui 粒子）。
+    StarRain,
+    /// 玻璃透镜：暗色棚灯光学 + 强折射（D3D11 HLSL 玻璃）。
+    GlassLens,
+    /// 深海：深蓝渐变 + 缓慢波纹（D3D11 egui 绘制）。
+    DeepSea,
 }
 impl Skin {
-    pub const ALL: [Skin; 6] = [Skin::Classic, Skin::Cream, Skin::GlassLight, Skin::GlassDark, Skin::Fluid, Skin::Liquid];
+    pub const ALL: [Skin; 9] = [
+        Skin::Classic, Skin::Cream, Skin::GlassLight, Skin::GlassDark, Skin::Fluid,
+        Skin::Liquid, Skin::StarRain, Skin::GlassLens, Skin::DeepSea,
+    ];
     pub fn key(self) -> &'static str {
-        match self { Self::Classic => "classic", Self::Fluid => "fluid", Self::Cream => "cream", Self::GlassLight => "glass_light", Self::GlassDark => "glass", Self::Liquid => "liquid_glass" }
+        match self {
+            Self::Classic => "classic", Self::Fluid => "fluid", Self::Cream => "cream",
+            Self::GlassLight => "glass_light", Self::GlassDark => "glass", Self::Liquid => "liquid_glass",
+            Self::StarRain => "star_rain", Self::GlassLens => "glass_lens", Self::DeepSea => "deep_sea",
+        }
     }
     pub fn parse(value: &str) -> Self {
         match value {
@@ -25,15 +38,20 @@ impl Skin {
             "glass_light" => Self::GlassLight,
             "glass" | "glass_dark" => Self::GlassDark,
             "liquid_glass" | "liquid" => Self::Liquid,
-            // 上游这三款外观依赖 wgpu/D3D12 渲染的玻璃透镜，定到定制版已有的 D3D11 实现：
-            // 星雨 / 深海 → 浮动云，玻璃透镜 → D3D11 液态玻璃。
-            "star_rain" | "deep_sea" => Self::Fluid,
-            "glass_lens" => Self::Liquid,
+            "star_rain" => Self::StarRain,
+            "glass_lens" => Self::GlassLens,
+            "deep_sea" => Self::DeepSea,
             _ => Self::Classic,
         }
     }
     pub fn label(self) -> &'static str {
-        match self { Self::Classic => crate::t!("model.classic"), Self::Fluid => crate::t!("model.floating_cloud"), Self::Cream => crate::t!("model.cream"), Self::GlassLight => crate::t!("model.frosted_light"), Self::GlassDark => crate::t!("model.frosted_dark"), Self::Liquid => crate::t!("model.liquid_glass") }
+        match self {
+            Self::Classic => crate::t!("model.classic"), Self::Fluid => crate::t!("model.floating_cloud"),
+            Self::Cream => crate::t!("model.cream"), Self::GlassLight => crate::t!("model.frosted_light"),
+            Self::GlassDark => crate::t!("model.frosted_dark"), Self::Liquid => crate::t!("model.liquid_glass"),
+            Self::StarRain => crate::t!("model.star_rain"), Self::GlassLens => crate::t!("model.glass_lens"),
+            Self::DeepSea => crate::t!("model.deep_sea"),
+        }
     }
     pub fn description(self) -> &'static str {
         match self {
@@ -43,8 +61,15 @@ impl Skin {
             Self::GlassLight => crate::t!("model.light_frosted_glass_with_dark_text_that_adapts_t"),
             Self::GlassDark => crate::t!("model.dark_frosted_glass_with_light_text_that_adapts_t"),
             Self::Liquid => crate::t!("model.liquid_glass_with_gpu_refraction_and_a_live_desk"),
+            Self::StarRain => crate::t!("model.star_rain_description"),
+            Self::GlassLens => crate::t!("model.glass_lens_description"),
+            Self::DeepSea => crate::t!("model.deep_sea_description"),
         }
     }
+    /// 是否走 D3D11 HLSL 玻璃折射 pass（液态玻璃 + 玻璃透镜）。
+    pub fn is_gpu_glass(self) -> bool { matches!(self, Self::Liquid | Self::GlassLens) }
+    /// 是否需要持续动画（星雨星点 + 深海波纹 + 悬浮云）。
+    pub fn animates(self) -> bool { matches!(self, Self::Fluid | Self::StarRain | Self::DeepSea) }
     pub fn is_glass(self) -> bool { matches!(self, Self::GlassLight | Self::GlassDark) }
 }
 /// 岛体形状：贴着屏幕顶边的刘海，或悬浮在顶边下方的胶囊。
@@ -167,12 +192,27 @@ mod tests {
     use super::Skin;
 
     #[test]
-    fn upstream_d3d12_skin_keys_map_to_d3d11_skins() {
-        // 这些上游皮质光键值搞不要求 D3D12撒染，全部落到定制版 D3D11 皮质。
-        assert_eq!(Skin::parse("star_rain"), Skin::Fluid);
-        assert_eq!(Skin::parse("deep_sea"), Skin::Fluid);
-        assert_eq!(Skin::parse("glass_lens"), Skin::Liquid);
+    fn skin_keys_round_trip_including_new_d3d11_skins() {
+        // 三款新皮肤是 D3D11 原生实现，不再是映射到 Fluid/Liquid 的别名。
+        assert_eq!(Skin::parse("star_rain"), Skin::StarRain);
+        assert_eq!(Skin::parse("deep_sea"), Skin::DeepSea);
+        assert_eq!(Skin::parse("glass_lens"), Skin::GlassLens);
         assert_eq!(Skin::parse("liquid_glass"), Skin::Liquid);
         assert_eq!(Skin::parse("classic"), Skin::Classic);
+        for skin in Skin::ALL {
+            assert_eq!(Skin::parse(skin.key()), skin, "{} 的 key 应能往返", skin.key());
+        }
+    }
+
+    #[test]
+    fn new_skins_have_distinct_rendering_paths() {
+        // 玻璃透镜走 HLSL 玻璃 pass，星雨/深海走 egui 动态绘制；三者互不混淆。
+        assert!(Skin::GlassLens.is_gpu_glass());
+        assert!(!Skin::StarRain.is_gpu_glass());
+        assert!(!Skin::DeepSea.is_gpu_glass());
+        assert!(Skin::StarRain.animates());
+        assert!(Skin::DeepSea.animates());
+        assert!(!Skin::GlassLens.animates());
+        assert!(!Skin::Liquid.animates(), "液态玻璃自身有独立的形态动画，不靠此标志");
     }
 }

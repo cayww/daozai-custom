@@ -187,7 +187,7 @@ impl App {
     }
     /// 入口视觉同步：玻璃档位/主题/形变参数、浏览器最小态与截图坐标。
     pub(super) fn sync_visual_env(&mut self, env: &Env, win: Rect, dt: f32) {
-        if self.settings.skin == model::Skin::Liquid {
+        if self.settings.skin.is_gpu_glass() {
             // 桌面拓扑检测放在这里（而不是只放在抓屏路径）：切显示模式时岛仔多半
             // 是收起态、根本不抓屏，只在抓屏时检测会整段错过 —— 展开后仍用旧拓扑
             // 的背景，玻璃直接花掉。内部自带 ~100ms 降频，开销可忽略。
@@ -221,8 +221,15 @@ impl App {
         self.glass_morph=(self.glass_morph*0.74).max((dp*0.30).min(1.0));
         // 形变强度倍数来自设置项，每帧同步给着色器（成本就是一次原子写）。
         crate::gpu_glass::set_morph_scale(self.settings.liquid_morph);
-        crate::gpu_glass::set_liquid_optics(self.settings.liquid_refract_px,self.settings.liquid_chroma_px);
-        crate::gpu_glass::set_liquid_look(self.settings.liquid_blur_px,self.settings.liquid_band_px,self.settings.liquid_edge_w_px,self.settings.liquid_edge_op);
+        if self.settings.skin == model::Skin::GlassLens {
+            // 玻璃透镜：暗色棚灯光学——更强的色散与折射、更细更亮的边缘高光，
+            // 与液态玻璃的柔和磨砂观感明显区分（参数不写入用户设置）。
+            crate::gpu_glass::set_liquid_optics(24.0, 10.0);
+            crate::gpu_glass::set_liquid_look(1.2, 44.0, 1.2, 0.98);
+        } else {
+            crate::gpu_glass::set_liquid_optics(self.settings.liquid_refract_px,self.settings.liquid_chroma_px);
+            crate::gpu_glass::set_liquid_look(self.settings.liquid_blur_px,self.settings.liquid_band_px,self.settings.liquid_edge_w_px,self.settings.liquid_edge_op);
+        }
         #[cfg(windows)]
         crate::d3d11::wgc_capture::set_cursor_capture(self.settings.liquid_cursor_capture);
         // 高光跟随鼠标：迁移到 D3D11 时漏接的线——之前 shader 的 lightcfg.x 恒为 0，
@@ -695,7 +702,7 @@ impl App {
         // pill_shadow/shadow_docked 在迁移后全部失效。液态皮肤这里直接不画，
         // 交给 shader 按岛体 SDF 画外阴影，形状/位置/方向天然与玻璃一致。
         // 其他皮肤维持原有 egui 实心阴影观感。
-        let liquid_skin = self.settings.skin==model::Skin::Liquid;
+        let liquid_skin = self.settings.skin.is_gpu_glass();
         let island_shadow=|r:Rect,flare:f32,flare_h:f32,radius:f32,strength:f32| {
             if liquid_skin {
                 // 投影已移到 shader，egui 不画（liquid_shadow 开关在 shader 侧生效）。
@@ -977,7 +984,8 @@ impl App {
             || self.hud_alpha > 0.003 && self.hud_alpha < 0.997
             || !self.notice_width.settled(1.0);
         let pet_visible=self.pet_a>0.01 && !self.open && !minimal_pill;
-        let ambient=self.settings.skin==model::Skin::Fluid && self.fluid.animating() || self.pomo.running && (self.open && self.page==1 || !self.open && !minimal_pill && self.notice.is_none() && bar::animations_enabled())
+        // 星雨/深海的粒子与波纹需要持续重绘；悬浮云沿用自带 animating 判断。
+        let ambient=(self.settings.skin==model::Skin::Fluid && self.fluid.animating() || self.settings.skin.animates()) || self.pomo.running && (self.open && self.page==1 || !self.open && !minimal_pill && self.notice.is_none() && bar::animations_enabled())
             || self.player.now.playing && (self.open && self.page==0 || !self.open && !minimal_pill && self.notice.is_none() && self.player.now.is_island_media())
             || self.notice.as_ref().is_some_and(|notice|notice.meeting.is_some())
             || self.wireless_animating();
@@ -1012,7 +1020,7 @@ impl App {
         // 抓屏管线本身，所以留了开关。任何输入事件都会让 egui 立即重绘，
         // 悬停/点击的唤醒是即时的；媒体/通知状态变化最多 1 秒内被发现并回升到 30/60fps。
         let pill_still=pill_still(PillStillInput{
-            liquid:self.settings.skin==model::Skin::Liquid,
+            liquid:self.settings.skin.is_gpu_glass(),
             open:self.open, cursor_far, transitioning, ambient, lyric_scrolling,
             toast:self.toast.is_some(), media:self.player.now.playing,
             notice:self.notice.is_some(), hud:self.hud_notice.is_none(),

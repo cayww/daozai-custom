@@ -67,6 +67,10 @@ impl App {
             model::Skin::Classic=>Color32::BLACK,
             model::Skin::Fluid=>self.fluid.compose(0.5,0.5,1.0,1.0,0.0),
             model::Skin::Liquid=>if self.liquid_k>0.5 {Color32::from_rgba_unmultiplied(248,248,250,215)}else{Color32::from_rgba_unmultiplied(24,27,33,215)},
+            // 三款 D3D11 新皮肤：星雨深紫夜空、玻璃透镜暗色棚灯、深海蓝渐变。
+            model::Skin::StarRain=>Color32::from_rgba_unmultiplied(18,16,38,225),
+            model::Skin::GlassLens=>Color32::from_rgba_unmultiplied(16,17,22,220),
+            model::Skin::DeepSea=>Color32::from_rgba_unmultiplied(10,38,72,225),
         }
     }
     /// 毛玻璃边缘高光：浅色玻璃更亮，像苹果的玻璃边缘。
@@ -80,8 +84,9 @@ impl App {
         // 非液态皮肤不画 HLSL 玻璃：必须显式关掉，否则会沿用上一次液态皮肤
         // 发布的 body_rect（通常是收起态），在悬浮云/毛玻璃背景里留下不会随展开
         // 变大的折射残影。渲染循环的玻璃参数在 UI 之前构建，双保险见 winit_runner。
-        if skin!=model::Skin::Liquid {crate::gpu_glass::set_active(false);}
-        if skin==model::Skin::Liquid {
+        // 液态玻璃与玻璃透镜都走 D3D11 HLSL 折射 pass。
+        if !skin.is_gpu_glass() {crate::gpu_glass::set_active(false);}
+        if skin.is_gpu_glass() {
             // 显示器拓扑刚变过（切扩展/复制/仅主屏）后的稳定期：桌面还在播重建动画，
             // 抓屏会拿到「向内收拢 + 四周发黑」的中间态，旧纹理也是旧拓扑的画面。
             // 这一小段（2s）临时回退成纯色玻璃，比继续用旧画面花掉要好。
@@ -120,6 +125,26 @@ impl App {
                 for vertex in &mut mesh.vertices {vertex.pos=map.apply(vertex.pos);}
             }
             painter.add(egui::Shape::mesh(mesh));
+            return;
+        }
+        // 星雨 / 深海：D3D11 egui 绘制的定制皮肤，不依赖 HLSL 玻璃 pass。
+        if skin==model::Skin::StarRain || skin==model::Skin::DeepSea {
+            // 先画岛体形状（用 glass_fill 给的专属底色），再叠动态特效。
+            if self.settings.island_shape==model::IslandShape::Pill {
+                let rr=radius.min(rect.height().min(rect.width())*0.5);
+                painter.rect_filled(rect,rr,self.glass_fill());
+            } else if self.dock().is_side() {
+                shape::fill_docked(painter,rect,self.dock(),flare,flare_h,radius,self.glass_fill(),feather);
+            } else {
+                shape::fill(painter,rect,flare,flare_h,radius,self.glass_fill(),feather);
+            }
+            // 特效只画在岛体矩形内；圆角/刘海外的点由圆形裁剪近似（点很小，越界极少）。
+            let scale=self.settings.island_scale();
+            if skin==model::Skin::StarRain {
+                crate::render::themed_skins::star_rain(painter,rect,self.t,scale);
+            } else {
+                crate::render::themed_skins::deep_sea(painter,rect,self.t,scale);
+            }
             return;
         }
         if self.settings.island_shape==model::IslandShape::Pill {
@@ -173,7 +198,7 @@ impl App {
     /// 岛内设置页（subpage）原来整段禁掉 GPU 控件，导致专注设置的时间 ± 按钮
     /// 只有矢量淡底、没有真折射。主体仍有玻璃，所以这里单独放行控件透镜。
     pub(crate) fn ctl_glass_ready_for_controls(&self)->bool{
-        if self.settings.skin!=model::Skin::Liquid {return false;}
+        if !self.settings.skin.is_gpu_glass() {return false;}
         // 拓扑变化后的稳定期内纹理是旧屏内容，控件一并回退矢量版本。
         if crate::wgc::settling() {return false;}
         if !self.open || self.reveal<0.6 {return false;}
@@ -286,7 +311,9 @@ impl App {
         // flare/flare_h 已在 paint_body 里按展开进度插值，迁移时漏传导致一直只有胶囊。
         let is_notch=self.settings.island_shape!=model::IslandShape::Pill;
         crate::gpu_glass::set_shape(flare,flare_h,is_notch);
-        crate::gpu_glass::set_body(rect,radius,(pointer.x,pointer.y),self.liquid_k);
+        // 玻璃透镜固定走暗色光学（material=0），不随液态深浅主题变化。
+        let material=if self.settings.skin==model::Skin::GlassLens {0.0} else {self.liquid_k};
+        crate::gpu_glass::set_body(rect,radius,(pointer.x,pointer.y),material);
         // 岛内控件玻璃透镜：把本帧控件几何发布给 D3D11 渲染循环（crect/cprm）。
         // glass_controls 已含展开入场弹簧 ctl_scale —— 白边会随展开连续变细，
         // 而不是像旧迁移版那样透镜整层缺失、只剩 egui 边框突然消失。

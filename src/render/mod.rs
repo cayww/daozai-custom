@@ -12,3 +12,4 @@ pub mod composition;
 pub mod layered;
 pub mod shape;
 pub(crate) mod fluid;
+pub(crate) mod themed_skins;
