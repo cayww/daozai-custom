@@ -3918,3 +3918,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 鼠标穿透系列 5 提交（1049 行）`git apply --3way --check` 因 9/10 目标路径目录化重构而失败，按既定判据不硬套，需按新结构手写适配。
 - 其余 MCP / CalDAV / 全局快捷键 / 时光岛 / wgpu 玻璃透镜 / 圣诞桌面 / SDK 四件套 / PawnIO 需独立推进。
 - 验证：`cargo check --locked --all-targets` 通过；dev-release lib **1840 passed / 0 failed / 153 ignored**、bin **13 passed / 0 failed**。提交 `967ce252`。未合 main、未推送、未打包、未部署。
+
+### 7.0zzzzz-bk 鼠标穿透补移植（2026-12-13 13:35，分支 `merge-v0677-full`）
+
+- 按用户要求「上游新增就新增、目录化后找不到就搜相关代码」，以最终行为移植 `1112bc79`~`9370263b` 五个提交：托盘穿透开关、输入过滤、F9 临时穿透、指针捕获释放。
+- 落点：`core/app`（字段与方法）、`shell/tray.rs`（菜单 + i18n `tray.mouse_click_through`）、`main.rs`（事件与命中区）、`shell/native.rs`（ClickThroughHold + 样式位）、`ui/input.rs`（F9 钩子）。上游 `composition.rs` / `layered.rs` 补丁因定制版不启用分层读回而无需移植。
+- 适配差异：egui 0.38 无 `Event::Screenshot`；`cancel_page_scroll()` 改为清空 `page_scroll_area`；`poll_tray()` 需传 ctx；自定义按键设置在上游最终版已简化为固定 F9。
+- 验证：`cargo check --locked --all-targets` 通过；dev-release lib **1840 passed / 0 failed / 153 ignored**、bin **13 passed / 0 failed**。提交 `85c7927e`。未合 main、未推送、未打包、未部署。

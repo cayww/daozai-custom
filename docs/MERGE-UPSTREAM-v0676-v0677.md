@@ -268,3 +268,26 @@ MCP 接入、CalDAV 独立同步、全局呼出快捷键、时光岛漫游、wgp
 - `cargo check --locked --all-targets` EXIT=0。
 - dev-release 串行全量：lib **1840 passed / 0 failed / 153 ignored**；bin **13 passed / 0 failed / 0 ignored**。
 - 提交 `967ce252`（`fix: 区分呈现错误与真实显存耗尽，避免误判内存不足`）。仍未合 main、未推送、未打包、未部署。
+
+---
+
+## 13. 第五阶段：鼠标穿透补移植（2026-12-13 13:35）
+
+用户要求「上游新增的就新增，上游原有但目录化后找不到的就搜相关代码」。据此按最终行为（而非逐提交机械套补丁）移植了 `1112bc79` / `b25bc0ed` / `6329cd60` / `fc0edd16` / `9370263b` 的鼠标穿透：
+
+| 上游文件 | 定制版落点 | 处理 |
+|---|---|---|
+| `src/app.rs` | `src/core/app/mod.rs`、`app_navigation.rs`、`app_frame.rs`、`app_paint.rs` | 新增 `mouse_passthrough` 字段与 `mouse_passthrough()` / `toggle_mouse_passthrough()` / `filter_mouse_passthrough_input()`；展开、morph、自动收起都尊重穿透开关；`cancel_page_scroll()` 在定制版不存在，改为直接清空 `page_scroll_area` |
+| `src/tray.rs` | `src/shell/tray.rs` | 新增 `CMD_MOUSE_PASSTHROUGH`、菜单项、`State.mouse_passthrough`、`Event::ToggleMousePassthrough`；i18n key `tray.mouse_click_through`；测试同步 |
+| `src/main.rs` | `src/main.rs` | 托盘状态同步、事件处理、`raw_input_hook` 过滤输入并复位指针、窗口命中区按 `interactive` 计算；`poll_tray()` 在定制版需要 `ctx` 参数 |
+| `src/native.rs` | `src/shell/native.rs` | `release_pointer_input()`；F9 临时穿透的 `ClickThroughHold` / `click_through_key_changed()` / `set_mouse_passthrough_style()`；窗口创建注册、update 同步、Drop 清理 |
+| `src/input.rs` | `src/ui/input.rs` | 全局键盘钩子里识别 `VK_F9` 并调用 `click_through_key_changed()` |
+| `src/composition.rs` / `src/layered.rs` | — | 上游补丁只影响分层窗口路径；定制版 D3D11 栈不启用分层读回，故无需移植 |
+
+说明：
+
+- egui 0.38 没有 `Event::Screenshot` 变体，输入过滤只保留 `WindowFocused`；定制版截帧走独立 winit 循环，不受影响。
+- 临时穿透只改 `WS_EX_TRANSPARENT` 命中标志，不改 D3D11/DComp 的逐像素渲染路径；它仍属于非插件路径，但不是 D3D12 渲染。
+- 未移植「自定义穿透按键」设置（`MousePassthroughKey`）：上游最终版已简化为固定 F9，定制版按最终行为实现。
+
+验证：`cargo check --locked --all-targets` 通过；dev-release lib **1840 passed / 0 failed / 153 ignored**、bin **13 passed / 0 failed**。提交 `85c7927e`。仍未合 main、未推送、未打包、未部署。
