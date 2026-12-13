@@ -36,6 +36,7 @@
 **一句话**：源码在 `E:\code\daozai-custom`，单 crate，main = 上游 + 全部定制 + 液态玻璃；现行打包只用 `installer/build-innosetup.ps1 -CargoProfile dev-release|release`。历史章节中的旧版本号与 D 盘路径只作史料，不代表现行流程。
 | **上游 v0.6.76/77 合并进行中（2026-12-13 12:05，分支 `merge-v0677-full`）** | 用户要求「尽量全移植」并把上游 D3D12 架构并入、与 D3D11 自绘栈共存。已恢复 upstream vendored egui 0.31 系列并以 Cargo 别名 `eframe_d3d12` 与默认 egui 0.38 共存，移植上游 `src/material/*`（约 3200 行 + WGSL）到 `src/d3d12/material/`，新增 `d3d12` feature；默认构建不受影响。另移植迈从接收器命名与剪映跨版本避让修复。dev-release 全量 **1809 通过 / 0 失败 / 145 忽略**；`cargo check --all-targets` 与 `--features d3d12 --all-targets` 均通过。**D3D12 尚未接入运行时**（实际渲染仍走 D3D11），未打包、未部署、未推送。见 §7.0zzzzz-bg。 |
 | **PR #235 D3D12 优化加回（2026-12-13 12:20）** | 默认仍走 D3D11（`wants_frames()` 恒 false、无分层读回）；D3D12 仅 `--features d3d12` 编译、只服务插件材质。加回 PR #235 未采纳项：DComp 建窗前预检 + 无 GDI 重定向表面、无重绘请求时 `ControlFlow::Wait` 不忙等、`MemoryHints::Manual(8–64MB)` + 回退开关、`DAOZAI_DCOMP` 环境变量守卫。默认 1809 / D3D12 1837 全量通过。见 §7.0zzzzz-bh。 |
+| **第三阶段：启用 D3D12 + C 类补移植（2026-12-13 13:05）** | `default = ["sdk-js", "d3d12"]`（编译期启用，运行时仍优先 D3D11）；市场目录解析层屏蔽液态玻璃插件，其余材质包允许进入；上游三款 D3D12 皮肤键映射到 D3D11 皮肤；补移植性能进程友好名称四连提交。dev-release 全量 **1840 通过 / 0 失败 / 153 忽略**。详见 §7.0zzzzz-bi / `docs/MERGE-UPSTREAM-v0676-v0677.md` §11。 |
 
 ---
 
@@ -3900,3 +3901,12 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 **坑**：vendor 文件是 LF，Python `write_text` 在 Windows 会把 `\n` 写成 CRLF，导致整文件 diff；已 `git checkout --` 后用字节替换重打，diff 收敛到 68 行。
 
 **验证**：`cargo check --locked --all-targets` 与 `cargo check --features d3d12 --all-targets` 均 EXIT=0；dev-release 串行全量默认 **1809 passed / 0 failed / 145 ignored**、`--features d3d12` **1837 passed / 0 failed / 153 ignored**。提交 `09038394`。未打包、未部署、未推送。
+
+### 7.0zzzzz-bi 启用 D3D12、市场过滤与 C 类补移植（2026-12-13 13:05，分支 `merge-v0677-full`）
+
+- **启用 D3D12**：`Cargo.toml` 默认 feature 改为 `["sdk-js", "d3d12"]`。仅编译期启用，主应用运行时仍走 D3D11 自绘栈，不引入分层读回。
+- **市场过滤**：`spike/market.rs::Catalog::parse()` 解析层过滤 `cayww.liquid-glass`（含下划线变体），浏览/详情/更新统一隐藏；`spike/local.rs::material_plugin_blocked()` 从「屏蔽全部材质包」收窄为只屏蔽液态玻璃，其余材质包交给 D3D12 插件路径。
+- **非插件外观改 D3D11**：`Skin::parse()` 把上游 `star_rain` / `deep_sea` → `Skin::Fluid`、`glass_lens` → `Skin::Liquid`（D3D11 HLSL）；新增单测锁定映射。
+- **C 类补移植**：性能进程友好名称（`e3c7ddde`、`41f82e89`、`4e346433`、`2a557b59`）。`Process` 加 `created` / `system_title` / `ProcessPresentation`，按 `(pid, created)` 缓存描述与图标，保留原始文件名供悬停；新增 i18n `performance.desktop_window_manager` / `performance.service_host`。
+- **验证**：`cargo check --locked --all-targets` EXIT=0；dev-release 串行全量 **1840 passed / 0 failed / 153 ignored**。提交 `645f159f`、`b52fd83a`。未合 main、未推送、未打包、未部署。
+- 详细文档：`docs/MERGE-UPSTREAM-v0676-v0677.md` §11（注意实际文件名是 `MERGE-UPSTREAM-v0676-v0677.md`）。
