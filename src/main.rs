@@ -184,6 +184,7 @@ impl Shell {
         let tray = app.start_tray(daozai::tray::State {
             pet: app.settings.pet,
             minimal: app.settings.minimal,
+            mouse_passthrough: app.mouse_passthrough(),
         });
         diagnostics::startup("初始化通知监听");
         // [daozai-custom] 对齐上游 v0.6.74：本机通知来源的桥要在这里启动，
@@ -285,6 +286,7 @@ impl Shell {
                     self.app.set_minimal(!self.app.settings.minimal);
                     self.app.say(if self.app.settings.minimal { "极简刘海已打开" } else { "极简刘海已关闭" });
                 }
+                Event::ToggleMousePassthrough => self.app.toggle_mouse_passthrough(),
                 Event::ToggleAutostart => {
                     // 现读一次，避免用户中途在系统设置里改过、菜单缓存过期。
                     let want = daozai::tray::autostart_status() != daozai::model::AutostartState::On;
@@ -293,7 +295,11 @@ impl Shell {
             }
         }
         if let Some(t) = &self.tray {
-            t.sync(tray::State { pet: self.app.settings.pet, minimal: self.app.settings.minimal });
+            t.sync(tray::State {
+                pet: self.app.settings.pet,
+                minimal: self.app.settings.minimal,
+                mouse_passthrough: self.app.mouse_passthrough(),
+            });
         }
     }
 
@@ -803,8 +809,14 @@ impl Shell {
             let region=if self.hidden {(0.0,0.0,0.0,0.0)} else {r(out.region)};
             // 极简细条收起时清空命中区，WM_NCHITTEST 全区返回 HTTRANSPARENT，
             // 点击自然落到下层窗口；有通知时保留命中以便点开。
-            let hit=if self.hidden || (out.click_through && out.notice_hit.is_none()) {(0.0,0.0,0.0,0.0)} else {r(out.hit)};
-            native.update(region, hit, if self.hidden{None}else{out.notice_hit.map(r)},if self.hidden{None}else{out.strip_rect.map(r)},if self.hidden{None}else{out.file_drop_zone.map(r)},if self.hidden{None}else{out.glass.as_deref()},ctx.pixels_per_point(), out.editing, !self.hidden && out.expanded);
+            let interactive = !self.hidden && !self.app.mouse_passthrough();
+            let hit=if !interactive || out.click_through && out.notice_hit.is_none() {(0.0,0.0,0.0,0.0)} else {r(out.hit)};
+            native.update(region, hit,
+                if interactive {out.notice_hit.map(r)} else {None},
+                if interactive {out.strip_rect.map(r)} else {None},
+                if interactive {out.file_drop_zone.map(r)} else {None},
+                if self.hidden {None} else {out.glass.as_deref()},
+                ctx.pixels_per_point(), out.editing && interactive, interactive && out.expanded);
             if !self.hidden && self.app.settings.dock==daozai::model::Dock::Top {
                 let on_top=self.app.settings.avoid_top_bar && self.app.settings.top_bar_on_top;
                 if let Some(display)=daozai::display_layout::selected(&self.app.displays,&self.app.settings.display_id)
@@ -1072,8 +1084,17 @@ impl Shell {
 }
 
 impl eframe::App for Shell {
-    fn raw_input_hook(&mut self,_ctx:&egui::Context,input:&mut egui::RawInput) {
-        if input.viewport_id==egui::ViewportId::ROOT {self.app.filter_todo_input(input);}
+    fn raw_input_hook(&mut self,ctx:&egui::Context,input:&mut egui::RawInput) {
+        if input.viewport_id!=egui::ViewportId::ROOT {return;}
+        let was_passthrough = self.app.mouse_passthrough();
+        self.poll_tray(ctx);
+        self.app.filter_todo_input(input);
+        self.app.filter_mouse_passthrough_input(input);
+        if !was_passthrough && self.app.mouse_passthrough() {
+            ctx.input_mut(|state| state.pointer = Default::default());
+            #[cfg(windows)]
+            if let Some(native) = &mut self.native { native.release_pointer_input(); }
+        }
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {

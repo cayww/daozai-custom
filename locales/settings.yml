@@ -2080,3 +2080,6 @@ liquid_cfg.restart_now:
 liquid_cfg.cursor_hint:
   zh-CN: "默认关；开启后光标可能污染液态玻璃的主题取色与白边亮度"
   en: "Off by default. When enabled, the cursor may affect the glass theme sampling and rim brightness."
+tray.mouse_click_through:
+  zh-CN: "鼠标穿透"
+  en: "Mouse click-through"

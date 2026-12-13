@@ -552,7 +552,7 @@ impl App {
             self.hover_since = None;
             if self.open {
                 let since = *self.leave_since.get_or_insert(t);
-                if t - since >= LEAVE_DELAY {
+                if self.mouse_passthrough || t - since >= LEAVE_DELAY {
                     self.open = false;
                     self.music_volume_open=false;
                     self.leave_since = None;

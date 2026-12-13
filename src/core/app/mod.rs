@@ -890,6 +890,8 @@ pub struct App {
     pub(crate) music_artwork: Option<(egui::TextureHandle,[f32;3],usize)>,
 
     forced_open_until:f64,
+    /// 托盘鼠标穿透：主岛不接收任何输入，点击落到下层窗口。
+    mouse_passthrough: bool,
     /// 控件弹簧：入场（跟着 `reveal` 张开，带过冲）与按压（果冻回弹）。
     /// 公式 a = -k(x-target) - 2ζ√k·v，和岛体自己的 w/h 同一套实现。
     pub(crate) ctl_appear:[anim::Spring; CTL_N],
@@ -1327,6 +1329,7 @@ impl App {
             player:crate::state::MediaState::default(),
             music_artwork: None,
             forced_open_until:0.0,
+            mouse_passthrough: false,
             ctl_appear:std::array::from_fn(|_|anim::Spring::new(0.0,CTL_APPEAR.0,CTL_APPEAR.1)),
             ctl_press:std::array::from_fn(|_|anim::Spring::new(0.0,CTL_PRESS.0,CTL_PRESS.1)),
             music_seek_drag:None,

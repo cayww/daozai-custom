@@ -20,7 +20,10 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, GetCapture, ReleaseCapture, VK_F9, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
+    VK_XBUTTON1, VK_XBUTTON2,
+};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -35,6 +38,63 @@ static FG_CHANGED: AtomicBool = AtomicBool::new(false);
 // 前台事件在安装钩子的 UI 线程上派发。
 thread_local! {
     static FG_CONTEXT: std::cell::RefCell<Option<eframe::egui::Context>> = const { std::cell::RefCell::new(None) };
+    static CLICK_THROUGH_HOLD: std::cell::Cell<ClickThroughHold> = const { std::cell::Cell::new(ClickThroughHold { hwnd: HWND(std::ptr::null_mut()), passive: false, key_down: false, active: false }) };
+}
+
+#[derive(Clone, Copy, Default)]
+struct ClickThroughHold {
+    hwnd: HWND,
+    passive: bool,
+    key_down: bool,
+    active: bool,
+}
+
+impl ClickThroughHold {
+    fn sync(key_down: bool, button_down: bool) -> bool {
+        let mut hold = CLICK_THROUGH_HOLD.get();
+        if hold.hwnd.0.is_null() { return false; }
+        // 一次鼠标操作从按下到松开都交给同一个窗口。
+        let active = if button_down { hold.active } else { key_down };
+        let changed = active != hold.active;
+        hold.key_down = key_down;
+        hold.active = active;
+        CLICK_THROUGH_HOLD.set(hold);
+        if changed {
+            unsafe {
+                set_mouse_passthrough_style(hold.hwnd, hold.passive || active);
+                if active && GetCapture() == hold.hwnd { let _ = ReleaseCapture(); }
+            }
+        }
+        active
+    }
+}
+
+fn any_mouse_button_down() -> bool {
+    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2]
+        .iter()
+        .any(|key| unsafe { GetAsyncKeyState(key.0 as i32) < 0 })
+}
+
+/// 全局键盘钩子收到 F9 按下/松开时调用。
+pub(crate) fn click_through_key_changed(down: bool) {
+    let hold = CLICK_THROUGH_HOLD.get();
+    if hold.hwnd.0.is_null() || hold.key_down == down { return; }
+    ClickThroughHold::sync(down, any_mouse_button_down());
+    FG_CONTEXT.with_borrow(|context| {
+        if let Some(context) = context {
+            context.request_repaint_of(eframe::egui::ViewportId::ROOT);
+        }
+    });
+}
+
+unsafe fn set_mouse_passthrough_style(hwnd: HWND, passive: bool) {
+    let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    let transparent = WS_EX_TRANSPARENT.0 as isize;
+    if passive && ex & transparent == 0 {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | transparent);
+    } else if !passive && ex & transparent != 0 {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex & !transparent);
+    }
 }
 
 // `WS_EX_NOREDIRECTIONBITMAP` 只能在 CreateWindowEx 时设置（运行时 SetWindowLongPtrW
@@ -666,6 +726,7 @@ impl Window {
         if !hook.is_invalid() {
             FG_CONTEXT.set(Some(egui_ctx.clone()));
         }
+        CLICK_THROUGH_HOLD.set(ClickThroughHold { hwnd, ..Default::default() });
         // 区域用哨兵值：首帧（包括启动即隐藏的空区域）也必须真正调用 SetWindowRgn，
         // 否则整块透明画布会挡住下层程序的点击。
         // D3D11+DComp 有逐像素 alpha，不需要旧 wgpu 时代的轮廓裁剪兜底。
@@ -874,7 +935,18 @@ impl Window {
 
     /// 极简细条点穿且鼠标键按下时返回 true，main.rs 据此过滤光标避免岛抢回悬停。
     /// 读普通 passive 标志，不依赖 WS_EX_TRANSPARENT 样式位。
+    /// 开启穿透时立刻放下指针捕获与滚动状态，避免旧命中残留。
+    pub fn release_pointer_input(&mut self) {
+        unsafe {
+            if windows::Win32::UI::Input::KeyboardAndMouse::GetCapture() == self.hwnd {
+                let _ = windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture();
+            }
+        }
+    }
+
     pub fn holding_through_strip(&self) -> bool {
+        let hold = CLICK_THROUGH_HOLD.get();
+        if hold.hwnd == self.hwnd && hold.active && !hold.passive { return false; }
         use windows::Win32::UI::Input::KeyboardAndMouse::VK_MBUTTON;
         self.passive.load(Ordering::Relaxed)
             && unsafe {
@@ -921,11 +993,17 @@ impl Window {
             px(region.0 + region.2),
             px(region.1 + region.3),
         );
+        // 按住 F9 临时穿透：只改点击目标，不改 D3D11 自绘栈的逐像素渲染。
+        let hold = CLICK_THROUGH_HOLD.get();
+        let temporary_passthrough = hold.hwnd == self.hwnd && (hold.key_down || hold.active)
+            && ClickThroughHold::sync(unsafe { GetAsyncKeyState(VK_F9.0 as i32) < 0 }, any_mouse_button_down());
         // 仅在拖动进入感应区后扩大 OLE 接收区域，避免普通点击改变透明窗口裁剪。
         let button_down = unsafe {
             GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 || GetAsyncKeyState(VK_RBUTTON.0 as i32) < 0
         };
-        let zone = file_drop_zone.map(|(x, y, w, h)| (px(x), px(y), px(x + w), px(y + h)));
+        let zone = file_drop_zone
+            .filter(|_| !temporary_passthrough)
+            .map(|(x, y, w, h)| (px(x), px(y), px(x + w), px(y + h)));
         let mut cursor = POINT::default();
         let mut window = RECT::default();
         let cursor = unsafe {
@@ -1045,6 +1123,11 @@ impl Window {
         }
         let raise = expanded && !self.expanded;
         unsafe { apply_style(self.hwnd, editing, raise) };
+        let hold = CLICK_THROUGH_HOLD.get();
+        if hold.hwnd == self.hwnd {
+            CLICK_THROUGH_HOLD.set(ClickThroughHold { passive: is_passive, ..hold });
+            unsafe { set_mouse_passthrough_style(self.hwnd, is_passive || hold.active); }
+        }
         if let Layering::Active(layered) = &mut self.layering {
             layered.sync(self.hwnd, raise);
         }
@@ -1059,6 +1142,9 @@ impl Drop for Window {
             if !self.hook.is_invalid() {
                 let _ = UnhookWinEvent(self.hook);
                 FG_CONTEXT.set(None);
+            }
+            if CLICK_THROUGH_HOLD.get().hwnd == self.hwnd {
+                CLICK_THROUGH_HOLD.set(ClickThroughHold::default());
             }
         }
     }

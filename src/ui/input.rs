@@ -187,7 +187,7 @@ impl SwitchKeys {
 mod shortcuts {
     use super::*;
     use std::cell::RefCell;
-    use windows::Win32::{Foundation::{HINSTANCE,LPARAM,LRESULT,WPARAM},System::LibraryLoader::GetModuleHandleW,UI::WindowsAndMessaging::*};
+    use windows::Win32::{Foundation::{HINSTANCE,LPARAM,LRESULT,WPARAM},System::LibraryLoader::GetModuleHandleW,UI::{Input::KeyboardAndMouse::VK_F9,WindowsAndMessaging::*}};
     thread_local!{static KEYS:RefCell<SwitchKeys>=RefCell::new(SwitchKeys::default());}
     pub struct Shortcuts(HHOOK);
     impl Shortcuts {
@@ -204,6 +204,10 @@ mod shortcuts {
         if code==0 {
             let event=&*(lp.0 as *const KBDLLHOOKSTRUCT);
             if !event.flags.contains(LLKHF_INJECTED){
+                let down = matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
+                if event.vkCode == VK_F9.0 as u32 {
+                    crate::shell::native::click_through_key_changed(down);
+                }
                 // [daozai-custom] Caps/Num/Scroll Lock 按下即打时间戳，
                 // 让 system 线程立即重采锁定键状态，弹窗不再等 500ms 定时采样。
                 if matches!(event.vkCode,0x14|0x90|0x91) && matches!(wp.0 as u32,WM_KEYDOWN|WM_SYSKEYDOWN){
@@ -213,7 +217,6 @@ mod shortcuts {
                 let thread=GetWindowThreadProcessId(foreground,None);
                 let mut info=GUITHREADINFO{cbSize:std::mem::size_of::<GUITHREADINFO>()as u32,..Default::default()};
                 let focus=if GetGUIThreadInfo(thread,&mut info).is_ok()&&!info.hwndFocus.0.is_null(){info.hwndFocus}else{foreground};
-                let down=matches!(wp.0 as u32,WM_KEYDOWN|WM_SYSKEYDOWN);
                 KEYS.with(|keys|{
                     let mut keys=keys.borrow_mut();keys.key(event.vkCode,down,(foreground.0 as usize,focus.0 as usize),Instant::now());
                     if keys.pending.is_some(){SWITCH_AT.store(windows::Win32::System::SystemInformation::GetTickCount64(),std::sync::atomic::Ordering::Relaxed);}
