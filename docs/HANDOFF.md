@@ -35,6 +35,7 @@
 
 **一句话**：源码在 `E:\code\daozai-custom`，单 crate，main = 上游 + 全部定制 + 液态玻璃；现行打包只用 `installer/build-innosetup.ps1 -CargoProfile dev-release|release`。历史章节中的旧版本号与 D 盘路径只作史料，不代表现行流程。
 | **上游 v0.6.76/77 合并进行中（2026-12-13 12:05，分支 `merge-v0677-full`）** | 用户要求「尽量全移植」并把上游 D3D12 架构并入、与 D3D11 自绘栈共存。已恢复 upstream vendored egui 0.31 系列并以 Cargo 别名 `eframe_d3d12` 与默认 egui 0.38 共存，移植上游 `src/material/*`（约 3200 行 + WGSL）到 `src/d3d12/material/`，新增 `d3d12` feature；默认构建不受影响。另移植迈从接收器命名与剪映跨版本避让修复。dev-release 全量 **1809 通过 / 0 失败 / 145 忽略**；`cargo check --all-targets` 与 `--features d3d12 --all-targets` 均通过。**D3D12 尚未接入运行时**（实际渲染仍走 D3D11），未打包、未部署、未推送。见 §7.0zzzzz-bg。 |
+| **PR #235 D3D12 优化加回（2026-12-13 12:20）** | 默认仍走 D3D11（`wants_frames()` 恒 false、无分层读回）；D3D12 仅 `--features d3d12` 编译、只服务插件材质。加回 PR #235 未采纳项：DComp 建窗前预检 + 无 GDI 重定向表面、无重绘请求时 `ControlFlow::Wait` 不忙等、`MemoryHints::Manual(8–64MB)` + 回退开关、`DAOZAI_DCOMP` 环境变量守卫。默认 1809 / D3D12 1837 全量通过。见 §7.0zzzzz-bh。 |
 
 ---
 
@@ -3884,3 +3885,18 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 **验证**：`cargo check --all-targets` 与 `cargo check --features d3d12 --all-targets` 均 EXIT=0；dev-release 串行全量 `cargo test --locked --profile dev-release --lib -- --test-threads=1` = **1809 passed / 0 failed / 145 ignored**。提交 `afe9c69b`（D3D12）、`7d72a078`（小修）。**未打包、未部署、未推送 main。**
 
 **未完成 / 下步**：D3D12 目前是「依赖与代码共存且可编译」，**尚未接入运行时启动路径**——真正渲染仍走 D3D11；要实机可用需接 eframe 0.31 的 App 主循环，或把 wgpu 输出拷进 D3D11 交换链，并补完整的抓屏排除。不得把它当成已可用的 D3D12 渲染。
+
+### 7.0zzzzz-bh 加回 PR #235 的 D3D12 优化（2026-12-13 12:20，分支 `merge-v0677-full`）
+
+**用户要求**：除插件市场需要 D3D12 的地方外，优先使用 D3D11；把之前提交给上游、但合并时未被采纳的 D3D12 优化加回（明确点名「不用分层渲染、回读返回 false」）。
+
+**查证**：PR #235（`cayww` → `Renly1994/xiaotang-daozai`，目前仍 open，head `a7ec4112`，主体提交 `beda038b`）。与 upstream/main 对比确认未采纳：`wants_frames()` 仍是 `opaque_surface && layering != Unavailable`（分层读回仍在）、显存仍是 `MemoryUsage`、vendored egui-winit 没有 `DAOZAI_DCOMP` 的 no-redirection 补丁。
+
+**已落地**：
+- **默认 D3D11 优先**：定制 `native::Window::wants_frames()` 恒 false、`present_frame()` 直接返回 false、不启用分层读回；既有断言 `!native.wants_frames()` / `!native.present_frame(...)` 保持。`src/d3d12/` 只在 `--features d3d12` 编译，默认构建不启用、不替换 D3D11。
+- **PR #235 vendor 补丁**：`vendor/egui-winit/src/lib.rs` 在 `DAOZAI_DCOMP` 存在且是主窗口时设置 `with_no_redirection_bitmap(true)`；`vendor/eframe/src/native/run.rs` 删除 `ControlFlow::Poll` 忙等，无待重绘请求时明确 `ControlFlow::Wait`；`vendor/egui-wgpu/src/winit.rs` 新增 `direct_composition_available()` 预检（D3D11 → IDXGIDevice → DCompositionCreateDevice2 → CreateVisual，硬件/WARP 两轮），可在建窗前判断能否走 DComp。
+- **新增 `src/d3d12/graphics.rs`**：`configure()` 应用 PR 的 `MemoryHints::Manual(8–64MB)`（`DAOZAI_WGPU_MEMHINTS=performance|memory_usage` 可回退）与 `max_non_sampler_bindings=65536`；`DcompEnvGuard` 按预检在启动期设置 `DAOZAI_DCOMP`，Drop 时恢复原值，避免关掉兼容渲染后污染 OpenGL 启动。
+
+**坑**：vendor 文件是 LF，Python `write_text` 在 Windows 会把 `\n` 写成 CRLF，导致整文件 diff；已 `git checkout --` 后用字节替换重打，diff 收敛到 68 行。
+
+**验证**：`cargo check --locked --all-targets` 与 `cargo check --features d3d12 --all-targets` 均 EXIT=0；dev-release 串行全量默认 **1809 passed / 0 failed / 145 ignored**、`--features d3d12` **1837 passed / 0 failed / 153 ignored**。提交 `09038394`。未打包、未部署、未推送。
