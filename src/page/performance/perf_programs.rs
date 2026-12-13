@@ -14,9 +14,9 @@ impl App {
             (crate::t!("performance_ui.top_cpu"), View::Cpu, &r.by_cpu, Box::new(|p: &Process| (p.cpu, format!("{:.1}%", p.cpu)))),
             (crate::t!("performance_ui.top_memory"), View::Memory, &r.by_memory, Box::new(|p: &Process| (p.memory as f32, bytes(p.memory)))),
         ];
-        for (k, (title, view, list, value)) in columns.into_iter().enumerate() {
+        for (column, (title, view, list, value)) in columns.into_iter().enumerate() {
             let color = view_color(view);
-            let left = x + k as f32 * (half + 1.) + 10.;
+            let left = x + column as f32 * (half + 1.) + 10.;
             let right = left + half - 20.;
             c.circle(left + 2.5, y + 13., 2.4, color);
             c.centered_text(left + 9., y + 13., title, 9., W::Regular, MUTED, H::Left);
@@ -37,7 +37,7 @@ impl App {
                 let base = row_y + 13.;
                 program_icon(c, left, base - 10.5, 13., program, color);
                 let tw = c.text_w(&text, 9.5, W::Bold);
-                c.text(left + 18., base, &c.fit(&program.name, 9.5, W::Regular, right - left - 24. - tw), 9.5, W::Regular, INK, H::Left);
+                program_name(c, (left + 18., base), right - left - 24. - tw, 9.5, program, (column, i));
                 c.text(right, base, &text, 9.5, W::Bold, INK, H::Right);
             }
         }

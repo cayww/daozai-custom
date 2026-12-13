@@ -274,9 +274,13 @@ impl Catalog {
                 return Err(fail("集市目录包含无效或重复的插件条目"));
             }
         }
+        // 液态玻璃是内置 D3D11 实现，不进入插件市场目录；
+        // 在解析层过滤，浏览、详情、更新检查路径一并生效。
+        let mut entries = file.plugins;
+        entries.retain(|entry| entry.id != super::LIQUID_GLASS_PLUGIN_ID);
         Ok(Self {
             path,
-            entries: file.plugins,
+            entries,
             official_index,
         })
     }

@@ -992,3 +992,10 @@ performance_ui.write_2:
 performance_ui.your_gpu_driver_provides_no_engine_data:
   zh-CN: "显卡驱动没有提供引擎信息"
   en: "Your GPU driver provides no engine data"
+performance.desktop_window_manager:
+  zh-CN: "桌面窗口管理器"
+  en: "Desktop Window Manager"
+
+performance.service_host:
+  zh-CN: "服务主机"
+  en: "Service Host"

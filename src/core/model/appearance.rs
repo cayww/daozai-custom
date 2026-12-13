@@ -19,7 +19,18 @@ impl Skin {
         match self { Self::Classic => "classic", Self::Fluid => "fluid", Self::Cream => "cream", Self::GlassLight => "glass_light", Self::GlassDark => "glass", Self::Liquid => "liquid_glass" }
     }
     pub fn parse(value: &str) -> Self {
-        match value { "fluid" => Self::Fluid, "cream" => Self::Cream, "glass_light" => Self::GlassLight, "glass" | "glass_dark" => Self::GlassDark, "liquid_glass" | "liquid" => Self::Liquid, _ => Self::Classic }
+        match value {
+            "fluid" => Self::Fluid,
+            "cream" => Self::Cream,
+            "glass_light" => Self::GlassLight,
+            "glass" | "glass_dark" => Self::GlassDark,
+            "liquid_glass" | "liquid" => Self::Liquid,
+            // 上游这三款外观依赖 wgpu/D3D12璃染的皮质光镜，定到定制版已有的 D3D11 实现：
+            // 星雨 / 深海 → 浮动云，玻璃透镜 → D3D11 液态玻璃。
+            "star_rain" | "deep_sea" => Self::Fluid,
+            "glass_lens" => Self::Liquid,
+            _ => Self::Classic,
+        }
     }
     pub fn label(self) -> &'static str {
         match self { Self::Classic => crate::t!("model.classic"), Self::Fluid => crate::t!("model.floating_cloud"), Self::Cream => crate::t!("model.cream"), Self::GlassLight => crate::t!("model.frosted_light"), Self::GlassDark => crate::t!("model.frosted_dark"), Self::Liquid => crate::t!("model.liquid_glass") }
@@ -147,5 +158,21 @@ impl LiquidTheme {
             Self::Light => 1.0,
             Self::Auto => if tone > 0.73 { 1.0 } else if tone < 0.61 { 0.0 } else { current },
         }
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::Skin;
+
+    #[test]
+    fn upstream_d3d12_skin_keys_map_to_d3d11_skins() {
+        // 这些上游皮质光键值搞不要求 D3D12撒染，全部落到定制版 D3D11 皮质。
+        assert_eq!(Skin::parse("star_rain"), Skin::Fluid);
+        assert_eq!(Skin::parse("deep_sea"), Skin::Fluid);
+        assert_eq!(Skin::parse("glass_lens"), Skin::Liquid);
+        assert_eq!(Skin::parse("liquid_glass"), Skin::Liquid);
+        assert_eq!(Skin::parse("classic"), Skin::Classic);
     }
 }

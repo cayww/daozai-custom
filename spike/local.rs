@@ -98,10 +98,14 @@ const API_VERSION: u32 = 2;
 const WIRELESS_PLUGIN_ID: &str = "daozai.wireless-receivers";
 /// 液态玻璃已内置在 D3D11 栈里，只屏蔽这个插件 ID，不影响其他材质包。
 pub(crate) const LIQUID_GLASS_PLUGIN_ID: &str = "cayww.liquid-glass";
-/// [daozai-custom] 临时屏蔽全部材质包（上游是 wgpu/D3D12 栈）。
-/// 恢复时把这里改回 `false` 即可；测试构建不屏蔽，保留原有材质包测试覆盖。
+/// [daozai-custom] D3D12 栈已启用，插件材质包可以使用；
+/// 只屏蔽液态玻璃插件——它已内置于 D3D11 栈，避免用户重复安装/更新。
+/// 测试构建不屏蔽，保留原有材质包测试覆盖。
 pub(crate) fn material_plugin_blocked(manifest: &Manifest) -> bool {
-    !cfg!(test) && manifest.is_material()
+    !cfg!(test)
+        && (manifest.id == LIQUID_GLASS_PLUGIN_ID
+            || manifest.id == "cayww.liquid-glass"
+            || manifest.id == "cayww.liquid_glass")
 }
 #[cfg(windows)]
 const WIRELESS_FEEDBACK_URL: &str = "https://github.com/Renly1994/xiaotang-daozai/issues/267";

@@ -533,15 +533,33 @@ fn program_icon_texture(ctx: &egui::Context, name: &str, image: &egui::ColorImag
 
 /// 程序图标：有系统图标就画图标，没有就画一个带首字母的小方块。
 fn program_icon(c: &Card, x: f32, y: f32, size: f32, program: &Process, color: Color32) {
-    if let Some(image) = &program.icon {
-        let texture = program_icon_texture(c.ui.ctx(), &program.name, image);
+    if let Some(image) = &program.presentation.icon {
+        let key = program.presentation.path.as_deref().unwrap_or(&program.name);
+        let texture = program_icon_texture(c.ui.ctx(), key, image);
         let uv = egui::Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.));
         c.painter.image(texture, c.rect(x, y, size, size), uv, Color32::WHITE);
         return;
     }
     c.fill(x, y, size, size, 3., alpha(color, 0.22));
-    let letter: String = program.name.chars().next().map(|ch| ch.to_uppercase().collect()).unwrap_or_default();
+    let letter: String = program.display_name().chars().next().map(|ch| ch.to_uppercase().collect()).unwrap_or_default();
     c.centered_text(x + size / 2., y + size / 2., &letter, size * 0.62, W::Bold, color, H::Center);
+}
+
+fn program_name(c: &Card, (x, base): (f32, f32), width: f32, size: f32, program: &Process, id: impl std::hash::Hash + std::fmt::Debug) {
+    let title = program.display_name();
+    let label = c.fit(title, size, W::Regular, width);
+    c.text(x, base, &label, size, W::Regular, INK, H::Left);
+    if c.live {
+        let rect = c.rect(x - 18., base - 13., width + 18., 17.).intersect(c.painter.clip_rect());
+        c.ui.interact(rect, c.ui.id().with(("performance-program-name", id)), egui::Sense::hover())
+            .on_hover_ui(|ui| {
+                ui.label(title);
+                let executable = program.executable_name();
+                if title != executable {
+                    ui.label(executable);
+                }
+            });
+    }
 }
 
 /// 霓虹折线：宽而淡的光、中等的光、亮芯三层叠出来。
@@ -699,7 +717,7 @@ mod tests {
             for name in names {
                 let process = Process {
                     name: format!("App-{name}"),
-                    icon: Some(image.clone()),
+                    presentation: crate::performance::ProcessPresentation { icon: Some(image.clone()), ..Default::default() },
                     ..Default::default()
                 };
                 program_icon(&card, 0., 0., 13., &process, INK);
