@@ -4010,3 +4010,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 玻璃透镜走真实 HLSL 玻璃 pass：把所有 `== Liquid` 的 GPU 判断改为 `is_gpu_glass()`，配固定暗色棚灯光学参数。
 - 星雨/深海走 egui 动态绘制（新模块 render/themed_skins.rs）：确定性星点闪烁 / 三层波纹，纳入持续重绘。
 - 验证：check 全目标+CI组合+d3d12 通过；lib 1851/0/153、bin 13/0/0。提交 `db4d19bb`。需重新打包看实机效果。
+
+
+### 7.0zzzzz-by 时光岛展开页空白修复（2026-12-13 23:48）
+- 根因：Backdrop 从未注入（上游由 D3D12 材质管线在 app.rs 注入，定制版无此链），page_time_island 开头 take() 到 None 直接 return → 空白。
+- 修复：app_frame.rs 画 panel 处按岛体几何构造 Backdrop 注入；加回归测试并验证（禁用注入→测试失败，恢复→通过）。提交 `8b021336`。
+- 发现未改：visible_pages 默认时光岛/无线设备关闭（上游默认开），涉及老配置迁移，本轮未动。
+- 验证 lib 1852/0/153。需重新打包。详见合并文档 §26。

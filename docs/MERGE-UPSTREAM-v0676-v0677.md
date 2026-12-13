@@ -551,3 +551,13 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 ### 25.3 限制
 
 视觉效果（星点闪烁/波纹/透镜高光）只能靠实机观察确认，自动化测试只保证不崩溃、配置往返、渲染路径分流正确。当前 dev-release 包在本次改动前生成，需重新打包才能看到新皮肤。
+
+
+## 26. 时光岛展开页空白修复（2026-12-13 23:48）
+
+用户反馈时光岛展开页空白。根因：移植时光岛时漏了 Backdrop 注入——上游在 app.rs 画 panel 时把岛体几何（time_island::Backdrop）填进 State，page_time_island 开头 `let Some(backdrop) = state.backdrop.take() else { return; }`，定制版从未赋值该字段，永远走 return → 空白。定制版无 D3D12 材质管线，上游那条注入链不存在。
+
+- 修复：在 app_frame.rs 画 panel 处（palette 之后）按当前岛体几何直接构造 Backdrop（pc>0.45 且当前页为时光岛或翻页过渡中），字段照上游：slot=painter.add(Shape::Noop)、rect=panel、radius/dock/shoulder/palette/translucent。egui 的 painter_at 与 ui.painter() 同 layer，slot 可 set。
+- 加回归测试 `time_island_expanded_page_is_not_blank`（展开时光岛、demo 模式、断言画出「天气演示」标题）。**已验证测试有效性**：临时禁用注入 → 测试失败（空白），恢复 → 通过。
+- 发现（未改）：定制版 `visible_pages` 默认 `[true×9,false,false,false]`，时光岛(11)与无线设备(10)默认关闭；上游是 `[true×9,false,true,true]`。用户需手动开启时光岛才能看到。改默认值涉及老配置迁移，本轮未动。
+- 验证：全量 lib 1852/0/153（+1）。提交 `8b021336`（amend 规范化 CRLF 后）。需重新打包生效。
