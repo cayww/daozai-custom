@@ -3931,3 +3931,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 按「一个一个接入」先补 `80df9f08`：`KeyCombination` 别名 + `DEFAULT_ISLAND_HOTKEY` / `parse_island()`；`Settings` 持久化；`RegisterHotKey` / `WM_HOTKEY` / 改绑失败保留旧键；App 热键状态机与 `Cmd::SetIslandHotkey`；通用设置页快捷键卡片 + 7 个 i18n key。
 - 适配：定制版保留 `WechatWakeShortcut` 类型名，用别名接上游；未搬录音式控件，改手工输入组合键；`morph()` 第二参数改为 `close_now`。
 - 验证：`cargo check --locked --all-targets` 通过；dev-release lib **1840 passed / 0 failed / 153 ignored**、bin **13 passed / 0 failed**。提交 `8fef9612`。未合 main、未推送、未打包、未部署。
+
+### 7.0zzzzz-bm CalDAV 待办独立同步（2026-12-13 14:05，分支 `merge-v0677-full`）
+
+- 按「一个一个接入」完成 `6a9b13e4` / `1a04215c`：新模块 `src/calendar/tasks.rs`（VTODO 查询、任务清单发现、multiget 回退、只读解析与排序）+ 泛型 `discover_collections`。
+- 专用账号配置 `caldav-tasks.json` + keyring `Daozai.Calendar.Tasks`；日历服务加 `TestTasks/SyncTasks` 命令与 `TasksTested/TasksSynced` 事件；App 加 `TaskCalendarState` 与 `synced_tasks()`；设置页加连接卡片，待办页显示只读条数。
+- 适配：定制版无 `mail::ics_datetime`，在 tasks.rs 内实现 `parse_due()`；设置 UI 按定制版风格重做。
+- 验证：`cargo check --locked --all-targets` 通过；dev-release lib **1842 passed / 0 failed / 153 ignored**、bin **13 passed / 0 failed**。提交 `26788eda`。未合 main、未推送、未打包、未部署。

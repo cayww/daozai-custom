@@ -306,3 +306,18 @@ MCP 接入、CalDAV 独立同步、全局呼出快捷键、时光岛漫游、wgp
 - 适配差异：定制版已有 `WechatWakeShortcut` 而非上游泛化后的类型，用别名兼容；未搬上游的录音式快捷键控件，改为手工输入。
 
 验证：`cargo check --locked --all-targets` 通过；dev-release lib **1840 passed / 0 failed / 153 ignored**、bin **13 passed / 0 failed**。提交 `8fef9612`。仍未合 main、未推送、未打包、未部署。
+
+---
+
+## 15. 第七阶段：CalDAV 待办独立同步（2026-12-13 14:05）
+
+按「一个一个接入」完成 `6a9b13e4` / `1a04215c`（并吸收 `cb283d40` 的待办部分同步修复）：
+
+- 新模块 `src/calendar/tasks.rs`：`VTODO` 查询（不带时间窗）、任务清单发现（跳过只支持 VEVENT 的日历）、`calendar-multiget` 回退、跳过 CANCELLED、DUE 解析、去重排序；新增 2 个单测。
+- 上游 `discover_at` / `discover_calendars` 泛化为带 `select` 函数的 `discover_collections`，`calendar_collections` 与 `task_collections` 共用同一发现流程。
+- 专用账号：`calendar::load_task_config()` / `save_task_connection()` / `forget_task_connection()` / `task_password()`，配置在 `caldav-tasks.json`（只含平台/用户名/地址），密码在独立 keyring 服务 `Daozai.Calendar.Tasks`；非 Windows 有 stub。
+- 后台服务新增 `Cmd::TestTasks/SyncTasks` 与 `Event::TasksTested/TasksSynced`；App 新增 `TaskCalendarState`（账号、连接表单、只读批次、错误）与 `synced_tasks()`；外壳按开关和账号变化自动触发同步，避免每帧重复请求。
+- 设置页「日程」新增「待办 CalDAV」卡片：`calendar_read_tasks` 开关、服务器/用户名/密码连接、断开、状态提示；待办页显示只读同步条数。新增 i18n key（中英）。
+- 适配差异：定制版 `mail::ics_datetime` 不存在，改在 tasks.rs 内实现 `parse_due()`；未使用上游录音式快捷键控件与多账号切换 UI，按定制版设置风格重做。
+
+验证：`cargo check --locked --all-targets` 通过；dev-release lib **1842 passed / 0 failed / 153 ignored**、bin **13 passed / 0 failed**。提交 `26788eda`。仍未合 main、未推送、未打包、未部署。
