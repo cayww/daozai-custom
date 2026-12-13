@@ -379,12 +379,20 @@ MCP 接入、CalDAV 独立同步、全局呼出快捷键、时光岛漫游、wgp
 | 项 | 核查发现 | 结论 |
 |---|---|---|
 | wgpu 玻璃透镜（`901b1251` 等） | 三款皮肤键已映射到定制版 D3D11 `Fluid`/`Liquid`（§11.2 + 单测），且定制版液态玻璃是独立 D3D11 HLSL 实现 | **目标已达成**，无需再移植 wgpu 材质栈 |
-| PawnIO .NET CPU 探针（`2e3b0499`、`1dfb829a`） | `tools/cpu-temperature-probe` 已是支持 PawnIO + `--serve` 共享内存的完整 .NET 10 采集器；但定制版 `cpu_native.rs` 已分叉（无 `start_cpu_probe`），CI **无 setup-dotnet**，打包脚本编译的是 Rust halo（`vendor/halo-rust`），已刻意去 .NET 化 | **架构路线冲突**：落地需在 CI/打包重新引入 .NET 10 依赖并实机验证驱动/权限，不硬套 |
-| 圣诞桌面 vendor（`2c2e7dc0` 等） | 上游新增 `vendor/xiaotang-xmas` 多份 .cs + build.rs 内置，是完整 .NET 桌面渲染子系统；定制版无 `christmas_ui.rs` | **架构路线冲突**：同上去 .NET 化，不硬套 |
+| PawnIO .NET CPU 探针（`2e3b0499`、`1dfb829a`） | 采集器 `tools/cpu-temperature-probe` **已在仓库**（完整 .NET 10 + PawnIO + `--serve`，见 19.1 勘误）；缺 Rust 侧 `start_cpu_probe` 启动端 + build.rs 内置 + 打包/CI 的 dotnet build | **可落地，但需新增 .NET 打包链 + 实机验证驱动/权限**，待用户安排 |
+| 圣诞桌面 vendor（`2c2e7dc0` 等） | 上游新增 `vendor/xiaotang-xmas` 多份 .cs + build.rs 内置，是完整 .NET 桌面渲染子系统；定制版无 `christmas_ui.rs`，采集器/渲染器均未内置 | **需新增整块 .NET 子系统 + 打包链**，规模大，待用户安排 |
 | 插件 SDK 四件套（#88/#91/#92/#93） | 2026-12-09 已硬做尝试并回退（编译过但未接线，风险高） | 维持回退 |
 
 **判据更新**：此前「暂放」分两类——
 1. **目录化可适配**（如鼠标穿透、MCP、CalDAV、时光岛）：定制版有兼容层或同源代码重构，能按最终行为落地，已完成；
-2. **架构路线冲突**（本节 4 项）：需要重新引入定制版刻意去除的 .NET 运行时/打包链，或已回退，不能安全落地，需用户明确授权改变架构方向才推进。
+2. **需新增构建依赖/子系统**（本节 PawnIO、圣诞桌面）：需要为 .NET 采集器/渲染器加打包链（CI setup-dotnet + build.rs 内置 + dotnet build），并非「定制版刻意去除 .NET」（见 19.1 勘误）。这类项代码可移植，但需要实机验证与打包链改动，规模较大，留待用户按优先级安排。
 
-至此「一个一个接入」范围内**可安全落地的项全部完成**；本节 4 项非代码缺失，而是架构决策，留待用户确认。
+### 19.1 勘误（2026-12-13 19:05）
+
+上一版本 §19 称「定制版刻意去 .NET 化，halo-rust 是去 .NET 的证据」——**这是错误的**，特此更正：
+
+- `vendor/halo-rust` 是 **Python → Rust** 迁移（见其 `MIGRATION.md`：`HaloBattery Python → Rust`，替代上游 `vendor/halo-battery/` 的 33,177 行 Python），与 .NET 无关。
+- 定制版**从未刻意去除 .NET**。仓库当前唯一的 .NET 足迹是 `tools/cpu-temperature-probe`（PawnIO 采集器），它是上游合并时带入、源码完整，只是从未接进构建/打包链（CI 无 setup-dotnet 是因为没接过，不是移除）。
+- 因此 PawnIO **不属于架构路线冲突**，而是「代码已在、缺接线与打包」；圣诞桌面则是「整块新 .NET 子系统未移植」。两者都应归为「需新增构建依赖/子系统、待安排」，而非「不能落地」。
+
+至此「一个一个接入」范围内可安全落地的项已完成；PawnIO / 圣诞桌面为待安排的新构建依赖项，SDK 四件套维持回退，wgpu 玻璃透镜已由 D3D11 皮肤映射达成目标。

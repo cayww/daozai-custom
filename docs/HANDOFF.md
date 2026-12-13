@@ -3962,3 +3962,9 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   - 圣诞桌面：完整 .NET 子系统，同上冲突。
   - 插件 SDK 四件套：此前已硬做并回退，维持。
 - 结论：可安全落地的项全部完成；这 4 项需用户授权改变架构方向才推进。详见合并文档 §19。
+
+
+### 7.0zzzzz-br 勘误：halo-rust 与 .NET 无关，PawnIO 判断更正（2026-12-13 19:05）
+- 上一版 §7.0zzzzz-bq 称「定制版已去 .NET 化、halo-rust 是证据、PawnIO 属架构冲突」——错误，特此更正。
+- `vendor/halo-rust` 是 Python → Rust 迁移（见 MIGRATION.md），与 .NET 无关；定制版从未刻意去除 .NET。
+- `tools/cpu-temperature-probe`（PawnIO 采集器）源码完整已在仓库，仅未接构建/打包链。PawnIO 属「代码已在、缺接线与打包」，可落地但需新增 .NET 打包链 + 实机；圣诞桌面为整块新 .NET 子系统。二者均待用户安排，非「不能落地」。
