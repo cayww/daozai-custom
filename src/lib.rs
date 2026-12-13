@@ -63,6 +63,8 @@ pub use ui::resources;
 pub use render::anim;
 pub use render::oled_shift;
 pub use core::app;
+#[cfg(windows)]
+pub mod mcp;
 pub use features::messenger;
 pub use shell::child_process;
 pub(crate) use ui::settings_window;

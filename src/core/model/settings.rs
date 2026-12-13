@@ -73,6 +73,8 @@ pub struct Settings {
     pub island_hotkey_enabled: bool,
     pub island_hotkey: String,
     pub browser_minimal: bool,
+    /// MCP 接入：三项工具权限。settings.txt 以 mcp_* 三个键分别持久化。
+    pub mcp: crate::mcp::Permissions,
     pub avoid_browsers: bool,
     pub avoid_apps: Vec<(String,String)>,
     pub visible_pages: [bool; crate::page_registry::BUILTIN_PAGE_COUNT],
@@ -270,7 +272,7 @@ impl OpenAnim {
 }
 impl Default for Settings {
     fn default() -> Self {
-        Self { display_id: String::new(), language: Language::default(), skin: Skin::Classic, island_shape: IslandShape::Notch, glass_blur: true, liquid_theme: LiquidTheme::Auto, liquid_morph: 1.0, liquid_prefer_dgpu: true, liquid_refract_px: 48.0, liquid_chroma_px: 8.0, liquid_blur_px: 1.5, liquid_band_px: 87.0, liquid_edge_w_px: 1.5, liquid_cursor_capture: false, liquid_edge_op: 0.90, liquid_light_mode: 0.0, liquid_spring: 2.0, liquid_zeta: 0.5, liquid_idle_fps: 15, liquid_deep_sleep: true, liquid_shadow: true, island_size: 100, island_offset: 0, oled_shift: false, dock: Dock::Top, settings_theme: Default::default(), pet: true, minimal: false, island_hotkey_enabled: false, island_hotkey: crate::model::DEFAULT_ISLAND_HOTKEY.into(), browser_minimal: false, avoid_browsers: true, avoid_apps: Vec::new(), visible_pages: [true,true,true,true,true,true,true,true,true,false,false], hidden_settings_pages: [false; 11], page_order: [0,1,2,3,4,5,6,7,8,9,10], plugin_page_order: Vec::new(), show_page_shortcuts: true, hide_page_arrows: false, show_clock: true, show_battery: true, show_weather: true, performance_bar: Default::default(), performance_metrics: 7, show_performance: true, performance_temperature: false, performance_metric_order: Vec::new(), performance_view: Default::default(), resident_date: ResidentDate::Off, clock_12h: false, clock_period: 0, clock_seconds: false, resident_order: Vec::new(), system_hud: true, input_language_hud: true, bluetooth_notifications: true, show_bluetooth: true, bluetooth_pinned: Vec::new(), bluetooth_resident_style: 0, bluetooth_resident_custom: false, bluetooth_battery_notifications: true, system_notify: true, read_notifications:false, wechat_notifications:false, wecom_notifications:false, feishu_notifications:false, dingtalk_notifications:false, wechat_tray_open:false, wechat_wake_method:Default::default(), wechat_wake_shortcut:String::new(), qq_only:false, notification_preview:false, notifications: true, sound: false, lyrics_enabled:true, island_lyrics:false, island_lyric_style:true, expanded_lyric_style:true, lyric_delay_ms:-350, hide_fullscreen: true, exclude_from_capture: false, avoid_top_bar: true, top_bar_on_top: false, focus_minutes: 25, rest_minutes: 5, water_minutes: 45, serving_ml: 250, water_start: 9, water_end: 22, sit_remind: true, sit_minutes: 60, lunch_rest: true, lunch_start: 720, lunch_end: 810, mail_enabled: true, mail_sync_operations:false, mail_code_only_notifications: false, mail_code: true, mail_code_popup: false, mail_code_hide_seconds:60, mail_interval: 120, mail_ics: 15, ignored_mail_events: Vec::new(), calendar_prompt: true, calendar_auto_sync: true, calendar_read_tasks: false, clipboard_history: true, weather_city: String::new(), weather_position: None, weather_saved: Vec::new(), render_compat: false, render_compat_reason: String::new(), open_anim: OpenAnim::default(), hover_delay_ms: 200, phone_battery: false, netease_cdp_control: false, agent_hooks_enabled: false, notice_seconds: 10, otp_seconds: 90, notice_keep: true, auto_copy_otp: false, update_check: true, auto_update: false, battery_alert: 20, quota_alert: 20, notice_keywords: String::new(), quiet_minutes: 0, quiet_meeting: true, mail_filter: String::new() }
+        Self { display_id: String::new(), language: Language::default(), skin: Skin::Classic, island_shape: IslandShape::Notch, glass_blur: true, liquid_theme: LiquidTheme::Auto, liquid_morph: 1.0, liquid_prefer_dgpu: true, liquid_refract_px: 48.0, liquid_chroma_px: 8.0, liquid_blur_px: 1.5, liquid_band_px: 87.0, liquid_edge_w_px: 1.5, liquid_cursor_capture: false, liquid_edge_op: 0.90, liquid_light_mode: 0.0, liquid_spring: 2.0, liquid_zeta: 0.5, liquid_idle_fps: 15, liquid_deep_sleep: true, liquid_shadow: true, island_size: 100, island_offset: 0, oled_shift: false, dock: Dock::Top, settings_theme: Default::default(), pet: true, minimal: false, island_hotkey_enabled: false, island_hotkey: crate::model::DEFAULT_ISLAND_HOTKEY.into(), browser_minimal: false, mcp: Default::default(), avoid_browsers: true, avoid_apps: Vec::new(), visible_pages: [true,true,true,true,true,true,true,true,true,false,false], hidden_settings_pages: [false; 11], page_order: [0,1,2,3,4,5,6,7,8,9,10], plugin_page_order: Vec::new(), show_page_shortcuts: true, hide_page_arrows: false, show_clock: true, show_battery: true, show_weather: true, performance_bar: Default::default(), performance_metrics: 7, show_performance: true, performance_temperature: false, performance_metric_order: Vec::new(), performance_view: Default::default(), resident_date: ResidentDate::Off, clock_12h: false, clock_period: 0, clock_seconds: false, resident_order: Vec::new(), system_hud: true, input_language_hud: true, bluetooth_notifications: true, show_bluetooth: true, bluetooth_pinned: Vec::new(), bluetooth_resident_style: 0, bluetooth_resident_custom: false, bluetooth_battery_notifications: true, system_notify: true, read_notifications:false, wechat_notifications:false, wecom_notifications:false, feishu_notifications:false, dingtalk_notifications:false, wechat_tray_open:false, wechat_wake_method:Default::default(), wechat_wake_shortcut:String::new(), qq_only:false, notification_preview:false, notifications: true, sound: false, lyrics_enabled:true, island_lyrics:false, island_lyric_style:true, expanded_lyric_style:true, lyric_delay_ms:-350, hide_fullscreen: true, exclude_from_capture: false, avoid_top_bar: true, top_bar_on_top: false, focus_minutes: 25, rest_minutes: 5, water_minutes: 45, serving_ml: 250, water_start: 9, water_end: 22, sit_remind: true, sit_minutes: 60, lunch_rest: true, lunch_start: 720, lunch_end: 810, mail_enabled: true, mail_sync_operations:false, mail_code_only_notifications: false, mail_code: true, mail_code_popup: false, mail_code_hide_seconds:60, mail_interval: 120, mail_ics: 15, ignored_mail_events: Vec::new(), calendar_prompt: true, calendar_auto_sync: true, calendar_read_tasks: false, clipboard_history: true, weather_city: String::new(), weather_position: None, weather_saved: Vec::new(), render_compat: false, render_compat_reason: String::new(), open_anim: OpenAnim::default(), hover_delay_ms: 200, phone_battery: false, netease_cdp_control: false, agent_hooks_enabled: false, notice_seconds: 10, otp_seconds: 90, notice_keep: true, auto_copy_otp: false, update_check: true, auto_update: false, battery_alert: 20, quota_alert: 20, notice_keywords: String::new(), quiet_minutes: 0, quiet_meeting: true, mail_filter: String::new() }
 }
 }
 impl Settings {
@@ -380,6 +382,9 @@ impl Settings {
                 "island_hotkey_enabled" => s.island_hotkey_enabled = v == "1",
                 "island_hotkey" => s.island_hotkey = v,
                 "browser_minimal" => s.browser_minimal = v == "1",
+                "mcp_todo_write" => s.mcp.todo_write = v == "1",
+                "mcp_calendar_read" => s.mcp.calendar_read = v == "1",
+                "mcp_focus_control" => s.mcp.focus_control = v == "1",
                 "avoid_browsers" => s.avoid_browsers = v != "0",
                 "avoid_apps" => s.avoid_apps = crate::avoidance::merge_saved_apps(serde_json::from_str(&v).unwrap_or_default()),
                 "resident_order" => s.resident_order = crate::bar_layout::ResidentItem::parse_order(&v),
@@ -544,6 +549,9 @@ impl Settings {
                 ("island_hotkey_enabled".into(), u8::from(self.island_hotkey_enabled).to_string()),
                 ("island_hotkey".into(), self.island_hotkey.chars().filter(|c| !c.is_control()).collect()),
                 ("browser_minimal".into(), (self.browser_minimal as u8).to_string()),
+                ("mcp_todo_write".into(), (self.mcp.todo_write as u8).to_string()),
+                ("mcp_calendar_read".into(), (self.mcp.calendar_read as u8).to_string()),
+                ("mcp_focus_control".into(), (self.mcp.focus_control as u8).to_string()),
                 ("avoid_browsers".into(), (self.avoid_browsers as u8).to_string()),
                 ("avoid_apps".into(), serde_json::to_string(&self.avoid_apps).unwrap_or_default()),
                 ("visible_pages".into(), self.visible_pages.iter().map(|enabled|if *enabled {'1'}else{'0'}).collect()),
@@ -665,6 +673,10 @@ impl TodoList {
                 // 每周重复的标记写成 `r<星期位>`（旧版本读到会当作未完成的普通待办）。
                 let mut parts = line.splitn(3, '|');
                 let flag = parts.next().unwrap_or("o");
+                // MCP 幂等键写在状态位前：`@mcp:<id>:<原状态>`。旧版本读到会当作普通待办。
+                let (request_id, flag) = flag.strip_prefix("@mcp:")
+                    .and_then(|rest| rest.split_once(':'))
+                    .map_or((None, flag), |(id, flag)| (Some(id.to_owned()), flag));
                 let plain_flag = flag.strip_prefix("@plain:");
                 let flag = plain_flag.unwrap_or(flag);
                 let when = parts.next().unwrap_or("-");
@@ -689,6 +701,7 @@ impl TodoList {
                     reminded: repeat == 0 && reminded_field == "1",
                     reminded_on: (repeat != 0 && reminded_field.len() == 10).then_some(reminded_field),
                     done_on: done.then(|| when.to_string()),
+                    request_id,
                 });
             }
         }
@@ -696,12 +709,14 @@ impl TodoList {
     }
 
     pub fn save(&self) {
-        let body = self.serialize();
-        let path = config_dir().join("todo.txt");
-        if let Some(parent) = path.parent() {
-            let _ = fs::create_dir_all(parent);
-        }
-        let _ = atomic_write(&path, body.as_bytes());
+        let _ = self.try_save();
+    }
+
+    /// 供 MCP 写入使用：失败时返回错误，便于回滚刚追加的待办。
+    pub(crate) fn try_save(&self) -> std::io::Result<()> {
+        let dir = config_dir();
+        fs::create_dir_all(&dir)?;
+        atomic_write(&dir.join("todo.txt"), self.serialize().as_bytes())
     }
 
     pub fn serialize(&self) -> String {
@@ -716,10 +731,14 @@ impl TodoList {
                 };
                 let text = i.text.replace(['\n', '\r'], " ");
                 let reminded = if i.is_repeating() { i.reminded_on.clone().unwrap_or_else(|| "0".into()) } else { (i.reminded as u8).to_string() };
-                match &i.due {
+                let line = match &i.due {
                     Some(due) => format!("{state}|@due:{due}|{reminded}|{text}\n"),
                     None if text.trim_start().starts_with("@due:") => format!("@plain:{state}|{text}\n"),
                     None => format!("{state}|{text}\n"),
+                };
+                match &i.request_id {
+                    Some(id) => format!("@mcp:{id}:{line}"),
+                    None => line,
                 }
             })
             .collect()

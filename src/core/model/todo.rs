@@ -13,6 +13,8 @@ pub struct TodoItem {
     pub repeat: u8,
     /// 每周重复：当天已提醒的日期，第二天自动重新提醒。
     pub reminded_on: Option<String>,
+    /// MCP 添加待办时的幂等键（`request_id`），重试时不重复添加。
+    pub request_id: Option<String>,
 }
 pub const WEEKDAY_NAMES: [&str; 7] = ["一", "二", "三", "四", "五", "六", "日"];
 impl TodoItem {

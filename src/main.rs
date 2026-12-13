@@ -17,6 +17,8 @@ mod winit_runner;
 
 struct Shell {
     app: App,
+    #[cfg(windows)]
+    mcp: daozai::mcp::Host,
     t0: Instant,
     /// 岛所在屏幕的交互动效帧间隔（跟随显示器刷新率）。
     interaction_interval: Duration,
@@ -205,6 +207,8 @@ impl Shell {
         // 不能用 Context::set_zoom_factor（那是全局缩放，会把设置页一起放大）。
         Self {
             app,
+            #[cfg(windows)]
+            mcp: Default::default(),
             t0: Instant::now(),
             interaction_interval: daozai::display_layout::DEFAULT_INTERACTION_INTERVAL,
             #[cfg(windows)]
@@ -769,6 +773,9 @@ impl Shell {
                 out = Some(self.app.frame(ui, win, &env));
             });
         let Some(out) = out else { return };
+        // MCP：每帧同步权限开关并处理本机 stdio 子进程转发的工具请求。
+        #[cfg(windows)]
+        self.mcp.poll(&mut self.app, &ctx, env.screen_locked);
         let island_cost=island_start.elapsed();
 
         #[cfg(windows)]
@@ -1414,6 +1421,17 @@ fn main() -> std::process::ExitCode {
     // 浏览器扩展桥宿主已拆成独立二进制 daozai-bridge.exe（见 src/bin/daozai-bridge），
     // 不再复用本 exe，这里直接进入主程序。
     diagnostics::install();
+    // 本地 MCP stdio 入口：作为独立子进程被 AI 客户端拉起，只转发有类型请求给运行中的岛仔。
+    #[cfg(windows)]
+    if std::env::args_os().nth(1).is_some_and(|arg| arg == "--mcp") {
+        return match daozai::mcp::run_stdio() {
+            Ok(()) => std::process::ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("岛仔 MCP：{error}");
+                std::process::ExitCode::FAILURE
+            }
+        };
+    }
     // 收集诊断：在单实例检查、创建窗口和初始化显卡之前处理，岛仔启动即崩溃、卡死时也能用。
     #[cfg(windows)]
     if daozai::diagnostics_tool::requested(std::env::args()) {

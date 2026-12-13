@@ -148,6 +148,8 @@ impl crate::app::App {
         setting_row(ui,crate::t!("extras.hide_in_fullscreen"),crate::t!("extras.hide_the_island_in_fullscreen_health_reminde_desc"),&mut self.settings.hide_fullscreen);
     });
     self.avoidance.settings(ui,&mut self.settings);
+    #[cfg(windows)]
+    self.mcp_settings_ui(ui);
     ui.add_space(8.0);
     settings_card(ui,|ui|{
         settings_advanced(ui,"settings-general-advanced",|ui|{
@@ -213,5 +215,122 @@ mod resident_date_tests {
             assert_eq!(mode.key(), key);
             assert_eq!(ResidentDate::parse(key), mode);
         }
+    }
+}
+
+
+/// MCP 接入设置（上游 `extras::mcp_settings` 移植到设置页目录化结构）。
+/// 客户端配置用临时 id 记忆所选类型；权限通过 `Settings.mcp` 持久化。
+#[cfg(windows)]
+impl crate::app::App {
+    pub(crate) fn mcp_settings_ui(&mut self, ui: &mut egui::Ui) {
+        #[derive(Clone, Copy, PartialEq)]
+        enum Client {
+            WorkBuddy,
+            Qoder,
+            Codex,
+            Generic,
+        }
+
+        settings_label(ui, crate::tr!("MCP 接入", "MCP setup"));
+        settings_card(ui, |ui| {
+            let id = ui.make_persistent_id("mcp-client");
+            let mut client = ui.data(|data| data.get_temp::<Client>(id)).unwrap_or(Client::Codex);
+            settings_control_row_right(ui, crate::tr!("客户端", "Client"), |ui| {
+                let clients = [
+                    (Client::WorkBuddy, "WorkBuddy"),
+                    (Client::Qoder, "Qoder"),
+                    (Client::Codex, "Codex"),
+                    (Client::Generic, crate::tr!("通用 JSON", "Generic JSON")),
+                ];
+                if settings_segmented(ui, &mut client, &clients, 73.0) {
+                    ui.data_mut(|data| data.insert_temp(id, client));
+                }
+            });
+            ui.add_space(4.0);
+            let config = crate::mcp::client_config(client == Client::Codex);
+            let mut preview = config.trim_end();
+            let rows = preview.lines().count();
+            ui.add(
+                egui::TextEdit::multiline(&mut preview)
+                    .font(egui::TextStyle::Monospace)
+                    .desired_width(f32::INFINITY)
+                    .desired_rows(rows),
+            );
+            ui.separator();
+            ui.label(egui::RichText::new(crate::tr!("接入后可以这样问 AI", "Try asking the AI")).strong());
+            ui.label(crate::tr!(
+                "写入待办 · “把会议纪要里的行动项加到岛仔待办”",
+                "Add tasks · “Add the action items from these meeting notes to Daozai”"
+            ));
+            ui.label(crate::tr!(
+                "到点提醒 · “明天下午 3 点提醒我交周报”",
+                "Scheduled reminders · “Remind me to send the weekly report tomorrow at 3 PM”"
+            ));
+            ui.label(crate::tr!(
+                "查询日程 · “查一下岛仔里今天有哪些日程”",
+                "Calendar · “What’s on my Daozai calendar today?”"
+            ));
+            ui.label(crate::tr!(
+                "专注计时 · “开始 25 分钟专注”或“暂停计时”",
+                "Focus timer · “Start a 25-minute focus session” or “Pause the timer”"
+            ));
+            let enabled = self.settings.mcp.enabled();
+            ui.horizontal_wrapped(|ui| {
+                let copy = if enabled {
+                    crate::tr!("复制配置", "Copy configuration")
+                } else {
+                    crate::tr!("启用并复制配置", "Enable and copy configuration")
+                };
+                if ui.button(copy).clicked() {
+                    if !enabled {
+                        self.settings.mcp = crate::mcp::Permissions::ALL;
+                    }
+                    ui.ctx().copy_text(config);
+                    self.say(crate::tr!("已复制 MCP 配置", "MCP configuration copied"));
+                }
+                if enabled && ui.button(crate::tr!("停用服务", "Disable service")).clicked() {
+                    self.settings.mcp = Default::default();
+                }
+            });
+            settings_hint(
+                ui,
+                match client {
+                    Client::WorkBuddy => crate::tr!(
+                        "在 WorkBuddy 的「插件 → MCP 服务器 → 配置 MCP」中添加 daozai，使用时保持岛仔运行。",
+                        "Add daozai under WorkBuddy’s Plugins → MCP Servers → Configure MCP. Keep Daozai running."
+                    ),
+                    Client::Qoder => crate::tr!(
+                        "在 Qoder IDE 的「设置 → MCP → 我的服务」中添加 daozai，使用时保持岛仔运行。",
+                        "Add daozai under Qoder IDE’s Settings → MCP → My Servers. Keep Daozai running."
+                    ),
+                    Client::Codex => crate::tr!(
+                        "把配置加到 Codex 的 config.toml，使用时保持岛仔运行。",
+                        "Add this to Codex’s config.toml. Keep Daozai running while you use it."
+                    ),
+                    Client::Generic => crate::tr!(
+                        "把配置加到本机客户端的 MCP 设置，使用时保持岛仔运行。",
+                        "Add this to your local client’s MCP settings. Keep Daozai running while you use it."
+                    ),
+                },
+            );
+            if self.settings.mcp.enabled() {
+                ui.separator();
+                egui::CollapsingHeader::new(crate::tr!("工具权限", "Tool permissions")).show(ui, |ui| {
+                    ui.checkbox(
+                        &mut self.settings.mcp.todo_write,
+                        crate::tr!("添加待办和提醒", "Add tasks and reminders"),
+                    );
+                    ui.checkbox(
+                        &mut self.settings.mcp.calendar_read,
+                        crate::tr!("查询日程", "Read calendar events"),
+                    );
+                    ui.checkbox(
+                        &mut self.settings.mcp.focus_control,
+                        crate::tr!("控制专注计时", "Control the focus timer"),
+                    );
+                });
+            }
+        });
     }
 }
