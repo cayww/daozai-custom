@@ -1058,6 +1058,8 @@ impl App {
         FrameOut {
             region: rel(floating_toast.into_iter().chain(self.shelf_menu_rect.map(|r|r.union(r + ctx.style_of(egui::Theme::Dark).visuals.popup_shadow.margin()).expand(1.0 / ctx.pixels_per_point()))).fold(region,Rect::union).intersect(ui.max_rect())),
             glass: glass_region,
+            #[cfg(all(windows, feature = "d3d12"))]
+            material_layer: None,
             hit: rel(next_hit),
             // 极简收起且无通知时点击穿透；strip_rect 就是细条本身的精确矩形。
             watch_outside_hover:opening_area_hovered && !inside,

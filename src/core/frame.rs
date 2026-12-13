@@ -33,6 +33,9 @@ pub struct FrameOut {
     pub editing: bool,
     pub animating: bool,
     pub repaint_after: std::time::Duration,
+    /// D3D12 材质栈待绘制的岛体层；仅 `--features d3d12` 时存在。
+    #[cfg(all(windows, feature = "d3d12"))]
+    pub material_layer: Option<crate::d3d12::material::Layer>,
     pub cmds: Vec<Cmd>,
 }
 /// 毛玻璃皮肤下原生窗口区域的组成部分（相对 `win` 左上角，逻辑点）。
