@@ -3946,3 +3946,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - `TodoItem.request_id` / `@mcp:` 前缀 / `try_save()`；`Settings.mcp` 三键持久化。
 - 未移植上游同提交的 `ExpandSpeed`（定制版已有 `open_anim` / `hover_delay_ms`）。
 - 验证：check 全目标通过；lib 1844/0/153、bin 13/0/0。提交 `54d76b17`。
+
+
+### 7.0zzzzz-bp 时光岛 / 漫游（2026-12-13 18:55，分支 `merge-v0677-full`）
+- 移植时光岛模块（596 + 1232 行）：按时刻合并日程/待办/天气、时间轴拖动、漫游演示、海岸背景。
+- 页面表扩容 11→12（TIME_ISLAND_PAGE + tab 20 + VIEWS/dots/描述/i18n）；旧 11 位配置自动升级补第 12 页。
+- 未接 D3D11 材质 backdrop（退化为普通绘制）；agenda_tests 因 API 差异未移植。
+- 验证：check 全目标通过；lib 1847/0/153、bin 13/0/0。提交 `879c5884`。

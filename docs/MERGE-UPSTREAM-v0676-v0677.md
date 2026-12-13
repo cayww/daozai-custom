@@ -346,3 +346,27 @@ MCP 接入、CalDAV 独立同步、全局呼出快捷键、时光岛漫游、wgp
 
 - `cargo check --all-targets` 通过；dev-release 串行全量：lib **1844 通过 / 0 失败 / 153 忽略**（含 2 个新增 MCP 测试），bin **13 通过 / 0 失败**。
 - 提交 `54d76b17`（代码）。未合 main、未推送、未打包、未部署。
+
+
+## 18. 第九阶段：时光岛 / 漫游（2026-12-13 18:55，分支 `merge-v0677-full`）
+
+沿「一个一个接入」顺序补移植上游时光岛（`1d220e0b` 等 9 提交，主体来自 `24bb3156`）。此前判定为「全新子系统暂放」，本轮经核查发现定制版已留存兼容层（`lib.rs` 的 `weather_ui` 别名、`weather::Hour`、`skin_paint::shape_count`），属于「上游原有、目录化后搜相关代码」的情形，可落地。
+
+### 18.1 已接入
+
+- 新模块 `src/time_island.rs`（596 行）+ `time_island/{agenda,demo,motion,shore}.rs`（共 1232 行）：按所选时刻合并日程、待办与逐小时天气；时间轴拖动 / 天气演示（漫游）/ 海岸背景 /  umbrella 提醒。
+- **页面表扩容 11 → 12**：`BUILTIN_PAGE_COUNT` 单点常量驱动所有定长数组；新增 `TIME_ISLAND_PAGE=11`、独立设置分页 tab=20、`VIEWS` 条目、dots 弹簧、页面描述与 i18n；`demos` 按钮「漫游」在时光岛页内切换演示模式。
+- App：`time_island: State` 字段 + 切页/收起重置；新增 `island_entries`（跨月时间窗日程，复用 `calendar_sources`）与 `weather_credit`（复用天气页署名逻辑，点击打开归因链接）。
+- Settings：`time_island_shortcut: Option<usize>` 持久化；旧版 11 位 `visible_pages` / `page_order` 配置升级时自动补第 12 页（时光岛默认关闭）。
+- 配套：weather_ui 若干私有符号改 `pub(crate)`（经 `weather_ui` 别名供时光岛访问）；`sparkle` / `light_paper` 提可见；上游 `agenda_tests.rs` 因依赖定制版不同的 App/egui API 未移植（核心逻辑靠全量测试覆盖）。
+
+### 18.2 适配差异 / 限制
+
+- **未接 backdrop 材质层**：上游时光岛背景经 `material::Layer` 在标题/导航下方绘制，定制版 D3D11 栈不同，本轮退化为普通绘制（不影响日程合并与漫游功能）。
+- 时光岛设置分页复用通用分组标题「时光岛」，未新增独立设置页内容；入口在「设置 → 页面管理」开启后从岛内导航进入。
+- 页面表扩容牵动 6 处测试的数组字面量与 2 处字符串序列化断言，已同步更新；`page_order` / `visible_pages` 解析兼容旧 11 位配置。
+
+### 18.3 验证与提交
+
+- `cargo check --all-targets` 通过；dev-release 串行全量：lib **1847 通过 / 0 失败 / 153 忽略**，bin **13 通过 / 0 失败**。
+- 提交 `879c5884`（代码，1934 行新增）。未合 main、未推送、未打包、未部署。
