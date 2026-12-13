@@ -479,3 +479,27 @@ MCP 接入、CalDAV 独立同步、全局呼出快捷键、时光岛漫游、wgp
 - `cargo check --all-targets` / `--features d3d12 --all-targets` / `--features record,sdk-js,sdk-material --all-targets` 全通过。
 - dev-release 全量：lib **1848 通过 / 0 失败 / 153 忽略**，bin **13 通过 / 0 失败**，`daozai-record` **编译运行通过**。
 - 提交 `cb858f69`（修复）。仍未合 main、未推送、未打包、未部署。
+
+
+## 23. dev-release 打包（2026-12-13 19:52）
+
+### 23.1 产物
+
+用 `installer/build-innosetup.ps1 -CargoProfile dev-release` 打包成功（`PACKAGE_EXIT=0`）：
+- `dist/Daozai-Setup-v1.4.14-x64.exe`（48.4 MB，sha256 `c3dfe8a9…d077a2`）
+- `dist/Daozai-v1.4.14-windows-x64.zip`（52.4 MB，sha256 `197e2094…6759`）
+- `dist/Daozai-BrowserExtension.zip`（sha256 `2f81f20a…6dd52`）
+- `dist/SHA256SUMS.txt`
+
+采集器已内置：主程序 `target/dev-release/daozai.exe`（67.1 MB）中检出 `CpuTemperatureProbe` / `LibreHardwareMonitor` 字节，PawnIO 打包链接生效。
+
+### 23.2 打包前置坑（本机）
+
+- `global.json` 锁 .NET SDK `10.0.405` + `rollForward: disable`，本机原只装 10.0.404 → 根目录 dotnet 命令全部失败，打包在采集器构建处中断。
+- 解决：用 dotnet-install 脚本把 10.0.405 装到 `~/.dotnet`（不改系统、不改 global.json），打包前 `$env:PATH = "$env:USERPROFILE\.dotnet;$env:PATH"` 前置即可。CI 有 setup-dotnet 装 10.0.405，不受影响。
+- 另一个坑：用 `*>&1 | Tee-Object` 合并流会把 dotnet 写到 stderr 的进度信息当成 PowerShell 错误，导致 publish.ps1 中断；直接调用（不合并流）正常。
+- `tests/diagnostics_archive.ps1` 在 PS 5.1 下 finally 的 `Get-ChildItem | Remove-Item` 对中文文件名管道绑定失败（基线同样代码，CI 用 pwsh 无此问题）；主流程断言全部通过，另直接跑 `--collect-diagnostics` 验证退出码 0、产出 95KB 诊断包。
+
+### 23.3 说明
+
+dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 main、未推送、未部署。

@@ -3990,3 +3990,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 核查通过：页面表扩容一致性、todo/settings 向后兼容、热键注册注销配对、MCP token 不入诊断包、CalDAV/PawnIO 配置路径、皮肤三款映射。
 - 既有问题（非本次）：`--no-default-features` 编译失败，基线 main 同样失败。
 - 验证：CI feature 组合 + d3d12 check 通过；lib 1848/0/153、bin 13/0/0、record 通过。详见合并文档 §22。
+
+
+### 7.0zzzzz-bv dev-release 打包（2026-12-13 19:52）
+- `build-innosetup.ps1 -CargoProfile dev-release` 成功：Daozai-Setup/zip/BrowserExtension.zip/SHA256SUMS 全部产出，采集器字节已内置进 daozai.exe。
+- 坑：global.json 锁 .NET 10.0.405（本机原 10.0.404），装到 ~/.dotnet 并前置 PATH 解决；`*>&1 | Tee-Object` 会把 dotnet stderr 进度误判为错误，勿用。
+- diagnostics_archive.ps1 在 PS5.1 下清理中文文件名失败（基线既有，CI pwsh 无碍），主流程通过；直接跑 --collect-diagnostics 退出码 0、产出 95KB 包。
+- 未正式发布/推送/部署。详见合并文档 §23。
