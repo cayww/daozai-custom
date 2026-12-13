@@ -3910,3 +3910,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - **C 类补移植**：性能进程友好名称（`e3c7ddde`、`41f82e89`、`4e346433`、`2a557b59`）。`Process` 加 `created` / `system_title` / `ProcessPresentation`，按 `(pid, created)` 缓存描述与图标，保留原始文件名供悬停；新增 i18n `performance.desktop_window_manager` / `performance.service_host`。
 - **验证**：`cargo check --locked --all-targets` EXIT=0；dev-release 串行全量 **1840 passed / 0 failed / 153 ignored**。提交 `645f159f`、`b52fd83a`。未合 main、未推送、未打包、未部署。
 - 详细文档：`docs/MERGE-UPSTREAM-v0676-v0677.md` §11（注意实际文件名是 `MERGE-UPSTREAM-v0676-v0677.md`）。
+
+### 7.0zzzzz-bj 第四阶段：诊断分类与 D3D12 使用审计（2026-12-13 13:20，分支 `merge-v0677-full`）
+
+- 用户选择全部暂放组，并强调非插件处不用 D3D12。本轮先补 `0ce9c01f`：崩溃日志区分 `Surface::present` 错误类别与真实显存耗尽，不写原始错误载荷；新增 bin 测试 2 个；不引入 Vulkan 后端回退（定制版以 D3D11 为主）。
+- 审计确认非插件 D3D12 引用只剩编译期占位：`gpu_glass_stub.rs` 注释、`native::material_window()`（插件材质专用）、`FrameOut.material_layer`（主路径 `None`）；上游三款 D3D12 皮肤键已映射到 D3D11 皮肤。
+- 鼠标穿透系列 5 提交（1049 行）`git apply --3way --check` 因 9/10 目标路径目录化重构而失败，按既定判据不硬套，需按新结构手写适配。
+- 其余 MCP / CalDAV / 全局快捷键 / 时光岛 / wgpu 玻璃透镜 / 圣诞桌面 / SDK 四件套 / PawnIO 需独立推进。
+- 验证：`cargo check --locked --all-targets` 通过；dev-release lib **1840 passed / 0 failed / 153 ignored**、bin **13 passed / 0 failed**。提交 `967ce252`。未合 main、未推送、未打包、未部署。

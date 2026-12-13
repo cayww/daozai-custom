@@ -228,3 +228,43 @@ DAOZAI_DATA_DIR=E:/code/daozai-custom/merge-work/test-data \
 - `cargo check --locked --all-targets` EXIT=0（默认已含 `d3d12`）。
 - dev-release 串行全量：**1840 passed / 0 failed / 153 ignored**。
 - 提交 `645f159f`（`feat: 启用 D3D12、过滤市场液态玻璃并补移植性能进程名`）。仍未合回 main、未推送、未打包、未部署。
+
+---
+
+## 12. 第四阶段：诊断分类与 D3D12 使用审计（2026-12-13 13:20）
+
+用户在暂放清单中选择了全部组，并再次强调「非插件处使用 D3D12 的地方改成 D3D11 自绘栈」。本阶段先完成可独立落地且风险可控的部分。
+
+### 12.1 图形内存误判分类（原 #9，已补）
+
+移植上游 `0ce9c01f`，按定制版结构适配（`src/features/diagnostics.rs`，该文件由 `main.rs` 以 `#[path]` 引入，测试在 bin target）：
+
+- 新增 `present_cause()` / `wgpu_out_of_memory()` / `panic_details()`，只把真正的 `Not enough memory left.` 判为显存耗尽；`Creation of a resource failed for a reason other than running out of memory.`、设备丢失、呈现表面错误都不再误判。
+- 崩溃日志只写固定错误类别，不把原始错误载荷（可能含纹理标签或应用内容）写进日志。
+- 新增 `pub fn graphics(details)` 供图形栈记录设备信息；定制版 D3D11 主路径不需要 wgpu Vulkan 回退，因此**没有引入后端重启逻辑**。
+- 新增 2 个 bin 测试：`only_actual_wgpu_memory_exhaustion_is_classified_as_memory`、`present_failure_records_only_the_error_category`。
+
+### 12.2 非插件 D3D12 使用审计（已做）
+
+| 位置 | 用途 | 判定 |
+|---|---|---|
+| `src/shell/gpu_glass_stub.rs` | 仅注释里提到旧 `wgpu::TextureFormat` | 非运行时依赖 |
+| `src/shell/native.rs::material_window()` | 调 vendor `direct_composition_active` | 只被 D3D12 材质运行时调用，属插件路径 |
+| `src/core/frame.rs::material_layer` / `app_frame.rs` 构造点 | D3D12 材质绘制层占位 | 只服务插件材质，主路径填 `None` |
+| `Skin::parse()` 的 `star_rain` / `deep_sea` / `glass_lens` | 上游 D3D12 皮肤键 | 已映射到 D3D11 的 `Fluid` / `Liquid` |
+
+结论：**主应用运行时没有非插件的 D3D12 渲染路径**；`d3d12` 默认 feature 只负责编译插件材质栈。
+
+### 12.3 鼠标穿透系列（原 #10，暂不能补）
+
+尝试把 `1112bc79` ~ `9370263b` 五个提交（合计 1049 行补丁）做 `git apply --3way --check`，结果 9/10 个目标路径在定制版不存在（`src/app.rs`、`src/native.rs`、`src/input.rs`、`src/tray.rs`、`src/composition.rs`、`src/layered.rs`、`src/ui_tests.rs` 等均已目录化重构），只有 `src/main.rs` 能套上且带冲突。按项目既定判据（3way 大面积失败即不硬套），本轮**不机械移植**；要做需要按新目录结构手写适配 native/input/tray/settings 四组逻辑，并重新验证点击/命中语义。
+
+### 12.4 其余已选组（待后续独立推进）
+
+MCP 接入、CalDAV 独立同步、全局呼出快捷键、时光岛漫游、wgpu 玻璃透镜、圣诞桌面 vendor、插件 SDK 四件套、PawnIO .NET 探针均为新子系统或新增运行时依赖，无法在同一轮安全完成；每项需单独备份、逐文件移植、编译验证与实机确认。
+
+### 12.5 验证与提交
+
+- `cargo check --locked --all-targets` EXIT=0。
+- dev-release 串行全量：lib **1840 passed / 0 failed / 153 ignored**；bin **13 passed / 0 failed / 0 ignored**。
+- 提交 `967ce252`（`fix: 区分呈现错误与真实显存耗尽，避免误判内存不足`）。仍未合 main、未推送、未打包、未部署。
