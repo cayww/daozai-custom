@@ -688,6 +688,27 @@ impl App {
         let glass_skin = self.settings.skin.is_glass();
         let layer = painter.layer_id();
         let palette = self.skin_palette();
+        // 时光岛风景需要在岛体几何上绘制：page_time_island 会 take() 这个 backdrop，
+        // 上游由 D3D12 材质管线在画 panel 时注入；定制版没有那条管线，在这里按当前
+        // 岛体几何直接构造。缺了它 page_time_island 会提前 return，展开页空白。
+        let pe = self.page_e();
+        if pc > 0.45
+            && (self.page == crate::app::TIME_ISLAND_PAGE
+                || (self.page_from == crate::app::TIME_ISLAND_PAGE && pe < crate::app::PAGE_TURN_DURATION))
+        {
+            self.time_island.backdrop = Some(crate::time_island::Backdrop {
+                slot: painter.add(egui::Shape::Noop),
+                rect: panel,
+                radius,
+                dock,
+                shoulder: (!pill).then_some((flare, flare_h)),
+                palette: palette.clone(),
+                translucent: glass_skin
+                    || self.glassy()
+                    || self.settings.skin.animates()
+                    || matches!(self.settings.skin, model::Skin::Fluid),
+            });
+        }
         // 换色时跳过的图形范围（岛体底色、阴影、吉祥物）。
         let mut keep_colors:Vec<(usize,usize)>=Vec::new();
         // 毛玻璃：真实模糊下保留柔和投影增加层次；无模糊时阴影再减淡一些，保持轻盈。

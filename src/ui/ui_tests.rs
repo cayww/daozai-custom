@@ -614,3 +614,17 @@ fn has_text(shapes:&[egui::epaint::ClippedShape],phrase:&str)->bool{
 
 
 
+
+/// 时光岛展开页不能空白：回归 backdrop 从未注入导致 page_time_island 提前 return 的 bug。
+#[test]
+fn time_island_expanded_page_is_not_blank() {
+    let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut h = H::new();
+    h.app.settings.visible_pages[crate::app::TIME_ISLAND_PAGE] = true;
+    h.app.show_page(crate::app::TIME_ISLAND_PAGE);
+    h.app.time_island.demo = true;
+    for _ in 0..90 { h.frame(vec![]); }
+    let has_island = h.shapes.iter().any(|s| matches!(&s.shape,
+        egui::Shape::Text(t) if t.galley.text().contains("天气演示") || t.galley.text().contains("Demo")));
+    assert!(has_island, "时光岛展开页应画出自己的内容（天气演示标题），实际为空白");
+}
