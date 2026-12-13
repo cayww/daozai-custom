@@ -1771,6 +1771,15 @@ pub fn create_winit_window_attributes(
         if let Some(show) = _taskbar {
             window_attributes = window_attributes.with_skip_taskbar(!show);
         }
+        // 岛仔定制（PR #235）：DirectComposition 透明交换链要求窗口没有 GDI 重定向表面。
+        // 只能在创建窗口时设置；只给主岛窗口，设置窗口仍走普通路径。
+        if std::env::var_os("DAOZAI_DCOMP").is_some() {
+            static FIRST_WINDOW: std::sync::atomic::AtomicBool =
+                std::sync::atomic::AtomicBool::new(true);
+            if FIRST_WINDOW.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                window_attributes = window_attributes.with_no_redirection_bitmap(true);
+            }
+        }
     }
 
     #[cfg(target_os = "macos")]

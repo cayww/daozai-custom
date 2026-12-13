@@ -48,6 +48,49 @@ static DCOMP_HWND: AtomicIsize = AtomicIsize::new(0);
 #[cfg(all(windows, feature = "direct-composition"))]
 static DCOMP_ERROR: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
+/// 预检这台机器能否建立 DirectComposition 透明交换链（不碰窗口）。
+/// 走的是与真正建 surface 相同的 D3D11 IDXGIDevice → DCompositionCreateDevice2 入口，
+/// 因此能在创建窗口前决定要不要去掉 GDI 重定向表面；失败则保留普通 HWND 交换链。
+#[cfg(all(windows, feature = "direct-composition"))]
+pub fn direct_composition_available() -> bool {
+    use windows::core::Interface as _;
+    use windows::Win32::Graphics::DirectComposition::DCompositionCreateDevice2;
+    use windows::Win32::Graphics::Direct3D::{
+        D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP,
+    };
+    use windows::Win32::Graphics::Direct3D11::{
+        D3D11CreateDevice, ID3D11Device, D3D11_SDK_VERSION,
+    };
+    use windows::Win32::Graphics::Dxgi::IDXGIDevice;
+
+    for driver in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP] {
+        let mut device: Option<ID3D11Device> = None;
+        let created = unsafe {
+            D3D11CreateDevice(
+                None,
+                driver,
+                None,
+                Default::default(),
+                None,
+                D3D11_SDK_VERSION,
+                Some(&mut device),
+                None,
+                None,
+            )
+        };
+        let Some(device) = device.filter(|_| created.is_ok()) else { continue };
+        let Ok(dxgi_device) = device.cast::<IDXGIDevice>() else { continue };
+        let dcomp: IDCompositionDevice = match unsafe { DCompositionCreateDevice2(&dxgi_device) } {
+            Ok(dcomp) => dcomp,
+            Err(_) => continue,
+        };
+        if unsafe { dcomp.CreateVisual() }.is_ok() {
+            return true;
+        }
+    }
+    false
+}
+
 /// 查询此窗口是否已经启用 DirectComposition 透明交换链。
 #[cfg(all(windows, feature = "direct-composition"))]
 pub fn direct_composition_active(hwnd: isize) -> bool {

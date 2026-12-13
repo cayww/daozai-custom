@@ -169,10 +169,6 @@ impl<T: WinitApp> WinitAppWrapper<T> {
 
     fn check_redraw_requests(&mut self, event_loop: &ActiveEventLoop) {
         let now = Instant::now();
-        #[cfg(all(windows, feature = "direct-composition"))]
-        let wait_when_idle = egui_wgpu::winit::has_direct_composition_surface();
-        #[cfg(not(all(windows, feature = "direct-composition")))]
-        let wait_when_idle = false;
 
         self.windows_next_repaint_times
             .retain(|window_id, repaint_time| {
@@ -180,9 +176,9 @@ impl<T: WinitApp> WinitAppWrapper<T> {
                     return true; // not yet ready
                 };
 
-                if !wait_when_idle {
-                    event_loop.set_control_flow(ControlFlow::Poll);
-                }
+                // 本地补丁（PR #235 / emilk/egui#8398）：这里原来会 set_control_flow(Poll)，
+                // 但到期项消费完后 Poll 从不撤销 —— 事件循环忙等，request_repaint_after 形同虚设。
+                // request_redraw() 自己会唤醒事件循环，控制流统一在下面按最早到期时间重设。
 
                 if let Some(window) = self.winit_app.window(*window_id) {
                     log::trace!("request_redraw for {window_id:?}");
@@ -194,12 +190,11 @@ impl<T: WinitApp> WinitAppWrapper<T> {
             });
 
         let next_repaint_time = self.windows_next_repaint_times.values().min().copied();
-        if let Some(next_repaint_time) = next_repaint_time {
-            event_loop.set_control_flow(ControlFlow::WaitUntil(next_repaint_time));
-        } else if wait_when_idle {
-            // request_redraw 自己唤醒事件循环。材质空闲时沿用请求的刷新间隔。
-            event_loop.set_control_flow(ControlFlow::Wait);
-        }
+        event_loop.set_control_flow(match next_repaint_time {
+            Some(next_repaint_time) => ControlFlow::WaitUntil(next_repaint_time),
+            // 没有待处理的重绘请求时明确休眠，而不是继续 Poll。
+            None => ControlFlow::Wait,
+        });
     }
 }
 
