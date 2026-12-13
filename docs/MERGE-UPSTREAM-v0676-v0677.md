@@ -321,3 +321,28 @@ MCP 接入、CalDAV 独立同步、全局呼出快捷键、时光岛漫游、wgp
 - 适配差异：定制版 `mail::ics_datetime` 不存在，改在 tasks.rs 内实现 `parse_due()`；未使用上游录音式快捷键控件与多账号切换 UI，按定制版设置风格重做。
 
 验证：`cargo check --locked --all-targets` 通过；dev-release lib **1842 passed / 0 failed / 153 ignored**、bin **13 passed / 0 failed**。提交 `26788eda`。仍未合 main、未推送、未打包、未部署。
+
+---
+
+## 16. 第八阶段：MCP 接入（2026-12-13 14:10，分支 `merge-v0677-full`）
+
+沿「一个一个接入」顺序补移植上游 MCP 接入（`31df2d1f` 等，累计约 864 行）。
+
+### 16.1 已接入
+
+- 新模块 `src/mcp.rs`（约 700 行）：`Permissions` 三项权限、`Request`/`FocusAction` 协议类型、`Bridge`/`Host` 本机 TCP 桥（随机端口 + 32 字节 token + `mcp-session.json` 端点文件）、stdio JSON-RPC 会话（initialize/ping/tools/list/tools/call）。
+- 三个工具：`add_todo`（带本机时间提醒、`request_id` 幂等、失败回滚）、`list_calendar`（`calendar_entries` 本地缓存，最多 100 条）、`focus_timer`（status/start/pause/reset，start 可带 1–180 分钟）。全部受权限与页面开关双重门控。
+- `Settings.mcp` 以 `mcp_todo_write` / `mcp_calendar_read` / `mcp_focus_control` 三个键持久化；`TodoItem.request_id` 与 todo.txt 的 `@mcp:<id>:` 前缀兼容读写；新增 `TodoList::try_save()` 供失败回滚。
+- `main.rs`：`Shell.mcp: Host` 每帧 `poll`（锁屏拒绝请求），`--mcp` stdio 子进程入口；`lib.rs` 在 windows 下导出 `mcp` 模块。
+- 设置通用页新增「MCP 接入」卡片：WorkBuddy / Qoder / Codex / 通用 JSON 四种客户端配置预览、启用并复制配置、停用、按工具细分权限折叠面板；中英文案内联。
+
+### 16.2 适配差异
+
+- 上游把 MCP 与 `ExpandSpeed` 展开速度档位绑在同一提交；定制版已有等价的 `open_anim` / `hover_delay_ms` 机制，未重复移植 `ExpandSpeed`。
+- 目录化后 `crate::app` 由 lib.rs 再导出指向 `core::app`，`TodoItem` 经 `crate::model` 访问；UI 从 `extras.rs` 迁入 `settings/pages/general.rs`，宿主宏改用 `tr!` 内联中英。
+- `FocusAction::Reset` 显式清 `completion_pending`（定制版 Pomo 额外字段）。
+
+### 16.3 验证与提交
+
+- `cargo check --all-targets` 通过；dev-release 串行全量：lib **1844 通过 / 0 失败 / 153 忽略**（含 2 个新增 MCP 测试），bin **13 通过 / 0 失败**。
+- 提交 `54d76b17`（代码）。未合 main、未推送、未打包、未部署。

@@ -3938,3 +3938,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 专用账号配置 `caldav-tasks.json` + keyring `Daozai.Calendar.Tasks`；日历服务加 `TestTasks/SyncTasks` 命令与 `TasksTested/TasksSynced` 事件；App 加 `TaskCalendarState` 与 `synced_tasks()`；设置页加连接卡片，待办页显示只读条数。
 - 适配：定制版无 `mail::ics_datetime`，在 tasks.rs 内实现 `parse_due()`；设置 UI 按定制版风格重做。
 - 验证：`cargo check --locked --all-targets` 通过；dev-release lib **1842 passed / 0 failed / 153 ignored**、bin **13 passed / 0 failed**。提交 `26788eda`。未合 main、未推送、未打包、未部署。
+
+### 7.0zzzzz-bn MCP 接入（2026-12-13 14:10，分支 `merge-v0677-full`）
+
+- 新增 `src/mcp.rs`：本地 stdio MCP 服务，三工具 add_todo / list_calendar / focus_timer，Bridge/Host 本机 TCP + token，权限三项可配。
+- `main.rs` 每帧 poll + `--mcp` 子进程入口；设置通用页新增 MCP 接入卡片。
+- `TodoItem.request_id` / `@mcp:` 前缀 / `try_save()`；`Settings.mcp` 三键持久化。
+- 未移植上游同提交的 `ExpandSpeed`（定制版已有 `open_anim` / `hover_delay_ms`）。
+- 验证：check 全目标通过；lib 1844/0/153、bin 13/0/0。提交 `54d76b17`。
