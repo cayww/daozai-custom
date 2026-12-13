@@ -421,3 +421,31 @@ MCP 接入、CalDAV 独立同步、全局呼出快捷键、时光岛漫游、wgp
 - `cargo check --all-targets` 与 `cargo check --features d3d12 --all-targets` 均通过；模拟内置环境变量的 check 通过。
 - dev-release 全量：lib **1848 通过 / 0 失败 / 153 忽略**（含 1 个新增采集器测试），bin **13 通过 / 0 失败**。两个 .ps1 通过语法校验。
 - 提交 `22f3128d`。未合 main、未推送、未打包、未部署（打包需 .NET SDK）。
+
+
+## 21. SDK 四件套二次评估（2026-12-13 19:25，维持暂放）
+
+用户要求「先补上」#88/#91/#92/#93。按时光岛经验先做源码级核查 + 实测合并可行性，结论：**仍无法安全落地**，维持暂放。备份分支 `backup-before-sdk-20261213-1922` 已留。
+
+### 21.1 四件套内容
+
+上游 `66078d0e`（#420 回环动作）+ `b2d33ab9`（额度/划词/本机应用/提醒图标），共 **1721 行新增 / 17 个源文件**，给 JS 插件加 4 项能力：
+- `source.write` — 已授权本地回环/HTTPS POST 代理
+- `apps.launch` — 用户授权本机应用后插件启动
+- `quota.read` — 插件读 AI 额度快照
+- `selection.read` — 插件读当前划词（UI Automation + 全局热键）
+
+### 21.2 实测合并可行性（`git apply --3way`）
+
+- 拆出纯 `spike/` 补丁（2979 行）做 3way：新模块 4 个（source_write/plugin_apps/plugin_quota_read/plugin_selection, 646 行）能加入；`capabilities.rs`/`source_https.rs`/`source_read.rs`/`local_tests.rs`/`plugin_devtools.rs` 干净套用。
+- **但 5 个核心文件是文件级冲突**：`market_state.rs`（ours 1–992 / theirs 992–1924）、`local_ui.rs`（ours 1–2542 / theirs 2542–5365）、`plugin_interactions.rs`（ours 1–980 / theirs 980–2123）冲突块跨越整个文件；另有 `local.rs` 5 处、`plugin_keyboard.rs` 头部冲突。
+- 含 `src/` 的全补丁更因 `src/app.rs` 等路径目录化不存在而整体失败。
+- 文件级冲突意味着定制版 spike 运行时与上游**系统性分叉**：机械二选一会丢掉另一边大量功能；逐 hunk 手工合并需处理 SourceGrant 枚举扩展、`source_https::read_single` 签名变化、keyboard_jump 类型变化等相互耦合的地基改动。
+
+### 21.3 决定性理由：无法验证
+
+内置示例插件与市场插件**均未使用**这 4 项 capability。即使接通，只能验证编译通过，权限弹窗/POST 代理/划词读取的正确性无从验证。「编译过但功能残废 + 潜在行为变化」比不做更危险——与 12-09 回退结论一致。
+
+### 21.4 结论
+
+维持暂放。若要推进，前提是有**真实插件实际使用这些能力**，再对着那个插件逐函数合并并验证。本轮尝试已全部回退，工作树干净；未提交任何 SDK 代码。

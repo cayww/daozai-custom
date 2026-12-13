@@ -3975,3 +3975,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - Rust 侧恢复 start_cpu_probe/NATIVE_CPU_AVAILABLE/prepare_bundled_probe；UI 加「启动 CPU 自采集」按钮。
 - 打包链：build.rs 加 DAOZAI_BUNDLED_CPU_PROBE + global.json 锁 .NET 10.0.405 + CI setup-dotnet + publish.ps1 + 第三方声明。
 - 验证：check 全目标 + d3d12 通过；lib 1848/0/153、bin 13/0/0；ps1 语法通过。本机无 .NET SDK，实机编译/驱动验证待 CI。提交 `22f3128d`。
+
+
+### 7.0zzzzz-bt SDK 四件套二次评估，维持暂放（2026-12-13 19:25）
+- 用户要求先补上。实测 `git apply --3way`：新模块 4 个可加入，但 market_state/local_ui/plugin_interactions 为文件级冲突（块跨整个文件），local.rs/plugin_keyboard 亦冲突；src/ 路径已目录化不存在。
+- 定制版 spike 运行时与上游系统性分叉，机械二选一丢功能，逐 hunk 合并需改 SourceGrant/read_single 签名等耦合地基。
+- 决定性理由：无任何内置/市场插件使用这 4 项 capability，接通后无法验证正确性。与 12-09 回退结论一致，维持暂放。
+- 全部尝试已回退，工作树干净；备份分支 backup-before-sdk-20261213-1922。详见合并文档 §21。
