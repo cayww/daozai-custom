@@ -183,10 +183,11 @@ impl Poller {
                     .filter(|reading| now.saturating_duration_since(reading.observed) <= FRESH_FOR)
                     .cloned();
                 device.battery = device.reading.as_ref().map(|reading| reading.percent);
+                // 保留已从设备型号识别出的图标类型（如 enhanced 识别的鼠标），
+                // 只在没有结果时才用 USB 协议兜底；否则鼠标会被覆盖回接收器(U盘)图标。
                 device.receiver_icon_kind = device
-                    .reading
-                    .as_ref()
-                    .and_then(|_| native_icon_kind(target.protocol, &device.id));
+                    .receiver_icon_kind
+                    .or_else(|| native_icon_kind(target.protocol, &device.id));
                 if target.task.is_none() && now >= target.next_read && !blocked(&device.id) {
                     let Some(slot) = ReadSlot::acquire(&device.id) else {
                         continue;
@@ -292,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn native_receiver_icons_follow_valid_readings_and_fall_back_without_them() {
+    fn native_receiver_icons_survive_without_fresh_battery() {
         use DeviceKind::{Headphones, Keyboard, Mouse, Receiver24G};
         let now = Instant::now();
         let mut battery = Poller::new();
@@ -334,7 +335,11 @@ mod tests {
         assert_eq!(devices[0].reading.as_ref().unwrap().charging, Some(true));
 
         battery.poll(&mut devices, now + FRESH_FOR + Duration::from_secs(1), |_| true);
-        assert!(devices.iter().all(|d| d.battery.is_none() && d.icon_kind() == Receiver24G));
+        assert!(devices.iter().all(|device| device.battery.is_none()));
+        assert_eq!(
+            devices.iter().map(Device::icon_kind).collect::<Vec<_>>(),
+            [Keyboard, Mouse, Mouse, Receiver24G, Receiver24G],
+        );
 
         assert_eq!(native_icon_kind(BatteryProtocol::HyperXCloudIiiS, ""), Some(Headphones));
         assert_eq!(native_icon_kind(BatteryProtocol::CompX, r"usb:USB\VID_FFFF&PID_0001\FIXTURE"), None);

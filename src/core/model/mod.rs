@@ -251,8 +251,9 @@ mod tests {
         fs::remove_file(path).unwrap();
         fs::remove_dir(dir).unwrap();
 
-        assert!(!Settings::default().performance_temperature);
-        assert!(!disabled_by_default.performance_temperature);
+        // 新用户与没显式写过该键的老配置都默认开启温度监测。
+        assert!(Settings::default().performance_temperature);
+        assert!(disabled_by_default.performance_temperature);
         assert!(legacy.performance_temperature);
         assert_eq!(legacy.performance_visible_metrics(), selected);
         assert!(!disabled.performance_temperature);

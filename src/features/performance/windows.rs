@@ -25,6 +25,7 @@ mod cpu_native;
 mod cpu_temperature;
 pub(crate) use cpu_native::{start_cpu_probe, NATIVE_CPU_AVAILABLE};
 mod gpu_power;
+mod thermal_zone;
 
 type Interfaces = HashMap<u64, [u64; 2]>;
 
@@ -44,6 +45,8 @@ pub(super) struct Sampler {
     /// 只查榜单上的程序，按进程身份缓存文件名、描述和图标。
     presentations: HashMap<(usize, i64), ProcessPresentation>,
     volumes: Option<(Instant, Vec<Volume>)>,
+    /// Windows 热区温度兜底（无 PawnIO/Core Temp 时用）。
+    thermal: Option<thermal_zone::ThermalZone>,
 }
 
 impl Sampler {
@@ -64,7 +67,14 @@ impl Sampler {
         r.native_sensor_active = native.2;
         if temperature {
             r.cpu_package_temp = native.0.is_some();
-            r.cpu_temp = native.0.or_else(cpu_temperature::read);
+            // 优先级：PawnIO 封装温度 → Core Temp → Windows 热区（都无则「—」）。
+            let fallback = cpu_temperature::read().or_else(|| {
+                if self.thermal.is_none() {
+                    self.thermal = thermal_zone::ThermalZone::open();
+                }
+                self.thermal.as_mut().and_then(|zone| zone.read())
+            });
+            r.cpu_temp = native.0.or(fallback);
         }
         if cpu_power { r.cpu_watts = native.1.or_else(cpu_temperature::read_power); }
         self.cpu = times;
