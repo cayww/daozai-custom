@@ -115,6 +115,10 @@ pub enum Cmd {
     /// 开机启动开关的目标状态（三态里只有 On/Off 两种可写）。
     SetAutostart(bool),
     #[cfg(windows)]
+    TestTaskCalendar { config: crate::calendar::Config, password: String, id: u64 },
+    #[cfg(windows)]
+    SyncTaskCalendar(crate::calendar::Config),
+    #[cfg(windows)]
     SetIslandHotkey { enabled: bool, key: String },
     AddFiles,
     DragFile(PathBuf),

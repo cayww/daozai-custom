@@ -20,6 +20,60 @@ impl crate::app::App {
     let mut open_add=false;
     let on=self.settings_feature_header(ui,crate::app::CALENDAR_PAGE,crate::t!("extras.calendar_email_invitations_and_work_events"),|_,_|{});
     ui.add_enabled_ui(on,|ui|{
+    #[cfg(windows)]
+    {
+        settings_label(ui, crate::t!("calendar.task_calendar_settings"));
+        settings_card(ui, |ui| {
+            setting_row(ui, crate::t!("calendar.read_caldav_tasks"),
+                crate::t!("calendar.read_caldav_tasks_desc"), &mut self.settings.calendar_read_tasks);
+            ui.separator();
+            if let Some(config) = self.task_calendar.account.clone() {
+                ui.label(crate::t!("calendar.task_calendar_connected_to", name = config.username));
+                if ui.button(crate::t!("calendar.disconnect")).clicked() {
+                    self.disconnect_task_calendar();
+                }
+            } else {
+                ui.horizontal(|ui| {
+                    ui.label(crate::t!("calendar.server"));
+                    ui.add(egui::TextEdit::singleline(&mut self.task_calendar.form.server)
+                        .desired_width(220.0).hint_text("https://dav.example.com/"));
+                });
+                ui.horizontal(|ui| {
+                    ui.label(crate::t!("calendar.username"));
+                    ui.add(egui::TextEdit::singleline(&mut self.task_calendar.form.username).desired_width(220.0));
+                });
+                ui.horizontal(|ui| {
+                    ui.label(crate::t!("calendar.password"));
+                    ui.add(egui::TextEdit::singleline(&mut self.task_calendar.form.password)
+                        .desired_width(220.0).password(true));
+                });
+                let valid = !self.task_calendar.form.server.trim().is_empty()
+                    && !self.task_calendar.form.username.trim().is_empty()
+                    && !self.task_calendar.form.password.is_empty();
+                if ui.add_enabled(valid, egui::Button::new(crate::t!("calendar.connect"))).clicked() {
+                    let server = crate::calendar::normalize_server(&self.task_calendar.form.server);
+                    if let Some(server) = server {
+                        let config = crate::calendar::Config {
+                            provider: crate::calendar::Provider::Custom,
+                            username: self.task_calendar.form.username.trim().to_string(),
+                            href: None,
+                            server: Some(server),
+                        };
+                        self.test_task_calendar(config, self.task_calendar.form.password.clone());
+                    } else {
+                        self.task_calendar.note = crate::t!("calendar.invalid_calendar_server_address").to_string();
+                        self.task_calendar.note_error = true;
+                    }
+                }
+            }
+            if !self.task_calendar.note.is_empty() {
+                settings_hint(ui, &self.task_calendar.note);
+            }
+            if !self.task_calendar.error.is_empty() {
+                settings_hint(ui, &self.task_calendar.error);
+            }
+        });
+    }
     settings_label(ui,crate::t!("extras.settings"));
     settings_card(ui,|ui|{
         setting_row(ui,crate::t!("extras.auto_sync"),crate::t!("extras.refresh_events_every_5_minutes_you_can_also_sync"),&mut self.settings.calendar_auto_sync);

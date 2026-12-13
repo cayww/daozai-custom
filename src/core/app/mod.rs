@@ -555,6 +555,32 @@ impl MailState {
 
 /// v0.5.6：日程（CalDAV）的界面状态。密码只在表单里暂存，保存后立刻清掉。
 #[derive(Default)]
+pub struct TaskCalendarState {
+    /// 专用待办账号；None 时复用已连接的日程账号。
+    pub account: Option<crate::calendar::Config>,
+    pub note: String,
+    pub note_error: bool,
+    test_id: u64,
+    pending_password: Option<String>,
+    pub batch: Option<crate::calendar::tasks::TaskBatch>,
+    pub error: String,
+    pub form: CalendarForm,
+}
+
+impl TaskCalendarState {
+    fn load() -> Self {
+        let account = crate::calendar::load_task_config();
+        let form = CalendarForm {
+            provider: account.as_ref().map_or(crate::calendar::Provider::Custom, |cfg| cfg.provider),
+            server: account.as_ref().and_then(|cfg| cfg.server.clone()).unwrap_or_default(),
+            username: account.as_ref().map(|cfg| cfg.username.clone()).unwrap_or_default(),
+            ..Default::default()
+        };
+        Self { account, form, ..Default::default() }
+    }
+}
+
+#[derive(Default)]
 pub(crate) struct CalendarState {
     pub local: Vec<crate::local_calendar::Entry>,
     pub local_error: String,
@@ -1100,6 +1126,7 @@ pub struct App {
     pub(crate) page_height: Spring,
     hold_open: bool,
     pub(crate) calendar: CalendarState,
+    pub task_calendar: TaskCalendarState,
     pub(crate) quota: crate::quota_ui::State,
     /// 天气页的当前数据与后台拉取状态。
     pub(crate) weather: crate::weather::State,
@@ -1446,7 +1473,7 @@ impl App {
             plugin_notice_host: Default::default(),
             plugins: crate::local_plugins::LocalPlugins::open(model::config_dir().join("local-plugins")),
             mail_lines_cache: Vec::new(),
-           calendar: CalendarState::load(),
+           calendar: CalendarState::load(), task_calendar: TaskCalendarState::load(),
             quota: crate::quota_ui::State::load(),
             weather,
             performance: Default::default(),

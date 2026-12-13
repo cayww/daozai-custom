@@ -105,6 +105,8 @@ struct Shell {
     /// 日程模块开启时才存在。
     cal: Option<daozai::calendar::Service>,
     cal_sig: Option<(Vec<daozai::calendar::Config>, bool)>,
+    /// 已下发同步的待办账号，避免每帧重复请求。
+    task_cal_sig: Option<daozai::calendar::Config>,
     /// 置物架模块开启且记录剪贴板时才监听系统剪贴板。
     clipboard_watch: Option<daozai::clipboard::Watcher>,
     quota: daozai::quota::Service,
@@ -262,6 +264,7 @@ impl Shell {
             mail_sig: None,
             cal: None,
             cal_sig: None,
+            task_cal_sig: None,
             clipboard_watch: None,
             quota: daozai::quota::Service::start(), quota_sig: None, quota_at: PollClock::default(),
         }
@@ -732,6 +735,12 @@ impl Shell {
                 service.configure(cal.clone(),auto_sync);
                 self.cal_sig=Some((cal,auto_sync));
             }
+            let task_cfg = self.app.settings.calendar_read_tasks
+                .then(|| self.app.task_calendar.account.clone()).flatten();
+            if task_cfg.as_ref() != self.task_cal_sig.as_ref() {
+                if let Some(cfg) = &task_cfg { service.sync_tasks(cfg.clone()); }
+                self.task_cal_sig = task_cfg;
+            }
             while let Some(ev)=service.try_recv(){self.app.calendar_event(ev);}
         }
         #[cfg(feature="record")] let quota_demo=std::env::var("DAOZAI_QUOTA_DEMO").is_ok();
@@ -992,6 +1001,16 @@ impl Shell {
                 Cmd::MailManage(request)=>match &self.mail {Some(mail)=>mail.manage(request),None=>self.app.say(MODULE_OFF)},
                 Cmd::CalendarTest(cfg,password)=>match &self.cal {Some(cal)=>cal.test(cfg,password),None=>self.app.say(MODULE_OFF)},
                 Cmd::CalendarSync=>match &self.cal {Some(cal)=>cal.sync_now(),None=>self.app.say(MODULE_OFF)},
+                #[cfg(windows)]
+                Cmd::TestTaskCalendar { config, password, id } => match &self.cal {
+                    Some(cal) => cal.test_tasks(id, config, password),
+                    None => self.app.say(MODULE_OFF),
+                },
+                #[cfg(windows)]
+                Cmd::SyncTaskCalendar(config) => match &self.cal {
+                    Some(cal) => cal.sync_tasks(config),
+                    None => self.app.say(MODULE_OFF),
+                },
                 Cmd::CalendarMonth(month)=>if let Some(cal)=&self.cal {cal.view_month(month);},
                 Cmd::CalendarForget=>{
                     if let Err(error)=daozai::calendar::forget_config(){self.app.say(&error);continue;}

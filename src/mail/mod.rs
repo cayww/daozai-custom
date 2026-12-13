@@ -604,7 +604,7 @@ fn event_of(fields: &[(String, String)]) -> Option<Meeting> {
 }
 
 /// iCalendar 文本转义：`\n` / `\,` / `\;` / `\\`。
-fn ics_text(v: &str) -> String {
+pub(crate) fn ics_text(v: &str) -> String {
     let mut out = String::with_capacity(v.len());
     let mut it = v.chars();
     while let Some(c) = it.next() {

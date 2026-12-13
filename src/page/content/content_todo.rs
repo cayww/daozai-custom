@@ -15,6 +15,13 @@ impl App {
         hc.text(42.0 + w, 61.0, &format!("/{total}"), size::HERO, W::Bold, theme::WHITE, H::Left);
         c.text(42.0, 78.0, crate::t!("pages.done"), size::SMALL, W::Regular, theme::GRAY, H::Left);
 
+        if self.settings.calendar_read_tasks {
+            let synced = self.synced_tasks().count();
+            if synced > 0 {
+                c.text(41.0, 128.0, &crate::t!("pages.caldav_tasks_read_only", n = synced),
+                    size::SMALL, W::Regular, theme::GRAY, H::Left);
+            }
+        }
         let can_edit = !self.todos.items.is_empty() && !self.adding && self.editing.is_none();
         let add_ctl = Ctl::TodoAdd;
         let (add, ac) = if glassy {

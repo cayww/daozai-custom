@@ -2104,3 +2104,6 @@ extras.enter_a_valid_shortcut_such_as:
 extras.could_not_register_shortcut:
   zh-CN: "这组快捷键无法注册，可能已被其他应用占用。"
   en: "Could not register the shortcut. Another app may already use it."
+pages.caldav_tasks_read_only:
+  zh-CN: "CalDAV 只读待办 %{n} 条"
+  en: "%{n} read-only CalDAV tasks"

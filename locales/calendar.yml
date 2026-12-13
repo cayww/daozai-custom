@@ -740,3 +740,42 @@ task_picker.tomorrow:
 task_picker.unit_scroll_drag_or_click_to_adjust:
   zh-CN: "%{unit} · 滚轮、上下拖动或点选调整"
   en: "%{unit} · Scroll, drag or click to adjust"
+calendar.no_task_lists_found:
+  zh-CN: "此 CalDAV 账号未找到支持待办的清单"
+  en: "No task lists were found for this CalDAV account"
+calendar.task_reads_failed:
+  zh-CN: "{n} 处读取失败"
+  en: "Reads failed: {n}"
+calendar.unreadable_tasks:
+  zh-CN: "{n} 条待办无法解析"
+  en: "Unreadable tasks: {n}"
+calendar.task_list_limit_reached:
+  zh-CN: "清单数量超过读取上限"
+  en: "Task list limit reached"
+calendar.server_returned_no_task_content:
+  zh-CN: "服务器未返回待办内容"
+  en: "The server returned no task content"
+calendar.untitled_task:
+  zh-CN: "未命名待办"
+  en: "Untitled task"
+calendar.task_calendar_settings:
+  zh-CN: "待办 CalDAV"
+  en: "Task CalDAV"
+calendar.read_caldav_tasks:
+  zh-CN: "读取 CalDAV 待办"
+  en: "Read CalDAV tasks"
+calendar.read_caldav_tasks_desc:
+  zh-CN: "把支持 VTODO 的 CalDAV 清单合并到待办页，只读。"
+  en: "Merge CalDAV lists that support VTODO into Tasks, read-only."
+calendar.task_calendar_connected:
+  zh-CN: "待办账号已连接"
+  en: "Task account connected"
+calendar.task_calendar_connected_to:
+  zh-CN: "已连接：%{name}"
+  en: "Connected: %{name}"
+calendar.disconnect:
+  zh-CN: "断开"
+  en: "Disconnect"
+calendar.connect:
+  zh-CN: "连接"
+  en: "Connect"

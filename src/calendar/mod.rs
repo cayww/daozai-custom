@@ -10,6 +10,7 @@ pub(crate) mod calendar_editor;
 pub(crate) mod local_calendar;
 pub mod lunar_calendar;
 pub mod resident_date;
+pub(crate) mod tasks;
 
 mod digest;
 mod exchange;
@@ -20,11 +21,13 @@ pub(crate) mod compatibility_tests;
 #[cfg(test)]
 mod transport_tests;
 
+use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 use chrono::{Datelike, NaiveDate};
 
 pub const SERVICE: &str = "Daozai.Calendar";
+const TASK_SERVICE: &str = "Daozai.Calendar.Tasks";
 /// 开启自动同步时每 5 分钟更新一次。
 const SYNC_SECS: u64 = 300;
 /// 只取未来 24 小时。
@@ -257,11 +260,46 @@ fn save_configs(accounts: &[Config], active: Provider) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| crate::t!("calendar.could_not_create_the_settings_folder_e", e = e))?;
     }
-    crate::model::atomic_write(&path, &data).map_err(|e| crate::t!("calendar.could_not_save_the_calendar_settings_e", e = e))
+    crate::model::atomic_write(&path, &data).map_err(|e| crate::t!("calendar.could_not_save_the_calendar_settings_e", e = e.to_string()))
 }
 
 pub fn select_provider(provider: Provider) -> Result<(), String> {
     save_configs(&load_configs(), provider)
+}
+
+fn task_config_path() -> PathBuf { crate::model::config_dir().join("caldav-tasks.json") }
+
+/// 专用待办账号；不含任何凭据字段。
+pub fn load_task_config() -> Option<Config> {
+    decode_config(&std::fs::read(task_config_path()).ok()?)
+        .filter(|config| !config.provider.exchange())
+}
+
+pub fn save_task_connection(cfg: &Config, password: &str) -> Result<(), String> {
+    secrets::save_scoped(TASK_SERVICE, cfg, password)?;
+    let path = task_config_path();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| crate::t!("calendar.could_not_save_the_calendar_settings_e", e = e.to_string()))?;
+    }
+    if let Err(error) = crate::model::atomic_write(&path, &encode_config(cfg)) {
+        secrets::delete_scoped(TASK_SERVICE, cfg);
+        return Err(error.to_string());
+    }
+    Ok(())
+}
+
+pub fn forget_task_connection(cfg: &Config) -> Result<(), String> {
+    match std::fs::remove_file(task_config_path()) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.to_string()),
+    }
+    secrets::delete_scoped(TASK_SERVICE, cfg);
+    Ok(())
+}
+
+pub fn task_password(cfg: &Config) -> Result<String, String> {
+    secrets::load_scoped(TASK_SERVICE, cfg)
 }
 
 /// 新连接完整保存后才移除旧凭据；配置保存失败时恢复原凭据。
@@ -318,6 +356,24 @@ pub mod secrets {
         }
     }
 
+    pub fn save_scoped(service: &str, cfg: &super::Config, password: &str) -> Result<(), String> {
+        let entry = keyring::Entry::new(service, &name(cfg))
+            .map_err(|e| crate::t!("calendar.credential_manager_unavailable_e", e = e))?;
+        entry.set_password(password).map_err(|e| crate::t!("calendar.could_not_save_the_password_e", e = e))
+    }
+
+    pub fn load_scoped(service: &str, cfg: &super::Config) -> Result<String, String> {
+        let entry = keyring::Entry::new(service, &name(cfg))
+            .map_err(|e| crate::t!("calendar.credential_manager_unavailable_e", e = e))?;
+        entry.get_password().map_err(|_| crate::t!("calendar.no_saved_password").to_string())
+    }
+
+    pub fn delete_scoped(service: &str, cfg: &super::Config) {
+        if let Ok(entry) = keyring::Entry::new(service, &name(cfg)) {
+            let _ = entry.delete_credential();
+        }
+    }
+
     fn name(cfg: &super::Config) -> String {
         format!("{}:{}", cfg.provider.key(), cfg.username.trim().to_ascii_lowercase())
     }
@@ -332,6 +388,13 @@ pub mod secrets {
         Err(crate::t!("calendar.credential_manager_is_available_on_windows").into())
     }
     pub fn delete(_cfg: &super::Config) {}
+    pub fn save_scoped(_service: &str, _cfg: &super::Config, _password: &str) -> Result<(), String> {
+        Err(crate::t!("calendar.credential_manager_is_available_on_windows").into())
+    }
+    pub fn load_scoped(_service: &str, _cfg: &super::Config) -> Result<String, String> {
+        Err(crate::t!("calendar.credential_manager_is_available_on_windows").into())
+    }
+    pub fn delete_scoped(_service: &str, _cfg: &super::Config) {}
 }
 
 // ---------------------------------------------------------------- 粘贴拆分
@@ -883,10 +946,18 @@ fn report_resource_refs(xml:&str,href:&str)->Result<String,Failure> {
 }
 
 fn discover_calendars(client: &mut DavClient<'_>) -> Result<(Vec<String>,ReadReport), Failure> {
+    discover_collections(client, calendar_collections, crate::t!("calendar.no_calendar_found_check_if_this_account_can_sync"))
+}
+
+pub(super) fn discover_collections(
+    client: &mut DavClient<'_>,
+    select: fn(&str, &str) -> Vec<String>,
+    empty_message: &str,
+) -> Result<(Vec<String>, ReadReport), Failure> {
     let base = client.base.clone();
     let root = base.path() == "/" && base.query().is_none();
     let add_slash = base.query().is_none() && !base.path().ends_with('/');
-    let fallback_error = match discover_at(client, base.as_str(), "1") {
+    let fallback_error = match discover_at(client, base.as_str(), "1", select) {
         Ok(Some(calendar)) => return Ok(calendar),
         Ok(None) => None,
         Err(error) => {
@@ -903,25 +974,25 @@ fn discover_calendars(client: &mut DavClient<'_>) -> Result<(Vec<String>,ReadRep
         // 兼容此前为用户填写的集合地址补斜杠的行为。
         let mut collection = base.clone();
         collection.path_segments_mut().map_err(|_| Failure::text(crate::t!("calendar.invalid_calendar_url")))?.push("");
-        if let Some(calendar) = discover_at(client, collection.as_str(), "1")? {
+        if let Some(calendar) = discover_at(client, collection.as_str(), "1", select)? {
             return Ok(calendar);
         }
     }
     if root {
         let well_known=join_url(base.as_str(),".well-known/caldav");
-        if let Some(calendar)=discover_at(client,&well_known,"0")? {
+        if let Some(calendar)=discover_at(client,&well_known,"0",select)? {
             return Ok(calendar);
         }
         if fallback_error.is_none() {
-            if let Some(calendar)=discover_at(client,&join_url(base.as_str(),"calendars/"),"1")? {
+            if let Some(calendar)=discover_at(client,&join_url(base.as_str(),"calendars/"),"1",select)? {
                 return Ok(calendar);
             }
         }
     }
-    Err(fallback_error.unwrap_or_else(|| Failure::text(crate::t!("calendar.no_calendar_found_check_if_this_account_can_sync"))))
+    Err(fallback_error.unwrap_or_else(|| Failure::text(empty_message)))
 }
 
-fn discover_at(client:&mut DavClient<'_>,start:&str,depth:&str)->Result<Option<(Vec<String>,ReadReport)>,Failure>{
+fn discover_at(client:&mut DavClient<'_>,start:&str,depth:&str,select:fn(&str,&str)->Vec<String>)->Result<Option<(Vec<String>,ReadReport)>,Failure>{
     let mut queue=std::collections::VecDeque::from([(start.to_owned(),depth.to_owned())]);
     let mut visited=std::collections::HashSet::new();
     let mut found=Vec::new();let mut report=ReadReport::default();let mut first_error=None;
@@ -945,7 +1016,7 @@ fn discover_at(client:&mut DavClient<'_>,start:&str,depth:&str)->Result<Option<(
             }
         };
         visited.insert(base.clone());
-        for calendar in calendar_collections(&xml,&base){
+        for calendar in select(&xml,&base){
             if found.contains(&calendar){continue;}
             if found.len()==12{report.limited=true;break;}
             found.push(calendar);
@@ -1293,6 +1364,10 @@ pub enum Cmd {
     ViewMonth(NaiveDate),
     /// 用临时密码试连，成功后界面才落盘。
     Test(Config, String),
+    /// CalDAV 待办：试连专用账号。
+    TestTasks(u64, Config, String),
+    /// CalDAV 待办：立即同步。
+    SyncTasks(Config),
 }
 
 pub enum Event {
@@ -1305,6 +1380,10 @@ pub enum Event {
     Warning {config:Config,month:Option<NaiveDate>,message:String},
     /// 一次失败（界面只在连续失败时显示红字）。
     Failed { config: Config, message: String },
+    /// 待办账号试连结果。
+    TasksTested { id: u64, config: Config, result: Result<tasks::TaskBatch, String> },
+    /// 待办同步结果。
+    TasksSynced { config: Config, result: Result<tasks::TaskBatch, String> },
 }
 
 pub struct Service {
@@ -1338,9 +1417,22 @@ impl Service {
         let _ = self.cmd.send(Cmd::Test(cfg, password));
     }
 
+    pub fn test_tasks(&self, id: u64, cfg: Config, password: String) {
+        let _ = self.cmd.send(Cmd::TestTasks(id, cfg, password));
+    }
+
+    pub fn sync_tasks(&self, cfg: Config) {
+        let _ = self.cmd.send(Cmd::SyncTasks(cfg));
+    }
+
     pub fn try_recv(&self) -> Option<Event> {
         self.ev.try_recv().ok()
     }
+}
+
+fn password_for(cfg: &Config) -> Result<String, String> {
+    if let Some(password) = task_password(cfg).ok() { return Ok(password); }
+    secrets::load(cfg)
 }
 
 fn run(cmd_rx: Receiver<Cmd>, ev: Sender<Event>) {
@@ -1384,6 +1476,14 @@ fn run_with(cmd_rx: Receiver<Cmd>, ev: Sender<Event>, interval: Duration, mut sy
                         };
                         let _ = ev.send(Event::Test { ok, message, count, config });
                     });
+            }
+            Ok(Cmd::TestTasks(id, c, password)) => {
+                let result = tasks::fetch(&c, &password).map_err(|e| e.message);
+                let _ = ev.send(Event::TasksTested { id, config: c, result });
+            }
+            Ok(Cmd::SyncTasks(c)) => {
+                let result = password_for(&c).and_then(|password| tasks::fetch(&c, &password).map_err(|e| e.message));
+                let _ = ev.send(Event::TasksSynced { config: c, result });
             }
             Err(RecvTimeoutError::Timeout) => dirty = true,
             Err(RecvTimeoutError::Disconnected) => return,

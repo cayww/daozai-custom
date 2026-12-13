@@ -110,6 +110,36 @@ impl App {
                     }
                 }
             }
+            calendar::Event::TasksTested { id, config, result } => {
+                if id != self.task_calendar.test_id { return; }
+                match result {
+                    Ok(batch) => {
+                        let password = self.task_calendar.pending_password.take().unwrap_or_default();
+                        if let Err(error) = crate::calendar::save_task_connection(&config, &password) {
+                            self.task_calendar.note = error;
+                            self.task_calendar.note_error = true;
+                            return;
+                        }
+                        self.task_calendar.account = Some(config.clone());
+                        self.task_calendar.batch = Some(batch);
+                        self.task_calendar.error.clear();
+                        self.task_calendar.note = crate::t!("calendar.task_calendar_connected").to_string();
+                        self.task_calendar.note_error = false;
+                    }
+                    Err(message) => {
+                        self.task_calendar.pending_password = None;
+                        self.task_calendar.note = message;
+                        self.task_calendar.note_error = true;
+                    }
+                }
+            }
+            calendar::Event::TasksSynced { config, result } => {
+                if self.task_calendar.account.as_ref() != Some(&config) { return; }
+                match result {
+                    Ok(batch) => { self.task_calendar.batch = Some(batch); self.task_calendar.error.clear(); }
+                    Err(message) => self.task_calendar.error = message,
+                }
+            }
             calendar::Event::Failed { config, message } => {
                 if let Some(feed)=self.calendar.feeds.iter_mut().find(|feed|feed.config==config) {
                     feed.connected=false;feed.failures=feed.failures.saturating_add(1);feed.error=message.clone();feed.warning.clear();
@@ -122,6 +152,29 @@ impl App {
                 }
             }
         }
+    }
+
+    pub(crate) fn test_task_calendar(&mut self, config: crate::calendar::Config, password: String) {
+        self.task_calendar.test_id += 1;
+        self.task_calendar.pending_password = Some(password.clone());
+        self.task_calendar.note.clear();
+        self.task_calendar.note_error = false;
+        self.pending.push(crate::app::Cmd::TestTaskCalendar {
+            config, password, id: self.task_calendar.test_id,
+        });
+    }
+
+    pub(crate) fn disconnect_task_calendar(&mut self) {
+        if let Some(config) = self.task_calendar.account.take() {
+            let _ = crate::calendar::forget_task_connection(&config);
+        }
+        self.task_calendar.batch = None;
+        self.task_calendar.error.clear();
+        self.task_calendar.note.clear();
+    }
+
+    pub(crate) fn synced_tasks(&self) -> impl Iterator<Item = &crate::calendar::tasks::Task> {
+        self.task_calendar.batch.as_ref().into_iter().flat_map(|batch| batch.tasks.iter())
     }
 
     /// 所有已连接的平台都参与同步，设置标签只决定正在编辑的账号。
