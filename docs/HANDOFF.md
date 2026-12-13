@@ -4003,3 +4003,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 修复：时光岛设置页正文落到关于页——extra_settings.rs 的 match 缺 tab=20 分支。新建 settings/pages/time_island.rs（关联功能列表），加分支 + 专属 svg 图标 + 回归测试。提交 `f78dc52f`。
 - 补全：device_icon_tinted 原来只有 6 类专属图标，照搬上游补到 24 类（耳塞/耳夹/骨传导/助听器/触控板/手写笔/手表/手环/2.4G 接收器等），测试图标列表同步扩到 24。提交 `ab430f41`。
 - 验证：check 全目标通过；lib 1849/0/153、bin 13/0/0。当前 dev-release 包在修复前生成，需重打才含这些修复。详见合并文档 §24。
+
+
+### 7.0zzzzz-bx 三款新皮肤真实 D3D11 实现（2026-12-13 20:24）
+- 之前只映射配置键导致皮肤列表看不到。本轮加 StarRain/GlassLens/DeepSea 三个真实枚举（ALL 6→9）+ i18n + 全部 match 分支。
+- 玻璃透镜走真实 HLSL 玻璃 pass：把所有 `== Liquid` 的 GPU 判断改为 `is_gpu_glass()`，配固定暗色棚灯光学参数。
+- 星雨/深海走 egui 动态绘制（新模块 render/themed_skins.rs）：确定性星点闪烁 / 三层波纹，纳入持续重绘。
+- 验证：check 全目标+CI组合+d3d12 通过；lib 1851/0/153、bin 13/0/0。提交 `db4d19bb`。需重新打包看实机效果。

@@ -529,3 +529,25 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 
 - `cargo check --all-targets` 通过；dev-release 全量 lib **1849 通过 / 0 失败 / 153 忽略**，bin **13 通过 / 0 失败**；24 图标测试与时光岛设置页测试单独复跑通过。
 - 未合 main、未推送、未打包（上一版 dev-release 包在本次修复之前，如需最新包需重新打包）。
+
+
+## 25. 三款新皮肤的真实 D3D11 实现（2026-12-13 20:24）
+
+§11.2 曾把上游三款 D3D12 皮肤「映射」到定制版已有的 D3D11 皮肤（star_rain/deep_sea→Fluid，glass_lens→Liquid），用户反馈它们没出现在皮肤列表——因为只映射了配置键、没加枚举值。用户选择「做真实 D3D11 实现」，本轮完成。
+
+### 25.1 实现
+
+- **枚举扩展**：`Skin` 加 `StarRain`/`GlassLens`/`DeepSea` 三个独立值，`ALL` 6→9；`key`/`parse`/`label`/`description` 全部覆盖；新增 `is_gpu_glass()`（走 HLSL 玻璃 pass）与 `animates()`（需持续重绘）两个语义方法。三款配置键现在解析为自身，不再是 Fluid/Liquid 别名。
+- **玻璃透镜（走真实 HLSL）**：把所有「`skin==Liquid` → GPU 玻璃 pass」判断改为 `is_gpu_glass()`（paint_body、控件透镜、glass_tick 抓屏节拍、winit 抓屏排除、拓扑检测、shader 阴影、静止降频、glassy）；GlassLens 用固定暗色棚灯光学参数（更强色散 24/10、更细更亮边缘 1.2/44/1.2/0.98，material 固定 0.0），与液态玻璃的柔和观感明显区分。「配置液态玻璃」按钮仍只给 Liquid。
+- **星雨 / 深海（egui 动态绘制）**：新模块 `src/render/themed_skins.rs`——星雨是确定性分布的星点（每颗独立相位/周期慢闪 2~5s，亮星加柔光）；深海是三层缓慢漂移的波纹高光 + 顶部水面光。两者用 `shape::fill`/`fill_docked` 画岛体形状后叠加，纳入 `ambient` 持续重绘。
+- 三处穷举 match（glass_fill / 设置色板 / deepseek 徽标）补齐新皮肤配色；补 6 条 i18n；更新皮肤配置键往返测试（旧映射断言改为新枚举），新增渲染路径差异测试。
+
+### 25.2 验证
+
+- `cargo check --all-targets` / `--features record,sdk-js,sdk-material` / `--features d3d12` 全通过。
+- dev-release 全量：lib **1851 通过 / 0 失败 / 153 忽略**（多个遍历 `Skin::ALL` 的测试自动覆盖新皮肤），bin **13 通过 / 0 失败**。
+- 提交 `db4d19bb`（代码，227 行新增）。
+
+### 25.3 限制
+
+视觉效果（星点闪烁/波纹/透镜高光）只能靠实机观察确认，自动化测试只保证不崩溃、配置往返、渲染路径分流正确。当前 dev-release 包在本次改动前生成，需重新打包才能看到新皮肤。
