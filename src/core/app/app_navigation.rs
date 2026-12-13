@@ -36,6 +36,9 @@ impl App {
     /// 展开岛体并平滑调到目标尺寸；插件临时查看也走这里保证动画一致。
     pub(super) fn expand_page(&mut self) {
         if self.mouse_passthrough { return; }
+        if !self.open && self.page == crate::app::TIME_ISLAND_PAGE {
+            self.time_island = Default::default();
+        }
         self.open=true;
         let target_h=self.expanded_height();
         self.tune_open(PW,target_h);
@@ -237,6 +240,7 @@ impl App {
             self.page_from = self.page;
         }
         self.page = page;
+        if page==crate::app::TIME_ISLAND_PAGE {self.time_island=Default::default();}
         if page==CALENDAR_PAGE {self.request_calendar_month(false);}
         self.page_to_offset = next_offset;
         self.page_t0 = self.t;

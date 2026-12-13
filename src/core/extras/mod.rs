@@ -14,6 +14,7 @@ use std::borrow::Cow;
 pub(crate) use crate::page_registry::{
     settings_tab_module, SETTINGS_BOTTOM_ROWS, SETTINGS_TAB_APPEARANCE, SETTINGS_TAB_CUSTOM,
     SETTINGS_TAB_PAGES, SETTINGS_TAB_PERFORMANCE, SETTINGS_TAB_POSITION, SETTINGS_TAB_WIRELESS,
+    SETTINGS_TAB_TIME_ISLAND,
 };
 #[cfg(feature = "sdk-js")]
 pub(crate) use crate::page_registry::{SETTINGS_TAB_PLUGIN_DETAIL, SETTINGS_TAB_PLUGINS};
@@ -1909,6 +1910,7 @@ fn settings_groups() -> Vec<(&'static str, usize, usize, &'static str)> {
         (crate::t!("extras.weather"), 12, 12, ""),
         (crate::t!("resident_settings.system_performance"), SETTINGS_TAB_PERFORMANCE, SETTINGS_TAB_PERFORMANCE, ""),
         (crate::t!("local_ui.wireless"), SETTINGS_TAB_WIRELESS, SETTINGS_TAB_WIRELESS, ""),
+        (crate::t!("time_island.name"), SETTINGS_TAB_TIME_ISLAND, SETTINGS_TAB_TIME_ISLAND, ""),
     ];
     #[cfg(feature="sdk-js")]
     groups.push((crate::t!("local_ui.plugin"), SETTINGS_TAB_PLUGINS, SETTINGS_TAB_PLUGINS, crate::t!("settings_sidebar.customization")));

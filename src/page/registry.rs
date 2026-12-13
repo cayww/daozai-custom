@@ -6,7 +6,7 @@
 //! 只做再导出，保持既有调用点不变。
 
 /// 内置页数量，同时是 `Settings.visible_pages` / `hidden_settings_pages` / `page_order` 的数组长度。
-pub const BUILTIN_PAGE_COUNT: usize = 11;
+pub const BUILTIN_PAGE_COUNT: usize = 12;
 
 pub const MUSIC_PAGE: usize = 0;
 pub const FOCUS_PAGE: usize = 1;
@@ -19,16 +19,17 @@ pub const CALENDAR_PAGE: usize = 7;
 pub const WEATHER_PAGE: usize = 8;
 pub(crate) const PERFORMANCE_PAGE: usize = 9;
 pub const BLUETOOTH_PAGE: usize = 10;
+pub const TIME_ISLAND_PAGE: usize = 11;
 
 pub const PAGE_NAMES: [&str; BUILTIN_PAGE_COUNT] = [
-    "音乐", "专注", "健康", "置物架", "待办", "邮箱", "AI 额度", "日程", "天气", "系统性能", "无线设备",
+    "音乐", "专注", "健康", "置物架", "待办", "邮箱", "AI 额度", "日程", "天气", "系统性能", "无线设备", "时光岛",
 ];
 pub(crate) const PAGE_NAMES_ENGLISH: [&str; BUILTIN_PAGE_COUNT] = [
-    "Music", "Focus", "Health", "Shelf", "Tasks", "Mail", "AI Usage", "Calendar", "Weather", "Performance", "Wireless",
+    "Music", "Focus", "Health", "Shelf", "Tasks", "Mail", "AI Usage", "Calendar", "Weather", "Performance", "Wireless", "Time Isle",
 ];
 pub(crate) const PAGE_SHORTCUT_KEYS: [&str; BUILTIN_PAGE_COUNT] = [
     "music", "focus", "health", "shelf", "tasks", "mail", "quota", "calendar", "weather",
-    "performance", "wireless",
+    "performance", "wireless", "time_island",
 ];
 
 /// 设置页分页序号。旧序号保持不变（岛上入口、测试都按序号跳转）。
@@ -40,6 +41,8 @@ pub(crate) const SETTINGS_TAB_POSITION: usize = 14;
 pub(crate) const SETTINGS_TAB_PERFORMANCE: usize = 15;
 /// 本地定制页：手机连接/浏览器下载/MAA/液态玻璃配置集中于此。
 pub(crate) const SETTINGS_TAB_CUSTOM: usize = 19;
+/// 时光岛设置分页。
+pub(crate) const SETTINGS_TAB_TIME_ISLAND: usize = 20;
 #[cfg(feature = "sdk-js")]
 pub(crate) const SETTINGS_TAB_PLUGINS: usize = 17;
 #[cfg(feature = "sdk-js")]
@@ -53,7 +56,7 @@ pub(crate) const SETTINGS_BOTTOM_ROWS: usize = 2;
 
 /// 每个内置页的「设置 ›」跳转目标。
 pub const PAGE_SETTINGS_TABS: [usize; BUILTIN_PAGE_COUNT] = [
-    1, 2, 3, 5, 4, 7, 11, 8, 12, SETTINGS_TAB_PERFORMANCE, SETTINGS_TAB_WIRELESS,
+    1, 2, 3, 5, 4, 7, 11, 8, 12, SETTINGS_TAB_PERFORMANCE, SETTINGS_TAB_WIRELESS, SETTINGS_TAB_TIME_ISLAND,
 ];
 
 /// 设置分页对应的功能模块（页面序号）；常规、通知、关于、页面管理不属于任何模块。
@@ -70,6 +73,7 @@ pub(crate) fn settings_tab_module(tab: usize) -> Option<usize> {
         12 => Some(WEATHER_PAGE),
         SETTINGS_TAB_PERFORMANCE => Some(PERFORMANCE_PAGE),
         SETTINGS_TAB_WIRELESS => Some(BLUETOOTH_PAGE),
+        SETTINGS_TAB_TIME_ISLAND => Some(TIME_ISLAND_PAGE),
         _ => None,
     }
 }

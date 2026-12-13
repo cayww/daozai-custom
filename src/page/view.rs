@@ -57,6 +57,9 @@ fn draw_wireless(app: &mut App, c: &Card, _header: &Card, env: &Env, _cmds: &mut
 fn draw_calendar(app: &mut App, c: &Card, header: &Card, env: &Env, _cmds: &mut Vec<Cmd>) {
     app.page_calendar(c, header, env);
 }
+fn draw_time_island(app: &mut App, c: &Card, header: &Card, env: &Env, cmds: &mut Vec<Cmd>) {
+    app.page_time_island(c, header, env, cmds);
+}
 fn draw_settings(app: &mut App, c: &Card, _header: &Card, _env: &Env, _cmds: &mut Vec<Cmd>) {
     app.page_settings(c);
 }
@@ -76,6 +79,7 @@ fn height_calendar(_app: &App) -> f32 { CALENDAR_H }
 fn height_weather(_app: &App) -> f32 { WEATHER_H }
 fn height_performance(_app: &App) -> f32 { crate::performance_ui::PAGE_H }
 fn height_wireless(_app: &App) -> f32 { 194.0 }
+fn height_time_island(_app: &App) -> f32 { crate::time_island::HEIGHT }
 
 /// 标题返回 None 表示该页自己画标题，外层不要再叠一层。
 fn title_self_drawn(_app: &App, _c: &Card) -> Option<(&'static str, &'static str, Color32)> { None }
@@ -106,11 +110,14 @@ fn title_wireless(app: &App, _c: &Card) -> Option<(&'static str, &'static str, C
         Some(("无线", "设备", theme::CYAN))
     }
 }
+fn title_time_island(_app: &App, _c: &Card) -> Option<(&'static str, &'static str, Color32)> {
+    Some(("时光", "岛", theme::CYAN))
+}
 fn title_settings(_app: &App, _c: &Card) -> Option<(&'static str, &'static str, Color32)> {
     Some(("岛仔", "设置", theme::WHITE))
 }
 
-const VIEWS: [PageView; 11] = [
+const VIEWS: [PageView; 12] = [
     PageView { draw: draw_music, height: height_default, title: title_self_drawn },
     PageView { draw: draw_focus, height: height_default, title: title_focus },
     PageView { draw: draw_water, height: height_default, title: title_self_drawn },
@@ -122,6 +129,7 @@ const VIEWS: [PageView; 11] = [
     PageView { draw: draw_weather, height: height_weather, title: title_weather },
     PageView { draw: draw_performance, height: height_performance, title: title_performance },
     PageView { draw: draw_wireless, height: height_wireless, title: title_wireless },
+    PageView { draw: draw_time_island, height: height_time_island, title: title_time_island },
 ];
 
 pub(crate) fn view(page: usize) -> Option<&'static PageView> {

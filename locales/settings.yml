@@ -2107,3 +2107,9 @@ extras.could_not_register_shortcut:
 pages.caldav_tasks_read_only:
   zh-CN: "CalDAV 只读待办 %{n} 条"
   en: "%{n} read-only CalDAV tasks"
+time_island.name:
+  zh-CN: "时光岛"
+  en: "Time Isle"
+time_island.description:
+  zh-CN: "按所选时刻合并日程、待办与逐小时天气"
+  en: "Events, tasks and hourly weather at a chosen time"

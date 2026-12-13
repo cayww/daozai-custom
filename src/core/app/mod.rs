@@ -23,7 +23,7 @@ use std::cell::RefCell;
 // 页面元数据统一放在 page_registry；这里再导出，保持既有 `crate::app::*` 调用点不变。
 pub use crate::page_registry::{
     BLUETOOTH_PAGE, CALENDAR_PAGE, FOCUS_PAGE, MAIL_PAGE, MUSIC_PAGE, PAGE_NAMES, PAGE_SETTINGS_TABS,
-    QUOTA_PAGE, SHELF_PAGE, TODO_PAGE, WATER_PAGE, WEATHER_PAGE,
+    QUOTA_PAGE, SHELF_PAGE, TODO_PAGE, WATER_PAGE, WEATHER_PAGE, TIME_ISLAND_PAGE,
 };
 pub(crate) use crate::page_registry::{
     PAGE_NAMES_ENGLISH, PAGE_SHORTCUT_KEYS, PERFORMANCE_PAGE,
@@ -805,7 +805,7 @@ pub struct App {
     /// 上一帧是否展开，只在「收起 → 展开」沿请求一次立即采样。
     /// 自动主题不再锁快照：GPU 透镜提前放行后，矢量预览与 GPU 读同一个 liquid_k。
     was_open: bool,
-    dots: [Spring; 11],
+    dots: [Spring; 12],
     #[cfg(feature="sdk-js")]
     status_dots: Vec<Spring>,
     wheel: WheelAccumulator,
@@ -881,6 +881,9 @@ pub struct App {
     /// 久坐计时起点，确认提醒或点「起身了」后重置。
     pub(crate) sit_start: f64,
     pub(crate) sit_t: Spring,
+
+    // 时光岛
+    pub(crate) time_island: crate::time_island::State,
 
     // 专注
     pub(crate) pomo: Pomo,
@@ -1337,6 +1340,7 @@ impl App {
             hotkey_waiting_for_mouse: false,
             sit_start: 0.0,
             sit_t: Spring::new(1.0, 400.0, 0.8),
+            time_island: Default::default(),
             pomo: Pomo { phase: Phase::Focus, remaining: focus_seconds, running: false, completion_pending: false }, settings_editing:false,
             ring_shown: Spring::new(1.0, 160.0, 0.95),
             reset_spin: Spring::new(0.0, 160.0, 0.82),

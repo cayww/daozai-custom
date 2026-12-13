@@ -45,7 +45,7 @@ impl crate::app::App {
     settings_card(ui,|ui|{
         #[cfg(feature="sdk-js")]
         if self.plugins.page_shortcut_settings(ui,&mut self.settings.show_page_shortcuts,&mut self.settings.hide_page_arrows) { ui.separator(); }
-        let descriptions=[crate::t!("extras.playback_controls_and_synced_lyrics"),crate::t!("extras.pomodoro_and_break_timers"),crate::t!("extras.hydration_and_stand_up_alerts"),crate::t!("sp_pages.temporarily_hold_files"),crate::t!("sp_pages.task_lists_and_due_alerts"),crate::t!("sp_pages.mail_summaries_and_verification_codes"),crate::t!("sp_pages.remaining_ai_usage_and_account_switching"),crate::t!("extras.calendar_email_invitations_and_work_events"),crate::t!("extras.local_weather_and_a_seven_day_forecast"),crate::t!("sp_pages.performance_metrics"),crate::t!("sp_pages.bluetooth_devices")];
+        let descriptions=[crate::t!("extras.playback_controls_and_synced_lyrics"),crate::t!("extras.pomodoro_and_break_timers"),crate::t!("extras.hydration_and_stand_up_alerts"),crate::t!("sp_pages.temporarily_hold_files"),crate::t!("sp_pages.task_lists_and_due_alerts"),crate::t!("sp_pages.mail_summaries_and_verification_codes"),crate::t!("sp_pages.remaining_ai_usage_and_account_switching"),crate::t!("extras.calendar_email_invitations_and_work_events"),crate::t!("extras.local_weather_and_a_seven_day_forecast"),crate::t!("sp_pages.performance_metrics"),crate::t!("sp_pages.bluetooth_devices"),crate::t!("time_island.description")];
         ui.label(egui::RichText::new(crate::t!("extras.drag_the_handle_on_the_left_to_reorder_disab")).size(11.5).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
         #[derive(Clone)]
         struct PageDrag(usize);
