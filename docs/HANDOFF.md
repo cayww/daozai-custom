@@ -3968,3 +3968,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 上一版 §7.0zzzzz-bq 称「定制版已去 .NET 化、halo-rust 是证据、PawnIO 属架构冲突」——错误，特此更正。
 - `vendor/halo-rust` 是 Python → Rust 迁移（见 MIGRATION.md），与 .NET 无关；定制版从未刻意去除 .NET。
 - `tools/cpu-temperature-probe`（PawnIO 采集器）源码完整已在仓库，仅未接构建/打包链。PawnIO 属「代码已在、缺接线与打包」，可落地但需新增 .NET 打包链 + 实机；圣诞桌面为整块新 .NET 子系统。二者均待用户安排，非「不能落地」。
+
+
+### 7.0zzzzz-bs PawnIO CPU 采集器接入（2026-12-13 19:15，分支 `merge-v0677-full`）
+- 纠正此前错误暂放（halo-rust 是 Python→Rust 电量组件，非去 .NET 化）。采集器本体本就在仓库。
+- Rust 侧恢复 start_cpu_probe/NATIVE_CPU_AVAILABLE/prepare_bundled_probe；UI 加「启动 CPU 自采集」按钮。
+- 打包链：build.rs 加 DAOZAI_BUNDLED_CPU_PROBE + global.json 锁 .NET 10.0.405 + CI setup-dotnet + publish.ps1 + 第三方声明。
+- 验证：check 全目标 + d3d12 通过；lib 1848/0/153、bin 13/0/0；ps1 语法通过。本机无 .NET SDK，实机编译/驱动验证待 CI。提交 `22f3128d`。

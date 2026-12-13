@@ -379,7 +379,7 @@ MCP 接入、CalDAV 独立同步、全局呼出快捷键、时光岛漫游、wgp
 | 项 | 核查发现 | 结论 |
 |---|---|---|
 | wgpu 玻璃透镜（`901b1251` 等） | 三款皮肤键已映射到定制版 D3D11 `Fluid`/`Liquid`（§11.2 + 单测），且定制版液态玻璃是独立 D3D11 HLSL 实现 | **目标已达成**，无需再移植 wgpu 材质栈 |
-| PawnIO .NET CPU 探针（`2e3b0499`、`1dfb829a`） | 采集器 `tools/cpu-temperature-probe` **已在仓库**（完整 .NET 10 + PawnIO + `--serve`，见 19.1 勘误）；缺 Rust 侧 `start_cpu_probe` 启动端 + build.rs 内置 + 打包/CI 的 dotnet build | **可落地，但需新增 .NET 打包链 + 实机验证驱动/权限**，待用户安排 |
+| PawnIO .NET CPU 探针（`2e3b0499`、`1dfb829a`） | 见 §20：Rust 启动端 + 内置打包链已完成，采集器本体本就在仓库 | **已接入**（§20），待实机验证驱动/权限 |
 | 圣诞桌面 vendor（`2c2e7dc0` 等） | 上游新增 `vendor/xiaotang-xmas` 多份 .cs + build.rs 内置，是完整 .NET 桌面渲染子系统；定制版无 `christmas_ui.rs`，采集器/渲染器均未内置 | **需新增整块 .NET 子系统 + 打包链**，规模大，待用户安排 |
 | 插件 SDK 四件套（#88/#91/#92/#93） | 2026-12-09 已硬做尝试并回退（编译过但未接线，风险高） | 维持回退 |
 
@@ -396,3 +396,28 @@ MCP 接入、CalDAV 独立同步、全局呼出快捷键、时光岛漫游、wgp
 - 因此 PawnIO **不属于架构路线冲突**，而是「代码已在、缺接线与打包」；圣诞桌面则是「整块新 .NET 子系统未移植」。两者都应归为「需新增构建依赖/子系统、待安排」，而非「不能落地」。
 
 至此「一个一个接入」范围内可安全落地的项已完成；PawnIO / 圣诞桌面为待安排的新构建依赖项，SDK 四件套维持回退，wgpu 玻璃透镜已由 D3D11 皮肤映射达成目标。
+
+
+## 20. 第十阶段：PawnIO CPU 采集器（2026-12-13 19:15，分支 `merge-v0677-full`）
+
+按用户确认补上 PawnIO。此前因误把 halo-rust（Python→Rust 电量组件）当成「去 .NET 化」证据而错误暂放，已在 §19.1 勘误。核查后确认采集器本体 `tools/cpu-temperature-probe`（.NET 10 + PawnIO + `--serve` 共享内存）早已随上游合并进仓库，只是从未接构建链。
+
+### 20.1 已接入
+
+- **Rust 启动端**（`cpu_native.rs`）：恢复 `start_cpu_probe()`（从相邻目录启动采集器，`--serve <pid>`，PawnIO 注册表检测，返回 `Result` 带具体错误）、`NATIVE_CPU_AVAILABLE` 常量（内置 cfg 或测试构建）、`prepare_bundled_probe()`（释放内置 exe 到数据目录并校验字节完整性，防覆盖）；`read()` / `read_gpu()` / `GpuDemand::set()` 守卫统一改用 `NATIVE_CPU_AVAILABLE`。
+- 顶层导出：`performance.rs` / `windows.rs` 再导出 `start_cpu_probe` + `NATIVE_CPU_AVAILABLE`。
+- **UI**（`perf_bar.rs` 温度设置）：启用时显示「启动 CPU 自采集 / 与功耗」按钮（按是否勾选功耗指标切换），提示文案随可用性切换，启动失败弹提示。
+- **内置打包链**：`build.rs` 照搬 halo 模式加 `DAOZAI_BUNDLED_CPU_PROBE`（include_bytes 内置 exe 到 OUT_DIR，带 check-cfg）；新增 `global.json`（锁 .NET SDK 10.0.405）；CI 加 `setup-dotnet`；`installer/build-innosetup.ps1` 在主程序构建前调用 `publish.ps1` 编译采集器并设 env；新增 `publish.ps1` + `packages.release.lock.json`；`THIRD_PARTY_NOTICES.txt` 补 LibreHardwareMonitor / .NET 10 / HIDSharp 等 219 行声明。
+- 新增 1 个测试锁定内置采集器缓存的校验/修复逻辑。
+
+### 20.2 限制 / 待实机确认
+
+- 本机未装 .NET 10 SDK，采集器的真实编译与 `--self-test` 只能在 CI / 装了 SDK 的机器上跑；本轮已用假文件模拟 `DAOZAI_BUNDLED_CPU_PROBE` 验证 Rust 侧 include_bytes 分支可编译。
+- 实机需验证：PawnIO 驱动安装检测、提权（管理员）、共享内存读数、与 Core Temp 数据对照；缺驱动/权限时按钮报错但仍可正常使用 Core Temp 路径。
+- `NATIVE_CPU_AVAILABLE` 在常规（非内置、非测试）构建下为 false，按钮不显示——只有正式包（CI 内置采集器）才会启用。
+
+### 20.3 验证与提交
+
+- `cargo check --all-targets` 与 `cargo check --features d3d12 --all-targets` 均通过；模拟内置环境变量的 check 通过。
+- dev-release 全量：lib **1848 通过 / 0 失败 / 153 忽略**（含 1 个新增采集器测试），bin **13 通过 / 0 失败**。两个 .ps1 通过语法校验。
+- 提交 `22f3128d`。未合 main、未推送、未打包、未部署（打包需 .NET SDK）。
