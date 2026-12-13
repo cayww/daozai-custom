@@ -1,0 +1,188 @@
+# 上游 v0.6.76 / v0.6.77 合并与 D3D12 接入情况
+
+> 更新日期：2026-12-13 12:35
+> 分支：`merge-v0677-full`（基于 main `5a288fd4`，未合回 main、未推送、未打包、未部署）
+> 关联交接：`~/Desktop/HANDOFF.md` §7.0zzzzz-bg / §7.0zzzzz-bh
+
+---
+
+## 1. 背景与目标
+
+- 上游仓库：`Renly1994/xiaotang-daozai`，本地 remote `upstream`。
+- 上次（2026-12-09）已按「备份 → src/+spike/ 双目录核查 → A/B/C 分类 → 只移植可落地改动」处理过 v0.6.75。
+- 本次用户要求：
+  1. 合并上游新版本（v0.6.76 + v0.6.77）；
+  2. 尽量全移植；
+  3. 把 D3D12 架构合进来，与 D3D11 自绘栈共存；
+  4. 除插件市场需要 D3D12 的地方外，优先使用 D3D11；
+  5. 把之前提交给上游 PR #235、但未被采纳的 D3D12 优化加回（不用分层渲染、回读返回 false 等）。
+
+---
+
+## 2. 上游版本与拉取
+
+GitHub 直连被重置（curl 20s 超时），改用镜像拉取：
+
+```bash
+git fetch https://ghfast.top/https://github.com/Renly1994/xiaotang-daozai.git \
+  '+refs/heads/*:refs/remotes/upstream/*'
+```
+
+| 项 | 值 |
+|---|---|
+| upstream/main | `1dfb829a`（v0.6.77 之后一个提交） |
+| v0.6.75 | `8f8652d`（2026-12-06，上次已处理） |
+| v0.6.76 | `b3df39ee`（2026-12-11） |
+| v0.6.77 | `7df9a1db`（2026-12-12） |
+| 本次区间 | `8f8652d..upstream/main`：155 提交（74 功能提交）/ 146 文件 / +20679 行 |
+| 分叉状态 | main 相对 upstream：1074 ahead / 250 behind |
+| 备份分支 | `backup-before-merge-v0676-v0677` → `5a288fd4` |
+
+---
+
+## 3. 合并策略：为什么没有整体 merge
+
+先试算了全量 merge：
+
+- `git merge-tree --write-tree main upstream/main`：110 个冲突文件；
+- 实跑 `git merge --no-commit --no-ff upstream/main`：113 个未合并文件、约 500 个冲突块；
+- 冲突集中在 `src/main.rs`（38 块）、`spike/plugin_interactions.rs`（33）、`spike/pinned.rs`（29）、`src/calendar/mod.rs`（28）等；
+- 上游 `src/app.rs` / `src/extras.rs` 与定制版目录化后的 `src/core/`、`src/ui/`、`src/features/` 重复，机械选边无法收敛。
+
+因此 abort，沿用上次经验改为**按模块移植**：备份 → 双目录核查 → A/B/C 分类 → 只移植可落地项 → 编译 / 全量测试 → 文档。
+
+---
+
+## 4. 本次已移植内容
+
+### 4.1 D3D12 架构（代码级共存）
+
+- 从 upstream/main 恢复 vendored crates：`vendor/eframe`、`vendor/egui`、`vendor/egui-wgpu`、`vendor/egui-winit`、`vendor/wgpu-hal`（egui 0.31 / wgpu 24 dx12）。
+- Cargo 侧：`[patch.crates-io]` 指向上述 vendor；新增别名依赖 `eframe_d3d12 = { package = "eframe", path = "vendor/eframe" }` 与 `d3d12` feature；默认 egui 0.38（git `daf857d`）不变。
+- 上游 `src/material/*`（`mod` / `backdrop` / `backdrop::duplication` / `controls` / `pipeline` + 3 个 WGSL，约 3200 行）移植到 `src/d3d12/material/`，`eframe::` 机械改为 `eframe_d3d12::`。
+- 跨版本适配：`MaterialSpec` 补 `entry: ""`；egui 0.31 → 0.38 的 `ColorImage` 逐像素转换、`Rect/Pos2` 转换；WGSL include 路径改为 `../../../spike/...`。
+- `src/lib.rs`：`#[cfg(all(windows, feature = "d3d12"))] pub mod d3d12;`。
+- `FrameOut` 增加同名 cfg 的 `material_layer` 字段；`native::Window` 增加 `material_window()`（调 vendor `direct_composition_active`）与 `ensure_material_capture_exclusion()`（当前为 `Ok(false)` 占位）。
+
+### 4.2 小修
+
+| 上游提交 | 内容 | 落点 |
+|---|---|---|
+| `9060754e` | 迈从共用接收器命名 | `assets/builtin-usb-receivers.json`、`src/features/bt/receivers.rs`（`_ => listed`），同步测试期望 |
+| `b92476fc` | 剪映跨版本目录避让 | `src/ui/avoidance.rs`：新增 `jianying_install_root` / `same_app` / `stored_app_path` / `merge_saved_apps`；设置加载去重 + 回归测试 |
+
+### 4.3 PR #235 中未采纳、已加回的优化
+
+PR #235（`cayww` → `Renly1994/xiaotang-daozai`）目前仍 open，head `a7ec4112`，主体提交 `beda038b`。上游 main 未采纳项与本次处理：
+
+| 优化 | 上游状态 | 本次处理 |
+|---|---|---|
+| `wants_frames()` 恒 false、不用分层读回 | 未采纳，仍为 `opaque_surface && layering != Unavailable` | 定制版 D3D11 栈本来就满足：`wants_frames()` 恒 false、`present_frame()` 返回 false，保持不动 |
+| DComp 建窗前预检 | 未采纳 | `vendor/egui-wgpu/src/winit.rs` 新增 `direct_composition_available()`（D3D11 → IDXGIDevice → DCompositionCreateDevice2 → CreateVisual，硬件/WARP 两轮） |
+| 窗口无 GDI 重定向表面 | 未采纳 | `vendor/egui-winit/src/lib.rs`：主岛窗口且 `DAOZAI_DCOMP` 存在时 `with_no_redirection_bitmap(true)` |
+| 无待重绘请求不忙等 | 部分采纳（仅 DComp 时 Wait） | `vendor/eframe/src/native/run.rs`：去掉 `ControlFlow::Poll`，无待重绘时明确 `ControlFlow::Wait` |
+| `MemoryHints::Manual(8–64MB)` | 未采纳，仍是 `MemoryUsage` | 新增 `src/d3d12/graphics.rs`：`configure()` 应用 Manual 块 + `max_non_sampler_bindings=65536`，`DAOZAI_WGPU_MEMHINTS` 可回退 |
+| `DAOZAI_DCOMP` 环境变量污染修复 | 未采纳 | `DcompEnvGuard`：启动期按预检设置，Drop 恢复原值 |
+
+---
+
+## 5. 暂放项与原因（C 类）
+
+| 类别 | 代表提交 / 功能 | 暂放原因 |
+|---|---|---|
+| 时光岛 / 漫游 | `1d220e0b` 等 9 个提交 | 新子系统，与页面、宠物、置物架、天气深耦合 |
+| wgpu 玻璃透镜 | `901b1251` 等 8 个提交 | 依赖上游 app/material 运行时；定制液态玻璃是独立 D3D11 HLSL 实现 |
+| 3 款新皮肤 | `901b1251` | 皮肤系统已分叉 |
+| MCP 接入 | `31df2d1f` 等 | 新子系统，需新建桥与权限体系 |
+| CalDAV 独立设置 | `1a04215c`、`6a9b13e4` | 设置与账号模型不同 |
+| 全局呼出快捷键 | `80df9f08` | 与标题栏既有热区冲突，需单独设计 |
+| 圣诞桌面 vendor | `2c2e7dc0` 等 | 新增 .NET 子系统，与 D3D11 栈无关 |
+| 插件 SDK 四件套 | #88/#91/#92/#93 | 2026-12-09 已硬做尝试并回退（编译过但功能未接线，风险高） |
+| PawnIO .NET CPU 探针 | `2e3b0499` | 新增 .NET 运行时依赖 |
+| 性能进程名系列 | `e3c7ddde` 等 4 个 | 定制性能 UI 结构不同 |
+| 图形内存误判分类 | `0ce9c01f` | 定制诊断无 `graphics()` hook |
+| 鼠标穿透系列 | `1112bc79` 等 6 个 | 需改 native/input/tray，与既有点击语义冲突 |
+
+---
+
+## 6. D3D12 接入情况（当前状态）
+
+### 6.1 已做到
+
+- **代码与依赖共存**：上游 D3D12 材质栈完整存在于 `src/d3d12/`，依赖 vendored egui 0.31 系列已恢复并纳入 `Cargo.lock`。
+- **可独立编译**：`cargo check --features d3d12 --all-targets` 通过；默认 `cargo check --all-targets` 也通过。
+- **D3D11 优先**：默认 feature 不含 `d3d12`，主应用渲染仍走 D3D11 自绘栈 + HLSL 液态玻璃；`wants_frames()` 恒 false，无分层读回。
+- **PR #235 优化已回补**：见 §4.3。
+
+### 6.2 尚未做到（关键限制）
+
+- 运行时启动路径**没有接入 D3D12**：主循环仍由 `winit_runner` / D3D11 自绘栈驱动，PR #235 的 eframe 0.31 App 主循环没有移植。
+- 实机渲染仍走 D3D11；D3D12 材质运行时 `Runtime` / `Layer` 目前只有代码，没有被主程序调用。
+- `ensure_material_capture_exclusion()` 是空实现（定制 D3D11 栈无 capture-exclusion 管理器）。
+- 抓屏排除、透明交换链与 DComp 与主窗口生命周期的整合尚未验证。
+
+**结论：当前是“D3D12 代码与依赖已并入、编译通过、优化已回补”，不等于“实机 D3D12 渲染可用”。**
+
+### 6.3 要真正启用 D3D12，还需
+
+1. 接 eframe 0.31 的 App 主循环（上游 `src/main.rs` 约 2000 行），或把 wgpu 输出拷进 D3D11 交换链；
+2. 把 `FrameOut.material_layer` 的填充逻辑从上游 `app.rs` 适配到定制 `core/app/app_frame.rs`；
+3. 实现完整的抓屏排除（DComp 下窗口不进 WGC 捕获）；
+4. 实机验证 DComp 透明交换链、轮廓裁剪、收起/展开帧率与内存；
+5. 只有在插件材质确实需要 D3D12 时才走这条路径，其余场景保持 D3D11。
+
+---
+
+## 7. 验证记录
+
+```bash
+# 编译
+cargo check --locked --all-targets
+cargo check --features d3d12 --all-targets
+
+# 全量测试（dev-release，串行，隔离数据目录）
+DAOZAI_DATA_DIR=E:/code/daozai-custom/merge-work/test-data \
+  cargo test --locked --profile dev-release --lib -- --test-threads=1
+DAOZAI_DATA_DIR=E:/code/daozai-custom/merge-work/test-data \
+  cargo test --locked --profile dev-release --features d3d12 --lib -- --test-threads=1
+```
+
+| 场景 | 结果 |
+|---|---|
+| 默认 `cargo check --all-targets` | EXIT=0 |
+| `--features d3d12` `cargo check --all-targets` | EXIT=0 |
+| 默认 dev-release 全量 | **1809 passed / 0 failed / 145 ignored** |
+| `--features d3d12` dev-release 全量 | **1837 passed / 0 failed / 153 ignored** |
+
+---
+
+## 8. 提交记录
+
+| 提交 | 内容 |
+|---|---|
+| `afe9c69b` | `feat: 并入上游 D3D12 材质栈并与 D3D11 自绘栈共存` |
+| `7d72a078` | `feat: 移植上游迈从接收器命名与剪映跨版本避让修复` |
+| `0c5ec107` | `docs: 记录上游 v0.6.76/77 合并与 D3D12 栈移植` |
+| `09038394` | `perf: 加回 PR 235 的 D3D12 优化并保持 D3D11 默认` |
+| `4b81081e` | `docs: 记录 PR 235 D3D12 优化加回` |
+| 本文档 | `docs: 整理 v0.6.76/77 合并与 D3D12 接入文档` |
+
+均未合回 main，未推送，未打包，未部署。
+
+---
+
+## 9. 操作踩坑
+
+- **网络**：`upstream` 直连被重置；`ghfast.top` / `gh-proxy.com` / `ghproxy.net` 镜像可用。
+- **行尾**：`assets/builtin-usb-receivers.json` 与 vendored 文件是 LF；Windows 下 Python `write_text` 会写成 CRLF，造成整文件 diff。已改为字节替换，diff 收敛。
+- **测试漂移**：上游 `9060754e` 改了接收器默认名，定制版既有测试仍断言旧名，需同步测试期望（否则 1 failed）。
+- **整体 merge**：目录化后的定制版与上游 src 布局不同，500+ 冲突块不可机械选边，必须按模块移植。
+
+---
+
+## 10. 待办
+
+- [ ] 决定是否为插件市场材质启用 `d3d12` feature（当前默认关闭）。
+- [ ] D3D12 运行时接线（主循环 / material_layer / 抓屏排除）。
+- [ ] 实机验证 D3D12：DComp 透明交换链、轮廓裁剪、收起展开帧率、内存。
+- [ ] 视验证结果决定是否合回 main、是否打包 / 部署 / 发版。
