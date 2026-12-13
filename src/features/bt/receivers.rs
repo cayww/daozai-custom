@@ -122,7 +122,7 @@ fn receiver_snapshot_with_product(
                         "mchose a7 v3 pro" => "迈从 A7 V3 Pro 2.4G 接收器",
                         "mchose k5 ultra" => "迈从 K5 Ultra 2.4G 接收器",
                         "mchose k7 v2 ultra+" => "迈从 K7 V2 Ultra+ 2.4G 接收器",
-                        _ => "迈从 2.4G 鼠标接收器",
+                        _ => listed,
                     },
                     "VID_258A&PID_01BB" => match read_product().trim_end_matches(" 2.4g") {
                         "rk r87 pro" => "RK R87 Pro 2.4G 接收器",
@@ -941,7 +941,7 @@ mod tests {
     fn mchose_1018_labels_each_receiver_before_battery_is_available() {
         let manifest = json!({
             "id": "daozai.wireless-receivers", "api_version": 1, "version": "1.5.5",
-            "receivers": [{"vid": "3837", "pid": "1018", "name": "迈从 2.4G 鼠标接收器"}]
+            "receivers": [{"vid": "3837", "pid": "1018", "name": "迈从 2.4G 接收器"}]
         });
         let package = Package::parse(&serde_json::to_vec(&manifest).unwrap()).unwrap();
         let first = r"USB\VID_3837&PID_1018\FIRST";
@@ -952,7 +952,7 @@ mod tests {
             ([Some("MCHOSE A7 V3 Pro"), Some("MCHOSE K7 V2 Ultra+")],
              ["迈从 A7 V3 Pro 2.4G 接收器", "迈从 K7 V2 Ultra+ 2.4G 接收器"]),
             ([Some("MCHOSE K5 Ultra Max"), None],
-             ["迈从 2.4G 鼠标接收器", "迈从 2.4G 鼠标接收器"]),
+             ["迈从 2.4G 接收器", "迈从 2.4G 接收器"]),
         ] {
             let devices = receiver_snapshot_with_product(Some(&package), [second, first], |instance| {
                 (if instance == first { first_product } else { second_product }).map(str::to_owned)
