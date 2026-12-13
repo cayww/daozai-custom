@@ -38,6 +38,8 @@ pub struct Env {
     pub recording: bool,
     /// 因「全屏时隐藏」而隐藏岛体，沿用外壳对设置和所在屏幕的判断。
     pub fullscreen_hidden: bool,
+    /// 全局热键刚被按下（外壳消费一次后清零）。
+    pub island_hotkey_pressed: bool,
     /// 前台浏览器的顶部是否与岛重叠；岛仔自身窗口或暂不可读时为 None。
     pub browser_at_top: Option<bool>,
     pub media: NowPlaying,
@@ -69,7 +71,7 @@ impl Default for Env {
             clock: String::new(), today: String::new(), date: String::new(),
             battery: None, charging: false, network: None, cursor: None, desktop_cursor: None,
             cancel_position_drag: false, primary_down: None, idle_seconds: None, screen_locked: false,
-            recording: false, fullscreen_hidden: false, browser_at_top: None, media: NowPlaying::default(),
+            recording: false, fullscreen_hidden: false, island_hotkey_pressed: false, browser_at_top: None, media: NowPlaying::default(),
             volume: None, bt: Vec::new(), bt_ready: false, receivers: Vec::new(),
             screen: None, window_origin: [0.0; 2], backdrop: None, glass_blur: false, opaque_surface: false,
         }
@@ -112,6 +114,8 @@ pub enum Cmd {
     DisconnectNotifications,
     /// 开机启动开关的目标状态（三态里只有 On/Off 两种可写）。
     SetAutostart(bool),
+    #[cfg(windows)]
+    SetIslandHotkey { enabled: bool, key: String },
     AddFiles,
     DragFile(PathBuf),
     QuotaRefresh,

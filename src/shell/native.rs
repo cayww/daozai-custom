@@ -21,13 +21,15 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, GetCapture, ReleaseCapture, VK_F9, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
+    GetAsyncKeyState, GetCapture, ReleaseCapture, RegisterHotKey, UnregisterHotKey,
+    HOT_KEY_MODIFIERS, MOD_NOREPEAT, VK_F9, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
     VK_XBUTTON1, VK_XBUTTON2,
 };
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const SUBCLASS_ID: usize = 0x4E55_5341; // "DAOZAI"
+const ISLAND_HOTKEY_IDS: [i32; 2] = [0x4440, 0x4441];
 #[allow(dead_code)]
 const WS_EX_NOREDIRECTIONBITMAP: isize = 0x0020_0000;
 
@@ -39,6 +41,8 @@ static FG_CHANGED: AtomicBool = AtomicBool::new(false);
 thread_local! {
     static FG_CONTEXT: std::cell::RefCell<Option<eframe::egui::Context>> = const { std::cell::RefCell::new(None) };
     static CLICK_THROUGH_HOLD: std::cell::Cell<ClickThroughHold> = const { std::cell::Cell::new(ClickThroughHold { hwnd: HWND(std::ptr::null_mut()), passive: false, key_down: false, active: false }) };
+    static ISLAND_HOTKEY: std::cell::Cell<Option<(HWND, i32, crate::model::WechatWakeShortcut)>> = const { std::cell::Cell::new(None) };
+    static ISLAND_HOTKEY_PRESSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[derive(Clone, Copy, Default)]
@@ -377,6 +381,15 @@ unsafe extern "system" fn subclass(
     _id: usize,
     _data: usize,
 ) -> LRESULT {
+    if msg == WM_HOTKEY
+        && ISLAND_HOTKEY.get().is_some_and(|(owner, id, _)| owner == hwnd && wp.0 == id as usize)
+    {
+        ISLAND_HOTKEY_PRESSED.set(!ISLAND_HOTKEY_PRESSED.get());
+        FG_CONTEXT.with_borrow(|context| {
+            if let Some(context) = context { context.request_repaint_of(eframe::egui::ViewportId::ROOT); }
+        });
+        return LRESULT(0);
+    }
     if matches!(
         msg,
         WM_DWMCOMPOSITIONCHANGED | WM_DISPLAYCHANGE | WM_DWMCOLORIZATIONCOLORCHANGED
@@ -651,6 +664,24 @@ impl Window {
         self.hwnd
     }
 
+    /// 注册 / 改绑全局呼出键；返回 false 表示被其他程序占用。
+    pub fn set_island_hotkey(&self, key: Option<&str>) -> bool {
+        use crate::model::KeyCombination;
+        let shortcut = match key {
+            Some(key) => match KeyCombination::parse_island(key) {
+                Some(shortcut) => Some(shortcut),
+                None => return false,
+            },
+            None => None,
+        };
+        set_island_hotkey(self.hwnd, shortcut)
+    }
+
+    /// 外壳每帧取走一次热键状态。
+    pub fn take_island_hotkey(&self) -> bool {
+        ISLAND_HOTKEY_PRESSED.replace(false)
+    }
+
     fn canvas_rect(&self) -> Option<RECT> {
         let mut r = RECT::default();
         unsafe { GetWindowRect(self.hwnd, &mut r).ok()?; }
@@ -727,6 +758,10 @@ impl Window {
             FG_CONTEXT.set(Some(egui_ctx.clone()));
         }
         CLICK_THROUGH_HOLD.set(ClickThroughHold { hwnd, ..Default::default() });
+        let settings = crate::model::Settings::load();
+        if settings.island_hotkey_enabled {
+            let _ = set_island_hotkey(hwnd, crate::model::KeyCombination::parse_island(&settings.island_hotkey));
+        }
         // 区域用哨兵值：首帧（包括启动即隐藏的空区域）也必须真正调用 SetWindowRgn，
         // 否则整块透明画布会挡住下层程序的点击。
         // D3D11+DComp 有逐像素 alpha，不需要旧 wgpu 时代的轮廓裁剪兜底。
@@ -1135,8 +1170,33 @@ impl Window {
     }
 }
 
+fn set_island_hotkey(hwnd: HWND, shortcut: Option<crate::model::WechatWakeShortcut>) -> bool {
+    use crate::model::KeyCombination;
+    let previous = ISLAND_HOTKEY.get().filter(|(owner, _, _)| *owner == hwnd);
+    if previous.map(|(_, _, key)| key) == shortcut { return true; }
+    let next = shortcut.map(|shortcut| {
+        let [first, second] = ISLAND_HOTKEY_IDS;
+        let id = if previous.is_some_and(|(_, id, _)| id == first) { second } else { first };
+        (hwnd, id, shortcut)
+    });
+    if let Some((_, id, key)) = next {
+        let modifiers = HOT_KEY_MODIFIERS(u32::from(key.modifiers)) | MOD_NOREPEAT;
+        if unsafe { RegisterHotKey(hwnd, id, modifiers, u32::from(key.key)) }.is_err() { return false; }
+    }
+    if let Some((_, id, _)) = previous {
+        if unsafe { UnregisterHotKey(hwnd, id) }.is_err() {
+            if let Some((_, id, _)) = next { let _ = unsafe { UnregisterHotKey(hwnd, id) }; }
+            return false;
+        }
+    }
+    ISLAND_HOTKEY.set(next);
+    ISLAND_HOTKEY_PRESSED.set(false);
+    true
+}
+
 impl Drop for Window {
     fn drop(&mut self) {
+        set_island_hotkey(self.hwnd, None);
         unsafe {
             let _ = RemoveWindowSubclass(self.hwnd, Some(subclass), SUBCLASS_ID);
             if !self.hook.is_invalid() {

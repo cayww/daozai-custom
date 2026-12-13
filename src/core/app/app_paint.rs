@@ -466,7 +466,7 @@ impl App {
             self.w.snap(bw);self.h.snap(bh);
         }
     }
-    pub(super) fn morph(&mut self, want: bool, inside: bool, t: f64, dt: f32) {
+    pub(super) fn morph(&mut self, want: bool, close_now: bool, t: f64, dt: f32) {
         let (bw, bh) = self.base_size();
         let tuning=self.settings.open_anim.tuning();
         let instant=tuning.is_none();
@@ -552,7 +552,7 @@ impl App {
             self.hover_since = None;
             if self.open {
                 let since = *self.leave_since.get_or_insert(t);
-                if self.mouse_passthrough || t - since >= LEAVE_DELAY {
+                if self.mouse_passthrough || close_now || t - since >= LEAVE_DELAY {
                     self.open = false;
                     self.music_volume_open=false;
                     self.leave_since = None;
@@ -567,7 +567,7 @@ impl App {
                 self.h.target = bh;
             }
         }
-        let _ = inside;
+        let _ = close_now;
         self.page_height.target=self.expanded_height();
         if self.open {self.h.target=self.page_height.target;}
         self.page_height.step(dt);

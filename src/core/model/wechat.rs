@@ -23,7 +23,19 @@ pub(crate) struct WechatWakeShortcut {
     pub(crate) modifiers: u8,
     pub(crate) key: u16,
 }
+/// 上游 v0.6.77 把微信组合键泛化为通用组合键；定制版保留原类型名，用别名兼容。
+pub(crate) type KeyCombination = WechatWakeShortcut;
+
+/// 默认的岛仔全局呼出键。
+pub(crate) const DEFAULT_ISLAND_HOTKEY: &str = "Ctrl+Shift+F11";
+
 impl WechatWakeShortcut {
+    #[cfg(windows)]
+    pub(crate) fn parse_island(value: &str) -> Option<Self> {
+        // F12 被 Windows 调试器保留，不能注册为全局热键。
+        Self::parse(value).filter(|shortcut| shortcut.key != 0x7b)
+    }
+
     pub(crate) const ALT: u8 = 1;
     pub(crate) const CTRL: u8 = 2;
     pub(crate) const SHIFT: u8 = 4;

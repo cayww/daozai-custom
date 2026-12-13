@@ -584,9 +584,35 @@ impl App {
             }
             want || self.open && (self.plugin_keyboard.is_some() || self.plugins.island_prompt_pending())
         };
+        if !can_keep_hover {
+            self.hotkey_waiting_for_mouse = false;
+        } else if self.hotkey_waiting_for_mouse && inside {
+            self.hotkey_waiting_for_mouse = false;
+            self.hover_lock = false;
+        }
         let was_open = self.open;
-        let want = want && !self.mouse_passthrough;
-        self.morph(want, inside, env.t, dt);
+        let mut hotkey_closed = false;
+        if env.island_hotkey_pressed && can_keep_hover && !self.is_editing() {
+            self.forced_open_until = 0.0;
+            if self.open {
+                self.hold_open = false;
+                self.hover_lock = true;
+                #[cfg(windows)]
+                if plugin_notice_detail { self.close_plugin_notice_detail(); }
+                #[cfg(feature="sdk-js")]
+                { self.plugin_keyboard = None; }
+                self.hotkey_waiting_for_mouse = false;
+                hotkey_closed = true;
+            } else {
+                self.leave_since = None;
+                self.hover_lock = false;
+                self.hotkey_waiting_for_mouse = !inside;
+                self.expand_page();
+            }
+        }
+        let want = want || self.hotkey_waiting_for_mouse;
+        let want = want && !self.mouse_passthrough && !hotkey_closed;
+        self.morph(want, hotkey_closed, env.t, dt);
         // 长条收窄后仍认原来的悬停位置，实际点击和滚轮继续按展开面板命中。
         if can_keep_hover && !was_open && self.open && hover_wants_open && !self.drag_hot {
             self.hover_open_area = Some(hit.translate(-win.center().to_vec2()));

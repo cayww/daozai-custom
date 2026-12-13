@@ -2083,3 +2083,24 @@ liquid_cfg.cursor_hint:
 tray.mouse_click_through:
   zh-CN: "鼠标穿透"
   en: "Mouse click-through"
+extras.shortcuts:
+  zh-CN: "快捷键"
+  en: "Shortcuts"
+extras.open_daozai:
+  zh-CN: "呼出岛仔"
+  en: "Open Daozai"
+extras.after_the_pointer_enters_daozai_moving_away_collapses_the_island:
+  zh-CN: "鼠标进入岛仔后，移开自动收起。"
+  en: "After the pointer enters Daozai, moving it away collapses the island."
+extras.hotkey:
+  zh-CN: "组合键"
+  en: "Shortcut"
+extras.apply_shortcut:
+  zh-CN: "应用组合键"
+  en: "Apply shortcut"
+extras.enter_a_valid_shortcut_such_as:
+  zh-CN: "请输入有效的组合键，例如 Ctrl+Shift+F11。"
+  en: "Enter a valid shortcut such as Ctrl+Shift+F11."
+extras.could_not_register_shortcut:
+  zh-CN: "这组快捷键无法注册，可能已被其他应用占用。"
+  en: "Could not register the shortcut. Another app may already use it."

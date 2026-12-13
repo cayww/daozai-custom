@@ -407,6 +407,10 @@ impl Shell {
                 #[cfg(not(windows))] {false}
             },
             recording: false,
+            island_hotkey_pressed: {
+                #[cfg(windows)] {self.native.as_ref().is_some_and(|window| window.take_island_hotkey())}
+                #[cfg(not(windows))] {false}
+            },
             fullscreen_hidden: {
                 #[cfg(windows)] {self.hidden}
                 #[cfg(not(windows))] {false}
@@ -997,6 +1001,18 @@ impl Shell {
                         cal.configure(configs.clone(),self.app.settings.calendar_auto_sync);
                         self.cal_sig=Some((configs,self.app.settings.calendar_auto_sync));
                     }
+                },
+                #[cfg(windows)]
+                Cmd::SetIslandHotkey { enabled, key } => {
+                    let binding = enabled.then_some(key.as_str());
+                    let applied = self.native.as_ref().is_some_and(|window| window.set_island_hotkey(binding));
+                    self.app.island_hotkey_error = !applied;
+                    if applied {
+                        self.app.settings.island_hotkey_enabled = enabled;
+                        self.app.settings.island_hotkey = key;
+                        self.app.settings.save();
+                    }
+                    ctx.request_repaint_of(egui::ViewportId::ROOT);
                 },
                 Cmd::Focus => ctx.send_viewport_cmd(egui::ViewportCommand::Focus),
             }

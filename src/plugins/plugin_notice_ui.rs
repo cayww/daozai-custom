@@ -224,6 +224,12 @@ impl App {
         }
     }
 
+    pub(crate) fn close_plugin_notice_detail(&mut self) {
+        self.plugin_notice_ui.detail = None;
+        self.plugin_notice_ui.answers.clear();
+        self.plugin_notice_ui.submitted = false;
+    }
+
     fn show_plugin_notice_detail(&mut self, source: &str, id: &str) {
         if let Some(notice) = self.plugin_notice_ui.find(source, id).cloned() {
             if !self.plugin_notice_ui.is_status(source, id) {

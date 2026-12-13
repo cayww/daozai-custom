@@ -850,6 +850,8 @@ pub struct App {
     pub(crate) last_reminder: f64,
     pub(crate) health_pending: [bool;2],
     pub(crate) fullscreen_hidden: bool,
+    /// 热键展开后等鼠标进入；期间不因悬停离开而收起。
+    pub(crate) hotkey_waiting_for_mouse: bool,
     /// 久坐计时起点，确认提醒或点「起身了」后重置。
     pub(crate) sit_start: f64,
     pub(crate) sit_t: Spring,
@@ -892,6 +894,8 @@ pub struct App {
     forced_open_until:f64,
     /// 托盘鼠标穿透：主岛不接收任何输入，点击落到下层窗口。
     mouse_passthrough: bool,
+    #[cfg(windows)]
+    pub island_hotkey_error: bool,
     /// 控件弹簧：入场（跟着 `reveal` 张开，带过冲）与按压（果冻回弹）。
     /// 公式 a = -k(x-target) - 2ζ√k·v，和岛体自己的 w/h 同一套实现。
     pub(crate) ctl_appear:[anim::Spring; CTL_N],
@@ -1303,6 +1307,7 @@ impl App {
             last_reminder: 0.0,
             health_pending: model::load_health_pending(),
             fullscreen_hidden: false,
+            hotkey_waiting_for_mouse: false,
             sit_start: 0.0,
             sit_t: Spring::new(1.0, 400.0, 0.8),
             pomo: Pomo { phase: Phase::Focus, remaining: focus_seconds, running: false, completion_pending: false }, settings_editing:false,
@@ -1330,6 +1335,8 @@ impl App {
             music_artwork: None,
             forced_open_until:0.0,
             mouse_passthrough: false,
+            #[cfg(windows)]
+            island_hotkey_error: false,
             ctl_appear:std::array::from_fn(|_|anim::Spring::new(0.0,CTL_APPEAR.0,CTL_APPEAR.1)),
             ctl_press:std::array::from_fn(|_|anim::Spring::new(0.0,CTL_PRESS.0,CTL_PRESS.1)),
             music_seek_drag:None,

@@ -99,6 +99,40 @@ impl crate::app::App {
             settings_control_row_right(ui,crate::t!("extras.show_date"),date_modes);
         }
     });
+    #[cfg(windows)]
+    {
+        settings_label(ui, crate::t!("extras.shortcuts"));
+        settings_card(ui, |ui| {
+            use crate::model::KeyCombination;
+            let enabled = self.settings.island_hotkey_enabled;
+            let mut requested = enabled;
+            setting_row(ui, crate::t!("extras.open_daozai"),
+                crate::t!("extras.after_the_pointer_enters_daozai_moving_away_collapses_the_island"),
+                &mut requested);
+            let draft_id = ui.id().with("island-hotkey-draft");
+            let mut key = ui.data(|data| data.get_temp::<String>(draft_id))
+                .unwrap_or_else(|| self.settings.island_hotkey.clone());
+            ui.horizontal(|ui| {
+                ui.label(crate::t!("extras.hotkey"));
+                ui.add(egui::TextEdit::singleline(&mut key).desired_width(150.0).char_limit(48));
+            });
+            if key.trim() == self.settings.island_hotkey {
+                ui.data_mut(|data| data.remove::<String>(draft_id));
+            } else {
+                ui.data_mut(|data| data.insert_temp(draft_id, key.clone()));
+            }
+            let valid = KeyCombination::parse_island(key.trim()).is_some();
+            let apply = key.trim() != self.settings.island_hotkey
+                && ui.add_enabled(valid, egui::Button::new(crate::t!("extras.apply_shortcut"))).clicked();
+            if !valid { settings_hint(ui, crate::t!("extras.enter_a_valid_shortcut_such_as")); }
+            if self.island_hotkey_error { settings_hint(ui, crate::t!("extras.could_not_register_shortcut")); }
+            if apply || requested != enabled {
+                let key = if apply { key.trim().into() } else { self.settings.island_hotkey.clone() };
+                self.pending.push(Cmd::SetIslandHotkey { enabled: requested, key });
+                ctx.request_repaint_of(egui::ViewportId::ROOT);
+            }
+        });
+    }
     settings_label(ui,crate::t!("extras.startup"));
     settings_card(ui,|ui|{
         use crate::model::AutostartState;
