@@ -25,7 +25,7 @@ impl Skin {
             "glass_light" => Self::GlassLight,
             "glass" | "glass_dark" => Self::GlassDark,
             "liquid_glass" | "liquid" => Self::Liquid,
-            // 上游这三款外观依赖 wgpu/D3D12璃染的皮质光镜，定到定制版已有的 D3D11 实现：
+            // 上游这三款外观依赖 wgpu/D3D12 渲染的玻璃透镜，定到定制版已有的 D3D11 实现：
             // 星雨 / 深海 → 浮动云，玻璃透镜 → D3D11 液态玻璃。
             "star_rain" | "deep_sea" => Self::Fluid,
             "glass_lens" => Self::Liquid,
