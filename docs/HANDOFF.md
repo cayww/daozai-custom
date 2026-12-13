@@ -3982,3 +3982,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 定制版 spike 运行时与上游系统性分叉，机械二选一丢功能，逐 hunk 合并需改 SourceGrant/read_single 签名等耦合地基。
 - 决定性理由：无任何内置/市场插件使用这 4 项 capability，接通后无法验证正确性。与 12-09 回退结论一致，维持暂放。
 - 全部尝试已回退，工作树干净；备份分支 backup-before-sdk-20261213-1922。详见合并文档 §21。
+
+
+### 7.0zzzzz-bu 合并 Review（2026-12-13 19:40，分支 `merge-v0677-full`）
+- 审查 main..HEAD 全部 26 提交。发现并修复 1 个真实 bug：全局快捷键给 Env 加字段后漏改录制器 `daozai-record/main.rs` 的 Env 构造，只在 record feature 下编译，默认测试覆盖不到；用 CI feature 组合 check 暴露。
+- 修复：补 `island_hotkey_pressed`，另修皮肤注释错别字。提交 `cb858f69`。
+- 核查通过：页面表扩容一致性、todo/settings 向后兼容、热键注册注销配对、MCP token 不入诊断包、CalDAV/PawnIO 配置路径、皮肤三款映射。
+- 既有问题（非本次）：`--no-default-features` 编译失败，基线 main 同样失败。
+- 验证：CI feature 组合 + d3d12 check 通过；lib 1848/0/153、bin 13/0/0、record 通过。详见合并文档 §22。

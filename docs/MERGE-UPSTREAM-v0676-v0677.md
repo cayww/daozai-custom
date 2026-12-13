@@ -449,3 +449,33 @@ MCP 接入、CalDAV 独立同步、全局呼出快捷键、时光岛漫游、wgp
 ### 21.4 结论
 
 维持暂放。若要推进，前提是有**真实插件实际使用这些能力**，再对着那个插件逐函数合并并验证。本轮尝试已全部回退，工作树干净；未提交任何 SDK 代码。
+
+
+## 22. 合并 Review（2026-12-13 19:40）
+
+对 `main..merge-v0677-full` 全部 26 个提交做审查（vendor 栈为整块依赖拷入，重点是移植接线代码）。
+
+### 22.1 发现并修复的问题
+
+- **录制器二进制缺字段（真实 bug）**：全局呼出快捷键给 `Env` 加了 `island_hotkey_pressed`，但漏改 `src/bin/daozai-record/main.rs:444` 的 `Env` 构造。该 bin 只在 `record` feature 下编译，默认全量测试覆盖不到；用 CI 实际组合 `cargo check --features record,sdk-js,sdk-material --all-targets` 才暴露。已补字段，修复后该组合编译通过、`daozai-record` 测试通过。提交 `cb858f69`。
+- **皮肤映射注释错别字**：`appearance.rs` 注释「wgpu/D3D12璃染的皮质光镜」改为「wgpu/D3D12 渲染的玻璃透镜」。同提交修复。
+
+### 22.2 核查通过的高风险项
+
+- **页面表扩容 11→12**：`BUILTIN_PAGE_COUNT` 单点驱动，`PAGE_NAMES`/`PAGE_NAMES_ENGLISH`/`PAGE_SHORTCUT_KEYS`/`PAGE_SETTINGS_TABS`/`VIEWS`/`dots` 全部 12 项且有一致性断言；插件状态页索引 `page - PAGE_NAMES.len()` 自动顺延。`max_slots.min(12)` 是基线既有的 UI 同时可见上限，滑动窗口仍可访问全部页面（边缘变化，非错误）。
+- **数据格式向后兼容**：`todo.txt` 的 `@mcp:` 前缀在旧版本会当普通待办读取；`settings.txt` 的 `page_order` 11 位旧配置补 `11`、8 位补 `8`（基线逻辑不变），`visible_pages` 短配置补齐逻辑正确。
+- **diagnostics 测试期望**：`page_order=11` / `visible_pages=111111111111` 两行本就在基线 fixture 中，扩容后由「被过滤」变为合法纳入，期望值修正是反映正确行为，非迁就测试。
+- **热键注册/注销**：`set_island_hotkey` 与上游逐字一致（先注册新键、失败保留旧键；注销失败回滚新键；`Drop` 里注销）。
+- **MCP 安全**：`--mcp` 入口在诊断工具分支之前、单实例检查之前；Bridge 仅 `127.0.0.1` + 随机 token；`mcp-session.json` 不在诊断归档白名单，token 不会泄露。
+- **CalDAV/PawnIO 配置路径**：`caldav-tasks.json` / `mcp-session.json` 路径互不冲突；PawnIO `build.rs` 的 `DAOZAI_BUNDLED_CPU_PROBE` 内置段与 package.ps1 顺序正确（采集器先于主程序构建）。
+- **皮肤映射**：上游三款 D3D12 皮肤键全部映射到 D3D11 实现并有单测。
+
+### 22.3 既有问题（非本次引入）
+
+- `cargo check --no-default-features --all-targets` 失败（8 个 sdk-js 相关错误）：用基线 worktree 验证，main 上**同样失败**，属项目既有约束（不支持脱离 sdk-js 单独编译），非本次合并回归。
+
+### 22.4 验证
+
+- `cargo check --all-targets` / `--features d3d12 --all-targets` / `--features record,sdk-js,sdk-material --all-targets` 全通过。
+- dev-release 全量：lib **1848 通过 / 0 失败 / 153 忽略**，bin **13 通过 / 0 失败**，`daozai-record` **编译运行通过**。
+- 提交 `cb858f69`（修复）。仍未合 main、未推送、未打包、未部署。
