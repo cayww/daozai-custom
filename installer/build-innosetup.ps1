@@ -42,6 +42,7 @@ $exe = Join-Path $targetDir 'daozai.exe'
 $bridge = Join-Path $targetDir 'daozai-bridge.exe'
 $haloExe = Join-Path $projectRoot ('vendor\halo-rust\target\' + $CargoProfile + '\daozai-halo.exe')
 $hidProbe = Join-Path $projectRoot ('vendor\halo-rust\target\' + $CargoProfile + '\hid-probe.exe')
+$cpuProbeExe = Join-Path $targetDir 'cpu-temperature-probe\CpuTemperatureProbe.exe'
 $dist = Join-Path $projectRoot 'dist'
 
 $cargoVersion = [regex]::Match((Get-Content (Join-Path $projectRoot 'Cargo.toml') -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
@@ -60,10 +61,16 @@ if (-not $SkipBuild) {
         '-C', 'link-arg=/PDBALTPATH:%_PDB%'
     ) -join [char]0x1f
     [Environment]::SetEnvironmentVariable('DAOZAI_TEST_BUILD', $null)
+    $originalCpuProbe = $env:DAOZAI_BUNDLED_CPU_PROBE
     $previousEap = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
         Push-Location $projectRoot
+        # 采集器需先于主程序构建：build.rs 通过 DAOZAI_BUNDLED_CPU_PROBE 内置其字节。
+        $cpuProbeOut = Join-Path $targetDir 'cpu-temperature-probe'
+        & (Join-Path $projectRoot 'tools\cpu-temperature-probe\publish.ps1') -OutputDirectory $cpuProbeOut | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'CPU 采集器构建失败' }
+        $env:DAOZAI_BUNDLED_CPU_PROBE = (Get-Item -LiteralPath $cpuProbeExe).FullName
         & cargo build --locked --profile $CargoProfile --features sdk-js,sdk-material --bin daozai --bin daozai-bridge
         if ($LASTEXITCODE -ne 0) { throw '主程序构建失败' }
         & cargo build --locked --profile $CargoProfile --manifest-path (Join-Path $projectRoot 'vendor\halo-rust\Cargo.toml')
@@ -72,6 +79,7 @@ if (-not $SkipBuild) {
         Pop-Location
         $ErrorActionPreference = $previousEap
         [Environment]::SetEnvironmentVariable('CARGO_ENCODED_RUSTFLAGS', $null)
+        $env:DAOZAI_BUNDLED_CPU_PROBE = $originalCpuProbe
     }
 }
 

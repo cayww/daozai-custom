@@ -274,7 +274,32 @@ impl App {
         let ctx = ui.ctx().clone();
         settings_card(ui, |ui| {
             let before = self.settings.performance_temperature;
-            setting_row(ui, crate::t!("performance_ui.temperature_monitoring"), crate::t!("performance_ui.cpu_temperature_comes_from_the_hottest_core_repo"), &mut self.settings.performance_temperature);
+            #[cfg(windows)]
+            let native_available = crate::performance::NATIVE_CPU_AVAILABLE;
+            #[cfg(not(windows))]
+            let native_available = false;
+            let hint = if native_available {
+                crate::tr!("CPU 封装温度可通过 PawnIO 采集，也可读取已运行的 Core Temp。显卡温度取决于驱动支持。", "CPU package temperature is available through PawnIO or a running Core Temp instance. GPU temperature depends on driver support.")
+            } else {
+                crate::t!("performance_ui.cpu_temperature_comes_from_the_hottest_core_repo")
+            };
+            setting_row(ui, crate::t!("performance_ui.temperature_monitoring"), hint, &mut self.settings.performance_temperature);
+            #[cfg(windows)]
+            if native_available {
+                let sampling = self.performance.latest.native_sensor_active || self.performance.latest.cpu_package_temp;
+                let power_requested = self.settings.performance_metrics & crate::performance::Metric::POWER_MASK != 0;
+                let label = if power_requested {
+                    crate::tr!("启动 CPU 自采集与功耗", "Start native CPU and power monitoring")
+                } else {
+                    crate::tr!("启动 CPU 自采集", "Start native CPU monitoring")
+                };
+                let can_start = (self.settings.performance_temperature || power_requested) && !sampling;
+                if ui.add_enabled(can_start, egui::Button::new(label)).clicked() {
+                    if let Err(message) = crate::performance::start_cpu_probe() {
+                        self.say(message);
+                    }
+                }
+            }
             if before != self.settings.performance_temperature {
                 ctx.request_repaint_of(egui::ViewportId::ROOT);
             }
