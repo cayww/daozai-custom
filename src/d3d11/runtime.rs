@@ -1094,10 +1094,19 @@ impl D3d11Runtime {
                 if diag_due {
                     self.diag_last_t = self.wgsl_time;
                     self.diag_frame_count += 1;
+                    // 直接复算材质的关键判定，日志一眼看出走哪个分支。
+                    let exp_t = frame.shape[1].clamp(0.0, 1.0);
+                    let smoothstep = |e0: f32, e1: f32, x: f32| {
+                        let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
+                        t * t * (3.0 - 2.0 * t)
+                    };
+                    let expand_mix = smoothstep(0.05, 0.65, exp_t);
                     let line = format!(
-                        "[wgsl-mat] FRAME t={:.1} win={win_w}x{win_h} bg={}x{} capture={:?} body={:?} tex={:?} count={:?}\n",
+                        "[wgsl-mat] FRAME t={:.1} bg={}x{} cap={:?} body={:?} shape={:?} notch={:?} env={:?} tex={:?} motion={:?} ppp={:.2} exp_t={:.3} expand_mix={:.3}\n",
                         self.wgsl_time, self.glass.bg_w, self.glass.bg_h,
-                        frame.capture, frame.body, frame.tex, frame.count
+                        frame.capture, frame.body, frame.shape, frame.notch,
+                        frame.env, frame.tex, frame.motion,
+                        frame.env[2], exp_t, expand_mix
                     );
                     use std::io::Write;
                     let path = crate::model::config_dir().join("diagnostics").join("wgsl-mat.log");
