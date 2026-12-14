@@ -413,8 +413,9 @@ pub struct D3d11Runtime {
     /// 当前材质是否 WGSL 转译而来（Frame cbuffer 布局 vs GlassParams 布局）。
     #[cfg(feature="sdk-js")]
     material_is_wgsl: bool,
-    /// 诊断：WGSL Frame 几何日志只打一次。
-    diag_frame_logged: bool,
+    /// 诊断：WGSL Frame 几何日志节流（前 12 秒每秒一次）。
+    diag_last_t: f32,
+    diag_frame_count: u32,
     /// WGSL 材质帧：动画时间与窗口屏幕原点（本帧由 render 写入）。
     wgsl_time: f32,
     wgsl_origin: (f32, f32),
@@ -507,7 +508,8 @@ impl D3d11Runtime {
             material_gen: 0,
             #[cfg(feature="sdk-js")]
             material_is_wgsl: false,
-            diag_frame_logged: false,
+            diag_last_t: -1.0,
+            diag_frame_count: 0,
             wgsl_time: 0.0,
             wgsl_origin: (0.0, 0.0),
             wgc_ever_frame: false, wgc_epoch: crate::wgc::topo_epoch(),
@@ -1087,12 +1089,14 @@ impl D3d11Runtime {
                 let plugin = crate::local_plugins::material_d3d11::active_params();
                 let frame = WgslFrame::from_glass(u, plugin, self.glass.bg_w, self.glass.bg_h,
                     win_w, win_h, self.wgsl_time, self.wgsl_origin);
-                // 一次性诊断：打印 WGSL Frame 关键几何，核对坐标系（只打一次避免刷屏）。
-                if !self.diag_frame_logged {
-                    self.diag_frame_logged = true;
+                // 诊断：前 10 秒每秒打一帧（首帧参数未就绪，需看稳定态）。
+                let diag_due = self.wgsl_time - self.diag_last_t >= 1.0 && self.diag_frame_count < 12;
+                if diag_due {
+                    self.diag_last_t = self.wgsl_time;
+                    self.diag_frame_count += 1;
                     let line = format!(
-                        "[wgsl-mat] FRAME win={win_w}x{win_h} bg={}x{} capture={:?} body={:?} tex={:?} count={:?}\n",
-                        self.glass.bg_w, self.glass.bg_h,
+                        "[wgsl-mat] FRAME t={:.1} win={win_w}x{win_h} bg={}x{} capture={:?} body={:?} tex={:?} count={:?}\n",
+                        self.wgsl_time, self.glass.bg_w, self.glass.bg_h,
                         frame.capture, frame.body, frame.tex, frame.count
                     );
                     use std::io::Write;
