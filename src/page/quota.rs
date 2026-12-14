@@ -169,7 +169,7 @@ fn deepseek_badge_svg(skin:crate::model::Skin)->String{
     use crate::model::Skin;
     let (fill,rim)=match skin{
         Skin::Classic=>("#e9edff","#cfd7ff"),Skin::Cream=>("#e9edff","#dce2fc"),
-        Skin::GlassLight|Skin::Liquid|Skin::GlassLens=>("#f5f7ff","#dfe5fa"),
+        Skin::GlassLight|Skin::Liquid|Skin::GlassLens|Skin::PluginMaterial=>("#f5f7ff","#dfe5fa"),
         Skin::GlassDark|Skin::Fluid=>("#dce4fa","#b8c9ec"),
         Skin::StarRain=>("#d8d2ff","#b9aeff"),Skin::DeepSea=>("#cfe8ff","#a8cdf5"),
     };

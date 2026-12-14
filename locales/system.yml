@@ -958,3 +958,9 @@ model.deep_sea:
 model.deep_sea_description:
   zh-CN: "深邃蓝渐变，缓慢流动的波纹"
   en: "Deep blue gradient with slowly drifting ripples"
+model.plugin_material:
+  zh-CN: "插件材质"
+  en: "Plugin Material"
+model.plugin_material_description:
+  zh-CN: "由已启用的插件材质包渲染岛体外观"
+  en: "Rendered by the enabled plugin material pack"

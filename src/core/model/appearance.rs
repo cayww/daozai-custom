@@ -18,17 +18,20 @@ pub enum Skin {
     GlassLens,
     /// 深海：深蓝渐变 + 缓慢波纹（D3D11 egui 绘制）。
     DeepSea,
+    /// 插件材质：由已启用的插件材质包渲染岛体外观（启用材质时自动固定到此项）。
+    PluginMaterial,
 }
 impl Skin {
-    pub const ALL: [Skin; 9] = [
+    pub const ALL: [Skin; 10] = [
         Skin::Classic, Skin::Cream, Skin::GlassLight, Skin::GlassDark, Skin::Fluid,
-        Skin::Liquid, Skin::StarRain, Skin::GlassLens, Skin::DeepSea,
+        Skin::Liquid, Skin::StarRain, Skin::GlassLens, Skin::DeepSea, Skin::PluginMaterial,
     ];
     pub fn key(self) -> &'static str {
         match self {
             Self::Classic => "classic", Self::Fluid => "fluid", Self::Cream => "cream",
             Self::GlassLight => "glass_light", Self::GlassDark => "glass", Self::Liquid => "liquid_glass",
             Self::StarRain => "star_rain", Self::GlassLens => "glass_lens", Self::DeepSea => "deep_sea",
+            Self::PluginMaterial => "plugin_material",
         }
     }
     pub fn parse(value: &str) -> Self {
@@ -41,6 +44,7 @@ impl Skin {
             "star_rain" => Self::StarRain,
             "glass_lens" => Self::GlassLens,
             "deep_sea" => Self::DeepSea,
+            "plugin_material" | "material" => Self::PluginMaterial,
             _ => Self::Classic,
         }
     }
@@ -51,6 +55,7 @@ impl Skin {
             Self::GlassDark => crate::t!("model.frosted_dark"), Self::Liquid => crate::t!("model.liquid_glass"),
             Self::StarRain => crate::t!("model.star_rain"), Self::GlassLens => crate::t!("model.glass_lens"),
             Self::DeepSea => crate::t!("model.deep_sea"),
+            Self::PluginMaterial => crate::t!("model.plugin_material"),
         }
     }
     pub fn description(self) -> &'static str {
@@ -64,10 +69,11 @@ impl Skin {
             Self::StarRain => crate::t!("model.star_rain_description"),
             Self::GlassLens => crate::t!("model.glass_lens_description"),
             Self::DeepSea => crate::t!("model.deep_sea_description"),
+            Self::PluginMaterial => crate::t!("model.plugin_material_description"),
         }
     }
     /// 是否走 D3D11 HLSL 玻璃折射 pass（液态玻璃 + 玻璃透镜）。
-    pub fn is_gpu_glass(self) -> bool { matches!(self, Self::Liquid | Self::GlassLens) }
+    pub fn is_gpu_glass(self) -> bool { matches!(self, Self::Liquid | Self::GlassLens | Self::PluginMaterial) }
     /// 是否需要持续动画（星雨星点 + 深海波纹 + 悬浮云）。
     pub fn animates(self) -> bool { matches!(self, Self::Fluid | Self::StarRain | Self::DeepSea) }
     pub fn is_glass(self) -> bool { matches!(self, Self::GlassLight | Self::GlassDark) }
@@ -198,6 +204,8 @@ mod tests {
         assert_eq!(Skin::parse("deep_sea"), Skin::DeepSea);
         assert_eq!(Skin::parse("glass_lens"), Skin::GlassLens);
         assert_eq!(Skin::parse("liquid_glass"), Skin::Liquid);
+        assert_eq!(Skin::parse("plugin_material"), Skin::PluginMaterial);
+        assert_eq!(Skin::ALL.last(), Some(&Skin::PluginMaterial), "插件材质选项排在深海之后");
         assert_eq!(Skin::parse("classic"), Skin::Classic);
         for skin in Skin::ALL {
             assert_eq!(Skin::parse(skin.key()), skin, "{} 的 key 应能往返", skin.key());
@@ -214,5 +222,7 @@ mod tests {
         assert!(Skin::DeepSea.animates());
         assert!(!Skin::GlassLens.animates());
         assert!(!Skin::Liquid.animates(), "液态玻璃自身有独立的形态动画，不靠此标志");
+        assert!(Skin::PluginMaterial.is_gpu_glass(), "插件材质走玻璃 pass 绘制材质包");
+        assert!(!Skin::PluginMaterial.animates());
     }
 }

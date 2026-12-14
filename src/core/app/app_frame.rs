@@ -311,11 +311,11 @@ impl App {
         {
             // 每帧同步激活材质到 D3D11 运行时。源码未变时只更新参数，不会重复编译。
             let material_on = self.plugins.active_material().is_some();
-            if material_on && !self.settings.skin.is_gpu_glass() {
-                // 市场材质包依赖玻璃 pass，而定制版 D3D11 栈只在液态玻璃类皮肤下画它。
-                // 经典/星雨等皮肤下材质会"装了却没效果"，这里自动切到液态玻璃。
-                self.settings.skin = crate::model::Skin::Liquid;
-                crate::wgc::log("[wgsl-mat] 材质已启用但当前皮肤非玻璃类，自动切到液态玻璃");
+            if material_on && self.settings.skin != crate::model::Skin::PluginMaterial {
+                // 市场材质包依赖玻璃 pass；启用材质后皮肤固定为「插件材质」，
+                // 即使手动选了其它皮肤也会被拉回，避免出现"装了却没效果"。
+                self.settings.skin = crate::model::Skin::PluginMaterial;
+                crate::wgc::log("[wgsl-mat] 材质已启用，皮肤固定为「插件材质」");
             }
             let applied = if let Some(spec) = self.plugins.active_material() {
                 crate::local_plugins::material_d3d11::set_active(

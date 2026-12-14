@@ -684,3 +684,12 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - 全量 lib **1859 passed / 0 failed / 153 ignored**；用户确认「好像有点效果了」。
 - 部署 dev-release exe sha256 前 16 `1b2a16293da11e30`，备份 `daozai.exe.bak-1aed0580`。
 - 仍为材质设计：obsidian=0.80 默认约 80% 岛体为黑曜石；调低 obsidian 可透出更多虹彩/背景。
+
+
+## 30. 皮肤新增「插件材质」选项（2026-12-14 23:50）
+
+- `Skin` 新增 `PluginMaterial`（key `plugin_material`），`ALL` 排在第 10 位（深海之后）；`parse` 兼容 `plugin_material`/`material`。
+- `is_gpu_glass()` 纳入 `PluginMaterial`；`skin_palette`/`glass_fill` 与 `Liquid` 同组（材质启用时 liquid_k 由材质输出明暗覆盖，白字/白图标）；`app_paint` 自动走玻璃 pass；`page/quota.rs` DeepSeek 徽章补配色。
+- `app_frame.rs`：`active_material().is_some()` 时皮肤固定为 `PluginMaterial`（原逻辑是自动切 `Liquid`），用户手选其它皮肤也会被拉回；日志 `材质已启用，皮肤固定为「插件材质」`。
+- 文案：`locales/system.yml` 新增 `model.plugin_material`（插件材质 / Plugin Material）与描述。
+- 验证：全量 lib 1859 passed / 0 failed / 153 ignored；部署 exe sha256 前 16 `9592d7327d6c2dac`。

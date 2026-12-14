@@ -52,7 +52,7 @@ impl App {
             model::Skin::Cream=>Some(crate::skin_paint::CREAM),
             model::Skin::GlassLight=>Some(crate::skin_paint::GLASS_LIGHT),
             model::Skin::GlassDark=>Some(crate::skin_paint::GLASS_DARK),
-            model::Skin::Liquid=>Some(if self.liquid_k>0.5 {crate::skin_paint::GLASS_LIGHT_READABLE}else{crate::skin_paint::GLASS_DARK}),
+            model::Skin::Liquid|model::Skin::PluginMaterial=>Some(if self.liquid_k>0.5 {crate::skin_paint::GLASS_LIGHT_READABLE}else{crate::skin_paint::GLASS_DARK}),
             // 星雨/深海是深色底配亮字；玻璃透镜沿用液态玻璃的深浅自适应色板。
             model::Skin::GlassLens=>Some(if self.liquid_k>0.5 {crate::skin_paint::GLASS_LIGHT_READABLE}else{crate::skin_paint::GLASS_DARK}),
             model::Skin::Classic|model::Skin::Fluid|model::Skin::StarRain|model::Skin::DeepSea=>None,

@@ -66,7 +66,7 @@ impl App {
             model::Skin::Cream=>{let [r,g,b]=crate::skin_paint::CREAM.paper;Color32::from_rgb(r,g,b)}
             model::Skin::Classic=>Color32::BLACK,
             model::Skin::Fluid=>self.fluid.compose(0.5,0.5,1.0,1.0,0.0),
-            model::Skin::Liquid=>if self.liquid_k>0.5 {Color32::from_rgba_unmultiplied(248,248,250,215)}else{Color32::from_rgba_unmultiplied(24,27,33,215)},
+            model::Skin::Liquid|model::Skin::PluginMaterial=>if self.liquid_k>0.5 {Color32::from_rgba_unmultiplied(248,248,250,215)}else{Color32::from_rgba_unmultiplied(24,27,33,215)},
             // 三款 D3D11 新皮肤：星雨深紫夜空、玻璃透镜暗色棚灯、深海蓝渐变。
             model::Skin::StarRain=>Color32::from_rgba_unmultiplied(18,16,38,225),
             model::Skin::GlassLens=>Color32::from_rgba_unmultiplied(16,17,22,220),

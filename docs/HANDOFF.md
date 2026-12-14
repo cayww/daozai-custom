@@ -4053,3 +4053,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 问题：材质自带深色底（虹彩光浪默认 obsidian=0.80 黑曜石）时，liquid_k 仍按壁纸采样 → 亮壁纸上选深墨字，黑字压黑底。
 - 修复：runtime 材质 pass 后每 200ms 读回岛体不透明像素，算 OKLab tone/WCAG luma，经 `gpu_glass::set_material_theme` 覆盖 `background_tone/luma`；材质停用/失败清覆盖。透明材质透出壁纸时仍随壁纸自动适配，深色材质稳定白字/白图标。
 - 验证：实机日志 `[material-theme] tone=0.050→0.494 luma=0.010→0.118 -> white-ink`；新增单测 `material_theme_overrides_wallpaper_tone`；全量 lib 1859 passed。
+
+
+### 7.0zzzzz-cf 皮肤新增「插件材质」选项（2026-12-14 23:50）
+- 需求：皮肤列表加「插件材质」选项，排在「深海」后面；开启材质插件时皮肤固定为该选项。
+- 改动：`Skin::PluginMaterial`（key `plugin_material`，排在 `ALL` 末位=深海之后）；`is_gpu_glass()` 纳入它走 D3D11 玻璃 pass；`skin_palette`/`glass_fill` 沿用液态玻璃的自适应分支（材质启用时由材质输出明暗覆盖 liquid_k，保证白字/白图标）；`app_frame` 中材质启用时把皮肤固定为 `PluginMaterial`（不再切到液态玻璃），手动选其它皮肤也会被拉回；`quota` 的 DeepSeek 徽章补该皮肤配色；i18n 新增 `model.plugin_material(_description)`。
+- 验证：`cargo check --locked --profile dev-release --lib --tests` 通过；全量 lib 1859 passed / 0 failed / 153 ignored；新增皮肤枚举断言（parse 往返、排在深海后、is_gpu_glass）。
+- 部署 exe sha256 前 16 `9592d7327d6c2dac`（备份 `daozai.exe.bak-1b2a1629`）。
