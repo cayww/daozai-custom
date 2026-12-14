@@ -4067,3 +4067,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 修复：`app_frame` 在皮肤为 `GlassLens` 时直接把上游 `src/d3d12/material/glass_lens.wgsl` 作为内置 WGSL 材质走 D3D11 转译路径（id `@daozai/glass-lens`，param(0)=动画开关）；优先级高于插件材质（选中玻璃透镜不再被强制拉回「插件材质」）；展开时刘海肩部按上游收成 0（`lerp(5,0,smoothstep(0,1,pc))`）。
 - 验证：`builtin_glass_lens_translates_to_vs_and_ps_dxbc` 通过；临时配置实机启动日志 `set_active id=@daozai/glass-lens result=OK ps=20320 bytes vs=744 bytes`、`CreateVertexShader OK`、`[material-theme] tone=0.386 -> white-ink`；全量 lib 1860 passed / 0 failed / 153 ignored。
 - 部署 exe sha256 前 16 `a7e19d87ea4373fa`（备份 `daozai.exe.bak-9592d732`）。
+
+
+### 7.0zzzzz-ch 修复材质/玻璃透镜随岛体右移偏出（2026-12-15 00:20）
+- 问题：玻璃透镜在中间位置对齐，岛体移到右边后透镜整体偏右出岛。
+- 根因：材质 p 是渲染目标（窗口画布）坐标；窗口右移出屏幕时抓屏被夹边，`residual_x` 可达 700px，`WgslFrame::from_glass` 却把 residual 加进了 body/pointer/控件，导致材质里的岛体几何右移 700px。背景采样反而需要 residual 做画布→纹理换算。
+- 修复：几何（body/pointer/控件）只做底原点→顶原点翻转，不再叠加 residual；residual 以 f32 位模式写入 `frame.count.z/.w`，prelude 的 `sample_backdrop` 用 `(px + residual) / tex` 采样；`capture.zw` 改用窗口画布物理尺寸（u.extra.xy）与 daozai_vs 的 uv 对应。
+- 验证：回归测试 `wgsl_frame_keeps_body_in_canvas_coords_when_capture_has_residual`；临时配置 `island_offset=250` 实机日志 `WGC crop ... raw=(1580,0) residual=(700,0)` 下 `FRAME body=[365.2,10.5,...]` 不再偏移；全量 lib 1861 passed / 0 failed / 153 ignored。
+- 部署 exe sha256 前 16 `d17085a3ae11ea12`（备份 `daozai.exe.bak-a7e19d87`）。

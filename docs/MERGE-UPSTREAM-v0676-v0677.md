@@ -702,3 +702,11 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - 展开态刘海肩部对齐上游：`GlassLens => lerp(5.0, 0.0, smoothstep(0.0, 1.0, pc))`。
 - 复用已修好的 WGSL→HLSL 链路：`CreateVertexShader OK / CreatePixelShader OK`，材质主题采样给出 `tone=0.386 -> white-ink`。
 - 验证：全量 lib 1860 passed / 0 failed / 153 ignored；部署 exe sha256 前 16 `a7e19d87ea4373fa`（备份 `daozai.exe.bak-9592d732`）。
+
+
+## 32. 修复材质/玻璃透镜随岛体右移偏出（2026-12-15 00:20）
+
+- 现象：玻璃透镜居中时对齐，岛体移到右边后透镜偏右出岛。
+- 根因：材质像素 p 是 RT 窗口画布坐标；窗口右移出屏时 WGC 抓屏夹边，`residual_x` 可达 700px，而 `WgslFrame::from_glass` 把 residual 叠加进 body/pointer/ctl_rect，材质几何整体右偏。residual 实际只应作用于背景纹理采样。
+- 修复：`from_glass` 几何只做底→顶翻转不加 residual；`capture.zw` 用画布物理尺寸 `u.extra.xy`；residual 以 f32 bits 存入 `frame.count.z/.w`，`prelude.wgsl::sample_backdrop` 改为 `(px + residual) / valid`（上游 count.zw=0 不受影响）。
+- 验证：单测 `wgsl_frame_keeps_body_in_canvas_coords_when_capture_has_residual`；`island_offset=250` 实机日志 residual=700 时 body 仍为 [365.2,10.5,...]；全量 lib 1861 passed；部署 exe sha256 前 16 `d17085a3ae11ea12`。

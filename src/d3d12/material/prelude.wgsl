@@ -80,7 +80,10 @@ fn body_sdf_exact(p : vec2<f32>) -> f32 {
 fn sample_backdrop(px : vec2<f32>) -> vec3<f32> {
     let valid = frame.tex.zw;
     let scale = valid / frame.tex.xy;
-    let uv = clamp(px / valid, vec2<f32>(0.001), vec2<f32>(0.999)) * scale;
+    // 宿主抓屏裁剪纹理相对窗口画布可能被显示器边缘夹边：count.zw 以 f32 位模式
+    // 存放「画布坐标 → 纹理坐标」的残差（上游恒 0，不影响材质包兼容）。
+    let residual = vec2<f32>(bitcast<f32>(frame.count.z), bitcast<f32>(frame.count.w));
+    let uv = clamp((px + residual) / valid, vec2<f32>(0.001), vec2<f32>(0.999)) * scale;
     return textureSampleLevel(backdrop, backdrop_sampler, uv, 0.0).rgb;
 }
 

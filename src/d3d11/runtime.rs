@@ -89,22 +89,28 @@ struct WgslFrame {
 impl WgslFrame {
     /// 从内置玻璃参数 + 插件设置构建 WGSL Frame。
     ///
-    /// 坐标系必须与上游 `src/d3d12/material/mod.rs` 完全一致：**顶原点、bg 纹理局部物理像素**。
+    /// 坐标系必须与上游 `src/d3d12/material/mod.rs` 完全一致：**顶原点、窗口画布物理像素**。
     /// 上游 WGSL 的 `daozai_vs` 把 uv(0,0) 放在顶左，D3D11 内置 glass.vs 放在底左；WGSL 材质
-    /// 改用转译出的 `daozai_vs` 后，p = uv * capture.zw 就是顶原点坐标，因此这里所有几何
-    /// （body / pointer / 控件 / 残留偏移）都要从 D3D11 底原点翻回顶原点再加 residual。
+    /// 改用转译出的 `daozai_vs` 后，p = uv * capture.zw 就是顶原点画布坐标，因此这里所有几何
+    /// （body / pointer / 控件）都要从 D3D11 底原点翻回顶原点。
+    ///
+    /// **不要把抓屏残差（quad.yz）加进 body/pointer/控件**：材质像素位置由全屏三角形决定，
+    /// p 是渲染目标（窗口画布）坐标而不是背景纹理坐标；窗口被屏幕边缘夹边时 residual 可达
+    /// 数百像素，加进 body 会把透镜整体推偏。残差只通过 count.zw（f32 位模式）交给
+    /// prelude 的 `sample_backdrop` 做采样偏移。
     fn from_glass(u: &GlassParams, plugin: [f32; 32], bg_w: u32, bg_h: u32,
                   time: f32, capture_origin: (f32, f32), expansion: f32,
                   speed: f32, morph: f32, brightness: f32) -> Self {
         let ppp = u.params[1].max(0.1);
         let canvas_h = u.extra[2];
         // quad.yz：窗口被显示器边缘夹边时 bg 裁剪纹理相对窗口原点的残留偏移（通常 0）。
+        // 它只用于背景采样（见 count.zw），不参与画布内的几何定位。
         let rx = u.quad[1];
         let ry = u.quad[2];
-        // body：u.bounds 是窗口内底原点物理像素，翻成顶原点并加上 residual。
+        // body：u.bounds 是窗口内底原点物理像素，翻成顶原点画布坐标。
         let body = [
-            u.bounds[0] + rx,
-            canvas_h - u.bounds[1] - u.bounds[3] + ry,
+            u.bounds[0],
+            canvas_h - u.bounds[1] - u.bounds[3],
             u.bounds[2],
             u.bounds[3],
         ];
@@ -112,8 +118,8 @@ impl WgslFrame {
         let snap = crate::gpu_glass::uniforms();
         let mut pointer = [-1.0_f32, -1.0_f32];
         if snap.pointer_active {
-            let px = u.misc[0] + rx;
-            let py = canvas_h - u.misc[1] + ry;
+            let px = u.misc[0];
+            let py = canvas_h - u.misc[1];
             if px >= body[0] && px <= body[0] + body[2]
                 && py >= body[1] && py <= body[1] + body[3] {
                 pointer = [px, py];
@@ -123,8 +129,9 @@ impl WgslFrame {
         let (ctls, count) = crate::gpu_glass::controls_snapshot();
         let n = count.min(16);
         let mut frame = Self {
-            // capture.xy = 抓屏裁剪区左上角的屏幕物理坐标；zw = 画布/纹理物理尺寸。
-            capture: [capture_origin.0, capture_origin.1, bg_w as f32, bg_h as f32],
+            // capture.xy = 抓屏纹理左上角的屏幕物理坐标（供材质判断是否贴屏幕边）；
+            // zw = 窗口画布物理尺寸，与 daozai_vs 的 uv 相乘得到画布像素坐标 p。
+            capture: [capture_origin.0, capture_origin.1, u.extra[1], u.extra[2]],
             body,
             // shape=[圆角, 展开进度 0..1, 指针.x, 指针.y]（对齐上游 layer.expansion）。
             shape: [u.extra[0], expansion.clamp(0.0, 1.0), pointer[0], pointer[1]],
@@ -132,8 +139,9 @@ impl WgslFrame {
             env: [time, brightness, ppp, 1.0],
             tint: [u.tint[0], u.tint[1], u.tint[2], 1.0],
             tex: [bg_w as f32, bg_h as f32, bg_w as f32, bg_h as f32],
-            // count=[控件数, 停靠方向 0顶/1左/2右/3底, 0, 0]。
-            count: [n as u32, dock, 0, 0],
+            // count=[控件数, 停靠方向 0顶/1左/2右/3底, residual.x 位模式, residual.y 位模式]。
+            // prelude 的 sample_backdrop 用 count.zw 把画布坐标换算成抓屏纹理坐标。
+            count: [n as u32, dock, rx.to_bits(), ry.to_bits()],
             ctl_rect: [[0.0; 4]; 16],
             ctl_shape: [[0.0; 4]; 16],
             ctl_spring: [[0.0; 4]; 16],
@@ -151,8 +159,8 @@ impl WgslFrame {
             let c = ctls[i];
             let r = c.rect;
             frame.ctl_rect[i] = [
-                r.min.x * ppp + rx,
-                r.min.y * ppp + ry,
+                r.min.x * ppp,
+                r.min.y * ppp,
                 r.width() * ppp,
                 r.height() * ppp,
             ];
@@ -1530,6 +1538,27 @@ mod readback_tests {
             0x00, 0x00, 0xff, 0x40, 0xff, 0xff, 0xff, 0xff, // 顶行：蓝、白
             0xff, 0x00, 0x00, 0xff, 0x00, 0xff, 0x00, 0x80, // 底行：红、绿
         ]);
+    }
+
+    #[test]
+    fn wgsl_frame_keeps_body_in_canvas_coords_when_capture_has_residual() {
+        // 窗口被屏幕右缘夹边时抓屏残差可达数百像素；材质 p 是渲染目标（画布）坐标，
+        // body 不能再叠加 residual，否则透镜整体右偏出岛（玻璃透镜移动后错位根因）。
+        let mut u = GlassParams::default();
+        u.bounds = [365.2, 640.5, 389.5, 52.5]; // 顶原点 body=[365.2, 10.5, 389.5, 52.5]
+        u.extra = [26.25, 1680.0, 703.5, 0.0];
+        u.params = [0.0, 1.75, 1.0, 0.0];
+        u.quad = [0.0, 300.0, 0.0, 0.0]; // residual_x = 300
+        u.notch = [0.0, 14.0, 0.0, 1.0];
+        let frame = WgslFrame::from_glass(
+            &u, [0.0; 32], 1680, 703, 1.0, (800.0, 0.0), 0.0, 0.0, 0.0, 0.5,
+        );
+        assert!((frame.body[0] - 365.2).abs() < 0.01, "body.x 不应叠加 residual：{:?}", frame.body);
+        assert!((frame.body[1] - 10.5).abs() < 0.01, "body.y 应为顶原点：{:?}", frame.body);
+        assert_eq!(f32::from_bits(frame.count[2]), 300.0, "residual.x 应存入 count.z");
+        assert_eq!(f32::from_bits(frame.count[3]), 0.0, "residual.y 应存入 count.w");
+        assert!((frame.capture[2] - 1680.0).abs() < 0.01);
+        assert!((frame.capture[3] - 703.5).abs() < 0.01);
     }
 
     #[test]
