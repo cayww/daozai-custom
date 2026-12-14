@@ -63,8 +63,12 @@ fn compile_hlsl_ps(hlsl: &str, entry: &str) -> std::result::Result<Vec<u8>, Stri
 
     let mut code: Option<ID3DBlob> = None;
     let mut errors: Option<ID3DBlob> = None;
-    // 用 D3DCompile（ps_5_0）；HLSL 来自 naga，无需 include 回调。
-    let entry_w: windows::core::PCSTR = windows::core::PCSTR(entry.as_ptr());
+    // D3DCompile 要的是 NUL 结尾的入口名。Rust &str 不带 NUL，
+    // 直接 PCSTR(entry.as_ptr()) 会读到字符串后面的垃圾（曾导致
+    // "daozai_fsCNY: entrypoint not found"）。用 CString 保证结尾。
+    let entry_c = std::ffi::CString::new(entry)
+        .map_err(|_| "材质入口名含 NUL 字节".to_owned())?;
+    let entry_w = windows::core::PCSTR(entry_c.as_ptr().cast::<u8>());
     let result = unsafe {
         D3DCompile(
             hlsl.as_ptr().cast(),

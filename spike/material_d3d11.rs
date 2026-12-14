@@ -333,6 +333,18 @@ fn material(i : MaterialIn) -> vec4<f32> {
         assert_eq!(&dxbc[..4], b"DXBC");
     }
 
+    /// 市场真实 WGSL 材质（液态流动）必须能转译成 DXBC。
+    /// 回归：D3DCompile 入口名曾因 &str 无 NUL 被读成 "daozai_fsCNY" 导致安装失败。
+    #[test]
+    #[cfg(all(windows, feature = "wgsl-translate"))]
+    fn real_market_wgsl_material_translates_to_dxbc() {
+        let source = include_str!("fixtures/liquid-flow-material.wgsl");
+        let dxbc = compile_package_source("material.wgsl", source)
+            .expect("市场真实 WGSL 材质应能转译成 DXBC");
+        assert_eq!(&dxbc[..4], b"DXBC");
+        assert!(dxbc.len() > 1000, "DXBC 不应为空");
+    }
+
     #[test]
     fn dxbc_entry_requires_base64_blob_header() {
         let blob = b"DXBC\x01\x02\x03\x04".to_vec();
