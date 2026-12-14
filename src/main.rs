@@ -162,7 +162,9 @@ impl Shell {
         diagnostics::startup("加载本地配置");
         let mut app = App::new(&egui_ctx, opts);
         // D3D11 自绘栈无 wgpu 渲染状态兼容模式；保留字段仅为设置页「需重启」提示。
-        app.render_compat_running=false;
+        // 定制版 D3D11 自绘栈无 wgpu 兼容模式：与设置值同步，
+        // 避免「兼容性渲染」开关永远提示需重启（它本就不控制任何渲染路径）。
+        app.render_compat_running=app.settings.render_compat;
         #[cfg(feature="record")] let quota_demo=std::env::var("DAOZAI_QUOTA_DEMO").is_ok();
         #[cfg(not(feature="record"))] let quota_demo=false;
         diagnostics::startup("初始化额度配置");
