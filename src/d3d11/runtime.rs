@@ -1060,6 +1060,37 @@ impl D3d11Runtime {
         }
     }
 
+    /// 诊断：读回背景纹理中心像素（BGRA），确认 WGC 抓屏内容是否写入。
+    fn read_bg_center_pixel(&self) -> Option<[u8; 4]> {
+        use windows::Win32::Graphics::Direct3D11::{
+            D3D11_MAP_READ, D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
+            D3D11_CPU_ACCESS_READ,
+        };
+        let w = self.glass.bg_w;
+        let h = self.glass.bg_h;
+        if w == 0 || h == 0 { return None; }
+        let desc = D3D11_TEXTURE2D_DESC {
+            Width: w, Height: h, MipLevels: 1, ArraySize: 1,
+            Format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
+            SampleDesc: windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            Usage: D3D11_USAGE_STAGING, BindFlags: 0,
+            CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32, MiscFlags: 0,
+        };
+        let mut staging = None;
+        unsafe { self.device.CreateTexture2D(&desc, None, Some(&mut staging)).ok()?; }
+        let staging = staging?;
+        unsafe { self.ctx.CopyResource(&staging, &self.glass.bg_tex); }
+        let mut mapped = unsafe { std::mem::zeroed::<windows::Win32::Graphics::Direct3D11::D3D11_MAPPED_SUBRESOURCE>() };
+        unsafe { self.ctx.Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).ok()?; }
+        let pitch = mapped.RowPitch as usize;
+        let row = (h / 2) as usize;
+        let col = (w / 2) as usize;
+        let pixel = unsafe { std::slice::from_raw_parts(mapped.pData.cast::<u8>().add(row * pitch), pitch) };
+        let out = [pixel[col * 4], pixel[col * 4 + 1], pixel[col * 4 + 2], pixel[col * 4 + 3]];
+        unsafe { self.ctx.Unmap(&staging, 0); }
+        Some(out)
+    }
+
     fn draw_glass(&mut self, win_w: u32, win_h: u32, u: &GlassParams) {
         #[cfg(feature="sdk-js")]
         self.sync_material_shader();
@@ -1114,6 +1145,11 @@ impl D3d11Runtime {
                     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
                         let _ = f.write_all(line.as_bytes());
                     }
+                    // 读回 bg_tex 中心像素，确认背景纹理是否真的有抓屏内容。
+                    let px_sample = self.read_bg_center_pixel();
+                    let _ = std::fs::OpenOptions::new().create(true).append(true).open(&path)
+                        .and_then(|mut f| std::io::Write::write_fmt(&mut f,
+                            format_args!("[wgsl-mat]   bg_center_pixel={:?}\n", px_sample)));
                 }
                 let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
                 if self.ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
