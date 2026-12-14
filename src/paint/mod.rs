@@ -12,9 +12,10 @@ use eframe::egui::epaint::Shape;
 use eframe::egui::{self, Color32, FontId, Pos2, Rect, Response, Sense, Stroke, Vec2};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
-/// 文字缩放死区：卡片弹簧缩放倍率在 1±6% 以内时，文字按基准字号画，
-/// 不继承尾振。按下时 14% 的放大仍然保留（超过死区）。见 `Card::paint_galley`。
-const TEXT_SCALE_DEADZONE: f32 = 0.06;
+/// 文字缩放死区：卡片弹簧缩放倍率在 1±2% 以内时，文字按基准字号画，
+/// 只隔离弹簧回弹尾振；控件按压的 5.5% 缩放（`ctl_scale` 上限）明显超出死区，
+/// 按钮文字会跟着一起弹。见 `Card::paint_galley`。
+const TEXT_SCALE_DEADZONE: f32 = 0.02;
 
 /// 文字缩放策略。由 [`Card::scaled`] 自动选择 `Auto`，需要时可用
 /// [`Card::text_scale`] 显式指定。
@@ -840,6 +841,17 @@ mod gradient_tests {
             assert!(!covers(Pos2::new(x, y)), "渐变不能覆盖圆角之外的区域");
         }
     }
+    #[test]
+    fn button_press_spring_moves_text_past_deadzone() {
+        // 控件按压缩放上限 5.5%（ctl_scale）：必须超出死区让按钮文字也弹起来。
+        let pressed = 1.055;
+        let text = damped_text_scale(pressed);
+        assert!((text - pressed).abs() < 1e-3, "按压时文字应跟随弹簧：{text}");
+        // 回弹尾振 < 2% 仍冻结，避免松手后文字逐帧重采样抖动。
+        assert_eq!(damped_text_scale(1.019), 1.0);
+        assert_eq!(damped_text_scale(0.981), 1.0);
+    }
+
     #[test]
     fn text_scale_damps_tail_without_boundary_jump() {
         // 死区内冻结在基准字号。

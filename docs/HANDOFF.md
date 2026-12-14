@@ -4104,3 +4104,5 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - MCP 复制配置：egui-winit 未启用 arboard，其 `CopyText` 只写进程内回退剪贴板；自研渲染循环新增 `drain_copy_text_commands`，主窗口与子视口把 CopyText 经 `clipboard_win::set_clipboard_string` 写入系统剪贴板；`drain_actions` 的 Paste 兜底读系统剪贴板。
 - 鼠标穿透：按上游语义重做。`MousePassthroughKey`（Alt/Ctrl/Shift/F1–F12，默认 Alt，持久化 `mouse_passthrough_key`）加入设置模型；`mouse_passthrough_enabled` 改为内存开关（不再阻止 expand/悬停/输入过滤）；`set_mouse_passthrough_style` 补 WS_EX_LAYERED+SetLayeredWindowAttributes（keep_layered 时保留 owner alpha=1）；键盘钩子回调改为 `click_through_key_changed(vkCode, down)`，由 `native::set_mouse_passthrough_key` 按设置过滤；设置页新增「鼠标穿透快捷键」下拉。
 - 验证：定向测试通过（`mouse_passthrough`、`hold_click_through`、`copy_text_commands_are_drained`、`focus_accent_buttons_keep`、focus 30 项、named_receivers、device_icons）；按用户要求未跑全量测试。dev-release exe sha256 前 16 `4a6011c979438f32`，部署到 `C://Program Files (x86)\DaozaiCustom`（备份 `daozai.exe.bak-83a5d83b`）。
+
+- 追加：文字弹簧死区 `TEXT_SCALE_DEADZONE` 6%→2%（`paint/mod.rs`），控件按压 5.5% 超出死区，按钮文字（专注/休息等）按下跟随弹簧；<2% 回弹尾振仍冻结。定向测试 `button_press_spring_moves_text_past_deadzone` 等通过；dev-release exe sha256 前 16 `c21998304973b1d5`（备份 `daozai.exe.bak-4a6011c9`）。

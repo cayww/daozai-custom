@@ -206,15 +206,14 @@ impl App {
     }
     /// 控件的绘制缩放：入场 + 按压。
     ///
-    /// 两个幅度都压在 6% 的文字死区内（入场 0.94→1.00、按压 +4%），所以控件里的
-    /// 文字全程保持原生字号、不做位图重采样——按 Apple/M3 的分档，缩放属于空间层，
-    /// 文字属于内容层，内容层不该跟着重栅格化（Flutter #162949 就是同一类抖）。
-    /// 更大的入场幅度（旧版 0.82）会把 9pt 的字一路拉大 18%，看起来就是文字上下抖。
+    /// 文字弹簧死区已放宽到 2%（`TEXT_SCALE_DEADZONE`）：按压 5.5% 的缩放明显超出
+    /// 死区，按钮文字（专注/休息等）会跟着一起弹；只有 <2% 的回弹尾振被冻结，
+    /// 避免松手后文字逐帧重采样发虚。
     pub(crate) fn ctl_scale(&self,ctl:Ctl)->f32{
         let i=ctl.idx();
         let sk=self.settings.liquid_spring.clamp(0.2,3.0);
         let appear=0.94+0.06*self.ctl_appear[i].pos.clamp(0.0,1.15);
-        // 刚度倍率只加快回弹，不突破 6% 文字死区（默认 2.0 时原始 4%×2=8% 会抖字）。
+        // 按压幅度上限 5.5%：超过文字死区（文字跟随），又不会把按钮撑得过大。
         let press=(CTL_PRESS_SCALE*sk*self.ctl_press[i].pos.clamp(0.0,1.3)).min(0.055);
         if ctl==Ctl::Seek {return appear*(1.0+press*0.5);}
         appear*(1.0+press)

@@ -426,8 +426,7 @@ fn paint_sun_times(c: &Card, snapshot: &weather::Snapshot, now: i64, t: f32, sli
     // 现在把「箭头 + 文字」当一组整体居中，左右留白才一致。
     //
     // 整块胶囊套一层 scaled：图标、文字和 GPU 透镜共用同一个弹簧缩放。
-    // 文字显式用 Follow —— 控件按压缩放被 ctl_scale 压在 5.5%，落在 6% 的文字死区内，
-    // Auto 会把它当成弹簧尾振锁回基准字号，那就只剩玻璃在动、字不动。
+    // 文字显式用 Follow —— 保证文字与玻璃共用同一个弹簧倍率，不依赖死区阈值。
     let back = crate::t!("weather_ui.back_to_weather");
     {
         let back_c = c.scaled(72.0, 46.5, back_scale).text_scale(paint::TextScale::Follow);
@@ -602,10 +601,8 @@ fn paint_forecast(c: &Card, snapshot: &weather::Snapshot, t: f32, lift: f32, gpu
     // 第四张是日照入口：暖色底，箭头轻轻摆动提示可点；悬停时小太阳从地平线升起，按下时卡片微缩。
     // 缩放只作用于这张卡片本身：用局部作用域承载 entry，避免遮蔽外层 c 而把下方七日预报一起缩小。
     {
-        // 文字改成 Follow：控件按压缩放被 ctl_scale 压在 5.5%，正好落在
-        // TEXT_SCALE_DEADZONE（6%）以内，Auto 会把它判成弹簧尾振锁回基准字号，
-        // 于是玻璃在放大、日出日落那两行字纹丝不动。这里显式跟随卡片 s，
-        // 文字和透镜同一个倍率；按压档是临界阻尼（ζ=1）没有尾振，不会抖。
+        // 文字改成 Follow：显式跟随卡片 s，保证文字和透镜同一个倍率，
+        // 不依赖 TEXT_SCALE_DEADZONE 的阈值；按压档是临界阻尼（ζ=1）没有尾振。
         let entry = c.scaled(tx[1] + tw / 2.0, 94.0, scale).text_scale(paint::TextScale::Follow);
         let c = &entry;
         if gpu {

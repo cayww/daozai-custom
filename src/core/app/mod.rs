@@ -348,7 +348,7 @@ fn focus_tab_geom(focus:bool)->(Rect,f32){
 const CTL_PRESS: (f32, f32) = (300.0, 1.0);
 const CTL_APPEAR: (f32, f32) = (320.0, 0.55);
 /// 按压时圆片胀到多大：Apple/M3 的按压缩放标准是 3~4%（0.96~0.97），
-/// 且是 paint-time 缩放、不动布局；这里取 4%，且在 6% 文字死区以内，
+/// 且是 paint-time 缩放、不动布局；这里取 4%（上限 5.5%），已超过 2% 文字死区，
 /// 按压缩放不会再触发文字重采样。
 const CTL_PRESS_SCALE: f32 = 0.04;
 
