@@ -16,33 +16,48 @@ impl crate::app::App {
     settings_label(ui,crate::t!("extras.island_appearance"));
     settings_card(ui,|ui|{
         use crate::model::{self as model,Skin};
-        #[cfg(feature="sdk-js")]
-        let plugin_skin=self.plugins.appearance_picker(ui,crate::local_plugins::appearance_assets::Kind::Skin,Some(&mut self.settings.skin));
-        #[cfg(not(feature="sdk-js"))]
-        let plugin_skin=false;
-        if !plugin_skin {
-            let skins:Vec<(Skin,&str)>=Skin::ALL.iter().map(|s|(*s,s.label())).collect();
-            settings_control_row_right(ui,crate::t!("extras.skin"),|ui|{settings_segmented(ui,&mut self.settings.skin,&skins,64.0);});
-        }
-        settings_hint(ui,self.settings.skin.description());
-        // 「配置液态玻璃」入口夹在皮肤与形状之间，且只在当前就是液态玻璃皮肤时出现。
-        // 注意 is_glass() 只含毛玻璃浅/深，不含 Liquid，这里必须用 Skin::Liquid 判断。
-        if self.settings.skin==Skin::Liquid {
-            ui.horizontal(|ui|{
-                if ui.button(crate::t!("appearance_page.configure_liquid_glass")).clicked(){self.liquid_cfg_open=!self.liquid_cfg_open;}
-                settings_hint(ui,crate::t!("appearance_page.liquid_glass_hint"));
-            });
-        }
-        if self.settings.skin.is_glass() {
-            let mut blur=self.settings.glass_blur;
-            setting_row(ui,crate::t!("extras.background_blur"),crate::t!("extras.requires_windows_transparency_effects_when_off_t"),&mut blur);
-            self.settings.glass_blur=blur;
+        // 旧版本开启材质时会把皮肤强制存成「插件材质」；现在材质由下方下拉独立选择，
+        // 皮肤不再需要这个占位项，统一迁移回视觉等价的液态玻璃。
+        if self.settings.skin==Skin::PluginMaterial { self.settings.skin=Skin::Liquid; }
+        #[cfg(all(windows, feature="sdk-js"))]
+        let material_selected=self.plugins.selected_material_id().is_some();
+        #[cfg(not(all(windows, feature="sdk-js")))]
+        let material_selected=false;
+        // 整套外观型材质接管岛体后，皮肤选择没有意义 → 隐藏皮肤区；
+        // 仅外圈叠加型材质（跑马灯等）仍以皮肤为底 → 保留皮肤区并在材质下方说明。
+        let material_overlay=self.material_overlay();
+        let full_material=material_selected && !material_overlay;
+        if !full_material {
+            #[cfg(feature="sdk-js")]
+            let plugin_skin=self.plugins.appearance_picker(ui,crate::local_plugins::appearance_assets::Kind::Skin,Some(&mut self.settings.skin));
+            #[cfg(not(feature="sdk-js"))]
+            let plugin_skin=false;
+            if !plugin_skin {
+                let skins:Vec<(Skin,&str)>=Skin::ALL.iter().filter(|s|**s!=Skin::PluginMaterial).map(|s|(*s,s.label())).collect();
+                settings_control_row_right(ui,crate::t!("extras.skin"),|ui|{settings_segmented(ui,&mut self.settings.skin,&skins,64.0);});
+            }
+            settings_hint(ui,self.settings.skin.description());
+            // 「配置液态玻璃」入口夹在皮肤与形状之间，且只在当前就是液态玻璃皮肤时出现。
+            // 注意 is_glass() 只含毛玻璃浅/深，不含 Liquid，这里必须用 Skin::Liquid 判断。
+            if self.settings.skin==Skin::Liquid {
+                ui.horizontal(|ui|{
+                    if ui.button(crate::t!("appearance_page.configure_liquid_glass")).clicked(){self.liquid_cfg_open=!self.liquid_cfg_open;}
+                    settings_hint(ui,crate::t!("appearance_page.liquid_glass_hint"));
+                });
+            }
+            if self.settings.skin.is_glass() {
+                let mut blur=self.settings.glass_blur;
+                setting_row(ui,crate::t!("extras.background_blur"),crate::t!("extras.requires_windows_transparency_effects_when_off_t"),&mut blur);
+                self.settings.glass_blur=blur;
+            }
         }
         #[cfg(all(windows, feature="sdk-js"))]
         {
+            if !full_material { ui.separator(); }
             // 材质包由 D3D11 转译直接生效，不再要求开启兼容渲染（D3D12）或重启。
             let active=self.plugins.selected_material_id().map(str::to_owned);
-            let _ = self.plugins.material_settings(ui,active.as_deref(),self.settings.render_compat);
+            let mode=material_selected.then_some(!material_overlay);
+            let _ = self.plugins.material_settings(ui,active.as_deref(),self.settings.render_compat,mode);
         }
         #[cfg(feature="sdk-js")]
         self.plugins.appearance_picker(ui,crate::local_plugins::appearance_assets::Kind::Icon,None);

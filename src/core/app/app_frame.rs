@@ -324,17 +324,19 @@ impl App {
             // 临时接管渲染；仅外圈叠加型材质（跑马灯等）保留用户选择的皮肤作为基础外观。
             // 玻璃透镜是上游内置的 WGSL 材质（暗色棚灯反光），优先级高于插件材质。
             let builtin_lens = self.settings.skin == crate::model::Skin::GlassLens;
-            let applied = if builtin_lens {
+            let applied = if let Some(spec) = self.plugins.active_material() {
+                // 选中的插件材质优先于皮肤（含玻璃透镜）：整套外观型接管岛体；
+                // 仅外圈叠加型叠在皮肤上，玻璃透镜底座由 HLSL 玻璃 pass 代画。
+                crate::local_plugins::material_d3d11::set_active(
+                    Some(spec.id), spec.entry, spec.source, spec.params,
+                )
+            } else if builtin_lens {
                 // 内置玻璃透镜：上游 glass_lens.wgsl 原样转译，
                 // param(0) 控制棚灯反光是否随动画推进（0=静止）。
                 let mut params = [0.0_f32; 32];
                 params[0] = if crate::bar_layout::animations_enabled() { 1.0 } else { 0.0 };
                 crate::local_plugins::material_d3d11::set_active(
                     Some("@daozai/glass-lens"), "material.wgsl", GLASS_LENS_SHADER, params,
-                )
-            } else if let Some(spec) = self.plugins.active_material() {
-                crate::local_plugins::material_d3d11::set_active(
-                    Some(spec.id), spec.entry, spec.source, spec.params,
                 )
             } else {
                 crate::local_plugins::material_d3d11::clear();

@@ -1626,7 +1626,6 @@ impl App {
     /// 插件材质生效时的材质规格（玻璃透镜皮肤由内置透镜接管，不使用插件材质）。
     #[cfg(all(windows, feature="sdk-js"))]
     fn active_plugin_material(&self) -> Option<crate::local_plugins::MaterialSpec<'_>> {
-        if self.settings.skin == model::Skin::GlassLens { return None; }
         self.plugins.active_material()
     }
 
@@ -1647,11 +1646,10 @@ impl App {
     /// 仅外圈叠加型材质保留用户选择的皮肤（不再把 settings.skin 锁死成插件材质）。
     pub fn effective_skin(&self) -> model::Skin {
         #[cfg(all(windows, feature="sdk-js"))]
-        if self.settings.skin != model::Skin::GlassLens {
-            if let Some(spec) = self.plugins.active_material() {
-                if spec.glass_foreground || crate::gpu_glass::material_covers_body().unwrap_or(true) {
-                    return model::Skin::PluginMaterial;
-                }
+        if let Some(spec) = self.plugins.active_material() {
+            // 插件材质优先于皮肤（包括玻璃透镜）：整套外观型接管岛体外观。
+            if spec.glass_foreground || crate::gpu_glass::material_covers_body().unwrap_or(true) {
+                return model::Skin::PluginMaterial;
             }
         }
         self.settings.skin
@@ -1686,7 +1684,9 @@ impl App {
     pub(crate) fn hlsl_glass_pass(&self)->bool{
         match self.effective_skin() {
             model::Skin::Liquid => true,
-            model::Skin::GlassLens => false,
+            // 玻璃透镜默认由内置 WGSL 透镜材质画；叠加型材质（跑马灯等）叠在它上面时
+            // 材质 pass 被插件占用，底座改由 HLSL 玻璃 pass（透镜光学参数）代画。
+            model::Skin::GlassLens => self.material_overlay(),
             model::Skin::PluginMaterial => {
                 #[cfg(all(windows, feature="sdk-js"))]
                 { self.plugins.active_material().is_none() || self.material_overlay() }
@@ -1748,8 +1748,10 @@ impl App {
         let pages = &all_pages[start..(start+max_slots).min(all_pages.len())];
         let dots_width: f32 = pages.iter().copied().map(dot_w).sum::<f32>() * dot_scale
             + gap * pages.len().saturating_sub(1) as f32;
-        let shortcut_slot = 26.0;
-        let group_gap = 14.0;
+        // 12 个快捷页时收紧槽宽与分隔间距（对齐上游），否则整行比面板还宽：
+        // 左下角音乐图标会被圆角切掉、右侧分页圆点也会溢出面板。
+        let shortcut_slot = if pages.len() >= 12 { 25.0 } else { 26.0 };
+        let group_gap = if pages.len() >= 12 { 10.0 } else { 14.0 };
         let shortcut_width = if shortcuts { shortcut_slot * pages.len() as f32 + group_gap } else { 0.0 };
         let mut x = (PW - dots_width - shortcut_width) / 2.0;
         let mut clicked = None;

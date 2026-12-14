@@ -553,6 +553,9 @@ impl Settings {
         // 早期测试版的待办跟随日程刷新，升级后保留原有选择。
         s.calendar_tasks_auto_sync = tasks_auto_sync.unwrap_or(!s.calendar_read_tasks || s.calendar_auto_sync);
         s.performance_temperature = performance_temperature.unwrap_or(true);
+        // 旧版本开启材质时会把皮肤强制存成「插件材质」；现在材质由材质下拉独立管理，
+        // 皮肤不再需要这个占位项，迁移回视觉等价的液态玻璃。
+        if s.skin == Skin::PluginMaterial { s.skin = Skin::Liquid; }
         if !s.visible_pages.contains(&true) { s.visible_pages[0]=true; }
         for (hidden,enabled) in s.hidden_settings_pages.iter_mut().zip(s.visible_pages) {
             *hidden &= !enabled;

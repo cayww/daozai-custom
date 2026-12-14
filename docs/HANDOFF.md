@@ -4106,3 +4106,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 验证：定向测试通过（`mouse_passthrough`、`hold_click_through`、`copy_text_commands_are_drained`、`focus_accent_buttons_keep`、focus 30 项、named_receivers、device_icons）；按用户要求未跑全量测试。dev-release exe sha256 前 16 `4a6011c979438f32`，部署到 `C://Program Files (x86)\DaozaiCustom`（备份 `daozai.exe.bak-83a5d83b`）。
 
 - 追加：文字弹簧死区 `TEXT_SCALE_DEADZONE` 6%→2%（`paint/mod.rs`），控件按压 5.5% 超出死区，按钮文字（专注/休息等）按下跟随弹簧；<2% 回弹尾振仍冻结。定向测试 `button_press_spring_moves_text_past_deadzone` 等通过；dev-release exe sha256 前 16 `c21998304973b1d5`（备份 `daozai.exe.bak-4a6011c9`）。
+
+### 7.0zzzzzzz 2026-12-15 02:47–03:00 egui 升级 + 材质/皮肤逻辑整理 + 快捷行溢出
+
+- egui 系列 git rev `daf857d1`→`2c2009c2e0874e2a69b2154d8b9690afc9a4fc1d`（Cargo.toml + Cargo.lock）；主要收益：`92ccb0e5` 单色 EBDT/CBDT 位图字形按文字颜色着色（定制版用 egui_system_font_provider 启用 color_fonts），`94f90e0c` round_to_decimals 大精度防 panic。
+- 材质优先于皮肤：`app_frame.rs` 选中的插件材质优先于内置玻璃透镜；`active_plugin_material`/`effective_skin` 不再排除 GlassLens；`hlsl_glass_pass` 对 GlassLens 返回 `material_overlay()`（叠加型材质时用 HLSL 玻璃 pass 画透镜底座，runtime 双 pass）。
+- 外观页 UI：整套外观型材质激活时隐藏皮肤区（含液态玻璃配置/毛玻璃模糊），材质行下方提示「当前材质接管整套外观，皮肤选择已隐藏；停用材质后恢复」；仅外圈叠加型材质保留皮肤区并提示「此材质只叠加外圈特效，岛体外观仍使用上方皮肤」；`material_settings` 新增 `takes_over: Option<bool>` 参数。皮肤列表移除 `PluginMaterial` 选项，`Settings::load` 把旧 `plugin_material` 迁移为 `Liquid`。
+- 快捷行溢出：12 页时对齐上游 `shortcut_slot 25 / group_gap 10`（此前固定 26/14，整行 404px 在 419px 面板内只剩 7.5px 边距，左下角音乐图标被 26px 圆角切掉、右侧圆点溢出）。
+- 验证：定向测试 `liquid_config_button_lives_in_appearance_tab_and_only_for_liquid_skin`、`skin_keys_round_trip_including_new_d3d11_skins` 等通过；未跑全量。dev-release exe sha256 前 16 `bfbb0547b22908c3`（备份 `daozai.exe.bak-c2199830`）。

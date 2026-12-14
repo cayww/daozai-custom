@@ -2047,12 +2047,14 @@ impl LocalPlugins {
         ui: &mut egui::Ui,
         active: Option<&str>,
         _compatibility_enabled: bool,
+        // `Some(true)` 当前材质接管整套外观（皮肤选择隐藏）；`Some(false)` 仅外圈叠加；
+        // `None` 未选材质。用于在材质行下方给出对应的说明。
+        takes_over: Option<bool>,
     ) -> bool {
         if !self.records.values().any(|record| record.material_package().is_some()) {
             self.confirm_material_permission(ui);
             return false;
         }
-        ui.separator();
         let selected = self.selected_material_id().map(str::to_owned);
         let mut choice = selected.clone();
         let title = selected.as_deref().map_or_else(
@@ -2096,6 +2098,19 @@ impl LocalPlugins {
         material_error(ui);
         // 定制版把市场 WGSL 材质自动转译为 D3D11，无需开启兼容渲染（D3D12）。
         material_translation_hint(ui);
+        if let Some(takes_over) = takes_over {
+            settings_hint(ui, if takes_over {
+                crate::tr!(
+                    "当前材质接管整套外观，皮肤选择已隐藏；停用材质后恢复。",
+                    "This material takes over the whole appearance, so the skin picker is hidden. Disable it to restore the skin."
+                )
+            } else {
+                crate::tr!(
+                    "此材质只叠加外圈特效，岛体外观仍使用上方皮肤。",
+                    "This material only adds an outer effect; the skin above still controls the island body."
+                )
+            });
+        }
 
         let Some(id) = self.selected_material_id().map(str::to_owned) else {
             return false;
