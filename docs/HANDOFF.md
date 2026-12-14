@@ -4036,3 +4036,9 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 ### 7.0zzzzz-cb WGSL 材质安装/封面失败修复（2026-12-14 21:20）
 - 用户实测装液态流动报 `daozai_fsCNY: entrypoint not found`。根因 D3DCompile 入口名用 &str 无 NUL 结尾读过头；改 CString。封面加载走同一 decode_zip 链，一并解决。
 - 加真实材质回归测试（spike/fixtures/liquid-flow-material.wgsl），lib 1854/0/153。提交 `3745c4a7`。视觉效果仍待实机确认。
+
+
+### 7.0zzzzz-ccw 材质无效果完整调查结论（2026-12-14 22:55）
+- 12 个诊断包二分排除：转译/PS绘制/背景采样/WGC抓屏/Frame数值/纹理绑定 全部确认正常。
+- 材质RGB诊断显示黑的。CPU复算确认虹彩光浪材质 obsidian=0.80 默认让 80% 岛体 = OBSIDIAN_CORE 黑曜石纯黑（设计如此），只有顶部一条透明。不是渲染 bug。
+- 所有诊断 shader 已回滚（9c1f2f69），保留真实修复。待用户调低 obsidian 参数验证。详见 §28.7。

@@ -634,3 +634,30 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - 回归：把市场真实「液态流动」WGSL 存为 `spike/fixtures/liquid-flow-material.wgsl`，加测试 `real_market_wgsl_material_translates_to_dxbc` 断言转出合法 DXBC。全量 lib **1854 通过 / 0 失败 / 153 忽略**。
 - 提交 `3745c4a7`。
 - 待优化（未做）：封面加载走完整 `catalog.load` 会触发 shader 转译编译，首次偏慢；可改走「只解包取图不验证 shader」的轻量路径，但需改公共接口，等实测确认是否卡顿再决定。
+
+
+### 28.7 材质无效果的完整调查与结论（2026-12-14 22:55）
+
+经过 12 个诊断包，用二分法逐层排除，结论如下。
+
+#### 已确认正常（逐层诊断证据）
+1. **转译链路**：WGSL→HLSL→DXBC 成功（真实材质 48984 字节 DXBC）。
+2. **PS 在绘制**：红色诊断包（强制 daozai_fs 输出纯红）→ 用户确认岛体变红。
+3. **背景采样层**：采样可视化包 → 岛体显示可随背后内容变化的画面 → backdrop 采样到真实桌面。
+4. **WGC 抓屏**：内置液态玻璃能清楚显示桌面折射（用户确认）；日志 WGC crop 正常。
+5. **Frame 数值**：全字段日志确认 capture/body/shape/notch/env/tex/motion 数值正确（ppp=1.75, expand_mix=1.0, SDF CPU 复算 -140 岛体内）。
+6. **纹理绑定**：修正了 PSSetShaderResources(1,[None,bg]) 的错误（bg 落到 t2）→ 改为 t1 直绑 bg_srv；确认转译 shader backdrop=t1, sampler=s2，绑定正确。
+
+#### 真正的结论（不是 bug，是材质设计 + 参数）
+- 材质 RGB 诊断（输出 material().rgb 强制 alpha=1）→ 用户确认岛体是**黑的**。
+- CPU 复算虹彩光浪材质光路：`var col = mix(glass_col, OBSIDIAN_CORE, black_alpha)`，其中
+  `black_alpha = mix(0.96, 0.18, grad_t)`，`grad_t = smoothstep(-0.36,0.24, y-grad_split_y)`，
+  `grad_split_y = split_ratio*2-1`，`split_ratio = param(0) = obsidian 设置 = 0.80`（manifest 默认）。
+- 结果：grad_split_y=0.6，岛体约 80% 区域 y<0.6 → black_alpha≈0.96 → col≈OBSIDIAN_CORE（黑曜石纯黑）。
+- **这是该材质本身的默认视觉设计**：上半部透明玻璃 + 下半部黑曜石，不是渲染 bug。
+- 用户期待的"虹彩光浪"全岛流动效果，需要把 obsidian 参数调低（如 0.2）才会大面积透出背景/虹彩。
+
+#### 修复与待办
+- 真实修复已保留：入口名 CString、Frame 语义对齐、capture 坐标、t1 绑定、皮肤自动切换、render_compat 提示 bug。
+- 所有临时诊断 shader 已回滚（9c1f2f69）。
+- **待验证**：让用户把材质的 obsidian 设置从 0.80 调到 0.2 左右，观察是否透出虹彩。若透出 → 确认是参数/设计问题，转译层完全成功；若仍全黑 → 需进一步查 param 到 frame.params 的映射。
