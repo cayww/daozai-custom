@@ -1564,6 +1564,13 @@ impl LocalPlugins {
                     continue;
                 }
                 let valid = parsed.as_ref().is_some_and(|r| r.valid(id));
+                #[cfg(windows)]
+                if parsed.as_ref().is_some_and(|r| r.package.as_ref().is_some_and(|p| p.manifest.is_material())) {
+                    crate::wgc::log(&format!(
+                        "[wgsl-mat] load material id={id} parsed={} valid={valid}",
+                        parsed.is_some()
+                    ));
+                }
                 if valid {
                     s.records.insert(id.into(), parsed.unwrap());
                 } else {
