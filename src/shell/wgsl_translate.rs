@@ -46,8 +46,22 @@ pub(crate) fn translate_wgsl_to_dxbc(plugin_source: &str) -> std::result::Result
             .map_err(|e| format!("WGSL 转 HLSL 失败：{e:?}"))?;
     }
 
+    // === 临时诊断：真实 material 的 RGB，强制 alpha=1 ===
+    // 岛体显示材质颜色 → rgb 正常、问题在材质返回的 alpha；
+    // 岛体仍灰/黑 → 材质 rgb 算错。定位后回滚。
+    let mut patched = hlsl_source;
+    if let Some(pos) = patched.rfind("float4 daozai_fs(") {
+        patched.truncate(pos);
+        patched.push_str(
+            "float4 daozai_fs(FragmentInput_daozai_fs i) : SV_Target0 {\n\
+                float4 m = material(ConstructMaterialIn((i.uv_1 * frame.capture.zw), i.uv_1));\n\
+                return float4(m.rgb, 1.0);\n\
+            }\n",
+        );
+    }
+
     // 4. HLSL → DXBC（ps_5_0，入口 daozai_fs）
-    compile_hlsl_ps(&hlsl_source, "daozai_fs")
+    compile_hlsl_ps(&patched, "daozai_fs")
 }
 
 #[cfg(not(windows))]
