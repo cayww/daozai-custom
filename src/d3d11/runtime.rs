@@ -1140,9 +1140,10 @@ impl D3d11Runtime {
             ctx.PSSetConstantBuffers(1, Some(&[Some(self.glass.plugin_cbuf.clone())]));
             #[cfg(feature="sdk-js")]
             if wgsl_material {
-                // WGSL prelude: backdrop=t1, backdrop_sampler=s2（占 t1/s2 槽）。
-                let srvs = [None, Some(self.glass.bg_srv.clone())];
-                ctx.PSSetShaderResources(1, Some(&srvs));
+                // WGSL prelude: backdrop=t1, backdrop_sampler=s2。
+                // PSSetShaderResources(start=1, [x]) → x 落在 t1（数组第0个对应起始槽）。
+                // 之前写成 [None, bg] 从 1 起 → bg 落到 t2、t1 为空 → 采样到空纹理全黑。
+                ctx.PSSetShaderResources(1, Some(&[Some(self.glass.bg_srv.clone())]));
                 let samplers = [None, None, Some(self.glass.sampler.clone())];
                 ctx.PSSetSamplers(0, Some(&samplers));
             } else {
