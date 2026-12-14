@@ -89,13 +89,18 @@ struct WgslFrame {
 impl WgslFrame {
     /// 从内置玻璃参数 + 插件设置构建 WGSL Frame。第一版把不支持的字段给合理默认值，
     /// 主体几何（岛体矩形/圆角/背景纹理/控件）来自真实参数。
-    fn from_glass(u: &GlassParams, plugin: [f32; 32], bg_w: u32, bg_h: u32, win_w: u32, win_h: u32) -> Self {
+    fn from_glass(u: &GlassParams, plugin: [f32; 32], bg_w: u32, bg_h: u32,
+                  win_w: u32, win_h: u32, time: f32, origin: (f32, f32)) -> Self {
+        // 字段语义严格对齐上游 src/material/mod.rs::Frame 填充（不是内置玻璃 HLSL 的 cbuffer）：
+        //   capture=[屏幕x,y,w,h]  shape=[radius, expansion, pointer.x, pointer.y]
+        //   env=[time, brightness, ppp, 1]  motion=[speed, light, morph, 0]
+        // 之前 env.x 填 ppp、shape.zw 填纹理尺寸，导致材质动画停滞、指针涟漪错位。
         let mut frame = Self {
-            capture: [0.0, 0.0, win_w as f32, win_h as f32],
+            capture: [origin.0, origin.1, win_w as f32, win_h as f32],
             body: u.bounds,
-            shape: u.extra,
-            notch: [5.0, 8.0, 0.0, u.notch[3]],
-            env: [u.params[1].max(0.1), 0.0, win_h as f32, 0.0],
+            shape: [u.extra[0], u.params[2], u.misc[0], u.misc[1]],
+            notch: [u.notch[0], u.notch[1], u.notch[2], 0.0],
+            env: [time, 0.25, u.params[1].max(0.1), 1.0],
             tint: u.tint,
             tex: [bg_w as f32, bg_h as f32, bg_w as f32, bg_h as f32],
             count: [0, 0, 0, 0],
@@ -103,7 +108,7 @@ impl WgslFrame {
             ctl_shape: [[0.0; 4]; 16],
             ctl_spring: [[0.0; 4]; 16],
             params: [[0.0; 4]; 8],
-            motion: [0.0; 4],
+            motion: [0.0, 0.0, u.params[2], 0.0],
         };
         let n = u.crect.len().min(16);
         for i in 0..n {
@@ -406,6 +411,11 @@ pub struct D3d11Runtime {
     /// 当前材质是否 WGSL 转译而来（Frame cbuffer 布局 vs GlassParams 布局）。
     #[cfg(feature="sdk-js")]
     material_is_wgsl: bool,
+    /// 诊断：WGSL Frame 几何日志只打一次。
+    diag_frame_logged: bool,
+    /// WGSL 材质帧：动画时间与窗口屏幕原点（本帧由 render 写入）。
+    wgsl_time: f32,
+    wgsl_origin: (f32, f32),
     wgc: Option<WgcCapture>,
     /// 当前 WGC 会话所抓显示器在虚拟桌面中的原点；窗口换屏后与当前屏不同则重建。
     wgc_monitor_origin: Option<(i32, i32)>,
@@ -495,6 +505,9 @@ impl D3d11Runtime {
             material_gen: 0,
             #[cfg(feature="sdk-js")]
             material_is_wgsl: false,
+            diag_frame_logged: false,
+            wgsl_time: 0.0,
+            wgsl_origin: (0.0, 0.0),
             wgc_ever_frame: false, wgc_epoch: crate::wgc::topo_epoch(),
             wgc_retry: WgcRetry::new(), wgc_last_frame_at: None,
             egui_ctx, egui_renderer, egui_winit: Some(egui_winit),
@@ -942,6 +955,8 @@ impl D3d11Runtime {
         egui_winit::update_viewport_info(&mut self.viewport_info, &self.egui_ctx, window, false);
         // egui pass（ctx 先克隆，避免闭包内同时借用 self 与移动 run_ui）
         let ctx = self.egui_ctx.clone();
+        self.wgsl_time = ctx.input(|i| i.time) as f32;
+        self.wgsl_origin = origin;
         let egui_output = ctx.run_ui(input, |ui| run_ui(&ctx, ui));
         // 自研渲染循环不执行 PlatformOutput::commands；把 hyperlink_to / ctx.open_url
         // 产生的网址攒起来交给外壳，否则设置页的反馈链接点了没反应。
@@ -1068,7 +1083,17 @@ impl D3d11Runtime {
                 // WGSL 转译 shader 用上游 Frame 布局：b0=Frame, b1=plugin,
                 // t1=backdrop, s2=sampler。填 Frame cbuffer。
                 let plugin = crate::local_plugins::material_d3d11::active_params();
-                let frame = WgslFrame::from_glass(u, plugin, self.glass.bg_w, self.glass.bg_h, win_w, win_h);
+                let frame = WgslFrame::from_glass(u, plugin, self.glass.bg_w, self.glass.bg_h,
+                    win_w, win_h, self.wgsl_time, self.wgsl_origin);
+                // 一次性诊断：打印 WGSL Frame 关键几何，核对坐标系（只打一次避免刷屏）。
+                if !self.diag_frame_logged {
+                    self.diag_frame_logged = true;
+                    dlog(&format!(
+                        "[wgsl-mat] FRAME win={win_w}x{win_h} bg={}x{} capture={:?} body={:?} tex={:?} count={:?}",
+                        self.glass.bg_w, self.glass.bg_h,
+                        frame.capture, frame.body, frame.tex, frame.count
+                    ));
+                }
                 let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
                 if self.ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
                     ptr::copy_nonoverlapping(&frame as *const WgslFrame as *const u8,
