@@ -116,6 +116,8 @@ struct ActiveMaterial {
     id: Option<String>,
     dxbc: Option<Vec<u8>>,
     params: [f32; 32],
+    /// 当前材质是否由 WGSL 转译而来（决定 runtime 用 Frame 布局而非 GlassParams 布局）。
+    is_wgsl: bool,
 }
 
 fn active() -> &'static Mutex<ActiveMaterial> {
@@ -125,6 +127,7 @@ fn active() -> &'static Mutex<ActiveMaterial> {
         id: None,
         dxbc: None,
         params: [0.0; 32],
+        is_wgsl: false,
     });
     &ACTIVE
 }
@@ -156,6 +159,7 @@ pub fn set_active(id: Option<&str>, entry: &str, source: &str, params: [f32; 32]
     state.key = key;
     state.id = Some(id.to_owned());
     state.params = params;
+    state.is_wgsl = entry.ends_with(".wgsl");
     match compiled {
         Ok(dxbc) => {
             state.dxbc = Some(dxbc);
@@ -180,13 +184,19 @@ pub fn clear() {
     state.id = None;
     state.dxbc = None;
     state.params = [0.0; 32];
+    state.is_wgsl = false;
 }
 
 /// 渲染线程取当前 DXBC。generation 变化代表需要重建 PS。
-pub fn snapshot() -> Option<(u64, Vec<u8>, [f32; 32])> {
+pub fn snapshot() -> Option<(u64, Vec<u8>, [f32; 32], bool)> {
     let state = lock();
     let dxbc = state.dxbc.clone()?;
-    Some((state.generation, dxbc, state.params))
+    Some((state.generation, dxbc, state.params, state.is_wgsl))
+}
+
+/// 当前激活材质是否 WGSL 转译而来（runtime 据此选 cbuffer 布局）。
+pub fn active_is_wgsl() -> bool {
+    lock().is_wgsl
 }
 
 /// 插件设置值（即使没有材质也返回全 0，便于每帧更新 b1）。
@@ -303,9 +313,24 @@ float4 material(MaterialIn i) {
     }
 
     #[test]
-    fn wgsl_entry_gets_actionable_error() {
+    fn wgsl_entry_reports_translation_error_for_invalid_source() {
+        // WGSL 现在走通用转译层：无效 WGSL 应报解析/校验错误，而不是"请改用 HLSL/DXBC"。
         let err = compile_package_source("material.wgsl", "fn material() {}").unwrap_err();
-        assert!(err.contains("HLSL/DXBC"), "{err}");
+        assert!(!err.contains("请让插件作者改用"), "{err}");
+    }
+
+    #[test]
+    #[cfg(all(windows, feature = "wgsl-translate"))]
+    fn wgsl_entry_translates_real_material_to_dxbc() {
+        // 真实 WGSL 材质体 + 上游 prelude 应能转译成可编译的 DXBC。
+        let body = r#"
+fn material(i : MaterialIn) -> vec4<f32> {
+    return vec4<f32>(sample_backdrop(i.px), 1.0);
+}
+"#;
+        let dxbc = compile_package_source("material.wgsl", body)
+            .expect("合法 WGSL 材质应能转译成 DXBC");
+        assert_eq!(&dxbc[..4], b"DXBC");
     }
 
     #[test]

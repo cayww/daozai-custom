@@ -65,6 +65,61 @@ pub struct GlassParams {
     pub meta2: [f32; 4],
 }
 
+
+/// WGSL→HLSL 转译材质用的 Frame cbuffer 布局，必须与 prelude.wgsl 的 `struct Frame`
+/// 成员顺序逐项对齐（HLSL cbuffer 里每个 vec4 占 16 字节，数组连续排布）。
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct WgslFrame {
+    capture: [f32; 4],
+    body: [f32; 4],
+    shape: [f32; 4],
+    notch: [f32; 4],
+    env: [f32; 4],
+    tint: [f32; 4],
+    tex: [f32; 4],
+    count: [u32; 4],
+    ctl_rect: [[f32; 4]; 16],
+    ctl_shape: [[f32; 4]; 16],
+    ctl_spring: [[f32; 4]; 16],
+    params: [[f32; 4]; 8],
+    motion: [f32; 4],
+}
+
+impl WgslFrame {
+    /// 从内置玻璃参数 + 插件设置构建 WGSL Frame。第一版把不支持的字段给合理默认值，
+    /// 主体几何（岛体矩形/圆角/背景纹理/控件）来自真实参数。
+    fn from_glass(u: &GlassParams, plugin: [f32; 32], bg_w: u32, bg_h: u32, win_w: u32, win_h: u32) -> Self {
+        let mut frame = Self {
+            capture: [0.0, 0.0, win_w as f32, win_h as f32],
+            body: u.bounds,
+            shape: u.extra,
+            notch: [5.0, 8.0, 0.0, u.notch[3]],
+            env: [u.params[1].max(0.1), 0.0, win_h as f32, 0.0],
+            tint: u.tint,
+            tex: [bg_w as f32, bg_h as f32, bg_w as f32, bg_h as f32],
+            count: [0, 0, 0, 0],
+            ctl_rect: [[0.0; 4]; 16],
+            ctl_shape: [[0.0; 4]; 16],
+            ctl_spring: [[0.0; 4]; 16],
+            params: [[0.0; 4]; 8],
+            motion: [0.0; 4],
+        };
+        let n = u.crect.len().min(16);
+        for i in 0..n {
+            frame.ctl_rect[i] = u.crect[i];
+            frame.ctl_shape[i] = [u.cprm[i][1], u.cstyle[i][0], 0.0, 0.0];
+            frame.ctl_spring[i] = [u.cprm[i][0], u.cprm[i][2], u.cprm[i][3], 0.0];
+        }
+        frame.count[0] = n as u32;
+        for i in 0..8 {
+            let j = i * 4;
+            frame.params[i] = [plugin[j], plugin[j + 1], plugin[j + 2], plugin[j + 3]];
+        }
+        frame
+    }
+}
+
 /// app 的 `paint_gpu_glass` 在 `run_ui` 内写当帧的岛体几何/刘海形状/染色快照，
 /// 而 `build_glass_params` 在 `run_ui` 之前读，拿到的是上一帧。收起成超宽岛体时
 /// body_rect 与肩部 flare 逐帧变化，差一帧就会让玻璃边缘扫过常驻宠物和电量图标，
@@ -262,6 +317,8 @@ struct GlassPipeline {
     bg_tex: ID3D11Texture2D,
     bg_w: u32,
     bg_h: u32,
+    /// WGSL 材质 Frame cbuffer（b0，1040 字节），HLSL 材质不用。
+    wgsl_frame_cbuf: ID3D11Buffer,
 }
 
 struct DcompState {
@@ -346,6 +403,9 @@ pub struct D3d11Runtime {
     material_ps: Option<ID3D11PixelShader>,
     #[cfg(feature="sdk-js")]
     material_gen: u64,
+    /// 当前材质是否 WGSL 转译而来（Frame cbuffer 布局 vs GlassParams 布局）。
+    #[cfg(feature="sdk-js")]
+    material_is_wgsl: bool,
     wgc: Option<WgcCapture>,
     /// 当前 WGC 会话所抓显示器在虚拟桌面中的原点；窗口换屏后与当前屏不同则重建。
     wgc_monitor_origin: Option<(i32, i32)>,
@@ -433,6 +493,8 @@ impl D3d11Runtime {
             material_ps: None,
             #[cfg(feature="sdk-js")]
             material_gen: 0,
+            #[cfg(feature="sdk-js")]
+            material_is_wgsl: false,
             wgc_ever_frame: false, wgc_epoch: crate::wgc::topo_epoch(),
             wgc_retry: WgcRetry::new(), wgc_last_frame_at: None,
             egui_ctx, egui_renderer, egui_winit: Some(egui_winit),
@@ -614,12 +676,23 @@ impl D3d11Runtime {
             let bg_tex = bg_tex.unwrap();
             let mut bg_srv = None;
             device.CreateShaderResourceView(&bg_tex, None, Some(&mut bg_srv))?;
+            // WGSL 材质 Frame cbuffer（65 x float4 = 1040 字节），HLSL 材质不用但仍创建。
+            let mut wgsl_frame_cbuf = None;
+            device.CreateBuffer(
+                &D3D11_BUFFER_DESC {
+                    ByteWidth: std::mem::size_of::<WgslFrame>() as u32,
+                    Usage: D3D11_USAGE_DYNAMIC,
+                    BindFlags: D3D11_BIND_CONSTANT_BUFFER.0 as u32,
+                    CPUAccessFlags: D3D11_CPU_ACCESS_WRITE.0 as u32,
+                    MiscFlags: 0, StructureByteStride: 0,
+                }, None, Some(&mut wgsl_frame_cbuf))?;
 
             Ok(GlassPipeline {
                 vs: vs.unwrap(), ps: ps.unwrap(), cbuf: cbuf.unwrap(),
                 plugin_cbuf: plugin_cbuf.unwrap(),
                 sampler: sampler.unwrap(), blend: blend.unwrap(),
                 bg_srv: bg_srv.unwrap(), bg_tex, bg_w, bg_h,
+                wgsl_frame_cbuf: wgsl_frame_cbuf.unwrap(),
             })
         }
     }
@@ -943,13 +1016,15 @@ impl D3d11Runtime {
     /// 材质包 DXBC 变化时重建像素着色器；编译失败回退内置玻璃 pass。
     #[cfg(feature="sdk-js")]
     fn sync_material_shader(&mut self) {
-        let Some((generation, dxbc, _)) = crate::local_plugins::material_d3d11::snapshot() else {
+        let Some((generation, dxbc, _, is_wgsl)) = crate::local_plugins::material_d3d11::snapshot() else {
             self.material_ps = None;
             self.material_gen = 0;
+            self.material_is_wgsl = false;
             return;
         };
         if generation == self.material_gen { return; }
         self.material_gen = generation;
+        self.material_is_wgsl = is_wgsl;
         unsafe {
             let mut ps = None;
             match self.device.CreatePixelShader(&dxbc, None, Some(&mut ps)) {
@@ -982,6 +1057,21 @@ impl D3d11Runtime {
                     self.ctx.Unmap(&self.glass.plugin_cbuf, 0);
                 }
             }
+            #[cfg(feature="sdk-js")]
+            let wgsl_material = self.material_is_wgsl && self.material_ps.is_some();
+            #[cfg(feature="sdk-js")]
+            if wgsl_material {
+                // WGSL 转译 shader 用上游 Frame 布局：b0=Frame, b1=plugin,
+                // t1=backdrop, s2=sampler。填 Frame cbuffer。
+                let plugin = crate::local_plugins::material_d3d11::active_params();
+                let frame = WgslFrame::from_glass(u, plugin, self.glass.bg_w, self.glass.bg_h, win_w, win_h);
+                let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
+                if self.ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
+                    ptr::copy_nonoverlapping(&frame as *const WgslFrame as *const u8,
+                        mapped.pData as *mut u8, std::mem::size_of::<WgslFrame>());
+                    self.ctx.Unmap(&self.glass.wgsl_frame_cbuf, 0);
+                }
+            }
             let ctx = &self.ctx;
             ctx.VSSetShader(&self.glass.vs, None);
             #[cfg(feature="sdk-js")]
@@ -989,11 +1079,31 @@ impl D3d11Runtime {
             #[cfg(not(feature="sdk-js"))]
             let ps = &self.glass.ps;
             ctx.PSSetShader(ps, None);
-            ctx.VSSetConstantBuffers(0, Some(&[Some(self.glass.cbuf.clone())]));
+            #[cfg(feature="sdk-js")]
+            if wgsl_material {
+                ctx.PSSetConstantBuffers(0, Some(&[Some(self.glass.wgsl_frame_cbuf.clone())]));
+            } else {
+                ctx.PSSetConstantBuffers(0, Some(&[Some(self.glass.cbuf.clone())]));
+            }
+            #[cfg(not(feature="sdk-js"))]
             ctx.PSSetConstantBuffers(0, Some(&[Some(self.glass.cbuf.clone())]));
             ctx.PSSetConstantBuffers(1, Some(&[Some(self.glass.plugin_cbuf.clone())]));
-            ctx.PSSetShaderResources(0, Some(&[Some(self.glass.bg_srv.clone())]));
-            ctx.PSSetSamplers(0, Some(&[Some(self.glass.sampler.clone())]));
+            #[cfg(feature="sdk-js")]
+            if wgsl_material {
+                // WGSL prelude: backdrop=t1, backdrop_sampler=s2（占 t1/s2 槽）。
+                let srvs = [None, Some(self.glass.bg_srv.clone())];
+                ctx.PSSetShaderResources(1, Some(&srvs));
+                let samplers = [None, None, Some(self.glass.sampler.clone())];
+                ctx.PSSetSamplers(0, Some(&samplers));
+            } else {
+                ctx.PSSetShaderResources(0, Some(&[Some(self.glass.bg_srv.clone())]));
+                ctx.PSSetSamplers(0, Some(&[Some(self.glass.sampler.clone())]));
+            }
+            #[cfg(not(feature="sdk-js"))]
+            {
+                ctx.PSSetShaderResources(0, Some(&[Some(self.glass.bg_srv.clone())]));
+                ctx.PSSetSamplers(0, Some(&[Some(self.glass.sampler.clone())]));
+            }
             ctx.RSSetViewports(Some(&[D3D11_VIEWPORT {
                 TopLeftX: 0.0, TopLeftY: 0.0, Width: win_w as f32, Height: win_h as f32,
                 MinDepth: 0.0, MaxDepth: 1.0,
