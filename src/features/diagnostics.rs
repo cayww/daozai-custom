@@ -44,14 +44,6 @@ pub fn startup(stage:&str) {
 }
 
 static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-/// 图形设备信息（由图形栈在初始化时写入），只用于异常日志分类，不上传。
-static GRAPHICS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-
-/// 记录当前图形设备信息，供崩溃日志区分呈现错误与真实显存耗尽。
-pub fn graphics(details: impl Into<String>) {
-    let _ = GRAPHICS.set(details.into());
-}
-
 const WGPU_RESOURCE_CREATION_FAILED: &str = "Creation of a resource failed for a reason other than running out of memory.";
 
 fn present_cause<'a>(location: &str, message: &'a str) -> Option<&'a str> {
@@ -88,8 +80,7 @@ fn panic_details(location: &str, message: &str, backtrace: impl std::fmt::Displa
             cause if cause.starts_with("Device with '") && cause.ends_with("' label is invalid.") => "图形设备已失效",
             _ => "未识别的呈现错误",
         };
-        let graphics = GRAPHICS.get().map(String::as_str).unwrap_or_default();
-        details.push_str(&format!("图形操作：Surface::present\n错误类别：{reason}\n{graphics}"));
+        details.push_str(&format!("图形操作：Surface::present\n错误类别：{reason}\n"));
     }
     format!("{details}调用栈：\n{backtrace}")
 }

@@ -162,11 +162,6 @@ pub(crate) fn translated_shaders(
     Ok(shaders)
 }
 
-/// 只取像素着色器 DXBC（安装校验/兼容旧调用）。
-pub(crate) fn translated_dxbc(plugin_source: &str) -> std::result::Result<Vec<u8>, String> {
-    translated_shaders(plugin_source).map(|s| s.ps)
-}
-
 #[cfg(all(test, windows))]
 mod tests {
     #[test]

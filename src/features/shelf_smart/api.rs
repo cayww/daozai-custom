@@ -206,7 +206,7 @@ impl App {
             "OpenAI Chat Completions compatible. Only the selected text is sent on Send. Provider charges may apply. Keys stay in Windows Credential Manager."
         ));
         let retained = api.saved.is_some();
-        let key_id = ui.id().with("shelf-api-key");
+        let key_id = ui.scope_id().with("shelf-api-key");
         for (title, value, hint, secret) in [
             (crate::tr!("服务地址", "API URL"), &mut api.draft.endpoint, "https://api.openai.com/v1", false),
             (
@@ -228,7 +228,7 @@ impl App {
         ] {
             let response = settings_control_row(ui, title, 78.0, |ui| {
                 let field =
-                    egui::TextEdit::singleline(value).vertical_align(egui::Align::Center).hint_text(hint);
+                    egui::TextEdit::singleline(value).align(egui::Align2::CENTER_CENTER).hint_text(hint);
                 ui.add_sized(
                     [ui.available_width(), 30.0],
                     if secret { field.id(key_id).password(true) } else { field },

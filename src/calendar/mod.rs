@@ -641,7 +641,7 @@ pub fn basic_auth(user: &str, password: &str) -> String {
     format!("Basic {}",base64::engine::general_purpose::STANDARD.encode(format!("{user}:{password}")))
 }
 
-struct DavClient<'a> {
+pub(super) struct DavClient<'a> {
     agent: &'a ureq::Agent,
     cfg: &'a Config,
     password: &'a str,
@@ -1356,7 +1356,7 @@ fn looks_like_uuid(s: &str) -> bool {
 // ---------------------------------------------------------------- 后台服务
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SyncScope {
+pub enum SyncScope {
     Events,
     Tasks { dedicated: bool },
 }

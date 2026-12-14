@@ -142,13 +142,6 @@ impl History {
         self.items.iter().position(|clip| clip.uid == uid)
     }
 
-    /// 显示顺序：置顶条目在前（按 top_order 升序），其余保持最近复制顺序。
-    pub(crate) fn display_items(&self) -> Vec<Clip> {
-        let mut items = self.items.clone();
-        items.sort_by_key(|clip| (clip.top_order.is_none(), clip.top_order));
-        items
-    }
-
     /// 切换置顶。返回 Some(true/false) 表示现在是否置顶，None 表示未找到该记录。
     pub(crate) fn toggle_top(&mut self, uid: u64) -> Option<bool> {
         let index = self.position_uid(uid)?;

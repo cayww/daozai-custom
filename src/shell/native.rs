@@ -1216,7 +1216,6 @@ impl Window {
 }
 
 fn set_island_hotkey(hwnd: HWND, shortcut: Option<crate::model::WechatWakeShortcut>) -> bool {
-    use crate::model::KeyCombination;
     let previous = ISLAND_HOTKEY.get().filter(|(owner, _, _)| *owner == hwnd);
     if previous.map(|(_, _, key)| key) == shortcut { return true; }
     let next = shortcut.map(|shortcut| {

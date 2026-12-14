@@ -18,8 +18,8 @@ use crate::extras::{
 fn shortcut_control(ui: &mut egui::Ui, value: &mut String, example: &str) {
     use crate::model::KeyCombination;
     ui.push_id(example, |ui| {
-        let state_id = ui.id().with("recorder");
-        let manual_id = ui.id().with("manual");
+        let state_id = ui.scope_id().with("recorder");
+        let manual_id = ui.scope_id().with("manual");
         let active = ui.data(|d| d.get_temp::<egui::Id>(state_id));
         let mut manual = ui.data(|d| d.get_temp::<bool>(manual_id)).unwrap_or_default();
         let recording = active.is_some_and(|id| ui.memory(|m| m.has_focus(id)))
@@ -129,7 +129,7 @@ impl crate::app::App {
                 if std::thread::Builder::new().name("windows-hidden-icons".into()).spawn(move||{
                     let result=crate::wechat::open_hidden_icons();
                     let state=match result{Ok(())=>HiddenState::Ready,Err(message)=>{
-                        ctx.data_mut(|data|data.insert_temp(egui::Id::new("windows-hidden-icons-error"),message));
+                        ctx.data_mut(|data|data.insert_temp(egui::Id::unique("windows-hidden-icons-error"),message));
                         HiddenState::Failed
                     }};
                     ctx.data_mut(|data|data.insert_temp(state_id,state));
@@ -142,7 +142,7 @@ impl crate::app::App {
             match state{
                 HiddenState::Opening=>{ui.label(crate::t!("tray.opening_tray"));},
                 HiddenState::Failed=>{
-                    let message=ui.data(|data|data.get_temp::<String>(egui::Id::new("windows-hidden-icons-error")).unwrap_or_default());
+                    let message=ui.data(|data|data.get_temp::<String>(egui::Id::unique("windows-hidden-icons-error")).unwrap_or_default());
                     if !message.is_empty(){settings_hint(ui,&message);}
                 },
                 HiddenState::Ready=>{},
@@ -159,7 +159,7 @@ impl crate::app::App {
             setting_row(ui, crate::t!("extras.open_daozai"),
                 crate::t!("extras.after_the_pointer_enters_daozai_moving_away_collapses_the_island"),
                 &mut requested);
-            let draft_id = ui.id().with("island-hotkey-draft");
+            let draft_id = ui.scope_id().with("island-hotkey-draft");
             let mut key = ui.data(|data| data.get_temp::<String>(draft_id))
                 .unwrap_or_else(|| self.settings.island_hotkey.clone());
             shortcut_control(ui, &mut key, crate::model::DEFAULT_ISLAND_HOTKEY);

@@ -26,7 +26,7 @@ impl App {
             let path = crate::state::app_icon::resolve(app)?;
             return self.status_icons.borrow_mut().get(ctx, &path).and_then(|p| p.image);
         };
-        let id = egui::Id::new(("status-app-icon", key.as_str(), 18u32));
+        let id = egui::Id::unique(("status-app-icon", key.as_str(), 18u32));
         if let Some(tex) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)) { return Some(tex); }
         let mut image = egui_extras::image::load_svg_bytes_with_size(
             svg,

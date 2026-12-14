@@ -201,7 +201,7 @@ impl App {
             }
 
             let checked = item.done_for(&env.today);
-            let ct = ctx.animate_bool_with_time(egui::Id::new(("todo-check", i, item.text.as_str())), checked, 0.28);
+            let ct = ctx.animate_bool_with_time(egui::Id::unique(("todo-check", i, item.text.as_str())), checked, 0.28);
             let rc = if today_item { c.clone() } else { c.faded(0.45) };
             let check = c.hit(127.0, top, 19.0, height, ("todo-check", i)).on_hover_text(
                 if checked { crate::tr!("取消完成", "Mark incomplete") } else { crate::tr!("标为完成", "Mark complete") }

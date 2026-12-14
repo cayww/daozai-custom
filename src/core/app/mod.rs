@@ -573,7 +573,7 @@ impl MailState {
 pub struct TaskCalendarState {
     /// 专用待办账号；None 时复用已连接的日程账号。
     pub account: Option<crate::calendar::Config>,
-    pub form: CalendarForm,
+    pub(crate) form: CalendarForm,
     pub note: String,
     pub note_error: bool,
     test_id: u64,

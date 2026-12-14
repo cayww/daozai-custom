@@ -320,7 +320,7 @@ impl App {
                 }
             });
             let uid = clip.uid;
-            let widget_key = egui::Id::new(uid);
+            let widget_key = egui::Id::unique(uid);
             let topped = clip.top_order.is_some();
             let top = c.hit(302.0, y - 9.0, 18.0, 18.0, ("clip-top", widget_key)).on_hover_text(crate::t!("pages.clipboard_top"));
             let top_color = if topped || top.hovered() { theme::BLUE } else { theme::GRAY };

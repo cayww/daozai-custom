@@ -36,14 +36,10 @@ impl Agent {
             Self::WorkBuddy => "/workbuddy/permission-request",
         }
     }
-    fn label(self) -> &'static str {
-        match self { Self::ClaudeCode => "Claude Code", Self::Codex => "Codex", Self::WorkBuddy => "WorkBuddy" }
-    }
     /// 该工具在 hook 等待期间是否自己显示确认框；为 true 时岛内要提供「在工具中处理」。
     fn holds(self) -> bool { matches!(self, Self::Codex | Self::WorkBuddy) }
     /// 是否接受 permission_suggestions 的 always 按钮。
     fn suggestions(self) -> bool { matches!(self, Self::ClaudeCode) }
-    pub(crate) fn suggestions_available(self) -> bool { self.suggestions() }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,7 +69,10 @@ pub(crate) struct ApprovalRequest {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct QuestionOption { pub(crate) key: String, pub(crate) label: String, description: Option<String> }
+pub(crate) struct QuestionOption {
+    pub(crate) key: String,
+    pub(crate) label: String,
+}
 
 #[derive(Debug, Clone)]
 pub(crate) struct Question {
@@ -88,8 +87,6 @@ pub(crate) struct Question {
 #[derive(Debug, Clone)]
 pub(crate) struct QuestionRequest {
     pub(crate) id: u64,
-    pub(crate) agent: Agent,
-    pub(crate) tool_name: String,
     pub(crate) questions: Vec<Question>,
 }
 
@@ -409,7 +406,6 @@ fn parse_questions(args: &Value) -> Vec<Question> {
                 Some(QuestionOption {
                     key: j.to_string(),
                     label: label.to_owned(),
-                    description: o.get("description").and_then(|v| v.as_str()).map(str::to_owned),
                 })
             }).collect();
         Some(Question {
@@ -475,7 +471,7 @@ fn handle_request(shared: &Arc<Shared>, mut stream: TcpStream) {
             if normalize(&tool_name) != "askuserquestion" { write_http(&mut stream, "200 OK", "{}"); return; }
             let questions = parse_questions(&args);
             if questions.is_empty() { write_http(&mut stream, "200 OK", "{}"); return; }
-            let request = QuestionRequest { id: 0, agent: Agent::ClaudeCode, tool_name, questions };
+            let request = QuestionRequest { id: 0, questions };
             question_request = Some(request.clone());
             (shared.queue().add_question(request), true)
         }

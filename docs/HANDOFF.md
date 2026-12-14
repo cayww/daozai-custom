@@ -4130,3 +4130,8 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 打包入口 `installer/build-innosetup.ps1` 默认 release 成功；产物 `dist/Daozai-Setup-v1.5.0-x64.exe`（sha256 cacdea64...）、`dist/Daozai-v1.5.0-windows-x64.zip`（sha256 1084c8de...，size 53272870）、BrowserExtension.zip；`SHA256SUMS.txt` 已生成。
 - 构建环境坑：global.json 锁 .NET 10.0.405，必须用用户目录 `~/.dotnet` 前置 PATH（系统目录只有 10.0.404）；`tools/cpu-temperature-probe/publish.ps1` 在 dotnet 调用期间临时把 EAP 降为 Continue，避免 PS 5.1 把 NuGet 进度 stderr 误判为终止错误。NuGet 锁文件保持 10.0.16 不动。
 - 更新文案按用户给定版本写入 CHANGELOG / RELEASE-1.5.0.md / updates/latest.json；上游合并内容用链接代替逐条列举。
+
+### v1.5.0 告警清理（2026-12-15 03:50）
+
+- 定制版自身编译告警清零：过时 egui API（`Id::new`/`Ui::id`/`TextEdit::vertical_align`）替换为 `Id::unique`/`Ui::scope_id`/`TextEdit::align(Align2)`；可见性不匹配收紧；死代码直接删除（不再用 allow）。vendor/ 按用户要求保持不动，第三方告警原样保留。
+- 重新打包 release 并对齐发布说明/更新清单哈希：安装器 462ddd13...，zip 5c6b3ba5...（size 53273178）。未跑全量测试（用户要求）。

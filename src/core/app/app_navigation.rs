@@ -256,10 +256,6 @@ impl App {
         self.page_from_title_opacity * (1.0 - smoothstep(0.0, 0.10, elapsed))
     }
 
-    pub(super) fn page_slide_alpha(elapsed: f32) -> f32 {
-        smoothstep(0.03, 0.28, elapsed)
-    }
-
     pub(super) fn page_header_alpha(elapsed: f32) -> f32 {
         smoothstep(0.10, 0.23, elapsed)
     }

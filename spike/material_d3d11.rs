@@ -211,11 +211,6 @@ pub fn snapshot() -> Option<(u64, Vec<u8>, Option<Vec<u8>>, [f32; 32], bool)> {
     Some((state.generation, dxbc, state.vs_dxbc.clone(), state.params, state.is_wgsl))
 }
 
-/// 当前激活材质是否 WGSL 转译而来（runtime 据此选 cbuffer 布局）。
-pub fn active_is_wgsl() -> bool {
-    lock().is_wgsl
-}
-
 /// 插件设置值（即使没有材质也返回全 0，便于每帧更新 b1）。
 pub fn active_params() -> [f32; 32] {
     lock().params

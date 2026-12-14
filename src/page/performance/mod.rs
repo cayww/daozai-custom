@@ -551,7 +551,7 @@ fn program_name(c: &Card, (x, base): (f32, f32), width: f32, size: f32, program:
     c.text(x, base, &label, size, W::Regular, INK, H::Left);
     if c.live {
         let rect = c.rect(x - 18., base - 13., width + 18., 17.).intersect(c.painter.clip_rect());
-        c.ui.interact(rect, c.ui.id().with(("performance-program-name", id)), egui::Sense::hover())
+        c.ui.interact(rect, c.ui.scope_id().with(("performance-program-name", id)), egui::Sense::hover())
             .on_hover_ui(|ui| {
                 ui.label(title);
                 let executable = program.executable_name();
