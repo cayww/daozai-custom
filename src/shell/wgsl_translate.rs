@@ -46,8 +46,21 @@ pub(crate) fn translate_wgsl_to_dxbc(plugin_source: &str) -> std::result::Result
             .map_err(|e| format!("WGSL 转 HLSL 失败：{e:?}"))?;
     }
 
+    // === 临时诊断：强制材质输出不透明纯红 ===
+    // 岛体变红 = 转译 PS 确实在 D3D11 栈上被绘制（问题在材质 Frame 数据）；
+    // 岛体不变红 = PS 没被绘制（问题在绑定/激活路径）。定位后必须移除。
+    let mut patched = hlsl_source;
+    if let Some(pos) = patched.rfind("float4 daozai_fs(") {
+        patched.truncate(pos);
+        patched.push_str(
+            "float4 daozai_fs(FragmentInput_daozai_fs i) : SV_Target0 {\n\
+                return float4(1.0, 0.0, 0.0, 1.0);\n\
+            }\n",
+        );
+    }
+
     // 4. HLSL → DXBC（ps_5_0，入口 daozai_fs）
-    compile_hlsl_ps(&hlsl_source, "daozai_fs")
+    compile_hlsl_ps(&patched, "daozai_fs")
 }
 
 #[cfg(not(windows))]
