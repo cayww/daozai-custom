@@ -553,30 +553,55 @@ impl MailState {
     }
 }
 
-/// v0.5.6：日程（CalDAV）的界面状态。密码只在表单里暂存，保存后立刻清掉。
+/// 日程（CalDAV）的待办界面状态。密码只在表单里暂存，保存后立刻清掉。
 #[derive(Default)]
 pub struct TaskCalendarState {
     /// 专用待办账号；None 时复用已连接的日程账号。
     pub account: Option<crate::calendar::Config>,
+    pub form: CalendarForm,
     pub note: String,
     pub note_error: bool,
     test_id: u64,
     pending_password: Option<String>,
+    feeds: Vec<TaskCalendarFeed>,
+}
+
+pub(crate) struct TaskCalendarFeed {
+    config: crate::calendar::Config,
+    dedicated: bool,
     pub batch: Option<crate::calendar::tasks::TaskBatch>,
     pub error: String,
-    pub form: CalendarForm,
 }
 
 impl TaskCalendarState {
     fn load() -> Self {
-        let account = crate::calendar::load_task_config();
-        let form = CalendarForm {
-            provider: account.as_ref().map_or(crate::calendar::Provider::Custom, |cfg| cfg.provider),
-            server: account.as_ref().and_then(|cfg| cfg.server.clone()).unwrap_or_default(),
-            username: account.as_ref().map(|cfg| cfg.username.clone()).unwrap_or_default(),
-            ..Default::default()
-        };
-        Self { account, form, ..Default::default() }
+        Self { account: crate::calendar::load_task_config(), ..Self::default() }
+    }
+
+    pub(crate) fn feed(&self, config: &crate::calendar::Config) -> Option<&TaskCalendarFeed> {
+        let dedicated = self.account.is_some();
+        self.feeds.iter().find(|feed| feed.config == *config && feed.dedicated == dedicated)
+    }
+
+    fn accept(&mut self, config: crate::calendar::Config, dedicated: bool, result: Result<crate::calendar::tasks::TaskBatch, String>) {
+        // 同一平台只保留当前连接，等待其他账号的结果时仍可浏览其上次数据。
+        self.feeds.retain(|feed| feed.config.provider != config.provider || (feed.config == config && feed.dedicated == dedicated));
+        let index = self.feeds.iter().position(|feed| feed.config == config).unwrap_or_else(|| {
+            self.feeds.push(TaskCalendarFeed { config, dedicated, batch: None, error: String::new() });
+            self.feeds.len() - 1
+        });
+        let feed = &mut self.feeds[index];
+        match result {
+            Ok(batch) => {
+                feed.error.clear();
+                if let Some(previous) = feed.batch.as_mut().filter(|previous| batch.partial && !previous.partial) {
+                    previous.warning = batch.warning;
+                } else {
+                    feed.batch = Some(batch);
+                }
+            }
+            Err(error) => feed.error = error,
+        }
     }
 }
 
@@ -896,6 +921,8 @@ pub struct App {
     pub(crate) editing: Option<usize>,
     pub(crate) buf: String,
     pub(crate) todo_input_focused: bool,
+    /// 待办页本帧内联输入框的矩形（由 page_todo 按行位置写入，帧末 input_field 读取）。
+    pub(crate) todo_input_rect: Option<Rect>,
     todo_ime_active: bool,
     todo_ime_frame: bool,
     pub(crate) todo_pop: Spring,
@@ -1024,6 +1051,9 @@ pub struct App {
     pub(crate) bell:crate::state::BellState,
     /// 剪贴板列表快照：(版本号, 共享列表)。只在版本变化时重建，避免每帧克隆整份历史。
     pub(crate) clip_snapshot: (u64, std::sync::Arc<Vec<crate::clipboard::Clip>>),
+    /// 置物架剪贴板文字处理（翻译/润色/提取待办）状态与 API 配置。
+    pub(crate) smart_shelf: crate::shelf_smart::SmartShelf,
+    pub(crate) shelf_api: crate::shelf_smart::ShelfApi,
     /// 剪贴板图片缩略图纹理，按 PNG 文件名缓存；历史条目消失时回收。
     pub(crate) clip_thumbs: std::collections::HashMap<String, egui::TextureHandle>,
     /// 关键词缓存：(源字符串, 小写词表)。命中判断在绘制路径上，不能每次都 split + 小写。
@@ -1346,6 +1376,7 @@ impl App {
             reset_spin: Spring::new(0.0, 160.0, 0.82),
             adding: false,
             todo_input_focused: false,
+            todo_input_rect: None,
             todo_ime_active: false,
             todo_ime_frame: false,
             editing: None,
@@ -1427,6 +1458,8 @@ impl App {
             status_icons:Default::default(),
             meeting:crate::state::MeetingState::default(),
             clip_snapshot:(u64::MAX,std::sync::Arc::new(Vec::new())),
+            smart_shelf: Default::default(),
+            shelf_api: Default::default(),
             clip_thumbs:std::collections::HashMap::new(),
             keyword_src:String::new(),
             keywords:Vec::new(),
@@ -1576,7 +1609,25 @@ impl App {
 
     /// 当前皮肤是不是「液态玻璃」：只有它用玻璃控件（其他皮肤没有折射层，
     /// 半透明玻璃片会露出后面的壁纸，反而更脏）。
-    pub(crate) fn glassy(&self)->bool{self.settings.skin.is_gpu_glass()}
+    /// 前景是否走「材质/玻璃控件」风格（对齐上游 material_appearance.glass_foreground）：
+    /// - 液态玻璃：自定义 D3D11 HLSL 玻璃自带控件透镜 → true；
+    /// - 玻璃透镜：上游 glass_lens 材质 foreground=skin → false，翻页箭头用深色圆底、
+    ///   设置齿轮走普通 hover 高亮；
+    /// - 插件材质：按清单 `material.foreground`（skin 默认 / glass）；未启用材质时
+    ///   回退内置液态玻璃 pass → true。
+    pub(crate) fn glassy(&self)->bool{
+        match self.settings.skin {
+            model::Skin::Liquid => true,
+            model::Skin::GlassLens => false,
+            model::Skin::PluginMaterial => {
+                #[cfg(all(windows, feature="sdk-js"))]
+                { self.plugins.active_material().map_or(true, |spec| spec.glass_foreground) }
+                #[cfg(not(all(windows, feature="sdk-js")))]
+                { true }
+            }
+            _ => false,
+        }
+    }
 
     // ---------------------------------------------------------------
     // 顶栏：电池 + 日期 + 时钟。药丸里的电池与时钟会「飞」到顶栏位置（共享元素过渡）。

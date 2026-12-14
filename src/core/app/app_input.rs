@@ -102,9 +102,8 @@ impl App {
             self.shelf_first = self.shelf.items.len().saturating_sub(5);
         }
     }
-    /// 待办输入框：真正的 egui 文本框，放在待办卡片顶部那一行。
-    pub(super) fn input_field(&mut self, ui: &mut egui::Ui, origin: Pos2, cmds: &mut Vec<Cmd>) {
-        let rect = Rect::from_min_size(origin + Vec2::new(222.0, 37.0), Vec2::new(142.0, 18.0));
+    /// 待办输入框：真正的 egui 文本框，矩形由待办页按当前编辑行写入。
+    pub(super) fn input_field(&mut self, ui: &mut egui::Ui, rect: Rect, cmds: &mut Vec<Cmd>) {
         let mut buf = std::mem::take(&mut self.buf);
         let te = egui::TextEdit::singleline(&mut buf)
             .id(egui::Id::unique("todo-input"))
@@ -112,40 +111,42 @@ impl App {
             .margin(egui::Margin::ZERO)
             .text_color(theme::WHITE)
             .font(theme::font(size::BODY, W::Regular))
-            .hint_text(egui::RichText::new(crate::t!("app.add_a_task_and_press_enter")).color(theme::DIM).font(theme::font(size::BODY, W::Regular)))
+            .hint_text(egui::RichText::new(crate::tr!("回车保存", "Press Enter to save")).color(theme::DIM).font(theme::font(size::BODY, W::Regular)))
             .desired_width(rect.width());
         let resp = ui.put(rect, te);
-        let first_focus=!self.todo_input_focused;
-        self.buf=buf;
-        let lost_window=ui.input(|i|i.events.iter().any(|event|matches!(event,egui::Event::WindowFocused(false))));
+        let first_focus = !self.todo_input_focused;
+        self.buf = buf;
+        let lost_window = ui.input(|i| i.events.iter().any(|event| matches!(event, egui::Event::WindowFocused(false))));
         if !first_focus && !self.todo_ime_frame && self.adding && self.buf.trim().is_empty() && (resp.clicked_elsewhere() || lost_window) {
             resp.surrender_focus();
             self.cancel_edit();
             return;
         }
         if first_focus {
-            self.todo_input_focused=true;
+            self.todo_input_focused = true;
             resp.request_focus();
             cmds.push(Cmd::Focus);
         }
-        let submit = ui.input(|i| i.key_pressed(egui::Key::Enter));
-        if submit {
-            let text = self.buf.trim().to_string();
-            let mut added=false;
-            if let Some(i) = self.editing {
-                if !text.is_empty() && i < self.todos.items.len() {
-                    self.todos.items[i].text = text;
-                    self.todos.save();
-                }
-            } else if !text.is_empty() {
-                self.todo_first = 0;
-                self.todos.items.insert(0, model::TodoItem::new(text));
+        if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            self.save_todo_input();
+            if self.adding { resp.request_focus(); }
+        }
+    }
+
+    pub(crate) fn save_todo_input(&mut self) {
+        let text = self.buf.trim();
+        if let Some(index) = self.editing {
+            if let Some(item) = self.todos.items.get_mut(index).filter(|item| !text.is_empty() && item.text != text) {
+                item.text = text.to_owned();
                 self.todos.save();
-                self.todo_pop.vel += 6.0;
-                added=true;
             }
             self.cancel_edit();
-            if added {self.open_task_reminder(0);}
+        } else if self.adding && !text.is_empty() {
+            self.todos.items.insert(0, model::TodoItem::new(text));
+            self.todos.save();
+            self.todo_first = 0;
+            self.todo_pop.vel += 6.0;
+            self.buf.clear();
         }
     }
 }

@@ -310,7 +310,7 @@ impl App {
                 let clipboard_body=clipboard_tab && Rect::from_min_max(Pos2::new(42.0,31.0),Pos2::new(377.0,124.0)).contains(cursor);
                 let list=match self.page {
                     CALENDAR_PAGE=>self.calendar_scroll(cursor,env),
-                    4 if Rect::from_min_max(Pos2::new(196.0,31.0),Pos2::new(377.0,124.0)).contains(cursor)
+                    4 if Rect::from_min_max(Pos2::new(122.0,31.0),Pos2::new(377.0,124.0)).contains(cursor)
                         =>Some((&mut self.todo_first,self.todo_scroll_max)),
                     3 if clipboard_body
                         =>Some((&mut self.clip_first,self.clipboard.lock().items.len().saturating_sub(crate::pages::CLIP_ROWS))),

@@ -1355,10 +1355,16 @@ fn looks_like_uuid(s: &str) -> bool {
 
 // ---------------------------------------------------------------- 后台服务
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SyncScope {
+    Events,
+    Tasks { dedicated: bool },
+}
+
 #[derive(Clone)]
 pub enum Cmd {
     /// 配置变化（空列表 = 关闭）。
-    Configure(Vec<Config>, bool),
+    Configure(Vec<Config>, bool, SyncScope),
     /// 立即同步一次。
     SyncNow,
     ViewMonth(NaiveDate),
@@ -1366,8 +1372,6 @@ pub enum Cmd {
     Test(Config, String),
     /// CalDAV 待办：试连专用账号。
     TestTasks(u64, Config, String),
-    /// CalDAV 待办：立即同步。
-    SyncTasks(Config),
 }
 
 pub enum Event {
@@ -1380,10 +1384,10 @@ pub enum Event {
     Warning {config:Config,month:Option<NaiveDate>,message:String},
     /// 一次失败（界面只在连续失败时显示红字）。
     Failed { config: Config, message: String },
+    /// 待办同步结果（专用账号与复用的日程账号都走这里）。
+    TasksLoaded { config: Config, dedicated: bool, result: Result<tasks::TaskBatch, String> },
     /// 待办账号试连结果。
     TasksTested { id: u64, config: Config, result: Result<tasks::TaskBatch, String> },
-    /// 待办同步结果。
-    TasksSynced { config: Config, result: Result<tasks::TaskBatch, String> },
 }
 
 pub struct Service {
@@ -1402,7 +1406,12 @@ impl Service {
     }
 
     pub fn configure(&self, cfg: Vec<Config>, auto_sync: bool) {
-        let _ = self.cmd.send(Cmd::Configure(cfg, auto_sync));
+        let _ = self.cmd.send(Cmd::Configure(cfg, auto_sync, SyncScope::Events));
+    }
+
+    pub fn configure_tasks(&self, mut cfg: Vec<Config>, auto_sync: bool, dedicated: bool) {
+        cfg.retain(|config| !config.provider.exchange());
+        let _ = self.cmd.send(Cmd::Configure(cfg, auto_sync, SyncScope::Tasks { dedicated }));
     }
 
     pub fn sync_now(&self) {
@@ -1421,27 +1430,19 @@ impl Service {
         let _ = self.cmd.send(Cmd::TestTasks(id, cfg, password));
     }
 
-    pub fn sync_tasks(&self, cfg: Config) {
-        let _ = self.cmd.send(Cmd::SyncTasks(cfg));
-    }
-
     pub fn try_recv(&self) -> Option<Event> {
         self.ev.try_recv().ok()
     }
-}
-
-fn password_for(cfg: &Config) -> Result<String, String> {
-    if let Some(password) = task_password(cfg).ok() { return Ok(password); }
-    secrets::load(cfg)
 }
 
 fn run(cmd_rx: Receiver<Cmd>, ev: Sender<Event>) {
     run_with(cmd_rx, ev, Duration::from_secs(SYNC_SECS), sync_once);
 }
 
-fn run_with(cmd_rx: Receiver<Cmd>, ev: Sender<Event>, interval: Duration, mut sync: impl FnMut(&Config, Option<NaiveDate>, &Sender<Event>)) {
+fn run_with(cmd_rx: Receiver<Cmd>, ev: Sender<Event>, interval: Duration, mut sync: impl FnMut(&Config, Option<NaiveDate>, SyncScope, &Sender<Event>)) {
     let mut cfg: Vec<Config> = Vec::new();
     let mut auto_sync = true;
+    let mut scope = SyncScope::Events;
     let mut next: Option<Instant> = None;
     let mut month = None;
     loop {
@@ -1451,15 +1452,18 @@ fn run_with(cmd_rx: Receiver<Cmd>, ev: Sender<Event>, interval: Duration, mut sy
         };
         let mut dirty = false;
         match message {
-            Ok(Cmd::Configure(c, enabled)) => {
-                dirty = !c.is_empty() && (c != cfg || enabled && !auto_sync);
+            Ok(Cmd::Configure(c, enabled, new_scope)) => {
+                dirty = !c.is_empty() && (c != cfg || enabled && !auto_sync || new_scope != scope);
                 cfg = c;
                 auto_sync = enabled;
+                scope = new_scope;
                 if !auto_sync || cfg.is_empty() { next = None; }
-                if cfg.is_empty() { month = None; }
+                if cfg.is_empty() || scope != SyncScope::Events { month = None; }
             }
             Ok(Cmd::SyncNow) => dirty = true,
-            Ok(Cmd::ViewMonth(date)) => { month = Some(month_start(date)); dirty = true; }
+            Ok(Cmd::ViewMonth(date)) => {
+                if scope == SyncScope::Events { month = Some(month_start(date)); dirty = true; }
+            }
             Ok(Cmd::Test(c, password)) => {
                 let ev = ev.clone();
                 let _ = std::thread::Builder::new()
@@ -1478,12 +1482,11 @@ fn run_with(cmd_rx: Receiver<Cmd>, ev: Sender<Event>, interval: Duration, mut sy
                     });
             }
             Ok(Cmd::TestTasks(id, c, password)) => {
-                let result = tasks::fetch(&c, &password).map_err(|e| e.message);
-                let _ = ev.send(Event::TasksTested { id, config: c, result });
-            }
-            Ok(Cmd::SyncTasks(c)) => {
-                let result = password_for(&c).and_then(|password| tasks::fetch(&c, &password).map_err(|e| e.message));
-                let _ = ev.send(Event::TasksSynced { config: c, result });
+                let ev = ev.clone();
+                let _ = std::thread::Builder::new().name("daozai-caldav-tasks-test".into()).spawn(move || {
+                    let result = tasks::fetch(&c, &password).map_err(|e| e.message);
+                    let _ = ev.send(Event::TasksTested { id, config: c, result });
+                });
             }
             Err(RecvTimeoutError::Timeout) => dirty = true,
             Err(RecvTimeoutError::Disconnected) => return,
@@ -1492,7 +1495,7 @@ fn run_with(cmd_rx: Receiver<Cmd>, ev: Sender<Event>, interval: Duration, mut sy
             continue;
         }
         if cfg.is_empty() { continue; }
-        for c in &cfg { sync(c, month, &ev); }
+        for c in &cfg { sync(c, month, scope, &ev); }
         next = auto_sync.then(|| Instant::now() + interval);
     }
 }
@@ -1500,8 +1503,17 @@ fn run_with(cmd_rx: Receiver<Cmd>, ev: Sender<Event>, interval: Duration, mut sy
 fn sync_once(
     cfg: &Config,
     month: Option<NaiveDate>,
+    scope: SyncScope,
     ev: &Sender<Event>,
 ) {
+    if let SyncScope::Tasks { dedicated } = scope {
+        let password = if dedicated { task_password(cfg) } else { secrets::load(cfg) };
+        let result = password.and_then(|password| {
+            tasks::fetch(cfg, &password).map_err(|error| error.message)
+        });
+        let _ = ev.send(Event::TasksLoaded { config: cfg.clone(), dedicated, result });
+        return;
+    }
     let password = match secrets::load(cfg) {
         Ok(p) => p,
         Err(e) => {
@@ -2047,20 +2059,20 @@ mod tests {
     #[test]
     fn automatic_sync_can_stop_resume_and_leave_manual_sync_available() {
         let (cmd,rx)=channel();let (tx,events)=channel();
-        let worker=std::thread::spawn(move||run_with(rx,tx,Duration::from_millis(40),|cfg,_,ev|{
+        let worker=std::thread::spawn(move||run_with(rx,tx,Duration::from_millis(40),|cfg,_,_,ev|{
             ev.send(Event::Synced{config:cfg.clone(),events:vec![],at:String::new()}).unwrap();
         }));
         let config=Config{provider:Provider::Feishu,username:"demo".into(),href:None,server:None};
-        cmd.send(Cmd::Configure(vec![config.clone()],false)).unwrap();
+        cmd.send(Cmd::Configure(vec![config.clone()],false,SyncScope::Events)).unwrap();
         events.recv_timeout(Duration::from_secs(1)).expect("新连接应同步一次");
         assert!(matches!(events.recv_timeout(Duration::from_millis(120)),Err(RecvTimeoutError::Timeout)));
         cmd.send(Cmd::SyncNow).unwrap();
         events.recv_timeout(Duration::from_secs(1)).expect("关闭自动同步后仍能手动同步");
         assert!(matches!(events.recv_timeout(Duration::from_millis(120)),Err(RecvTimeoutError::Timeout)));
-        cmd.send(Cmd::Configure(vec![config.clone()],true)).unwrap();
+        cmd.send(Cmd::Configure(vec![config.clone()],true,SyncScope::Events)).unwrap();
         events.recv_timeout(Duration::from_secs(1)).expect("开启后应立即更新");
         events.recv_timeout(Duration::from_secs(1)).expect("开启后应继续定期更新");
-        cmd.send(Cmd::Configure(vec![config],false)).unwrap();
+        cmd.send(Cmd::Configure(vec![config],false,SyncScope::Events)).unwrap();
         // 等工作线程处理关闭指令，并排空恰好已经完成的一次同步。
         let _=events.recv_timeout(Duration::from_millis(120));
         assert!(matches!(events.recv_timeout(Duration::from_millis(120)),Err(RecvTimeoutError::Timeout)));
@@ -2072,14 +2084,14 @@ mod tests {
     #[test]
     fn multiple_calendars_sync_even_when_one_fails() {
         let (cmd,rx)=channel();let (tx,events)=channel();
-        let worker=std::thread::spawn(move||run_with(rx,tx,Duration::from_secs(60),|cfg,_,ev|{
+        let worker=std::thread::spawn(move||run_with(rx,tx,Duration::from_secs(60),|cfg,_,_,ev|{
             let event=if cfg.provider==Provider::Feishu {Event::Failed{config:cfg.clone(),message:"暂时不可用".into()}}
                 else {Event::Synced{config:cfg.clone(),events:vec![],at:String::new()}};
             ev.send(event).unwrap();
         }));
         let feishu=Config{provider:Provider::Feishu,username:"demo".into(),href:None,server:None};
         let ding=Config{provider:Provider::DingTalk,..feishu.clone()};
-        cmd.send(Cmd::Configure(vec![feishu,ding.clone()],false)).unwrap();
+        cmd.send(Cmd::Configure(vec![feishu,ding.clone()],false,SyncScope::Events)).unwrap();
         assert!(matches!(events.recv_timeout(Duration::from_secs(1)).unwrap(),Event::Failed{..}));
         assert!(matches!(events.recv_timeout(Duration::from_secs(1)).unwrap(),Event::Synced{config,..} if config==ding));
         drop(cmd);worker.join().unwrap();

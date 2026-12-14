@@ -110,36 +110,6 @@ impl App {
                     }
                 }
             }
-            calendar::Event::TasksTested { id, config, result } => {
-                if id != self.task_calendar.test_id { return; }
-                match result {
-                    Ok(batch) => {
-                        let password = self.task_calendar.pending_password.take().unwrap_or_default();
-                        if let Err(error) = crate::calendar::save_task_connection(&config, &password) {
-                            self.task_calendar.note = error;
-                            self.task_calendar.note_error = true;
-                            return;
-                        }
-                        self.task_calendar.account = Some(config.clone());
-                        self.task_calendar.batch = Some(batch);
-                        self.task_calendar.error.clear();
-                        self.task_calendar.note = crate::t!("calendar.task_calendar_connected").to_string();
-                        self.task_calendar.note_error = false;
-                    }
-                    Err(message) => {
-                        self.task_calendar.pending_password = None;
-                        self.task_calendar.note = message;
-                        self.task_calendar.note_error = true;
-                    }
-                }
-            }
-            calendar::Event::TasksSynced { config, result } => {
-                if self.task_calendar.account.as_ref() != Some(&config) { return; }
-                match result {
-                    Ok(batch) => { self.task_calendar.batch = Some(batch); self.task_calendar.error.clear(); }
-                    Err(message) => self.task_calendar.error = message,
-                }
-            }
             calendar::Event::Failed { config, message } => {
                 if let Some(feed)=self.calendar.feeds.iter_mut().find(|feed|feed.config==config) {
                     feed.connected=false;feed.failures=feed.failures.saturating_add(1);feed.error=message.clone();feed.warning.clear();
@@ -151,7 +121,49 @@ impl App {
                     self.calendar.warning.clear();
                 }
             }
+            calendar::Event::TasksLoaded { .. } | calendar::Event::TasksTested { .. } => {}
         }
+    }
+
+    pub fn task_calendar_active(&self) -> bool {
+        self.module_on(crate::app::TODO_PAGE) && (self.settings.calendar_read_tasks || self.task_calendar_testing())
+    }
+
+    pub fn task_calendar_is_dedicated(&self) -> bool { self.task_calendar.account.is_some() }
+
+    pub fn task_calendar_accounts(&self) -> impl Iterator<Item = &calendar::Config> {
+        let dedicated = self.task_calendar.account.as_ref();
+        let fallback = self.calendar.config.as_ref().filter(|_| self.calendar.feeds.is_empty());
+        let shared = self.calendar.feeds.iter().map(|feed| &feed.config).chain(fallback);
+        dedicated.into_iter().chain(shared.filter(move |cfg| dedicated.is_none() && !cfg.provider.exchange()))
+    }
+
+    pub(crate) fn synced_tasks(&self) -> impl Iterator<Item = &crate::calendar::tasks::Task> {
+        self.task_calendar_accounts()
+            .filter(|_| self.settings.calendar_read_tasks)
+            .filter_map(|config| self.task_calendar.feed(config)?.batch.as_ref())
+            .flat_map(|batch| &batch.tasks)
+    }
+
+    pub(crate) fn open_task_calendar_form(&mut self) {
+        let existing = self.task_calendar.account.as_ref();
+        self.task_calendar.form = CalendarForm {
+            provider: existing.map_or(calendar::Provider::Custom, |cfg| cfg.provider),
+            server: existing.and_then(|cfg| cfg.server.clone()).unwrap_or_default(),
+            username: existing.map(|cfg| cfg.username.clone()).unwrap_or_default(),
+            ..Default::default()
+        };
+        self.task_calendar.note.clear();
+        self.task_calendar.note_error = false;
+        self.task_calendar.form.show_add_dialog();
+    }
+
+    pub(crate) fn task_calendar_testing(&self) -> bool { self.task_calendar.pending_password.is_some() }
+
+    pub(crate) fn close_task_calendar_form(&mut self) {
+        self.task_calendar.pending_password = None;
+        self.task_calendar.form.password.clear();
+        self.task_calendar.form.dismiss_add_dialog();
     }
 
     pub(crate) fn test_task_calendar(&mut self, config: crate::calendar::Config, password: String) {
@@ -165,16 +177,50 @@ impl App {
     }
 
     pub(crate) fn disconnect_task_calendar(&mut self) {
-        if let Some(config) = self.task_calendar.account.take() {
-            let _ = crate::calendar::forget_task_connection(&config);
+        let Some(config) = self.task_calendar.account.as_ref() else { return; };
+        if let Err(error) = crate::calendar::forget_task_connection(config) {
+            self.task_calendar.note = error;
+            self.task_calendar.note_error = true;
+            return;
         }
-        self.task_calendar.batch = None;
-        self.task_calendar.error.clear();
-        self.task_calendar.note.clear();
+        self.task_calendar = TaskCalendarState { test_id: self.task_calendar.test_id, ..Default::default() };
+        self.settings.calendar_read_tasks = false;
+        self.settings.save();
     }
 
-    pub(crate) fn synced_tasks(&self) -> impl Iterator<Item = &crate::calendar::tasks::Task> {
-        self.task_calendar.batch.as_ref().into_iter().flat_map(|batch| batch.tasks.iter())
+    pub fn task_calendar_event(&mut self, event: calendar::Event) {
+        if !self.module_on(crate::app::TODO_PAGE) { return; }
+        match event {
+            calendar::Event::TasksLoaded { config, dedicated, result } => {
+                if self.settings.calendar_read_tasks && self.task_calendar_is_dedicated() == dedicated
+                    && self.task_calendar_accounts().any(|account| *account == config)
+                {
+                    self.task_calendar.accept(config, dedicated, result);
+                }
+            }
+            calendar::Event::TasksTested { id, config, result } => {
+                if self.task_calendar.test_id != id { return; }
+                let Some(password) = self.task_calendar.pending_password.take() else { return; };
+                match result.and_then(|batch| crate::calendar::save_task_connection(&config, &password).map(|()| batch)) {
+                    Ok(batch) => {
+                        self.task_calendar.account = Some(config.clone());
+                        self.task_calendar.feeds.clear();
+                        self.task_calendar.accept(config, true, Ok(batch));
+                        self.task_calendar.form.dismiss_add_dialog();
+                        self.task_calendar.form.password.clear();
+                        self.task_calendar.note.clear();
+                        self.task_calendar.note_error = false;
+                        self.settings.calendar_read_tasks = true;
+                        self.settings.save();
+                    }
+                    Err(error) => {
+                        self.task_calendar.note = error;
+                        self.task_calendar.note_error = true;
+                    }
+                }
+            }
+            _ => {}
+        }
     }
 
     /// 所有已连接的平台都参与同步，设置标签只决定正在编辑的账号。

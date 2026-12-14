@@ -4082,3 +4082,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 改动：WGSL 文件 `prelude.wgsl` / `glass_lens.wgsl` 迁到 `src/render/material_wgsl/`（`wgsl_translate` 与 `app_frame` 的 `include_str!` 同步改路径）；删除 `src/d3d12/`、`pub mod d3d12`、`FrameOut.material_layer`、`native::Window::material_window/ensure_material_capture_exclusion`；Cargo 默认 feature 去掉 `d3d12`，删除 `d3d12` feature、`eframe_d3d12` 依赖与 vendor patch（`vendor/eframe|egui|egui-wgpu|egui-winit|wgpu-hal` 一并删除）；`Cargo.lock` 减少 759 行。保留 `bytemuck/pollster` 供非默认 `sdk-material` 特性定义可用；保留 `naga` 与 `wgsl-translate`。
 - 验证：`cargo check --locked --profile dev-release --lib --tests` 通过；全量 lib **1833 passed / 0 failed / 145 ignored**（减少的是原 D3D12 模块自带测试）；实机启动日志 `set_active id=@daozai/glass-lens result=OK`、`CreateVertexShader OK`、`CreatePixelShader OK`。
 - 部署 exe sha256 前 16 `3bbe2e98ed6d08d5`（备份 `daozai.exe.bak-d17085a3`），体积 31,867,392 字节。
+
+
+### 7.0zzzzz-cj 待办/置物对齐上游 + 透镜前景控件修复（2026-12-15 01:20）
+- 设置「待办与置物」页对齐上游：把 CalDAV 待办卡片从「日程」页移回待办页（专用/复用账号、自动同步、状态、立即同步/断开、连接弹窗）；新增「翻译与润色 · 自备 API」卡片与剪贴板「处理」入口（译成中文/英文润色/核对待办，API 配置存 Windows 凭据管理器；OCR/PDF 文件识别未移植）。
+- 待办页对齐上游：整卡内联新建/编辑（回车保存、点击标题原位编辑、切换行自动保存）、滚动查看、CalDAV 只读条目展示；`todo_input_rect` 按行定位，编辑时清单内仍可滚轮浏览；移除旧的添加/改一下按钮与 `todo_choosing` 流程。
+- 状态/服务：`Settings.calendar_tasks_auto_sync`；`TaskCalendarState` 改多 feed 模型；日历服务加 `SyncScope` / `configure_tasks` / `TasksLoaded`；主程序独立 `task_cal` 服务按专用/复用账号与自动同步配置。
+- 玻璃透镜前景：`glassy()` 对齐上游 `material_appearance.glass_foreground`（Liquid=true、GlassLens=false、PluginMaterial 按清单 foreground）；玻璃透镜/foreground=skin 材质不再发布 GPU 控件，翻页箭头恢复深色圆底、设置齿轮恢复 hover 圆底与图标提亮。
+- 验证：全量 lib **1837 passed / 0 failed / 145 ignored**；部署 exe sha256 前 16 `c1796d82dc80e76f`（备份 `daozai.exe.bak-d17085a3`）。

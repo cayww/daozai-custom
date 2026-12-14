@@ -199,6 +199,12 @@ impl App {
     /// 只有矢量淡底、没有真折射。主体仍有玻璃，所以这里单独放行控件透镜。
     pub(crate) fn ctl_glass_ready_for_controls(&self)->bool{
         if !self.settings.skin.is_gpu_glass() {return false;}
+        // 前景走普通皮肤控件（玻璃透镜 / foreground=skin 的材质）时，材质着色器
+        // 不绘制控件透镜：不能让 ctl_on_gpu 为真，否则图标底下会缺背景与 hover。
+        if !self.glassy() {return false;}
+        #[cfg(all(windows, feature="sdk-js"))]
+        if self.settings.skin == model::Skin::PluginMaterial
+            && self.plugins.active_material().is_some_and(|spec| !spec.controls) {return false;}
         // 拓扑变化后的稳定期内纹理是旧屏内容，控件一并回退矢量版本。
         if crate::wgc::settling() {return false;}
         if !self.open || self.reveal<0.6 {return false;}
@@ -1289,14 +1295,17 @@ impl App {
         if notices.clicked(){self.notifications_open=true;self.notifications_tab=0;self.notifications_scroll=0;}
         let settings=c.hit(380.0,4.0,28.0,28.0,"page-settings").on_hover_text(format!("打开{}设置窗口",self.navigation_page_name(self.page)));
         let (hover,_press)=c.hover_t(&settings);
-        // 齿轮：玻璃（上了 GPU 就由着色器画）+ 图标一起走弹簧缩放。
+        // 齿轮：玻璃（上了 GPU 就由着色器画）+ 图标一起走弹簧缩放；
+        // 普通前景（玻璃透镜/foreground=skin 材质）补回 hover 圆底与图标提亮。
         let (gear_s, gear_gpu)=(self.ctl_scale(Ctl::Gear), self.ctl_on_gpu(Ctl::Gear));
-        if self.glassy() {
+        let gear_ink=if self.glassy() {
             if !gear_gpu {paint::gpu_preview_disc(&c.scaled(394.0,18.0,gear_s),394.0,18.0,13.0,0.12+hover*0.72);}
+            theme::WHITE
         } else {
             c.circle(394.0,18.0,13.0,Color32::from_white_alpha((hover*24.0) as u8));
-        }
-        paint::gear(&c.scaled(394.0,18.0,0.8*gear_s),394.0,18.0,theme::WHITE);
+            paint::mix(theme::GRAY,theme::WHITE,hover)
+        };
+        paint::gear(&c.scaled(394.0,18.0,0.8*gear_s),394.0,18.0,gear_ink);
         if settings.clicked(){self.open_page_settings(self.page);}
         if self.subpage==Some(self.page) {
             c.text(15.0,25.0,"‹",19.0,W::Bold,theme::WHITE,H::Left);

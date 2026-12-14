@@ -21,6 +21,8 @@ pub struct Task {
 pub struct TaskBatch {
     pub tasks: Vec<Task>,
     pub warning: String,
+    /// 本次读取是否有部分失败（用于保留上一次完整结果）。
+    pub partial: bool,
 }
 
 const CALDAV: &str = "urn:ietf:params:xml:ns:caldav";
@@ -81,7 +83,7 @@ pub fn fetch(config: &Config, password: &str) -> Result<TaskBatch, Failure> {
             .then_with(|| a.due.is_none().cmp(&b.due.is_none()))
             .then_with(|| a.due.cmp(&b.due))
     });
-    Ok(TaskBatch { tasks, warning })
+    Ok(TaskBatch { tasks, warning, partial: failed > 0 || invalid > 0 || discovery.limited })
 }
 
 fn task_collections(xml: &str, base: &str) -> Vec<String> {

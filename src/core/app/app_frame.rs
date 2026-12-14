@@ -577,7 +577,15 @@ impl App {
         } else if self.approval_open {
             self.wheel.reset();
             crate::core::frame::clear_wheel_events(&ctx);
-        } else if !plugin_notice_detail && (!self.is_editing() || self.todo_choosing) && page_hover && self.open && self.reveal > 0.95 {
+        } else if !plugin_notice_detail && {
+            // 待办页原地编辑时，光标在清单卡片内仍允许滚轮浏览其它行（对齐上游）。
+            let scrolling_todo_editor = self.page == 4 && self.editing.is_some()
+                && env.cursor.is_some_and(|pointer| {
+                    let cursor = pointer - self.content_origin(win).to_vec2();
+                    Rect::from_min_max(Pos2::new(122.0,31.0),Pos2::new(377.0,124.0)).contains(cursor)
+                });
+            (!self.is_editing() || self.todo_choosing || scrolling_todo_editor) && page_hover && self.open && self.reveal > 0.95
+        } {
             let (left, right, esc) = ctx.input(|i| (i.key_pressed(egui::Key::ArrowLeft), i.key_pressed(egui::Key::ArrowRight), i.key_pressed(egui::Key::Escape)));
             let scroll = raw_scroll_y(&ctx);
             if esc { self.hover_lock = true; }
@@ -726,7 +734,7 @@ impl App {
                 shoulder: (!pill).then_some((flare, flare_h)),
                 palette: palette.clone(),
                 translucent: glass_skin
-                    || self.glassy()
+                    || self.settings.skin.is_gpu_glass()
                     || self.settings.skin.animates()
                     || matches!(self.settings.skin, model::Skin::Fluid),
             });
@@ -906,6 +914,7 @@ impl App {
         if plugin_notice_detail && self.open && reveal > 0.6 {
             self.draw_plugin_notice_detail(&base, &mut cmds);
         }
+        self.todo_input_rect = None;
         if !plugin_notice_detail && reveal > 0.004 && !banner && !restoring_lyrics {
             // 「内容上浮 5px」只属于从胶囊展开那一段（面板还没到基础高度）。
             // 以前直接挂在 reveal 上：切页会改 expanded_height，progress 一回落
@@ -931,8 +940,12 @@ impl App {
             } else {origin};
             self.toast_layer(&Card::new(ui,toast_origin,win),h+8.0)
         }else{None};
-        if !plugin_notice_detail && (self.adding||self.editing.is_some()) && reveal > 0.9 && self.page == 4 && self.page_e() > 0.25 {
-            self.input_field(ui, origin, &mut cmds);
+        if !plugin_notice_detail && reveal > 0.9 && self.page == 4 && self.page_e() > 0.25 {
+            if let Some(rect) = self.todo_input_rect {
+                self.input_field(ui, rect, &mut cmds);
+            } else if self.editing.is_some() {
+                self.todo_input_focused = false;
+            }
         }
 
         if !plugin_notice_detail && self.task_dialog.is_some() && reveal>0.9 {self.task_editor_inputs(ui,origin,&mut cmds);}

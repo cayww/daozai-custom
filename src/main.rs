@@ -107,8 +107,9 @@ struct Shell {
     /// 日程模块开启时才存在。
     cal: Option<daozai::calendar::Service>,
     cal_sig: Option<(Vec<daozai::calendar::Config>, bool)>,
-    /// 已下发同步的待办账号，避免每帧重复请求。
-    task_cal_sig: Option<daozai::calendar::Config>,
+    /// 待办同步独立服务：与日程互不阻塞，按专用/复用账号与自动同步开关配置。
+    task_cal: Option<daozai::calendar::Service>,
+    task_cal_sig: Option<(Vec<daozai::calendar::Config>, bool, bool)>,
     /// 置物架模块开启且记录剪贴板时才监听系统剪贴板。
     clipboard_watch: Option<daozai::clipboard::Watcher>,
     quota: daozai::quota::Service,
@@ -125,6 +126,11 @@ impl Shell {
         if mail_on!=self.mail.is_some() {self.mail=mail_on.then(daozai::mail::Service::start);self.mail_sig=None;}
         let cal_on=self.app.module_on(app::CALENDAR_PAGE);
         if cal_on!=self.cal.is_some() {self.cal=cal_on.then(daozai::calendar::Service::start);self.cal_sig=None;}
+        let tasks_on = self.app.task_calendar_active();
+        if tasks_on != self.task_cal.is_some() {
+            self.task_cal = tasks_on.then(daozai::calendar::Service::start);
+            self.task_cal_sig = None;
+        }
         let clipboard_on=self.app.clipboard_active();
         if clipboard_on!=self.clipboard_watch.is_some() {
             self.clipboard_watch=if clipboard_on {let ctx=ctx.clone();daozai::clipboard::watch(self.app.clipboard.clone(),move||ctx.request_repaint())}else{None};
@@ -270,6 +276,7 @@ impl Shell {
             mail_sig: None,
             cal: None,
             cal_sig: None,
+            task_cal: None,
             task_cal_sig: None,
             clipboard_watch: None,
             quota: daozai::quota::Service::start(), quota_sig: None, quota_at: PollClock::default(),
@@ -741,13 +748,22 @@ impl Shell {
                 service.configure(cal.clone(),auto_sync);
                 self.cal_sig=Some((cal,auto_sync));
             }
-            let task_cfg = self.app.settings.calendar_read_tasks
-                .then(|| self.app.task_calendar.account.clone()).flatten();
-            if task_cfg.as_ref() != self.task_cal_sig.as_ref() {
-                if let Some(cfg) = &task_cfg { service.sync_tasks(cfg.clone()); }
-                self.task_cal_sig = task_cfg;
-            }
             while let Some(ev)=service.try_recv(){self.app.calendar_event(ev);}
+        }
+        if let Some(service) = &self.task_cal {
+            let auto_sync = self.app.settings.calendar_tasks_auto_sync;
+            let dedicated = self.app.task_calendar_is_dedicated();
+            let read_tasks = self.app.settings.calendar_read_tasks && !cal_demo;
+            let same = self.task_cal_sig.as_ref().is_some_and(|(known, auto, source)| {
+                *auto == auto_sync && *source == dedicated
+                    && self.app.task_calendar_accounts().filter(|_| read_tasks).eq(known)
+            });
+            if !same {
+                let configs: Vec<_> = self.app.task_calendar_accounts().filter(|_| read_tasks).cloned().collect();
+                service.configure_tasks(configs.clone(), auto_sync, dedicated);
+                self.task_cal_sig = Some((configs, auto_sync, dedicated));
+            }
+            while let Some(event) = service.try_recv() { self.app.task_calendar_event(event); }
         }
         #[cfg(feature="record")] let quota_demo=std::env::var("DAOZAI_QUOTA_DEMO").is_ok();
         #[cfg(not(feature="record"))] let quota_demo=false;
@@ -1011,13 +1027,13 @@ impl Shell {
                 Cmd::CalendarTest(cfg,password)=>match &self.cal {Some(cal)=>cal.test(cfg,password),None=>self.app.say(MODULE_OFF)},
                 Cmd::CalendarSync=>match &self.cal {Some(cal)=>cal.sync_now(),None=>self.app.say(MODULE_OFF)},
                 #[cfg(windows)]
-                Cmd::TestTaskCalendar { config, password, id } => match &self.cal {
+                Cmd::TestTaskCalendar { config, password, id } => match &self.task_cal {
                     Some(cal) => cal.test_tasks(id, config, password),
                     None => self.app.say(MODULE_OFF),
                 },
                 #[cfg(windows)]
-                Cmd::SyncTaskCalendar(config) => match &self.cal {
-                    Some(cal) => cal.sync_tasks(config),
+                Cmd::SyncTaskCalendar(_) => match &self.task_cal {
+                    Some(cal) => cal.sync_now(),
                     None => self.app.say(MODULE_OFF),
                 },
                 Cmd::CalendarMonth(month)=>if let Some(cal)=&self.cal {cal.view_month(month);},

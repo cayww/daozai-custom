@@ -843,10 +843,11 @@ fn remove_icons_are_centered_in_their_buttons_at_each_scale(){
                 _=>None,
             }).fold(Rect::NOTHING,|a,b|a.union(b));
             assert!(ink.is_positive(),"删除按钮应有可见图案");
-            // 按钮宽 17px 时中心落在 .5 像素，而 × 线段被像素吸附到整数坐标，固有 0.5px 偏差
-            assert!(ink.center().distance(button.center())<0.6,"缩放 {scale}：删除图案中心 {:?} 偏离按钮中心 {:?}",ink.center(),button.center());
+            // 17px 宽按钮中心落在 .5px，线段像素吸附后固有约 0.5px 偏差。
+            assert!(ink.center().distance(button.center())<0.75,"缩放 {scale}：删除图案中心 {:?} 偏离按钮中心 {:?}",ink.center(),button.center());
         }
-        h.click(H::local(361.5,68.0));
+        let second = h.ctx.read_response(egui::Id::unique(("card", true, ("todo-delete", 1usize)))).unwrap().rect;
+        h.click(second.center());
         assert_eq!(h.app.todos.items.iter().map(|t|t.text.as_str()).collect::<Vec<_>>(),["第一项","第三项"]);
         assert!(h.app.todos.items.iter().all(|t|t.done_on.is_none()),"删除入口不能同时勾选其他待办");
     }

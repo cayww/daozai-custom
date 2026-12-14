@@ -43,6 +43,11 @@ impl App {
         self.shelf_tabs(header, 13.0);
         // 音乐快捷按钮为图钉左移时，右侧操作一起左移，避免盖住返回音乐页的命中区。
         let header=header.shifted(-self.header_music_shift(),0.0);
+        // 剪贴板文字处理（翻译/润色/提取待办）面板接管正文。
+        #[cfg(windows)]
+        if drag <= 0.002 && self.smart_shelf_page(c, cmds) {
+            return;
+        }
         if self.shelf_tab == 1 {
             self.page_clipboard(c, &header, env, cmds);
             return;

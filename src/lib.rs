@@ -106,6 +106,7 @@ pub use core::maa;
 pub use core::locale;
 pub use state::otp;
 pub use features::quota;
+pub use features::shelf_smart;
 pub mod weather;
 pub(crate) use weather::{qweather, weather_source_ui};
 pub use shell::wallpaper;

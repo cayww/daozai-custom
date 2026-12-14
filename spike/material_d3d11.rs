@@ -414,13 +414,9 @@ fn material(i : MaterialIn) -> vec4<f32> {
             motion: [f32; 4],
         }
         let source = include_str!("fixtures/prism-wave-material.wgsl");
-        let (_ps_bytes, vs_bytes) = compile_package_shaders("material.wgsl", source).expect("translate");
-        let vs_bytes = vs_bytes.expect("wgsl vs");
-
-    let source = include_str!("../spike/fixtures/prism-wave-material.wgsl");
+    let source = include_str!("fixtures/prism-wave-material.wgsl");
     let (ps_bytes, vs_bytes) = compile_package_shaders("material.wgsl", source).expect("translate");
     let vs_bytes = vs_bytes.expect("wgsl vs");
-    eprintln!("ps={} vs={}", ps_bytes.len(), vs_bytes.len());
 
     let mut device: Option<ID3D11Device> = None;
     let mut ctx: Option<ID3D11DeviceContext> = None;

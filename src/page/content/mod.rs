@@ -17,40 +17,6 @@ pub(crate) const MUSIC_VOLUME_RECT: Rect = Rect::from_min_max(Pos2::new(345.0,6.
 const VIDEO_RING: Color32 = Color32::from_rgb(58, 96, 124);
 const VIDEO_ACCENT: Color32 = theme::CYAN;
 
-/// 待办右栏一行文字的排版：单行 22px、双行 33px。标签只占第一行，续行用满宽。
-struct TodoRowText {
-    lines: Vec<String>,
-    tag: String,
-}
-
-impl TodoRowText {
-    fn new(c: &Card, item: &crate::model::TodoItem) -> Self {
-        let tag = c.fit(&crate::model::repeat_tag(item.repeat), size::TINY, W::Regular, 56.0);
-        let tag_width = if tag.is_empty() { 0.0 } else { c.text_w(&tag, size::TINY, W::Regular) + 6.0 };
-        let mut lines = c.wrap(&item.text, size::BODY, W::Regular, 104.0 - tag_width, 2);
-        if lines.len() == 2 {
-            lines.truncate(1);
-            let first = &mut lines[0];
-            let rest = &item.text[first.len()..];
-            if rest.starts_with(['，','。','、','；','：','！','？','）','》','】','”','’']) && first.chars().nth(1).is_some() {
-                first.pop();
-            } else if first.ends_with(|c: char| c.is_ascii_alphanumeric()) && rest.starts_with(|c: char| c.is_ascii_alphanumeric()) {
-                if let Some(space) = first.rfind(' ') { first.truncate(space + 1); }
-            }
-            let rest = &item.text[first.len()..];
-            let second = c.wrap(rest.strip_prefix('\n').unwrap_or(rest), size::BODY, W::Regular, 104.0, 2);
-            if let Some(line) = second.first() {
-                lines.push(if second.len() == 1 { line.clone() } else { c.fit(&format!("{line}…"), size::BODY, W::Regular, 104.0) });
-            }
-        }
-        Self { lines, tag }
-    }
-
-    fn height(&self) -> f32 {
-        if self.lines.len() > 1 { 33.0 } else { 22.0 }
-    }
-}
-
 fn mmss(secs: f64) -> String {
     let s = secs.max(0.0) as u64;
     format!("{:02}:{:02}", s / 60, s % 60)

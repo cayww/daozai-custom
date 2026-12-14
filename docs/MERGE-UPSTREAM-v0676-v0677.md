@@ -718,3 +718,14 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - 保留：`src/render/material_wgsl/{prelude.wgsl, glass_lens.wgsl}`（由 `src/d3d12/material/` 迁出，git mv 保留历史）。
 - 删除：`src/d3d12/` 全部模块、`lib.rs` 的 `pub mod d3d12`、`FrameOut.material_layer`、`native::Window::material_window/ensure_material_capture_exclusion`、`Cargo.toml` 的 `d3d12` feature/`eframe_d3d12`/vendor patch、`vendor/{eframe,egui,egui-wgpu,egui-winit,wgpu-hal}`；`Cargo.lock` 减 759 行。
 - 验证：`cargo check --locked --profile dev-release --lib --tests` 通过；全量 lib **1833 passed / 0 failed / 145 ignored**；实机玻璃透镜启动正常。部署 exe sha256 前 16 `3bbe2e98ed6d08d5`（备份 `daozai.exe.bak-d17085a3`）。
+
+
+## 34. 待办/置物对齐上游 + 透镜前景控件修复（2026-12-15 01:20）
+
+- 设置「待办与置物」：`settings/pages/tasks.rs` 改为上游布局——CalDAV 待办卡片（`task_calendar_settings` + 连接弹窗）从 `calendar.rs` 移入；新增 `shelf_api_settings`（翻译与润色 · 自备 API）。
+- `src/features/shelf_smart/{mod.rs,api.rs}`：精简移植上游剪贴板文字处理（译成中文/英文润色/核对待办、API 配置、确认发送、结果复制/翻页）；不含 OCR/PDF 文件识别。剪贴板列表每行加「处理」按钮。
+- CalDAV 多账号：`Settings.calendar_tasks_auto_sync`；`TaskCalendarState` 多 feed；`calendar` 服务加 `SyncScope`/`configure_tasks`/`TasksLoaded`；`main.rs` 独立 `task_cal` 服务。
+- 待办页 `page/content/content_todo.rs` 按上游重写（TodoRowText、内联新建/编辑、只读 CalDAV 行、滚动）；`app_input.rs` 的 `input_field` 改为按 `todo_input_rect` 定位并新增 `save_todo_input`；滚动命中区改为整卡 `[122,31,377,124]`，编辑时清单内可滚动。
+- 玻璃透镜前景：`glassy()` 返回前景玻璃开关（Liquid true / GlassLens false / PluginMaterial 取清单 foreground）；`ctl_glass_ready_for_controls` 在非玻璃前景或材质 controls=false 时不发布 GPU 控件 → 翻页箭头画 `ARROW_BG` 深色圆底，设置齿轮画 hover 圆底并把图标从灰提亮到白。
+- 测试：更新待办相关 UI 测试到上游交互（添加坐标 348,43；原位编辑；滚轮；删除图标像素吸附容差）。
+- 验证：全量 lib **1837 passed / 0 failed / 145 ignored**；部署 exe sha256 前 16 `c1796d82dc80e76f`（备份 `daozai.exe.bak-d17085a3`）。

@@ -272,10 +272,19 @@ impl App {
                 }
                 label_x = 88.0;
             }
-            // 文字区止于 268，时间右对齐到 300，置顶/图钉/删除依次排在 302+，互不重叠。
-            let text = c.fit(&crate::clipboard::preview(&clip.text), size::BODY, W::Regular, 200.0 - (label_x - 68.0));
+            // 文字区止于时间列，时间右侧留给「处理」按钮（仅文字条目），
+            // 置顶/图钉/删除依次排在 302+，互不重叠。
+            let smart_width = if cfg!(windows) && !clip.text.trim().is_empty() { 32.0 } else { 0.0 };
+            let text = c.fit(&crate::clipboard::preview(&clip.text), size::BODY, W::Regular, 200.0 - (label_x - 68.0) - smart_width);
             c.text(label_x, y + 3.8, &text, size::BODY, W::Regular, Color32::from_gray(235), H::Left);
-            c.text(300.0, y + 3.5, &clip.at, size::TINY, W::Regular, theme::DIM, H::Right);
+            c.text(300.0 - smart_width, y + 3.5, &clip.at, size::TINY, W::Regular, theme::DIM, H::Right);
+            #[cfg(windows)]
+            if smart_width > 0.0 {
+                let smart = c.hit(270.0, y - 9.0, 31.0, 18.0, ("clip-smart", index))
+                    .on_hover_text(crate::tr!("提取待办、翻译或润色", "Create task, translate or polish"));
+                c.centered_text(285.5, y, "处理", size::TINY, W::Semibold, theme::BLUE, H::Center);
+                if smart.clicked() { self.smart_shelf_text(clip.text.clone(), c.ui.ctx()); }
+            }
             let full_text = clip.text.clone();
             let r = r.on_hover_ui(move |ui| {
                 if let Some(tex) = &hover_tex {
