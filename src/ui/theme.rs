@@ -1,7 +1,8 @@
 //! 配色、字体与字号。
 //!
 //! 字体：拉丁/数字用 Segoe UI（Windows 原生 UI 字体，与原版 DirectWrite 渲染同源），
-//! 中文回退到微软雅黑 UI，韩文回退到 Malgun Gothic，藏文回退到喜马拉雅体，彝文回退到 Microsoft Yi Baiti。
+//! 中文回退到微软雅黑 UI，藏文回退到喜马拉雅体，彝文回退到 Microsoft Yi Baiti；
+//! 韩文等其余文字由 egui 系统字体回退按需加载（避免常驻映射整套 25MB 韩文字体）。
 //! 三档字重：常规 / 半粗 / 粗。
 //! 非 Windows（开发机、录屏）按 `DAOZAI_FONT_DIR` → 常见系统路径依次查找
 //! 度量兼容的 Selawik 与 Noto Sans SC。
@@ -114,7 +115,8 @@ fn font_dirs() -> Vec<PathBuf> {
     v
 }
 
-/// 装载三档字重。每档 = 拉丁字体 + 中文回退 + 韩文回退；缺哪个就跳过，最后兜底 egui 内置字体。
+/// 装载三档字重。每档 = 拉丁字体 + 中文回退 + 藏文/彝文；韩文等缺字由系统字体回退按需加载，
+/// 缺哪个就跳过，最后兜底 egui 内置字体。
 pub fn load_fonts(ctx: &egui::Context) {
     ctx.set_fonts(shared_fonts().clone());
     // egui 0.37 的系统字体回退：自定义 runner 没有走 eframe 的 native 集成，
@@ -171,10 +173,8 @@ fn build_fonts()->FontDefinitions {
         find(&[("msyhbd.ttc", 1), ("NotoSansSC-Bold.otf", 0), ("NotoSansCJK-Bold.ttc", 2)], &dirs),
     ];
 
-    let korean = [
-        find(&[("malgun.ttf", 0), ("NotoSansKR-Regular.otf", 0), ("NotoSansCJK-Regular.ttc", 1)], &dirs),
-        find(&[("malgunbd.ttf", 0), ("malgun.ttf", 0), ("NotoSansKR-Bold.otf", 0), ("NotoSansCJK-Bold.ttc", 1)], &dirs),
-    ];
+    // 韩文不再显式预载 malgun/malgunbd（两份共约 25MB 文件映射）：中文界面平时用不到，
+    // 真出现韩文歌词/标题时由 SystemFontProvider 按字符回退加载。
 
     // 藏文：上面几种字体都没有藏文字形（#200）。喜马拉雅体的下加字/元音符号叠在前一个字上，
     // 不做复杂排版也能拼出常见叠字；缺字体时自动跳过。
@@ -211,9 +211,6 @@ fn build_fonts()->FontDefinitions {
             list.push(k);
         }
         if let Some(k) = add(&mut fonts, &cjk[i], format!("cjk{i}")) {
-            list.push(k);
-        }
-        if let Some(k) = add(&mut fonts, &korean[usize::from(i > 0)], format!("korean{i}")) {
             list.push(k);
         }
         if let Some(k) = add(&mut fonts, &tibetan, "tibetan".into()) {

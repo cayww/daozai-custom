@@ -861,7 +861,8 @@ fn phone_icon(
         let Ok(img) = image::load_from_memory(&bytes) else {
             return false;
         };
-        let rgba = img.into_rgba8();
+        // 界面只画 24×24，缩到 64×64 足够 2x DPI，不把原图整张留在显存。
+        let rgba = img.thumbnail(64, 64).to_rgba8();
         let ci = egui::ColorImage::from_rgba_unmultiplied(
             [rgba.width() as usize, rgba.height() as usize],
             rgba.as_raw(),

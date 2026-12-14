@@ -10,6 +10,10 @@ impl App {
         // 与上游 v0.6.70 对齐：设备列表必须先同步，且不受"连接提示开关"影响。
         // 2.4G 接收器由 Env.receivers 提供；漏掉这段时设备实际连着，页上却显示未连接。
         if !(self.open && self.page == BLUETOOTH_PAGE) { self.wireless_enter_at = None; }
+        // 离开置物架/剪贴板页或收起时释放图片缩略图纹理，回到页面再按需解码。
+        if !(self.open && self.page == SHELF_PAGE) && !self.clip_thumbs.is_empty() {
+            self.clip_thumbs.clear();
+        }
         self.track_wireless_changes(&env.bt);
         self.wireless_devices = env.bt.clone();
         if self.module_on(BLUETOOTH_PAGE) {

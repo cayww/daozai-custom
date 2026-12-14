@@ -544,14 +544,9 @@ impl D3d11Runtime {
         let egui_winit = egui_winit::State::new(
             egui_ctx.clone(), egui_ctx.viewport_id(), window, None, None, None);
 
-        // WGC 与主 device 同一份，CopyResource 纯 GPU、零回读。失败时背景保持黑色，
-        // 玻璃仍可显示（HLSL 采样黑底），不影响 UI 交互。
-        let hwnd = HWND(h.hwnd.get() as _);
-        let wgc = match WgcCapture::new(&device, hwnd) {
-            Ok(c) => { eprintln!("[d3d11] WGC OK {}x{} origin={:?}", c.size().0, c.size().1, c.capture_origin()); Some(c) }
-            Err(e) => { eprintln!("[d3d11] WGC unavailable: {:?}", e); None }
-        };
-        let wgc_monitor_origin = wgc.as_ref().map(|c| c.capture_origin());
+        // WGC 与主 device 同一份，CopyResource 纯 GPU、零回读。
+        // 按需启动：初始不创建抓屏会话，等 render() 第一次发现需要玻璃/材质 pass
+        // （液态玻璃 / 玻璃透镜 / 插件材质）时才建；普通皮肤或关闭材质时释放整屏帧池。
         // bg_tex 只保存岛体大小的裁剪区域，不再保存整屏帧：WGC 帧池仍是整屏，
         // 但常驻的 sampled texture 只有画布大小（2560x1440 时省约 14.7MB）。
         let bg_w = size.width.max(1);
@@ -563,7 +558,7 @@ impl D3d11Runtime {
         };
 
         Ok(Self {
-            device, ctx, swap, rt: Some(rt), dcomp, glass, wgc, wgc_monitor_origin,
+            device, ctx, swap, rt: Some(rt), dcomp, glass, wgc: None, wgc_monitor_origin: None,
             #[cfg(feature="sdk-js")]
             material_ps: None,
             #[cfg(feature="sdk-js")]
@@ -585,7 +580,7 @@ impl D3d11Runtime {
             wgsl_last_time: -1.0,
             wgsl_prev_expansion: None,
             wgsl_morph: 0.0,
-            wgc_ever_frame: false, wgc_epoch: crate::wgc::topo_epoch(),
+            wgc_ever_frame: false, wgc_epoch: 0,
             wgc_retry: WgcRetry::new(), wgc_last_frame_at: None,
             egui_ctx, egui_renderer, egui_winit: Some(egui_winit),
             frames: 0, last_report: std::time::Instant::now(), fps: 0.0,
@@ -818,6 +813,19 @@ impl D3d11Runtime {
         true
     }
 
+    /// 释放 WGC 会话与整屏帧池：当前皮肤/材质不需要玻璃 pass 时调用。
+    /// bg_tex 是画布大小的小纹理，保留复用；下次需要抓屏时重新建会话即可。
+    fn release_wgc(&mut self) {
+        if self.wgc.take().is_some() {
+            dlog("WGC released (glass/material pass inactive)");
+            self.wgc_monitor_origin = None;
+            self.wgc_ever_frame = false;
+            self.wgc_epoch = 0;
+            self.wgc_retry.clear();
+            self.wgc_last_frame_at = None;
+        }
+    }
+
     /// 换分辨率/显示模式后重建 WGC 抓屏会话。
     ///
     /// 微软官方（screen-capture）与主线 `recreate_after_device_lost()` 的标准做法：
@@ -891,6 +899,18 @@ impl D3d11Runtime {
             Ok(RawWindowHandle::Win32(h)) => HWND(h.hwnd.get() as _),
             _ => HWND(std::ptr::null_mut()),
         };
+        // 仅当本帧确实要画玻璃/材质 pass 时才需要 WGC 抓屏（build_glass_params 按
+        // App::needs_glass_pass() 填充：非玻璃皮肤且无插件材质时 bounds 在窗口外、
+        // extra 为 0）。此时释放 WGC 会话和整屏帧池，省下十几 MB 私有数据与后台抓屏。
+        let glass_active = params.extra[1] > 0.0 && params.extra[2] > 0.0 && params.bounds[0] > -9000.0;
+        let mut residual_x = 0.0_f32;
+        let mut residual_y = 0.0_f32;
+        let mut size_mismatch = false;
+        let mut screen_x = origin.0 as i32;
+        let mut screen_y = origin.1 as i32;
+        if !glass_active {
+            self.release_wgc();
+        } else {
         // 窗口所在屏变了（跨屏拖动）：WGC 会话必须重建，否则还抓旧屏。
         let current_origin = {
             use windows::Win32::Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST, GetMonitorInfoW, MONITORINFO};
@@ -899,16 +919,19 @@ impl D3d11Runtime {
             if unsafe { GetMonitorInfoW(m, &mut mi).as_bool() } { Some((mi.rcMonitor.left, mi.rcMonitor.top)) } else { None }
         };
         let monitor_changed = current_origin.is_some() && current_origin != self.wgc_monitor_origin;
-        let epoch_changed = self.wgc_epoch != crate::wgc::topo_epoch() || monitor_changed;
-        let retry_due = self.wgc_retry.due(std::time::Instant::now());
+        let now = std::time::Instant::now();
+        // 懒启动：wgc 为空且没有挂起退避时立刻建；失败后等退避到期再重试。
+        let need_initial = self.wgc.is_none() && !self.wgc_retry.pending();
+        let epoch_changed = self.wgc.is_some()
+            && (self.wgc_epoch != crate::wgc::topo_epoch() || monitor_changed);
+        let retry_due = self.wgc_retry.due(now);
         // watchdog：稳定期外、会话已建立，但超过 1.5s 没抓到任何新帧 → 会话是
         // 「活着但不送帧」（稳定期中间建立的会话常这样），尺寸校验也无从触发，
         // 必须主动重建。社区 streaming 项目「重建后 confirm 新帧到达」同款。
-        let now = std::time::Instant::now();
         let frame_stalled = !crate::wgc::settling()
             && self.wgc.is_some()
             && self.wgc_last_frame_at.is_some_and(|t| now.duration_since(t) > std::time::Duration::from_millis(1500));
-        if epoch_changed || retry_due || frame_stalled {
+        if need_initial || epoch_changed || retry_due || frame_stalled {
             if frame_stalled && !epoch_changed && !retry_due {
                 dlog("WGC no frame >1.5s, watchdog rebuild");
             }
@@ -942,7 +965,7 @@ impl D3d11Runtime {
             dlog(&format!("WGC screen origin={:?} client={:?} cap={:?}",
                           current_origin, client_origin, self.wgc_monitor_origin));
         }
-        let (screen_x, screen_y) = client_origin.unwrap_or((origin.0 as i32, origin.1 as i32));
+        (screen_x, screen_y) = client_origin.unwrap_or((origin.0 as i32, origin.1 as i32));
         // 裁剪原点用窗口在抓屏中的局部坐标；窗口部分移出屏幕时夹到帧内。
         // 夹边后窗口原点不再等于纹理原点，残差必须交给 shader / 主题采样，
         // 否则第二屏上方/左侧会被夹掉的一截又当成有效内容 → 采样偏移。
@@ -950,14 +973,13 @@ impl D3d11Runtime {
         let raw_y = screen_y - cap_y;
         let crop_x = raw_x.clamp(0, cap_w.saturating_sub(crop_w) as i32) as u32;
         let crop_y = raw_y.clamp(0, cap_h.saturating_sub(crop_h) as i32) as u32;
-        let residual_x = (raw_x - crop_x as i32) as f32;
-        let residual_y = (raw_y - crop_y as i32) as f32;
+        residual_x = (raw_x - crop_x as i32) as f32;
+        residual_y = (raw_y - crop_y as i32) as f32;
         if monitor_changed || residual_x != 0.0 || residual_y != 0.0 {
             dlog(&format!("WGC crop {}x{} at ({},{}) raw=({},{}) residual=({},{}) in pool {}x{}",
                           crop_w, crop_h, crop_x, crop_y, raw_x, raw_y,
                           residual_x, residual_y, cap_w, cap_h));
         }
-        let mut size_mismatch = false;
         if !crate::wgc::settling() {
             if let Some(wgc) = self.wgc.as_ref() {
                 if wgc.grab_into(&self.ctx, &self.glass.bg_tex, (crop_x, crop_y, crop_w, crop_h)) {
@@ -1004,6 +1026,7 @@ impl D3d11Runtime {
                 &self.device, &self.ctx, &self.glass.bg_tex,
                 0, 0, self.glass.bg_w as i32, self.glass.bg_h as i32,
             );
+        }
         }
         // HLSL uniform：补上窗口原点与 flipY（WGC top-down）
         let mut u = *params;

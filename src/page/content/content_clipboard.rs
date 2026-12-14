@@ -161,9 +161,15 @@ impl App {
         };
         let rows = if searching { CLIP_ROWS - 1 } else { CLIP_ROWS };
         self.clip_first = self.clip_first.min(n.saturating_sub(rows));
-        // 图片缩略图纹理缓存：key 是文件名，只在首次见到某张图时解码上传。
-        // 用 clip_snapshot 的版本号驱动，历史清理后自动丢弃失效纹理。
-        self.clip_thumbs.retain(|file, _| items.iter().any(|c| c.image.as_ref().is_some_and(|im| &im.file == file)));
+        // 图片缩略图纹理缓存：只保留当前可见行的图片（最多 5 张），翻页/离开剪贴板
+        // 页即释放；此前会把整份历史里的所有图片都留在内存和显存里。
+        let visible_files: Vec<String> = shown
+            .get(self.clip_first..(self.clip_first + rows).min(n))
+            .unwrap_or(&[])
+            .iter()
+            .filter_map(|&i| items[i].image.as_ref().map(|im| im.file.clone()))
+            .collect();
+        self.clip_thumbs.retain(|file, _| visible_files.iter().any(|f| f == file));
 
         // 右上：条数与「清空」（只清未固定的）。
         if recent > 0 {
@@ -258,7 +264,9 @@ impl App {
                 let tex = self.clip_thumbs.get(&meta.file).cloned().or_else(|| {
                     let path = crate::model::config_dir().join("clip-images").join(&meta.file);
                     let bytes = std::fs::read(&path).ok()?;
-                    let img = image::load_from_memory(&bytes).ok()?.into_rgba8();
+                    // 只用于 16×16 缩略图和 160×80 tooltip 预览：先缩到 320×160 再上传纹理。
+                    // 此前按原图解码（最大 16M 像素 ≈ 64MB RGBA）常驻内存与显存。
+                    let img = image::load_from_memory(&bytes).ok()?.thumbnail(320, 160).into_rgba8();
                     let ci = egui::ColorImage::from_rgba_unmultiplied(
                         [img.width() as usize, img.height() as usize], img.as_raw());
                     let tex = c.ui.ctx().load_texture(meta.file.clone(), ci, egui::TextureOptions::LINEAR);

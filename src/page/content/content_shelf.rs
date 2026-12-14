@@ -40,6 +40,7 @@ impl App {
         let drag = self.drag_a;
         // 拖文件进来时回到「文件」分栏。
         if drag > 0.002 { self.shelf_tab = 0; }
+        if self.shelf_tab != 1 { self.clip_thumbs.clear(); }
         self.shelf_tabs(header, 13.0);
         // 音乐快捷按钮为图钉左移时，右侧操作一起左移，避免盖住返回音乐页的命中区。
         let header=header.shifted(-self.header_music_shift(),0.0);

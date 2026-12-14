@@ -4114,3 +4114,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 外观页 UI：整套外观型材质激活时隐藏皮肤区（含液态玻璃配置/毛玻璃模糊），材质行下方提示「当前材质接管整套外观，皮肤选择已隐藏；停用材质后恢复」；仅外圈叠加型材质保留皮肤区并提示「此材质只叠加外圈特效，岛体外观仍使用上方皮肤」；`material_settings` 新增 `takes_over: Option<bool>` 参数。皮肤列表移除 `PluginMaterial` 选项，`Settings::load` 把旧 `plugin_material` 迁移为 `Liquid`。
 - 快捷行溢出：12 页时对齐上游 `shortcut_slot 25 / group_gap 10`（此前固定 26/14，整行 404px 在 419px 面板内只剩 7.5px 边距，左下角音乐图标被 26px 圆角切掉、右侧圆点溢出）。
 - 验证：定向测试 `liquid_config_button_lives_in_appearance_tab_and_only_for_liquid_skin`、`skin_keys_round_trip_including_new_d3d11_skins` 等通过；未跑全量。dev-release exe sha256 前 16 `bfbb0547b22908c3`（备份 `daozai.exe.bak-c2199830`）。
+
+### 7.0zzzzzzzz 2026-12-15 03:07–03:20 内存优化（VMMap 报告后）
+
+- WGC 懒启动/释放：`D3d11Runtime::new_with_ctx` 不再无条件创建 WGC；`render()` 按 `glass_active`（`params.extra[1]/[2]>0 && bounds[0]>-9000`，由 `App::needs_glass_pass()` 驱动）决定：不需要玻璃/材质 pass 时 `release_wgc()`，需要时 `need_initial`/epoch/retry/watchdog 触发 `rebuild_wgc`。`WgcCapture` 加 `Drop` 显式 `session.Close()`。经典皮肤临时目录实测启动无任何 WGC 日志（未建会话）。
+- 字体：`theme.rs::build_fonts` 移除显式 `malgun.ttf/malgunbd.ttf`（约 25MB 映射），韩文由 `SystemFontProvider` 按需回退；`korean_titles_and_lyrics_have_glyphs_in_all_weights` 通过。
+- 剪贴板图片：`content_clipboard.rs` 解码后先 `thumbnail(320,160)` 再上传纹理（原按原图最大 16M 像素≈64MB RGBA 常驻），且 `clip_thumbs` 只保留当前可见行，离开置物架页/收起时清空；手机应用图标 `thumbnail(64,64)`。
+- 社区参考：WGC 继续沿用 BufferCount=1 + `CopySubresourceRegion(client_box)`（MAA/OBS 同款），新增懒释放 + 显式 Close 遵循 Microsoft「不抓屏时释放 frame pool/session」建议。
+- 验证：定向测试（韩文字形、剪贴板图片条目）通过；未跑全量。dev-release exe sha256 前 16 `6a3376ae900ddd6e`（备份 `daozai.exe.bak-bfbb0547`）。

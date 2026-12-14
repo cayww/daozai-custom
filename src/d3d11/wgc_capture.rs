@@ -43,7 +43,7 @@ fn clamped_crop(crop: (u32,u32,u32,u32), cap: (u32,u32), dst: (u32,u32)) -> Opti
 
 pub struct WgcCapture {
     pool: Direct3D11CaptureFramePool,
-    session: GraphicsCaptureSession, // keep alive; dropping stops capture
+    session: GraphicsCaptureSession, // keep alive; Drop 里显式 Close 停止抓屏
     cursor_enabled: std::cell::Cell<bool>,
     width: u32,
     height: u32,
@@ -54,6 +54,14 @@ pub struct WgcCapture {
     size_mismatch: AtomicBool,
     /// 所抓显示器在虚拟桌面中的原点（物理像素），把窗口屏幕坐标换成纹理局部坐标用。
     capture_origin: (i32, i32),
+}
+
+impl Drop for WgcCapture {
+    fn drop(&mut self) {
+        // 显式关闭捕获会话，尽快停止 WGC 后台抓屏并释放帧池/驱动资源；
+        // 不能只依赖 COM 引用计数延迟回收（懒释放时尤其需要立刻归还内存）。
+        let _ = self.session.Close();
+    }
 }
 
 impl WgcCapture {
