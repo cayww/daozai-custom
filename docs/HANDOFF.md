@@ -4075,3 +4075,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 修复：几何（body/pointer/控件）只做底原点→顶原点翻转，不再叠加 residual；residual 以 f32 位模式写入 `frame.count.z/.w`，prelude 的 `sample_backdrop` 用 `(px + residual) / tex` 采样；`capture.zw` 改用窗口画布物理尺寸（u.extra.xy）与 daozai_vs 的 uv 对应。
 - 验证：回归测试 `wgsl_frame_keeps_body_in_canvas_coords_when_capture_has_residual`；临时配置 `island_offset=250` 实机日志 `WGC crop ... raw=(1580,0) residual=(700,0)` 下 `FRAME body=[365.2,10.5,...]` 不再偏移；全量 lib 1861 passed / 0 failed / 153 ignored。
 - 部署 exe sha256 前 16 `d17085a3ae11ea12`（备份 `daozai.exe.bak-a7e19d87`）。
+
+
+### 7.0zzzzz-ci D3D12/wgpu 材质栈退役（2026-12-15 00:32）
+- 结论：不再需要。市场 WGSL 材质包与内置玻璃透镜都已走 `wgsl-translate`（naga → HLSL → DXBC）在 D3D11 自绘栈渲染；`src/d3d12/` 从未接入运行时（`material_layer` 恒 `None`），只增加编译时间、依赖体积与测试维护面。
+- 改动：WGSL 文件 `prelude.wgsl` / `glass_lens.wgsl` 迁到 `src/render/material_wgsl/`（`wgsl_translate` 与 `app_frame` 的 `include_str!` 同步改路径）；删除 `src/d3d12/`、`pub mod d3d12`、`FrameOut.material_layer`、`native::Window::material_window/ensure_material_capture_exclusion`；Cargo 默认 feature 去掉 `d3d12`，删除 `d3d12` feature、`eframe_d3d12` 依赖与 vendor patch（`vendor/eframe|egui|egui-wgpu|egui-winit|wgpu-hal` 一并删除）；`Cargo.lock` 减少 759 行。保留 `bytemuck/pollster` 供非默认 `sdk-material` 特性定义可用；保留 `naga` 与 `wgsl-translate`。
+- 验证：`cargo check --locked --profile dev-release --lib --tests` 通过；全量 lib **1833 passed / 0 failed / 145 ignored**（减少的是原 D3D12 模块自带测试）；实机启动日志 `set_active id=@daozai/glass-lens result=OK`、`CreateVertexShader OK`、`CreatePixelShader OK`。
+- 部署 exe sha256 前 16 `3bbe2e98ed6d08d5`（备份 `daozai.exe.bak-d17085a3`），体积 31,867,392 字节。

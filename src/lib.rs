@@ -133,9 +133,6 @@ pub use shell::wgc;
 #[cfg(windows)]
 // D3D11 自绘栈（egui-directx11 移植到 windows 0.58）：WGC+HLSL 玻璃+egui+DComp
 pub mod d3d11;
-// 上游 v0.6.76/77 的 D3D12 / wgpu 材质栈，与 D3D11 自绘栈并存，按 feature 编译。
-#[cfg(all(windows, feature = "d3d12"))]
-pub mod d3d12;
 pub use ui::theme;
 pub use ui::settings_theme;
 pub(crate) use shell::updates;

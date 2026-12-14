@@ -39,9 +39,9 @@ required-features = ["record"]
 
 [features]
 # 上游 v0.6.70 插件集市默认启用；GPU 材质插件（sdk-material）排除，液态玻璃走定制 D3D11。
-# D3D12 栈默认编译，供插件市场材质使用；运行时仍优先 D3D11 自绘栈。
-default = ["sdk-js", "d3d12", "wgsl-translate"]
-# WGSL→HLSL 转译：市场 D3D12 材质包在 D3D11 栈编译，随默认构建启用。
+# D3D12 / wgpu 材质栈已退役：市场 WGSL 材质包与内置玻璃透镜都经 wgsl-translate 转译后在 D3D11 栈渲染。
+default = ["sdk-js", "wgsl-translate"]
+# WGSL→HLSL 转译：市场 WGSL 材质包与内置玻璃透镜在 D3D11 栈编译，随默认构建启用。
 wgsl-translate = ["dep:naga"]
 record = []
 # 内存剖析：cargo build --features memprof。Profiler 在进程退出时把 dhat-heap.json
@@ -57,16 +57,6 @@ sdk-material = [
   "windows/Win32_System_WinRT_Direct3D11", "windows/Win32_System_WinRT_Graphics_Capture",
 ]
 sdk-wasm = ["dep:wasmi"]
-# 上游 v0.6.76/77 的 D3D12 / wgpu 材质栈。与默认 D3D11 自绘栈共存，按需启用：
-#   cargo check --features d3d12 --all-targets
-# 依赖 vendor 中的 egui 0.31 系列（别名 eframe_d3d12），不替换默认的 egui 0.38。
-d3d12 = [
-  "dep:eframe_d3d12", "dep:bytemuck", "dep:pollster",
-  "windows/Graphics", "windows/Graphics_Capture", "windows/Graphics_DirectX", "windows/Graphics_DirectX_Direct3D11",
-  "windows/Win32_Graphics_Direct3D", "windows/Win32_Graphics_Direct3D11",
-  "windows/Win32_Graphics_Dxgi", "windows/Win32_Graphics_Dxgi_Common",
-  "windows/Win32_System_WinRT_Direct3D11", "windows/Win32_System_WinRT_Graphics_Capture",
-]
 # 仅用于标注有意关闭的上游/插件测试模块；默认不启用，避免 unexpected cfg warning。
 __spike_tests_off__ = []
 __plugin_tests_disabled__ = []
@@ -76,15 +66,6 @@ __upstream_tests_off__ = []
 imap = { path = "vendor/imap" }
 imap-proto = { path = "vendor/imap-proto" }
 ureq = { path = "vendor/ureq" }
-# 默认 egui/eframe 仍钉在 upstream main 的 daf857d（0.38，D3D11 自绘栈）。
-# 以下 patch 只供 crates.io 上的 egui 0.31 系列使用，即 vendored D3D12 材质栈；
-# 不影响默认 git 依赖，两套栈可以同时编译。
-eframe = { path = "vendor/eframe" }
-egui = { path = "vendor/egui" }
-egui-wgpu = { path = "vendor/egui-wgpu" }
-egui-winit = { path = "vendor/egui-winit" }
-wgpu-hal = { path = "vendor/wgpu-hal" }
-
 [dependencies]
 rust-i18n = "4"
 eframe = { git = "https://github.com/emilk/egui.git", rev = "daf857d151953189a1c52cbd805d76ebce7da761", default-features = false, features = ["glow", "default_fonts", "system_fonts"] }
@@ -125,10 +106,8 @@ eframe = { git = "https://github.com/emilk/egui.git", rev = "daf857d151953189a1c
 [target.'cfg(windows)'.dependencies]
 bytemuck = { version = "1", features = ["derive"], optional = true }
 pollster = { version = "0.4", optional = true }
-# D3D12 材质栈专用 egui 0.31（vendor），与默认 egui 0.38 以别名共存。
-eframe_d3d12 = { package = "eframe", path = "vendor/eframe", version = "0.31", optional = true, default-features = false, features = ["wgpu", "direct-composition", "default_fonts"] }
-# WGSL→HLSL 通用转译：让市场 D3D12(WGSL) 材质包能在 D3D11 栈编译。
-# 版本对齐 d3d12 材质栈用的 wgpu 24 内部的 naga；hlsl-out 让 naga 输出 HLSL。
+# WGSL→HLSL 通用转译：让市场 WGSL 材质包与内置玻璃透镜能在 D3D11 栈编译。
+# hlsl-out 让 naga 输出 HLSL，再由 d3dcompiler 编成 DXBC。
 naga = { version = "24", optional = true, default-features = false, features = ["wgsl-in", "hlsl-out"] }
 zip = { version = "9.7", default-features = false, features = ["deflate-flate2"] }
 ureq = { version = "2.12", default-features = false, features = ["native-tls"] }

@@ -710,3 +710,11 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - 根因：材质像素 p 是 RT 窗口画布坐标；窗口右移出屏时 WGC 抓屏夹边，`residual_x` 可达 700px，而 `WgslFrame::from_glass` 把 residual 叠加进 body/pointer/ctl_rect，材质几何整体右偏。residual 实际只应作用于背景纹理采样。
 - 修复：`from_glass` 几何只做底→顶翻转不加 residual；`capture.zw` 用画布物理尺寸 `u.extra.xy`；residual 以 f32 bits 存入 `frame.count.z/.w`，`prelude.wgsl::sample_backdrop` 改为 `(px + residual) / valid`（上游 count.zw=0 不受影响）。
 - 验证：单测 `wgsl_frame_keeps_body_in_canvas_coords_when_capture_has_residual`；`island_offset=250` 实机日志 residual=700 时 body 仍为 [365.2,10.5,...]；全量 lib 1861 passed；部署 exe sha256 前 16 `d17085a3ae11ea12`。
+
+
+## 33. D3D12/wgpu 材质栈退役（2026-12-15 00:32）
+
+- 判断：D3D12 栈已无用途。市场 WGSL 材质包与内置 `glass_lens.wgsl` 均经 `wgsl-translate` 在 D3D11 栈渲染；`src/d3d12/` 只编译不运行（`material_layer: None`）。
+- 保留：`src/render/material_wgsl/{prelude.wgsl, glass_lens.wgsl}`（由 `src/d3d12/material/` 迁出，git mv 保留历史）。
+- 删除：`src/d3d12/` 全部模块、`lib.rs` 的 `pub mod d3d12`、`FrameOut.material_layer`、`native::Window::material_window/ensure_material_capture_exclusion`、`Cargo.toml` 的 `d3d12` feature/`eframe_d3d12`/vendor patch、`vendor/{eframe,egui,egui-wgpu,egui-winit,wgpu-hal}`；`Cargo.lock` 减 759 行。
+- 验证：`cargo check --locked --profile dev-release --lib --tests` 通过；全量 lib **1833 passed / 0 failed / 145 ignored**；实机玻璃透镜启动正常。部署 exe sha256 前 16 `3bbe2e98ed6d08d5`（备份 `daozai.exe.bak-d17085a3`）。

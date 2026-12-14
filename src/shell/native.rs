@@ -881,19 +881,6 @@ impl Window {
         self.opaque_surface
     }
 
-    /// D3D12 材质窗口（wgpu direct composition）是否可用。
-    #[cfg(feature = "d3d12")]
-    pub fn material_window(&self) -> Option<HWND> {
-        eframe_d3d12::egui_wgpu::winit::direct_composition_active(self.hwnd.0 as isize)
-            .then_some(self.hwnd)
-    }
-
-    /// 抓屏排除：定制版 D3D11 栈没有上游的 exclusion 管理器；材质栈按需扩展。
-    #[cfg(feature = "d3d12")]
-    pub fn ensure_material_capture_exclusion(&mut self) -> Result<bool, String> {
-        Ok(false)
-    }
-
     /// 是否需要每帧读回画面交给分层窗口（兼容后端，且分层窗口仍可用）。
     /// 本项目恢复合并前行为：兼容后端直接由 owner 窗口按轮廓裁剪显示，
     /// 不使用上游的分层读回窗口。它在 D3D12 下会把 GPU 整块矩形画面搬到上层，

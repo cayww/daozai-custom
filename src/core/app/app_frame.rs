@@ -3,7 +3,7 @@ use super::*;
 
 /// 上游内置玻璃透镜材质（暗色棚灯光学，glass_lens.wgsl）。
 /// 选中「玻璃透镜」皮肤时作为内置 WGSL 材质走 D3D11 转译路径，与液态玻璃区分。
-const GLASS_LENS_SHADER: &str = include_str!("../../d3d12/material/glass_lens.wgsl");
+const GLASS_LENS_SHADER: &str = include_str!("../../render/material_wgsl/glass_lens.wgsl");
 impl App {
     /// v0.5.4：把系统音量与蓝牙设备状态同步进界面；只在连接/断开时提示一次。
     pub(super) fn sync_device(&mut self, env: &Env) {
@@ -324,7 +324,7 @@ impl App {
                 crate::wgc::log("[wgsl-mat] 材质已启用，皮肤固定为「插件材质」");
             }
             let applied = if builtin_lens {
-                // 内置玻璃透镜：上游 src/d3d12/material/glass_lens.wgsl 原样转译，
+                // 内置玻璃透镜：上游 glass_lens.wgsl 原样转译，
                 // param(0) 控制棚灯反光是否随动画推进（0=静止）。
                 let mut params = [0.0_f32; 32];
                 params[0] = if crate::bar_layout::animations_enabled() { 1.0 } else { 0.0 };
@@ -1136,8 +1136,6 @@ impl App {
         FrameOut {
             region: rel(floating_toast.into_iter().chain(self.shelf_menu_rect.map(|r|r.union(r + ctx.style_of(egui::Theme::Dark).visuals.popup_shadow.margin()).expand(1.0 / ctx.pixels_per_point()))).fold(region,Rect::union).intersect(ui.max_rect())),
             glass: glass_region,
-            #[cfg(all(windows, feature = "d3d12"))]
-            material_layer: None,
             hit: rel(next_hit),
             // 极简收起且无通知时点击穿透；strip_rect 就是细条本身的精确矩形。
             watch_outside_hover:opening_area_hovered && !inside,

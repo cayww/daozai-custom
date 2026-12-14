@@ -14,9 +14,9 @@
 
 use std::sync::Mutex;
 
-/// 上游 WGSL 材质宿主 prelude（与 src/d3d12/material/prelude.wgsl 一致）。
+/// WGSL 材质宿主 prelude（从上游材质栈迁移到本地，随 D3D12 栈退役保留）。
 /// naga 的 HLSL writer 不支持 `override`，这里把那一行改成 `const`。
-const WGSL_PRELUDE: &str = include_str!("../d3d12/material/prelude.wgsl");
+const WGSL_PRELUDE: &str = include_str!("../render/material_wgsl/prelude.wgsl");
 
 /// 一对转译后的 DXBC：顶点（`daozai_vs`）与像素（`daozai_fs`）。
 #[derive(Clone)]
@@ -184,7 +184,7 @@ mod tests {
     #[test]
     fn builtin_glass_lens_translates_to_vs_and_ps_dxbc() {
         // 上游内置玻璃透镜材质必须能走同一条 WGSL 转译链路。
-        let shaders = super::translate_wgsl_to_shaders(include_str!("../../src/d3d12/material/glass_lens.wgsl"))
+        let shaders = super::translate_wgsl_to_shaders(include_str!("../render/material_wgsl/glass_lens.wgsl"))
             .expect("玻璃透镜材质转译应成功");
         assert_eq!(&shaders.vs[..4], b"DXBC");
         assert_eq!(&shaders.ps[..4], b"DXBC");
