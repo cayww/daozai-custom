@@ -1,6 +1,9 @@
 //! App 的 frame 相关方法。
 use super::*;
 
+/// 上游内置玻璃透镜材质（暗色棚灯光学，glass_lens.wgsl）。
+/// 选中「玻璃透镜」皮肤时作为内置 WGSL 材质走 D3D11 转译路径，与液态玻璃区分。
+const GLASS_LENS_SHADER: &str = include_str!("../../d3d12/material/glass_lens.wgsl");
 impl App {
     /// v0.5.4：把系统音量与蓝牙设备状态同步进界面；只在连接/断开时提示一次。
     pub(super) fn sync_device(&mut self, env: &Env) {
@@ -311,13 +314,24 @@ impl App {
         {
             // 每帧同步激活材质到 D3D11 运行时。源码未变时只更新参数，不会重复编译。
             let material_on = self.plugins.active_material().is_some();
-            if material_on && self.settings.skin != crate::model::Skin::PluginMaterial {
+            // 玻璃透镜是上游内置的 WGSL 材质（暗色棚灯反光），优先级高于插件材质：
+            // 选中它时不再把皮肤强制拉回「插件材质」，而是走内置透镜着色器。
+            let builtin_lens = self.settings.skin == crate::model::Skin::GlassLens;
+            if material_on && !builtin_lens && self.settings.skin != crate::model::Skin::PluginMaterial {
                 // 市场材质包依赖玻璃 pass；启用材质后皮肤固定为「插件材质」，
                 // 即使手动选了其它皮肤也会被拉回，避免出现"装了却没效果"。
                 self.settings.skin = crate::model::Skin::PluginMaterial;
                 crate::wgc::log("[wgsl-mat] 材质已启用，皮肤固定为「插件材质」");
             }
-            let applied = if let Some(spec) = self.plugins.active_material() {
+            let applied = if builtin_lens {
+                // 内置玻璃透镜：上游 src/d3d12/material/glass_lens.wgsl 原样转译，
+                // param(0) 控制棚灯反光是否随动画推进（0=静止）。
+                let mut params = [0.0_f32; 32];
+                params[0] = if crate::bar_layout::animations_enabled() { 1.0 } else { 0.0 };
+                crate::local_plugins::material_d3d11::set_active(
+                    Some("@daozai/glass-lens"), "material.wgsl", GLASS_LENS_SHADER, params,
+                )
+            } else if let Some(spec) = self.plugins.active_material() {
                 crate::local_plugins::material_d3d11::set_active(
                     Some(spec.id), spec.entry, spec.source, spec.params,
                 )
@@ -686,7 +700,8 @@ impl App {
         // minimal_pill 仍保留 pc 门槛，视觉表现完全不变。
         let minimal_strip = self.effective_minimal() && !self.island_lyrics_active() && self.notice.is_none() && self.notification_bell().is_none();
         let minimal_pill = minimal_strip && pc < 0.02;
-        let flare = if minimal_pill || pill { 0.0 } else { lerp(5.0, FLARE, pc) };
+        // 玻璃透镜：展开时把刘海肩部收成圆角矩形（上游 glass_lens 行为）。
+        let flare = if minimal_pill || pill { 0.0 } else if self.settings.skin == model::Skin::GlassLens { lerp(5.0, 0.0, smoothstep(0.0, 1.0, pc)) } else { lerp(5.0, FLARE, pc) };
         let k = (w / PW).clamp(0.3, 1.1);
         let thickness = if side { crate::side_dock::SIDE_BAR_W } else { BAR_H };
         let radius = if minimal_pill { BAR_H_MIN / 2.0 } else if pill { (w.min(h) * 0.5).min(lerp(thickness * 0.5, 26.0, pc)) } else { lerp(12.5, RAD * k.min(1.0), pc) };

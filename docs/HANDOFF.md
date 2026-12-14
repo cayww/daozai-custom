@@ -4060,3 +4060,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 改动：`Skin::PluginMaterial`（key `plugin_material`，排在 `ALL` 末位=深海之后）；`is_gpu_glass()` 纳入它走 D3D11 玻璃 pass；`skin_palette`/`glass_fill` 沿用液态玻璃的自适应分支（材质启用时由材质输出明暗覆盖 liquid_k，保证白字/白图标）；`app_frame` 中材质启用时把皮肤固定为 `PluginMaterial`（不再切到液态玻璃），手动选其它皮肤也会被拉回；`quota` 的 DeepSeek 徽章补该皮肤配色；i18n 新增 `model.plugin_material(_description)`。
 - 验证：`cargo check --locked --profile dev-release --lib --tests` 通过；全量 lib 1859 passed / 0 failed / 153 ignored；新增皮肤枚举断言（parse 往返、排在深海后、is_gpu_glass）。
 - 部署 exe sha256 前 16 `9592d7327d6c2dac`（备份 `daozai.exe.bak-1b2a1629`）。
+
+
+### 7.0zzzzz-cg 玻璃透镜改用上游 WGSL 材质（2026-12-15 00:10）
+- 问题：用户反馈「玻璃透镜」效果不对，完全就是液态玻璃。根因：定制版之前只是用内置 HLSL 玻璃 pass 改参数近似，未接入上游真正的 `glass_lens.wgsl`（Lumen 暗色棚灯光学：反光条带/折射/暖冷边光）。
+- 修复：`app_frame` 在皮肤为 `GlassLens` 时直接把上游 `src/d3d12/material/glass_lens.wgsl` 作为内置 WGSL 材质走 D3D11 转译路径（id `@daozai/glass-lens`，param(0)=动画开关）；优先级高于插件材质（选中玻璃透镜不再被强制拉回「插件材质」）；展开时刘海肩部按上游收成 0（`lerp(5,0,smoothstep(0,1,pc))`）。
+- 验证：`builtin_glass_lens_translates_to_vs_and_ps_dxbc` 通过；临时配置实机启动日志 `set_active id=@daozai/glass-lens result=OK ps=20320 bytes vs=744 bytes`、`CreateVertexShader OK`、`[material-theme] tone=0.386 -> white-ink`；全量 lib 1860 passed / 0 failed / 153 ignored。
+- 部署 exe sha256 前 16 `a7e19d87ea4373fa`（备份 `daozai.exe.bak-9592d732`）。

@@ -693,3 +693,12 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - `app_frame.rs`：`active_material().is_some()` 时皮肤固定为 `PluginMaterial`（原逻辑是自动切 `Liquid`），用户手选其它皮肤也会被拉回；日志 `材质已启用，皮肤固定为「插件材质」`。
 - 文案：`locales/system.yml` 新增 `model.plugin_material`（插件材质 / Plugin Material）与描述。
 - 验证：全量 lib 1859 passed / 0 failed / 153 ignored；部署 exe sha256 前 16 `9592d7327d6c2dac`。
+
+
+## 31. 玻璃透镜改用上游 WGSL 材质（2026-12-15 00:10）
+
+- 用户反馈「玻璃透镜完全就是液态玻璃」。定制版此前仅用 HLSL 玻璃 pass 调参近似，没有用上游真正的 `glass_lens.wgsl`。
+- 修复：`app_frame.rs` 当 `settings.skin == Skin::GlassLens` 时，直接 `material_d3d11::set_active("@daozai/glass-lens", "material.wgsl", include_str!("../../d3d12/material/glass_lens.wgsl"), params)`，`params[0] = bar_layout::animations_enabled() as f32`；内置透镜优先级高于插件材质（`builtin_lens` 时不再强制切 PluginMaterial）。
+- 展开态刘海肩部对齐上游：`GlassLens => lerp(5.0, 0.0, smoothstep(0.0, 1.0, pc))`。
+- 复用已修好的 WGSL→HLSL 链路：`CreateVertexShader OK / CreatePixelShader OK`，材质主题采样给出 `tone=0.386 -> white-ink`。
+- 验证：全量 lib 1860 passed / 0 failed / 153 ignored；部署 exe sha256 前 16 `a7e19d87ea4373fa`（备份 `daozai.exe.bak-9592d732`）。

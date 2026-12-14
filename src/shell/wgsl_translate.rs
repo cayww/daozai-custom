@@ -180,4 +180,14 @@ mod tests {
         assert!(shaders.vs.len() > 500, "VS DXBC 过小：{}", shaders.vs.len());
         assert!(shaders.ps.len() > 1000, "PS DXBC 过小：{}", shaders.ps.len());
     }
+
+    #[test]
+    fn builtin_glass_lens_translates_to_vs_and_ps_dxbc() {
+        // 上游内置玻璃透镜材质必须能走同一条 WGSL 转译链路。
+        let shaders = super::translate_wgsl_to_shaders(include_str!("../../src/d3d12/material/glass_lens.wgsl"))
+            .expect("玻璃透镜材质转译应成功");
+        assert_eq!(&shaders.vs[..4], b"DXBC");
+        assert_eq!(&shaders.ps[..4], b"DXBC");
+        assert!(shaders.ps.len() > 1000, "玻璃透镜 PS DXBC 过小：{}", shaders.ps.len());
+    }
 }
