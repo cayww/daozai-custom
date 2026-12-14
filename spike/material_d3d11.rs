@@ -154,6 +154,12 @@ pub fn set_active(id: Option<&str>, entry: &str, source: &str, params: [f32; 32]
         }
     }
     let compiled = compile_package_source(entry, source);
+    #[cfg(windows)]
+    crate::wgc::log(&format!(
+        "[wgsl-mat] set_active id={id} entry={entry} is_wgsl={} result={}",
+        entry.ends_with(".wgsl"),
+        match &compiled { Ok(dxbc) => format!("OK {} bytes", dxbc.len()), Err(e) => format!("ERR {e}") }
+    ));
     let mut state = lock();
     state.generation += 1;
     state.key = key;

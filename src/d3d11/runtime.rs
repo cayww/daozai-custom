@@ -1025,10 +1025,14 @@ impl D3d11Runtime {
         if generation == self.material_gen { return; }
         self.material_gen = generation;
         self.material_is_wgsl = is_wgsl;
+        dlog(&format!("[wgsl-mat] sync_material_shader gen={generation} is_wgsl={is_wgsl} dxbc={} bytes", dxbc.len()));
         unsafe {
             let mut ps = None;
             match self.device.CreatePixelShader(&dxbc, None, Some(&mut ps)) {
-                Ok(()) => self.material_ps = ps,
+                Ok(()) => {
+                    dlog("[wgsl-mat] CreatePixelShader OK");
+                    self.material_ps = ps;
+                },
                 Err(error) => {
                     dlog(&format!("material pixel shader FAILED: {error:?}"));
                     self.material_ps = None;
