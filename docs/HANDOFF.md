@@ -4024,3 +4024,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 2.4G 鼠标图标 bug：usb_battery 无条件覆盖 receiver_icon_kind，照上游改 or_else 保留 enhanced 识别；测试同步。
 - 温度兜底：新增 thermal_zone.rs（PDH 热区温度），优先级 PawnIO→CoreTemp→热区；performance_temperature 默认开。限制：热区非封装温度，可能偏低。
 - 验证 lib 1852/0/153、bin 13/0/0。提交 `bef2fb9c`。需重新打包。
+
+
+### 7.0zzzzz-ca 市场 WGSL 材质通用转译层（2026-12-14 21:00）
+- 市场 D3D12 插件 = WGSL 材质包，定制版 D3D11 栈原先拒装。历史 pr/d3d11-stack 有整套 D3D12 驱动但绑定 eframe 0.31，与主窗口 0.38 互斥，不能直接搬。
+- 方案：加 naga(hlsl-out) 通用转译层 `src/shell/wgsl_translate.rs`，插件 WGSL body 原样拼上游 prelude → HLSL → d3dcompiler DXBC；市场更新无需逐款改代码。runtime 加 WgslFrame cbuffer(b0)/t1/s2 对接。
+- 实测 WGSL→HLSL(18922B)→DXBC(26832B) 全通；lib 1853/0/153。提交 `91d63326`/`29ab2855`。
+- 限制：视觉效果未实机验证（坐标/sRGB/控件），需真机确认；带临时 .Custom 单例锁。详见 §28。

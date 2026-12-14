@@ -585,3 +585,40 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - 读取优先级：PawnIO 封装温度 → Core Temp → 热区；`performance_temperature` 默认开启（新用户 + 老配置未显式写该键的都开）。
 - 限制：热区温度不等于 CPU 封装温度，台式机可能偏低或无该计数器；UI 未标注来源。要精确值仍需 PawnIO 或 Core Temp。
 - 提交 `bef2fb9c`。需重新打包生效。
+
+
+## 28. 市场 WGSL 材质包 → D3D11 通用转译层（2026-12-14 21:00）
+
+用户反馈市场 D3D12 插件装不上；要求"安装并生效"且"不要每次市场更新都同步改代码"。
+
+### 28.1 调查结论
+
+- 市场 D3D12 插件 = WGSL 材质包（如 hxv1999.liquid-flow / mixicecream.prism-wave / cijianke.transparent-island），走上游 D3D12/wgpu 栈。
+- 定制版主窗口是 egui 0.38 + 独立 D3D11 自绘层（D3d11Runtime，glass.hlsl），`material_d3d11::compile_package_source` 原先明确拒绝 WGSL。
+- 历史 `pr/d3d11-stack` 分支有整套 D3D12 材质驱动代码，但它绑定主窗口 = vendor eframe 0.31 (wgpu+direct-composition)，当前主窗口已升 0.38，无法直接搬回（两套 egui 版本互斥）。
+- 社区调研：naga（wgpu 官方）是唯一成熟 WGSL→HLSL 方案；无现成"宿主函数映射"库，需自己写适配 prelude。
+
+### 28.2 方案：通用 WGSL→HLSL→DXBC 转译（不是逐款重写）
+
+- 加 `naga` (24, wgsl-in+hlsl-out) 依赖，`wgsl-translate` feature 随默认构建启用。
+- 新模块 `src/shell/wgsl_translate.rs`：把「上游 WGSL prelude + 插件 WGSL body」→ naga parse/validate → hlsl-out → d3dcompiler_47 编 ps_5_0 DXBC。**插件 body 原样拼接，市场新增/更新材质包无需改代码**（这是用户核心诉求的答案）。
+- `material_d3d11::compile_package_source` 的 `.wgsl` 分支改走转译；加缓存避免逐帧重编。
+- `ActiveMaterial` 加 `is_wgsl` 标记，`snapshot()` 暴露，runtime 据此选布局。
+
+### 28.3 D3D11 runtime 对接
+
+- 新增 `WgslFrame #[repr(C)]`（65 x float4，逐项对齐 prelude.wgsl 的 struct Frame）；`from_glass()` 从 GlassParams + 插件参数 + 背景纹理尺寸构建。
+- GlassPipeline 加 `wgsl_frame_cbuf`（1040 字节）；draw_glass 在 WGSL 材质时填 Frame 到 b0、bg_srv 绑 t1、sampler 绑 s2（对齐 naga 转译输出的寄存器号）；HLSL/DXBC 材质仍走原 GlassParams(b0)/t0/s0 路径。
+
+### 28.4 验证
+
+- **端到端实测**：naga 把「上游 prelude + 液态流动材质」转成 18922 字节 HLSL，d3dcompiler 编成 26832 字节 DXBC（验证项目 wgsl-probe/）。
+- 单测：无效 WGSL 报转译错误；合法 WGSL 材质转译成 DXBC。
+- 全量 lib **1853 通过 / 0 失败 / 153 忽略**；check 全目标通过。
+- 提交 `91d63326`（转译层）、`29ab2855`（runtime 对接）。
+
+### 28.5 限制（重要）
+
+- **视觉效果未经实机验证**：Frame 的坐标系（y 方向）、sRGB、控件索引、背景采样对齐只有真机跑起来才能确认；第一版对不支持的字段给了默认值。若某插件显示异常，优先查 WgslFrame::from_glass 的字段映射。
+- 转译在材质首次激活时执行（有缓存），首次可能有短暂编译开销。
+- 本包仍带临时单例锁 `.Custom`（工作树 tray.rs 未提交，用于上游对比）。
