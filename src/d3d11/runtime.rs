@@ -87,38 +87,78 @@ struct WgslFrame {
 }
 
 impl WgslFrame {
-    /// 从内置玻璃参数 + 插件设置构建 WGSL Frame。第一版把不支持的字段给合理默认值，
-    /// 主体几何（岛体矩形/圆角/背景纹理/控件）来自真实参数。
+    /// 从内置玻璃参数 + 插件设置构建 WGSL Frame。
+    ///
+    /// 坐标系必须与上游 `src/d3d12/material/mod.rs` 完全一致：**顶原点、bg 纹理局部物理像素**。
+    /// 上游 WGSL 的 `daozai_vs` 把 uv(0,0) 放在顶左，D3D11 内置 glass.vs 放在底左；WGSL 材质
+    /// 改用转译出的 `daozai_vs` 后，p = uv * capture.zw 就是顶原点坐标，因此这里所有几何
+    /// （body / pointer / 控件 / 残留偏移）都要从 D3D11 底原点翻回顶原点再加 residual。
     fn from_glass(u: &GlassParams, plugin: [f32; 32], bg_w: u32, bg_h: u32,
-                  win_w: u32, win_h: u32, time: f32, origin: (f32, f32)) -> Self {
-        // 字段语义严格对齐上游 src/material/mod.rs::Frame 填充（不是内置玻璃 HLSL 的 cbuffer）：
-        //   capture=[屏幕x,y,w,h]  shape=[radius, expansion, pointer.x, pointer.y]
-        //   env=[time, brightness, ppp, 1]  motion=[speed, light, morph, 0]
-        // 之前 env.x 填 ppp、shape.zw 填纹理尺寸，导致材质动画停滞、指针涟漪错位。
+                  time: f32, capture_origin: (f32, f32), expansion: f32,
+                  speed: f32, morph: f32, brightness: f32) -> Self {
+        let ppp = u.params[1].max(0.1);
+        let canvas_h = u.extra[2];
+        // quad.yz：窗口被显示器边缘夹边时 bg 裁剪纹理相对窗口原点的残留偏移（通常 0）。
+        let rx = u.quad[1];
+        let ry = u.quad[2];
+        // body：u.bounds 是窗口内底原点物理像素，翻成顶原点并加上 residual。
+        let body = [
+            u.bounds[0] + rx,
+            canvas_h - u.bounds[1] - u.bounds[3] + ry,
+            u.bounds[2],
+            u.bounds[3],
+        ];
+        // 指针：上游只在指针位于岛体矩形内时传坐标，否则 (-1,-1)。
+        let snap = crate::gpu_glass::uniforms();
+        let mut pointer = [-1.0_f32, -1.0_f32];
+        if snap.pointer_active {
+            let px = u.misc[0] + rx;
+            let py = canvas_h - u.misc[1] + ry;
+            if px >= body[0] && px <= body[0] + body[2]
+                && py >= body[1] && py <= body[1] + body[3] {
+                pointer = [px, py];
+            }
+        }
+        let dock = u.extra[3].round().clamp(0.0, 3.0) as u32;
+        let (ctls, count) = crate::gpu_glass::controls_snapshot();
+        let n = count.min(16);
         let mut frame = Self {
-            // capture.zw = 画布物理尺寸（u.extra.xy），必须与 body/内置 HLSL 同坐标系；
-            // 不能用交换链 win_w×win_h（受 island_scale 影响会错位 → 材质全透明）。
-            capture: [origin.0, origin.1, u.extra[1], u.extra[2]],
-            body: u.bounds,
-            shape: [u.extra[0], u.params[2], u.misc[0], u.misc[1]],
+            // capture.xy = 抓屏裁剪区左上角的屏幕物理坐标；zw = 画布/纹理物理尺寸。
+            capture: [capture_origin.0, capture_origin.1, bg_w as f32, bg_h as f32],
+            body,
+            // shape=[圆角, 展开进度 0..1, 指针.x, 指针.y]（对齐上游 layer.expansion）。
+            shape: [u.extra[0], expansion.clamp(0.0, 1.0), pointer[0], pointer[1]],
             notch: [u.notch[0], u.notch[1], u.notch[2], 0.0],
-            env: [time, 0.25, u.params[1].max(0.1), 1.0],
-            tint: u.tint,
+            env: [time, brightness, ppp, 1.0],
+            tint: [u.tint[0], u.tint[1], u.tint[2], 1.0],
             tex: [bg_w as f32, bg_h as f32, bg_w as f32, bg_h as f32],
-            count: [0, 0, 0, 0],
+            // count=[控件数, 停靠方向 0顶/1左/2右/3底, 0, 0]。
+            count: [n as u32, dock, 0, 0],
             ctl_rect: [[0.0; 4]; 16],
             ctl_shape: [[0.0; 4]; 16],
             ctl_spring: [[0.0; 4]; 16],
             params: [[0.0; 4]; 8],
-            motion: [0.0, 0.0, u.params[2], 0.0],
+            // motion=[展开速度, 明暗, 形变弹簧, 0]。
+            motion: [speed, brightness, morph, 0.0],
         };
-        let n = u.crect.len().min(16);
+        // 控件字段语义对齐上游 controls.rs：
+        //   ctl_rect   = [x, y, w, h] 顶原点物理像素（纹理局部）
+        //   ctl_shape  = [radius, enabled, hover, press]
+        //   ctl_spring = [offset.x, offset.y, scale, role]
+        // 之前把内置玻璃的 cprm/cstyle 直接塞进来（x=启用位、y=style），
+        // 导致 WGSL 材质里 radius=1、enabled=0，所有控件透镜都被跳过。
         for i in 0..n {
-            frame.ctl_rect[i] = u.crect[i];
-            frame.ctl_shape[i] = [u.cprm[i][1], u.cstyle[i][0], 0.0, 0.0];
-            frame.ctl_spring[i] = [u.cprm[i][0], u.cprm[i][2], u.cprm[i][3], 0.0];
+            let c = ctls[i];
+            let r = c.rect;
+            frame.ctl_rect[i] = [
+                r.min.x * ppp + rx,
+                r.min.y * ppp + ry,
+                r.width() * ppp,
+                r.height() * ppp,
+            ];
+            frame.ctl_shape[i] = [c.radius * ppp, if c.alpha > 0.01 { 1.0 } else { 0.0 }, 0.0, 0.0];
+            frame.ctl_spring[i] = [0.0, 0.0, 1.0, 0.0];
         }
-        frame.count[0] = n as u32;
         for i in 0..8 {
             let j = i * 4;
             frame.params[i] = [plugin[j], plugin[j + 1], plugin[j + 2], plugin[j + 3]];
@@ -408,17 +448,28 @@ pub struct D3d11Runtime {
     /// 当前激活材质包编译出的像素着色器；None 时用内置玻璃 PS。
     #[cfg(feature="sdk-js")]
     material_ps: Option<ID3D11PixelShader>,
+    /// WGSL 转译材质配套的顶点着色器（daozai_vs，与 WGSL 同坐标系）；None 时用内置玻璃 VS。
+    #[cfg(feature="sdk-js")]
+    material_vs: Option<ID3D11VertexShader>,
     #[cfg(feature="sdk-js")]
     material_gen: u64,
     /// 当前材质是否 WGSL 转译而来（Frame cbuffer 布局 vs GlassParams 布局）。
     #[cfg(feature="sdk-js")]
     material_is_wgsl: bool,
+    /// 材质输出明暗采样：节流时刻与读回暂存纹理（用于决定文字/控件主题色）。
+    #[cfg(feature="sdk-js")]
+    material_theme_last: Option<std::time::Instant>,
+    #[cfg(feature="sdk-js")]
+    material_theme_staging: Option<ID3D11Texture2D>,
     /// 诊断：WGSL Frame 几何日志节流（前 12 秒每秒一次）。
     diag_last_t: f32,
     diag_frame_count: u32,
-    /// WGSL 材质帧：动画时间与窗口屏幕原点（本帧由 render 写入）。
+    /// WGSL 材质帧：动画时间、抓屏纹理左上角的屏幕坐标、展开动效状态。
     wgsl_time: f32,
     wgsl_origin: (f32, f32),
+    wgsl_last_time: f32,
+    wgsl_prev_expansion: Option<f32>,
+    wgsl_morph: f32,
     wgc: Option<WgcCapture>,
     /// 当前 WGC 会话所抓显示器在虚拟桌面中的原点；窗口换屏后与当前屏不同则重建。
     wgc_monitor_origin: Option<(i32, i32)>,
@@ -505,13 +556,22 @@ impl D3d11Runtime {
             #[cfg(feature="sdk-js")]
             material_ps: None,
             #[cfg(feature="sdk-js")]
+            material_vs: None,
+            #[cfg(feature="sdk-js")]
             material_gen: 0,
             #[cfg(feature="sdk-js")]
             material_is_wgsl: false,
+            #[cfg(feature="sdk-js")]
+            material_theme_last: None,
+            #[cfg(feature="sdk-js")]
+            material_theme_staging: None,
             diag_last_t: -1.0,
             diag_frame_count: 0,
             wgsl_time: 0.0,
             wgsl_origin: (0.0, 0.0),
+            wgsl_last_time: -1.0,
+            wgsl_prev_expansion: None,
+            wgsl_morph: 0.0,
             wgc_ever_frame: false, wgc_epoch: crate::wgc::topo_epoch(),
             wgc_retry: WgcRetry::new(), wgc_last_frame_at: None,
             egui_ctx, egui_renderer, egui_winit: Some(egui_winit),
@@ -960,7 +1020,9 @@ impl D3d11Runtime {
         // egui pass（ctx 先克隆，避免闭包内同时借用 self 与移动 run_ui）
         let ctx = self.egui_ctx.clone();
         self.wgsl_time = ctx.input(|i| i.time) as f32;
-        self.wgsl_origin = origin;
+        // 抓屏纹理左上角的屏幕物理坐标（窗口客户区原点减夹边残差），
+        // 对齐上游 Frame.capture.xy；不能直接用 winit 的 origin（跨屏/缩放时可能是旧值）。
+        self.wgsl_origin = (screen_x as f32 - residual_x, screen_y as f32 - residual_y);
         let egui_output = ctx.run_ui(input, |ui| run_ui(&ctx, ui));
         // 自研渲染循环不执行 PlatformOutput::commands；把 hyperlink_to / ctx.open_url
         // 产生的网址攒起来交给外壳，否则设置页的反馈链接点了没反应。
@@ -1035,17 +1097,37 @@ impl D3d11Runtime {
     /// 材质包 DXBC 变化时重建像素着色器；编译失败回退内置玻璃 pass。
     #[cfg(feature="sdk-js")]
     fn sync_material_shader(&mut self) {
-        let Some((generation, dxbc, _, is_wgsl)) = crate::local_plugins::material_d3d11::snapshot() else {
+        let Some((generation, dxbc, vs_dxbc, _, is_wgsl)) = crate::local_plugins::material_d3d11::snapshot() else {
             self.material_ps = None;
+            self.material_vs = None;
             self.material_gen = 0;
             self.material_is_wgsl = false;
+            self.material_theme_last = None;
+            crate::gpu_glass::clear_material_theme();
             return;
         };
         if generation == self.material_gen { return; }
         self.material_gen = generation;
         self.material_is_wgsl = is_wgsl;
-        dlog(&format!("[wgsl-mat] sync_material_shader gen={generation} is_wgsl={is_wgsl} dxbc={} bytes", dxbc.len()));
+        // 新材质：立刻重新采样其输出明暗，不沿用上一个材质的主题判定。
+        self.material_theme_last = None;
+        dlog(&format!("[wgsl-mat] sync_material_shader gen={generation} is_wgsl={is_wgsl} ps={} bytes vs={}",
+            dxbc.len(), vs_dxbc.as_ref().map_or(0, |b| b.len())));
         unsafe {
+            // WGSL 材质必须配套转译出的 daozai_vs（顶原点 uv），不能沿用底原点的内置 glass.vs。
+            self.material_vs = None;
+            if is_wgsl {
+                if let Some(vs_bytes) = vs_dxbc.as_ref() {
+                    let mut vs = None;
+                    match self.device.CreateVertexShader(vs_bytes, None, Some(&mut vs)) {
+                        Ok(()) => {
+                            dlog("[wgsl-mat] CreateVertexShader OK");
+                            self.material_vs = vs;
+                        }
+                        Err(error) => dlog(&format!("material vertex shader FAILED: {error:?}")),
+                    }
+                }
+            }
             let mut ps = None;
             match self.device.CreatePixelShader(&dxbc, None, Some(&mut ps)) {
                 Ok(()) => {
@@ -1055,7 +1137,88 @@ impl D3d11Runtime {
                 Err(error) => {
                     dlog(&format!("material pixel shader FAILED: {error:?}"));
                     self.material_ps = None;
+                    crate::gpu_glass::clear_material_theme();
                 }
+            }
+        }
+    }
+
+    /// 材质渲染出的岛体明暗 → 主题色判定（文字/控件用白字还是深墨字）。
+    ///
+    /// 材质包（如黑曜石底的虹彩光浪）会覆盖掉壁纸采样得到的底色：亮壁纸上岛体仍是黑的，
+    /// 若继续按壁纸亮度选深墨字就会黑字压黑底。这里在材质 pass 之后、egui 前景之前
+    /// 读回岛体区域的实际像素，算 OKLab tone / WCAG luma 覆盖 background_tone/luma；
+    /// 透明玻璃类材质透出壁纸时结果仍随壁纸变化，自动适配不受影响。
+    #[cfg(feature="sdk-js")]
+    fn sample_material_theme(&mut self, u: &GlassParams, win_w: u32, win_h: u32) {
+        const INTERVAL_MS: u64 = 200;
+        if self.material_theme_last.is_some_and(|t| t.elapsed().as_millis() < INTERVAL_MS as u128) {
+            return;
+        }
+        self.material_theme_last = Some(std::time::Instant::now());
+        let canvas_h = u.extra[2];
+        let x0 = u.bounds[0].max(0.0).floor() as i32;
+        let y0 = (canvas_h - u.bounds[1] - u.bounds[3]).max(0.0).floor() as i32;
+        let x1 = (u.bounds[0] + u.bounds[2]).min(win_w as f32).ceil() as i32;
+        let y1 = (canvas_h - u.bounds[1]).min(win_h as f32).ceil() as i32;
+        let rw = (x1 - x0).min(1024);
+        let rh = (y1 - y0).min(1024);
+        if rw < 2 || rh < 2 { return; }
+        // 懒创建一块 1024×1024 staging（足够容纳岛体采样区，只在首帧/尺寸变大时创建）。
+        if self.material_theme_staging.is_none() {
+            let desc = D3D11_TEXTURE2D_DESC {
+                Width: 1024, Height: 1024, MipLevels: 1, ArraySize: 1,
+                Format: DXGI_FORMAT_R8G8B8A8_UNORM,
+                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                Usage: D3D11_USAGE_STAGING, BindFlags: 0,
+                CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32, MiscFlags: 0,
+            };
+            let mut staging = None;
+            if unsafe { self.device.CreateTexture2D(&desc, None, Some(&mut staging)) }.is_err() { return; }
+            self.material_theme_staging = staging;
+        }
+        let Some(staging) = self.material_theme_staging.clone() else { return; };
+        let backbuffer = match unsafe { self.swap.GetBuffer::<ID3D11Texture2D>(0) } {
+            Ok(tex) => tex,
+            Err(_) => return,
+        };
+        let region = D3D11_BOX {
+            left: x0 as u32, top: y0 as u32,
+            right: (x0 + rw) as u32, bottom: (y0 + rh) as u32,
+            front: 0, back: 1,
+        };
+        unsafe {
+            self.ctx.CopySubresourceRegion(&staging, 0, 0, 0, 0, &backbuffer, 0, Some(&region));
+            let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
+            if self.ctx.Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).is_err() { return; }
+            let pitch = mapped.RowPitch as usize;
+            let bytes = std::slice::from_raw_parts(mapped.pData.cast::<u8>(), pitch * rh as usize);
+            // 抽样步长：整块最多约 4096 个样本，200ms 一次开销可忽略。
+            let total = (rw as usize) * (rh as usize);
+            let step = (total / 4096).max(1);
+            let (mut sum_tone, mut sum_luma, mut n) = (0.0_f32, 0.0_f32, 0u32);
+            let mut index = 0usize;
+            for y in 0..rh as usize {
+                let row = &bytes[y * pitch..y * pitch + rw as usize * 4];
+                for x in 0..rw as usize {
+                    index += 1;
+                    if index % step != 0 { continue; }
+                    let p = &row[x * 4..x * 4 + 4];
+                    let a = p[3];
+                    // 只统计不透明像素（岛体边缘 AA/岛外透明不计入底色）。
+                    if a < 200 { continue; }
+                    let af = a as f32 / 255.0;
+                    let r = (p[0] as f32 / af).min(255.0) as u8;
+                    let g = (p[1] as f32 / af).min(255.0) as u8;
+                    let b = (p[2] as f32 / af).min(255.0) as u8;
+                    sum_tone += crate::wgc::oklab_tone(r, g, b);
+                    sum_luma += crate::wgc::relative_luma(r, g, b);
+                    n += 1;
+                }
+            }
+            self.ctx.Unmap(&staging, 0);
+            if n > 0 {
+                crate::gpu_glass::set_material_theme(sum_tone / n as f32, sum_luma / n as f32);
             }
         }
     }
@@ -1116,10 +1279,20 @@ impl D3d11Runtime {
             #[cfg(feature="sdk-js")]
             if wgsl_material {
                 // WGSL 转译 shader 用上游 Frame 布局：b0=Frame, b1=plugin,
-                // t1=backdrop, s2=sampler。填 Frame cbuffer。
+                // t1=backdrop, s2=sampler。填 Frame cbuffer（顶原点坐标）。
                 let plugin = crate::local_plugins::material_d3d11::active_params();
+                // 展开动效状态（对齐上游 Motion::sample_expansion）：速度 + 指数衰减形变。
+                let dt = if self.wgsl_last_time < 0.0 { 0.016 }
+                    else { (self.wgsl_time - self.wgsl_last_time).clamp(0.001, 0.1) };
+                self.wgsl_last_time = self.wgsl_time;
+                let expansion = crate::gpu_glass::uniforms().expansion.clamp(0.0, 1.0);
+                let speed = self.wgsl_prev_expansion.replace(expansion)
+                    .map_or(0.0, |prev| (expansion - prev) / dt);
+                self.wgsl_morph = (self.wgsl_morph * 0.74_f32.powf(dt * 60.0))
+                    .max((speed.abs() * 0.30).min(1.0));
+                let brightness = crate::gpu_glass::background_luma().clamp(0.0, 1.0);
                 let frame = WgslFrame::from_glass(u, plugin, self.glass.bg_w, self.glass.bg_h,
-                    win_w, win_h, self.wgsl_time, self.wgsl_origin);
+                    self.wgsl_time, self.wgsl_origin, expansion, speed, self.wgsl_morph, brightness);
                 // 诊断：前 10 秒每秒打一帧（首帧参数未就绪，需看稳定态）。
                 let diag_due = self.wgsl_time - self.diag_last_t >= 1.0 && self.diag_frame_count < 12;
                 if diag_due {
@@ -1159,7 +1332,11 @@ impl D3d11Runtime {
                 }
             }
             let ctx = &self.ctx;
-            ctx.VSSetShader(&self.glass.vs, None);
+            #[cfg(feature="sdk-js")]
+            let vs = if wgsl_material { self.material_vs.as_ref().unwrap_or(&self.glass.vs) } else { &self.glass.vs };
+            #[cfg(not(feature="sdk-js"))]
+            let vs = &self.glass.vs;
+            ctx.VSSetShader(vs, None);
             #[cfg(feature="sdk-js")]
             let ps = self.material_ps.as_ref().unwrap_or(&self.glass.ps);
             #[cfg(not(feature="sdk-js"))]
@@ -1205,6 +1382,10 @@ impl D3d11Runtime {
             ctx.OMSetBlendState(&self.glass.blend, Some(&[0.0; 4]), u32::MAX);
             ctx.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             ctx.Draw(3, 0);
+        }
+        #[cfg(feature="sdk-js")]
+        if self.material_ps.is_some() {
+            self.sample_material_theme(u, win_w, win_h);
         }
     }
 }

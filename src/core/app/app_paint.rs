@@ -314,6 +314,9 @@ impl App {
         // 玻璃透镜固定走暗色光学（material=0），不随液态深浅主题变化。
         let material=if self.settings.skin==model::Skin::GlassLens {0.0} else {self.liquid_k};
         crate::gpu_glass::set_body(rect,radius,(pointer.x,pointer.y),material);
+        // WGSL 材质 Frame 语义：shape.y=展开进度、shape.zw 仅指针在窗口内时有效。
+        crate::gpu_glass::set_expansion(self.progress().clamp(0.0, 1.0));
+        crate::gpu_glass::set_pointer_active(self.cursor_win.is_some());
         // 岛内控件玻璃透镜：把本帧控件几何发布给 D3D11 渲染循环（crect/cprm）。
         // glass_controls 已含展开入场弹簧 ctl_scale —— 白边会随展开连续变细，
         // 而不是像旧迁移版那样透镜整层缺失、只剩 egui 边框突然消失。

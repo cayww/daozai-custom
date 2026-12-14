@@ -237,7 +237,7 @@ struct ThemeSample {
 
 /// OKLab 的 L*：比 WCAG 相对亮度更贴近「这块背景看起来有多亮」。
 /// 只用于深/浅材质判断；文字对比度仍用 WCAG luma。
-fn oklab_tone(r: u8, g: u8, b: u8) -> f32 {
+pub(crate) fn oklab_tone(r: u8, g: u8, b: u8) -> f32 {
     let r = srgb_linear(r) as f64;
     let g = srgb_linear(g) as f64;
     let b = srgb_linear(b) as f64;

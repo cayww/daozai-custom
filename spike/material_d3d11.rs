@@ -115,6 +115,8 @@ struct ActiveMaterial {
     key: String,
     id: Option<String>,
     dxbc: Option<Vec<u8>>,
+    /// WGSL 转译材质配套的顶点着色器 DXBC（`daozai_vs`）；HLSL/DXBC 材质为 None。
+    vs_dxbc: Option<Vec<u8>>,
     params: [f32; 32],
     /// 当前材质是否由 WGSL 转译而来（决定 runtime 用 Frame 布局而非 GlassParams 布局）。
     is_wgsl: bool,
@@ -126,6 +128,7 @@ fn active() -> &'static Mutex<ActiveMaterial> {
         key: String::new(),
         id: None,
         dxbc: None,
+        vs_dxbc: None,
         params: [0.0; 32],
         is_wgsl: false,
     });
@@ -153,12 +156,16 @@ pub fn set_active(id: Option<&str>, entry: &str, source: &str, params: [f32; 32]
             return Ok(());
         }
     }
-    let compiled = compile_package_source(entry, source);
+    let compiled = compile_package_shaders(entry, source);
     #[cfg(windows)]
     crate::wgc::log(&format!(
         "[wgsl-mat] set_active id={id} entry={entry} is_wgsl={} result={}",
         entry.ends_with(".wgsl"),
-        match &compiled { Ok(dxbc) => format!("OK {} bytes", dxbc.len()), Err(e) => format!("ERR {e}") }
+        match &compiled {
+            Ok((ps, vs)) => format!("OK ps={} bytes vs={}", ps.len(),
+                vs.as_ref().map_or("builtin".to_owned(), |b| format!("{} bytes", b.len()))),
+            Err(e) => format!("ERR {e}"),
+        }
     ));
     let mut state = lock();
     state.generation += 1;
@@ -167,13 +174,15 @@ pub fn set_active(id: Option<&str>, entry: &str, source: &str, params: [f32; 32]
     state.params = params;
     state.is_wgsl = entry.ends_with(".wgsl");
     match compiled {
-        Ok(dxbc) => {
+        Ok((dxbc, vs_dxbc)) => {
             state.dxbc = Some(dxbc);
+            state.vs_dxbc = vs_dxbc;
             Ok(())
         }
         Err(error) => {
             // 记录失败，避免每帧重复编译/刷日志；源码变了自然会重新编译。
             state.dxbc = None;
+            state.vs_dxbc = None;
             Err(fail(&error))
         }
     }
@@ -189,15 +198,17 @@ pub fn clear() {
     state.key.clear();
     state.id = None;
     state.dxbc = None;
+    state.vs_dxbc = None;
     state.params = [0.0; 32];
     state.is_wgsl = false;
 }
 
-/// 渲染线程取当前 DXBC。generation 变化代表需要重建 PS。
-pub fn snapshot() -> Option<(u64, Vec<u8>, [f32; 32], bool)> {
+/// 渲染线程取当前 DXBC。generation 变化代表需要重建 VS/PS。
+/// 返回 `(generation, ps_dxbc, vs_dxbc, params, is_wgsl)`。
+pub fn snapshot() -> Option<(u64, Vec<u8>, Option<Vec<u8>>, [f32; 32], bool)> {
     let state = lock();
     let dxbc = state.dxbc.clone()?;
-    Some((state.generation, dxbc, state.params, state.is_wgsl))
+    Some((state.generation, dxbc, state.vs_dxbc.clone(), state.params, state.is_wgsl))
 }
 
 /// 当前激活材质是否 WGSL 转译而来（runtime 据此选 cbuffer 布局）。
@@ -217,6 +228,15 @@ pub fn validate_plugin_shader(entry: &str, source: &str) -> std::result::Result<
 
 /// 返回可以直接喂给 `ID3D11Device::CreatePixelShader` 的 DXBC。
 pub fn compile_package_source(entry: &str, source: &str) -> std::result::Result<Vec<u8>, String> {
+    compile_package_shaders(entry, source).map(|(ps, _)| ps)
+}
+
+/// 返回 `(像素着色器 DXBC, 可选顶点着色器 DXBC)`。
+/// WGSL 材质额外产出 `daozai_vs`（与 WGSL 同坐标系），HLSL/DXBC 材质复用内置玻璃 VS。
+pub fn compile_package_shaders(
+    entry: &str,
+    source: &str,
+) -> std::result::Result<(Vec<u8>, Option<Vec<u8>>), String> {
     if entry.ends_with(".dxbc") {
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(source.trim())
@@ -224,7 +244,7 @@ pub fn compile_package_source(entry: &str, source: &str) -> std::result::Result<
         if bytes.len() < 4 || &bytes[..4] != b"DXBC" {
             return Err("材质 DXBC 缺少 DXBC 文件头".to_owned());
         }
-        return Ok(bytes);
+        return Ok((bytes, None));
     }
     if entry.ends_with(".hlsl") {
         let mut hlsl = String::with_capacity(
@@ -234,15 +254,16 @@ pub fn compile_package_source(entry: &str, source: &str) -> std::result::Result<
         hlsl.push('\n');
         hlsl.push_str(source);
         hlsl.push_str(MATERIAL_EPILOGUE);
-        return compile_hlsl(&hlsl);
+        return compile_hlsl(&hlsl).map(|ps| (ps, None));
     }
     if entry.ends_with(".wgsl") {
         #[cfg(all(windows, feature = "wgsl-translate"))]
         {
-            // 市场 D3D12 材质包是 WGSL：用 naga 转译成 HLSL 再编 ps_5_0 DXBC，
+            // 市场 D3D12 材质包是 WGSL：用 naga 转译成 HLSL 再编 vs_5_0/ps_5_0 DXBC，
             // 走 D3D11 栈。所有插件共用上游 prelude，宿主函数映射只在转译层做一次，
             // 市场新增/更新材质包无需逐款改代码。
-            return crate::shell::wgsl_translate::translated_dxbc(source);
+            let shaders = crate::shell::wgsl_translate::translated_shaders(source)?;
+            return Ok((shaders.ps, Some(shaders.vs)));
         }
         #[cfg(not(all(windows, feature = "wgsl-translate")))]
         return Err("该构建未启用 WGSL 材质转译".to_owned());
@@ -349,6 +370,268 @@ fn material(i : MaterialIn) -> vec4<f32> {
             .expect("市场真实 WGSL 材质应能转译成 DXBC");
         assert_eq!(&dxbc[..4], b"DXBC");
         assert!(dxbc.len() > 1000, "DXBC 不应为空");
+    }
+
+    #[test]
+    #[cfg(all(windows, feature = "wgsl-translate"))]
+    fn real_market_prism_wave_translates_to_dxbc() {
+        let source = include_str!("fixtures/prism-wave-material.wgsl");
+        match compile_package_source("material.wgsl", source) {
+            Ok(dxbc) => { eprintln!("PRISM OK {} bytes", dxbc.len()); assert_eq!(&dxbc[..4], b"DXBC"); }
+            Err(e) => panic!("PRISM FAIL: {e}"),
+        }
+    }
+
+
+    /// 真实 D3D11 离屏渲染：验证转译材质的顶点坐标系/背景采样方向与 Frame 语义。
+    #[test]
+    #[cfg(all(windows, feature = "wgsl-translate"))]
+    fn prism_wave_offscreen_render_orientation() {
+        use windows::Win32::Foundation::BOOL;
+        use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP, D3D_FEATURE_LEVEL_11_0, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST};
+        use windows::Win32::Graphics::Direct3D11::*;
+        use windows::Win32::Graphics::Dxgi::Common::*;
+        use windows::Win32::Foundation::HMODULE;
+        use windows::Win32::Foundation::RECT;
+        use std::ptr;
+        const W: u32 = 400;
+        const H: u32 = 200;
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct Frame {
+            capture: [f32; 4],
+            body: [f32; 4],
+            shape: [f32; 4],
+            notch: [f32; 4],
+            env: [f32; 4],
+            tint: [f32; 4],
+            tex: [f32; 4],
+            count: [u32; 4],
+            ctl_rect: [[f32; 4]; 16],
+            ctl_shape: [[f32; 4]; 16],
+            ctl_spring: [[f32; 4]; 16],
+            params: [[f32; 4]; 8],
+            motion: [f32; 4],
+        }
+        let source = include_str!("fixtures/prism-wave-material.wgsl");
+        let (ps_bytes, vs_bytes) = compile_package_shaders("material.wgsl", source).expect("translate");
+        let vs_bytes = vs_bytes.expect("wgsl vs");
+
+    let source = include_str!("../spike/fixtures/prism-wave-material.wgsl");
+    let (ps_bytes, vs_bytes) = compile_package_shaders("material.wgsl", source).expect("translate");
+    let vs_bytes = vs_bytes.expect("wgsl vs");
+    eprintln!("ps={} vs={}", ps_bytes.len(), vs_bytes.len());
+
+    let mut device: Option<ID3D11Device> = None;
+    let mut ctx: Option<ID3D11DeviceContext> = None;
+    unsafe {
+        D3D11CreateDevice(
+            None,
+            D3D_DRIVER_TYPE_HARDWARE,
+            HMODULE(ptr::null_mut()),
+            D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+            Some(&[D3D_FEATURE_LEVEL_11_0]),
+            D3D11_SDK_VERSION,
+            Some(&mut device),
+            None,
+            Some(&mut ctx),
+        )
+        .or_else(|_| {
+            D3D11CreateDevice(
+                None,
+                D3D_DRIVER_TYPE_WARP,
+                HMODULE(ptr::null_mut()),
+                D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                Some(&[D3D_FEATURE_LEVEL_11_0]),
+                D3D11_SDK_VERSION,
+                Some(&mut device),
+                None,
+                Some(&mut ctx),
+            )
+        })
+        .expect("D3D11 device");
+    }
+    let device = device.unwrap();
+    let ctx = ctx.unwrap();
+
+    unsafe {
+        let mut vs = None;
+        device.CreateVertexShader(&vs_bytes, None, Some(&mut vs)).expect("vs");
+        let mut ps = None;
+        device.CreatePixelShader(&ps_bytes, None, Some(&mut ps)).expect("ps");
+
+        // 背景：上半绿、下半红（BGRA 字节）。顶行=y0。
+        let mut bg = vec![0u8; (W * H * 4) as usize];
+        for y in 0..H {
+            for x in 0..W {
+                let i = ((y * W + x) * 4) as usize;
+                if y < H / 2 {
+                    bg[i..i + 4].copy_from_slice(&[0, 255, 0, 255]); // 绿
+                } else {
+                    bg[i..i + 4].copy_from_slice(&[0, 0, 255, 255]); // 红
+                }
+            }
+        }
+        let bg_desc = D3D11_TEXTURE2D_DESC {
+            Width: W,
+            Height: H,
+            MipLevels: 1,
+            ArraySize: 1,
+            Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            Usage: D3D11_USAGE_IMMUTABLE,
+            BindFlags: D3D11_BIND_SHADER_RESOURCE.0 as u32,
+            CPUAccessFlags: 0,
+            MiscFlags: 0,
+        };
+        let init = D3D11_SUBRESOURCE_DATA { pSysMem: bg.as_ptr().cast(), SysMemPitch: W * 4, SysMemSlicePitch: 0 };
+        let mut bg_tex = None;
+        device.CreateTexture2D(&bg_desc, Some(&init), Some(&mut bg_tex)).expect("bg tex");
+        let mut bg_srv = None;
+        device.CreateShaderResourceView(&bg_tex.unwrap(), None, Some(&mut bg_srv)).expect("bg srv");
+
+        // 渲染目标
+        let rt_desc = D3D11_TEXTURE2D_DESC {
+            Width: W,
+            Height: H,
+            MipLevels: 1,
+            ArraySize: 1,
+            Format: DXGI_FORMAT_R8G8B8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            Usage: D3D11_USAGE_DEFAULT,
+            BindFlags: D3D11_BIND_RENDER_TARGET.0 as u32,
+            CPUAccessFlags: 0,
+            MiscFlags: 0,
+        };
+        let mut rt_tex = None;
+        device.CreateTexture2D(&rt_desc, None, Some(&mut rt_tex)).expect("rt tex");
+        let rt_tex = rt_tex.unwrap();
+        let mut rtv = None;
+        device.CreateRenderTargetView(&rt_tex, None, Some(&mut rtv)).expect("rtv");
+        let rtv = rtv.unwrap();
+
+        // Frame：顶原点坐标，岛体居中 [100,50,200,100]
+        let mut frame = Frame {
+            capture: [0.0, 0.0, W as f32, H as f32],
+            body: [100.0, 50.0, 200.0, 100.0],
+            shape: [20.0, 1.0, -1.0, -1.0],
+            notch: [0.0; 4],
+            env: [0.5, 0.5, 1.0, 1.0],
+            tint: [1.0, 1.0, 1.0, 1.0],
+            tex: [W as f32, H as f32, W as f32, H as f32],
+            count: [0; 4],
+            ctl_rect: [[0.0; 4]; 16],
+            ctl_shape: [[0.0; 4]; 16],
+            ctl_spring: [[0.0; 4]; 16],
+            params: [[0.0; 4]; 8],
+            motion: [0.0, 0.5, 0.0, 0.0],
+        };
+        let p = [0.80, 56.0, 0.65, 10.0, 0.85, 0.90, 1.20, 0.90, 1.1, 1.0, 0.86, 1.20];
+        for (i, v) in p.iter().enumerate() {
+            frame.params[i / 4][i % 4] = *v;
+        }
+        let cb_desc = D3D11_BUFFER_DESC {
+            ByteWidth: std::mem::size_of::<Frame>() as u32,
+            Usage: D3D11_USAGE_IMMUTABLE,
+            BindFlags: D3D11_BIND_CONSTANT_BUFFER.0 as u32,
+            CPUAccessFlags: 0,
+            MiscFlags: 0,
+            StructureByteStride: 0,
+        };
+        let cb_init = D3D11_SUBRESOURCE_DATA { pSysMem: (&frame as *const Frame).cast(), SysMemPitch: 0, SysMemSlicePitch: 0 };
+        let mut cb = None;
+        device.CreateBuffer(&cb_desc, Some(&cb_init), Some(&mut cb)).expect("cb");
+        let cb = cb.unwrap();
+
+        let mut sampler = None;
+        device.CreateSamplerState(
+            &D3D11_SAMPLER_DESC {
+                Filter: D3D11_FILTER_MIN_MAG_MIP_LINEAR,
+                AddressU: D3D11_TEXTURE_ADDRESS_CLAMP,
+                AddressV: D3D11_TEXTURE_ADDRESS_CLAMP,
+                AddressW: D3D11_TEXTURE_ADDRESS_CLAMP,
+                ComparisonFunc: D3D11_COMPARISON_ALWAYS,
+                BorderColor: [0.0; 4],
+                MaxAnisotropy: 1,
+                MinLOD: 0.0,
+                MaxLOD: f32::MAX,
+                MipLODBias: 0.0,
+            },
+            Some(&mut sampler),
+        ).expect("sampler");
+        let sampler = sampler.unwrap();
+
+        let mut blend = None;
+        device.CreateBlendState(
+            &D3D11_BLEND_DESC {
+                AlphaToCoverageEnable: BOOL(0),
+                IndependentBlendEnable: BOOL(0),
+                RenderTarget: [D3D11_RENDER_TARGET_BLEND_DESC {
+                    BlendEnable: BOOL(1),
+                    SrcBlend: D3D11_BLEND_ONE,
+                    DestBlend: D3D11_BLEND_INV_SRC_ALPHA,
+                    BlendOp: D3D11_BLEND_OP_ADD,
+                    SrcBlendAlpha: D3D11_BLEND_ONE,
+                    DestBlendAlpha: D3D11_BLEND_INV_SRC_ALPHA,
+                    BlendOpAlpha: D3D11_BLEND_OP_ADD,
+                    RenderTargetWriteMask: D3D11_COLOR_WRITE_ENABLE_ALL.0 as u8,
+                }; 8],
+            },
+            Some(&mut blend),
+        ).expect("blend");
+        let blend = blend.unwrap();
+
+        let clear = [0.0f32; 4];
+        ctx.ClearRenderTargetView(&rtv, &clear);
+        ctx.OMSetRenderTargets(Some(&[Some(rtv.clone())]), None);
+        ctx.RSSetViewports(Some(&[D3D11_VIEWPORT {
+            TopLeftX: 0.0, TopLeftY: 0.0, Width: W as f32, Height: H as f32,
+            MinDepth: 0.0, MaxDepth: 1.0,
+        }]));
+        ctx.RSSetScissorRects(Some(&[RECT { left: 0, top: 0, right: W as i32, bottom: H as i32 }]));
+        ctx.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        ctx.VSSetShader(&vs.unwrap(), None);
+        ctx.PSSetShader(&ps.unwrap(), None);
+        ctx.PSSetConstantBuffers(0, Some(&[Some(cb)]));
+        ctx.PSSetShaderResources(1, Some(&[Some(bg_srv.unwrap())]));
+        ctx.PSSetSamplers(0, Some(&[None, None, Some(sampler)]));
+        ctx.OMSetBlendState(&blend, Some(&[0.0; 4]), u32::MAX);
+        ctx.Draw(3, 0);
+
+        // 读回
+        let stage_desc = D3D11_TEXTURE2D_DESC {
+            Width: W, Height: H, MipLevels: 1, ArraySize: 1,
+            Format: DXGI_FORMAT_R8G8B8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            Usage: D3D11_USAGE_STAGING, BindFlags: 0,
+            CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32, MiscFlags: 0,
+        };
+        let mut stage = None;
+        device.CreateTexture2D(&stage_desc, None, Some(&mut stage)).expect("stage");
+        let stage = stage.unwrap();
+        ctx.CopyResource(&stage, &rt_tex);
+        let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+        ctx.Map(&stage, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).expect("map");
+        let pitch = mapped.RowPitch as usize;
+        let data = std::slice::from_raw_parts(mapped.pData.cast::<u8>(), pitch * H as usize);
+        let px = |x: u32, y: u32| -> [u8; 4] {
+            let i = y as usize * pitch + x as usize * 4;
+            [data[i], data[i + 1], data[i + 2], data[i + 3]]
+        };
+        // 顶原点坐标验证：岛体上方透明；岛体上部为黑曜石深色；下部是透出背景的玻璃
+        // （背景下半为红色，若 Y 轴/背景采样被翻转，上下两块会互换）。
+        let above = px(200, 20);
+        let top = px(200, 60);
+        let bottom = px(200, 140);
+        let below = px(200, 180);
+        ctx.Unmap(&stage, 0);
+        assert_eq!(above[3], 0, "岛体外应透明：{above:?}");
+        assert_eq!(below[3], 0, "岛体外应透明：{below:?}");
+        assert_eq!(top[3], 255, "岛体内应不透明：{top:?}");
+        assert!(top[0] < 40 && top[1] < 40 && top[2] < 40, "上部应为黑曜石深色：{top:?}");
+        assert!(bottom[0] > 80 && bottom[1] < 60, "下部应透出红色背景（方向正确）：{bottom:?}");
+    }
+
     }
 
     #[test]

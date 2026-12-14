@@ -4042,3 +4042,14 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 12 个诊断包二分排除：转译/PS绘制/背景采样/WGC抓屏/Frame数值/纹理绑定 全部确认正常。
 - 材质RGB诊断显示黑的。CPU复算确认虹彩光浪材质 obsidian=0.80 默认让 80% 岛体 = OBSIDIAN_CORE 黑曜石纯黑（设计如此），只有顶部一条透明。不是渲染 bug。
 - 所有诊断 shader 已回滚（9c1f2f69），保留真实修复。待用户调低 obsidian 参数验证。详见 §28.7。
+
+
+### 7.0zzzzz-cd WGSL 材质坐标/Frame 修复（2026-12-14 23:40）
+- 根因：转译只编了 PS，运行时沿用内置 glass.vs（uv 底原点），而 WGSL daozai_vs 是顶原点 → 材质整体上下镜像（黑曜石渐变/光带/背景采样全反）；Frame 字段也错位：shape.y 用了 liquid_morph 常量而非展开进度、count.y 恒 0（停靠方向丢失）、ctl_shape/ctl_spring 误塞内置 cprm/cstyle 布局（控件 enabled=0 全跳过）、pointer 恒为中心、body/capture 未翻顶原点与 residual。
+- 修复：转译同时产出 vs_5_0(daozai_vs)+ps_5_0(daozai_fs)，runtime 为 WGSL 材质创建并使用独立顶点着色器；WgslFrame 按上游顶原点/纹理局部坐标重写 body/pointer/controls/capture，shape.y=expansion、count.y=dock、ctl_* 按上游语义、motion 接展开速度与形变弹簧；快照新增 expansion/pointer_active。
+- 验证：D3D11 离屏探针断言岛外透明、体顶黑曜石、体底透出背景（方向正确）；全量 lib 1859 passed / 0 failed / 153 ignored。提交见本轮 git log。
+
+### 7.0zzzzz-ce 材质输出明暗驱动文字/控件主题（2026-12-14 23:40）
+- 问题：材质自带深色底（虹彩光浪默认 obsidian=0.80 黑曜石）时，liquid_k 仍按壁纸采样 → 亮壁纸上选深墨字，黑字压黑底。
+- 修复：runtime 材质 pass 后每 200ms 读回岛体不透明像素，算 OKLab tone/WCAG luma，经 `gpu_glass::set_material_theme` 覆盖 `background_tone/luma`；材质停用/失败清覆盖。透明材质透出壁纸时仍随壁纸自动适配，深色材质稳定白字/白图标。
+- 验证：实机日志 `[material-theme] tone=0.050→0.494 luma=0.010→0.118 -> white-ink`；新增单测 `material_theme_overrides_wallpaper_tone`；全量 lib 1859 passed。

@@ -661,3 +661,26 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - 真实修复已保留：入口名 CString、Frame 语义对齐、capture 坐标、t1 绑定、皮肤自动切换、render_compat 提示 bug。
 - 所有临时诊断 shader 已回滚（9c1f2f69）。
 - **待验证**：让用户把材质的 obsidian 设置从 0.80 调到 0.2 左右，观察是否透出虹彩。若透出 → 确认是参数/设计问题，转译层完全成功；若仍全黑 → 需进一步查 param 到 frame.params 的映射。
+
+
+## 29. WGSL 材质坐标/Frame 修复 + 材质主题明暗（2026-12-14 23:40）
+
+用户反馈「还是没修好转译」「有点效果了」「控件以及文字的主题色不对，外观本身带黑，某些场景文字按背景采样变成黑色」。
+
+### 29.1 根因
+1. **顶点坐标系错位**：转译层只编 ps_5_0（daozai_fs），运行时沿用内置 glass.hlsl::vs。glass.vs 的 uv(0,0) 在 NDC(-1,-1)（底原点），WGSL prelude 的 daozai_vs 把 uv(0,0) 放在 NDC(-1,+1)（顶原点）→ 材质像素坐标、body 与背景采样整体上下镜像。
+2. **Frame 字段语义错位**：shape.y 用了设置项 liquid_morph（恒 1.0）而非展开进度；count.y（停靠方向）恒 0；ctl_rect 底原点且 ctl_shape/ctl_spring 误塞内置 cprm/cstyle 布局（WGSL 材质读 [radius,enabled,hover,press] 得 radius=1/enabled=0，控件全跳过）；pointer 恒传中心；body/capture 未做顶原点与 residual 偏移；env.y/motion 未接亮度与展开形变。
+3. **主题色仍按壁纸采样**：liquid_k 由背景抓屏 tone/luma 决定；材质深色底覆盖壁纸后仍按亮壁纸选深墨字 → 黑字压黑底。
+
+### 29.2 修复
+- `wgsl_translate` 同时编译 `vs_5_0(daozai_vs)` + `ps_5_0(daozai_fs)`；`material_d3d11` 保存并透出 `vs_dxbc`；runtime 为 WGSL 材质创建并使用 `material_vs`（HLSL/DXBC 材质仍用内置 glass.vs）。
+- `WgslFrame::from_glass` 按上游顶原点+纹理局部坐标重写：body/pointer/controls 翻顶原点并加 quad.yz 残差；capture.xy=抓屏纹理屏幕原点；shape.y=快照 expansion；count.y=dock；ctl_* 按上游语义；motion 接展开速度/形变弹簧（0.74^(dt*60) 衰减）；env.y=background_luma。
+- `gpu_glass_stub` 快照新增 `expansion` / `pointer_active`；`app_paint::paint_gpu_glass` 发布 `progress()` 与 `cursor_win.is_some()`。
+- 材质输出明暗覆盖：runtime 材质 pass 后 200ms 节流读回岛体区域（alpha≥200 像素）算 OKLab tone/WCAG luma，`gpu_glass::set_material_theme` 覆盖 `background_tone/luma`；材质停用/失败清覆盖。
+
+### 29.3 验证
+- 离屏 D3D11 探针（`prism_wave_offscreen_render_orientation`）：顶原点 body [100,50,200,100]、背景上绿下红；断言岛外 alpha=0、体顶 (3,4,6) 黑曜石、体底 (166,0,0) 透出红背景（方向正确）。
+- 实机日志：`CreateVertexShader OK`（vs=744B）、`FRAME body=[322.7,10.5,...] shape.y=0/1`、`[material-theme] tone=0.050→0.494 luma=0.010→0.118 -> white-ink`。
+- 全量 lib **1859 passed / 0 failed / 153 ignored**；用户确认「好像有点效果了」。
+- 部署 dev-release exe sha256 前 16 `1b2a16293da11e30`，备份 `daozai.exe.bak-1aed0580`。
+- 仍为材质设计：obsidian=0.80 默认约 80% 岛体为黑曜石；调低 obsidian 可透出更多虹彩/背景。

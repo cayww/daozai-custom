@@ -90,6 +90,11 @@ pub fn background_luma() -> f32 {
     if let Some(v) = std::env::var("DAOZAI_LIQUID_FORCE_LUMA").ok().and_then(|s| s.parse::<f32>().ok()) {
         return v.clamp(0.0, 1.0);
     }
+    // 材质插件启用时，文字/控件明暗按「材质实际渲染出来的岛体」判定，
+    // 不再按壁纸采样——深色材质（如黑曜石底）在亮壁纸上也必须用白字。
+    if material_theme_active() {
+        return f32::from_bits(MATERIAL_THEME_LUMA.load(std::sync::atomic::Ordering::Relaxed));
+    }
     // wgc::theme_luma() 启动时被壁纸锚值 seed，之后由 D3D11 采样实时更新。
     crate::wgc::theme_luma()
 }
@@ -100,7 +105,43 @@ pub fn background_tone() -> f32 {
     if let Some(v) = std::env::var("DAOZAI_LIQUID_FORCE_TONE").ok().and_then(|s| s.parse::<f32>().ok()) {
         return v.clamp(0.0, 1.0);
     }
+    if material_theme_active() {
+        return f32::from_bits(MATERIAL_THEME_TONE.load(std::sync::atomic::Ordering::Relaxed));
+    }
     crate::wgc::theme_tone()
+}
+
+// 材质输出明暗覆盖：runtime 每 ~200ms 从材质渲染后的岛体区域读回平均 OKLab tone / WCAG luma。
+static MATERIAL_THEME_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static MATERIAL_THEME_TONE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static MATERIAL_THEME_LUMA: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// 材质渲染出的岛体明暗样本 → 覆盖 background_tone/luma。
+pub fn set_material_theme(tone: f32, luma: f32) {
+    use std::sync::atomic::Ordering;
+    let tone = tone.clamp(0.0, 1.0);
+    let luma = luma.clamp(0.0, 1.0);
+    let was = MATERIAL_THEME_ON.load(Ordering::Relaxed);
+    let prev = f32::from_bits(MATERIAL_THEME_TONE.load(Ordering::Relaxed));
+    MATERIAL_THEME_TONE.store(tone.to_bits(), Ordering::Relaxed);
+    MATERIAL_THEME_LUMA.store(luma.to_bits(), Ordering::Relaxed);
+    MATERIAL_THEME_ON.store(true, Ordering::Relaxed);
+    // 只在首次或明暗档位明显变化时记一行，方便实机排查文字/控件配色。
+    if !was || (tone - prev).abs() > 0.15 {
+        crate::wgc::log(&format!(
+            "[material-theme] tone={tone:.3} luma={luma:.3} -> {}",
+            if tone > 0.61 { "light-ink" } else { "white-ink" }
+        ));
+    }
+}
+
+/// 材质停用后恢复按壁纸采样判定主题。
+pub fn clear_material_theme() {
+    MATERIAL_THEME_ON.store(false, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn material_theme_active() -> bool {
+    MATERIAL_THEME_ON.load(std::sync::atomic::Ordering::Relaxed)
 }
 pub fn seed_theme_luma(v: f32) {
     // 播种到 wgc 的实时亮度（app::new 里也直接调 wgc::seed_theme_luma，幂等）。
@@ -164,6 +205,11 @@ pub struct GlassUniforms {
     pub edge_w: f32,
     pub edge_op: f32,
     pub pointer: [f32; 2],
+    /// 指针是否真的落在窗口内（cursor_win 为 Some）。WGSL 材质的 Frame 只在
+    /// 指针位于岛体矩形内时传坐标，否则传 (-1,-1)。
+    pub pointer_active: bool,
+    /// 展开进度 0..1（app.progress()），对齐上游 Frame.shape.y。
+    pub expansion: f32,
     pub light_follow: f32,
     /// 岛体投影开关（设置「岛体投影」）→ shader lightcfg.z。投影由 HLSL 画在玻璃 pass。
     pub shadow: f32,
@@ -173,6 +219,7 @@ pub struct GlassUniforms {
 static UNIFORMS: std::sync::Mutex<GlassUniforms> = std::sync::Mutex::new(GlassUniforms {
     body_rect: [0.0; 4], radius: 0.0, chroma: 0.0, refract: 0.0, morph: 0.0, material: 0.0,
     blur: 0.0, band: 0.0, edge_w: 0.0, edge_op: 0.0, pointer: [0.0; 2],
+    pointer_active: false, expansion: 0.0,
     light_follow: 0.0, shadow: 1.0, active: false,
 });
 
@@ -189,6 +236,16 @@ pub fn set_body(rect: Rect, radius: f32, pointer: (f32, f32), material: f32) {
         u.material = material;
         u.active = true;
     }
+}
+
+/// 展开进度（0=药丸，1=完整面板）→ WGSL 材质 Frame.shape.y。
+pub fn set_expansion(v: f32) {
+    if let Ok(mut u) = UNIFORMS.lock() { u.expansion = v.clamp(0.0, 1.0); }
+}
+
+/// 指针是否在窗口内（cursor_win 有值）→ WGSL 材质 Frame.shape.zw 是否有效。
+pub fn set_pointer_active(active: bool) {
+    if let Ok(mut u) = UNIFORMS.lock() { u.pointer_active = active; }
 }
 
 /// 非液态皮肤每帧关掉玻璃 pass。
@@ -216,6 +273,21 @@ pub fn shape_params() -> [f32; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn material_theme_overrides_wallpaper_tone() {
+        clear_material_theme();
+        let base_tone = background_tone();
+        let base_luma = background_luma();
+        // 深色材质（黑曜石底）在亮壁纸上：主题判定必须改用材质输出的暗值。
+        set_material_theme(0.05, 0.01);
+        assert!(material_theme_active());
+        assert_eq!(background_tone(), 0.05);
+        assert_eq!(background_luma(), 0.01);
+        clear_material_theme();
+        assert_eq!(background_tone(), base_tone);
+        assert_eq!(background_luma(), base_luma);
+    }
 
     #[test]
     fn liquid_geometry_can_be_deactivated() {
