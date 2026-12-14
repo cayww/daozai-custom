@@ -622,3 +622,15 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - **视觉效果未经实机验证**：Frame 的坐标系（y 方向）、sRGB、控件索引、背景采样对齐只有真机跑起来才能确认；第一版对不支持的字段给了默认值。若某插件显示异常，优先查 WgslFrame::from_glass 的字段映射。
 - 转译在材质首次激活时执行（有缓存），首次可能有短暂编译开销。
 - 本包仍带临时单例锁 `.Custom`（工作树 tray.rs 未提交，用于上游对比）。
+
+
+### 28.6 安装失败 + 封面加载失败修复（2026-12-14 21:20）
+
+用户实测装「液态流动」失败：`HLSL 编译失败 ... error X3501: 'daozai_fsCNY': entrypoint not found`。
+
+- 根因：`compile_hlsl_ps` 用 `PCSTR(entry.as_ptr())` 传 D3DCompile 的入口名，但 Rust `&str` 不以 NUL 结尾，D3DCompile 读过头把后面的内存垃圾 `CNY` 拼进入口名。（验证项目用 `s!("daozai_fs")` 字面量自带 NUL 所以未复现，实际项目写法不同。）
+- 修复：改用 `CString::new(entry)` 保证 NUL 结尾。
+- **封面同源**：市场封面加载走 `official_cover → catalog.load → decode_zip → validate_material → compile_package_source`，WGSL 转译失败时封面也跟着失败。入口名修复后两者一起解决。
+- 回归：把市场真实「液态流动」WGSL 存为 `spike/fixtures/liquid-flow-material.wgsl`，加测试 `real_market_wgsl_material_translates_to_dxbc` 断言转出合法 DXBC。全量 lib **1854 通过 / 0 失败 / 153 忽略**。
+- 提交 `3745c4a7`。
+- 待优化（未做）：封面加载走完整 `catalog.load` 会触发 shader 转译编译，首次偏慢；可改走「只解包取图不验证 shader」的轻量路径，但需改公共接口，等实测确认是否卡顿再决定。

@@ -4031,3 +4031,8 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 方案：加 naga(hlsl-out) 通用转译层 `src/shell/wgsl_translate.rs`，插件 WGSL body 原样拼上游 prelude → HLSL → d3dcompiler DXBC；市场更新无需逐款改代码。runtime 加 WgslFrame cbuffer(b0)/t1/s2 对接。
 - 实测 WGSL→HLSL(18922B)→DXBC(26832B) 全通；lib 1853/0/153。提交 `91d63326`/`29ab2855`。
 - 限制：视觉效果未实机验证（坐标/sRGB/控件），需真机确认；带临时 .Custom 单例锁。详见 §28。
+
+
+### 7.0zzzzz-cb WGSL 材质安装/封面失败修复（2026-12-14 21:20）
+- 用户实测装液态流动报 `daozai_fsCNY: entrypoint not found`。根因 D3DCompile 入口名用 &str 无 NUL 结尾读过头；改 CString。封面加载走同一 decode_zip 链，一并解决。
+- 加真实材质回归测试（spike/fixtures/liquid-flow-material.wgsl），lib 1854/0/153。提交 `3745c4a7`。视觉效果仍待实机确认。
