@@ -1274,7 +1274,10 @@ impl D3d11Runtime {
             // 抽样步长：整块最多约 4096 个样本，200ms 一次开销可忽略。
             let total = (rw as usize) * (rh as usize);
             let step = (total / 4096).max(1);
-            let (mut sum_tone, mut sum_luma, mut n) = (0.0_f32, 0.0_f32, 0u32);
+            // 与壁纸主题采样同口径：上缘 35%（刘海/状态区）+ 内容区 65%（文字/数据区）。
+            let split = ((rh as f32 * 0.35).round() as usize).clamp(1, rh as usize - 1);
+            let (mut top_tone, mut top_luma, mut top_n) = (0.0_f32, 0.0_f32, 0u32);
+            let (mut body_tone, mut body_luma, mut body_n) = (0.0_f32, 0.0_f32, 0u32);
             let mut index = 0usize;
             for y in 0..rh as usize {
                 let row = &bytes[y * pitch..y * pitch + rw as usize * 4];
@@ -1289,17 +1292,30 @@ impl D3d11Runtime {
                     let r = (p[0] as f32 / af).min(255.0) as u8;
                     let g = (p[1] as f32 / af).min(255.0) as u8;
                     let b = (p[2] as f32 / af).min(255.0) as u8;
-                    sum_tone += crate::wgc::oklab_tone(r, g, b);
-                    sum_luma += crate::wgc::relative_luma(r, g, b);
-                    n += 1;
+                    let (t, l) = if y < split {
+                        (&mut top_tone, &mut top_luma)
+                    } else {
+                        (&mut body_tone, &mut body_luma)
+                    };
+                    *t += crate::wgc::oklab_tone(r, g, b);
+                    *l += crate::wgc::relative_luma(r, g, b);
+                    if y < split { top_n += 1; } else { body_n += 1; }
                 }
             }
             self.ctx.Unmap(&staging, 0);
             if crate::gpu_glass::material_covers_body() == Some(false) {
                 // 仅外圈叠加的材质（跑马灯等）不决定岛体明暗：保留基础皮肤/壁纸的主题判定。
                 crate::gpu_glass::clear_material_theme();
-            } else if n > 0 {
-                crate::gpu_glass::set_material_theme(sum_tone / n as f32, sum_luma / n as f32);
+            } else if top_n + body_n > 0 {
+                let (top_t, body_t) = if top_n > 0 {
+                    (top_tone / top_n as f32, body_tone / body_n.max(1) as f32)
+                } else { (body_tone / body_n.max(1) as f32, body_tone / body_n.max(1) as f32) };
+                let (top_l, body_l) = if top_n > 0 {
+                    (top_luma / top_n as f32, body_luma / body_n.max(1) as f32)
+                } else { (body_luma / body_n.max(1) as f32, body_luma / body_n.max(1) as f32) };
+                let tone = crate::wgc::effective_tone(top_t, body_t);
+                let luma = crate::wgc::effective_luma(top_l, body_l);
+                crate::gpu_glass::set_material_theme(tone, luma);
             }
         }
     }

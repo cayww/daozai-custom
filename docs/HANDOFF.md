@@ -4122,3 +4122,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 剪贴板图片：`content_clipboard.rs` 解码后先 `thumbnail(320,160)` 再上传纹理（原按原图最大 16M 像素≈64MB RGBA 常驻），且 `clip_thumbs` 只保留当前可见行，离开置物架页/收起时清空；手机应用图标 `thumbnail(64,64)`。
 - 社区参考：WGC 继续沿用 BufferCount=1 + `CopySubresourceRegion(client_box)`（MAA/OBS 同款），新增懒释放 + 显式 Close 遵循 Microsoft「不抓屏时释放 frame pool/session」建议。
 - 验证：定向测试（韩文字形、剪贴板图片条目）通过；未跑全量。dev-release exe sha256 前 16 `6a3376ae900ddd6e`（备份 `daozai.exe.bak-bfbb0547`）。
+
+### v1.5.0 正式发布（2026-12-15 03:42）
+
+- 版本号 1.4.14 → 1.5.0；全量测试 `1845 passed / 0 failed / 145 ignored`（dev-release，`DAOZAI_DATA_DIR` 指向临时目录）。
+- 材质主题决策改为上缘 35% / 内容区 65% 分区采样并优先内容区（`sample_material_theme`），修复方块三界等上亮下暗材质下层深色背景文字/控件发黑。
+- 打包入口 `installer/build-innosetup.ps1` 默认 release 成功；产物 `dist/Daozai-Setup-v1.5.0-x64.exe`（sha256 cacdea64...）、`dist/Daozai-v1.5.0-windows-x64.zip`（sha256 1084c8de...，size 53272870）、BrowserExtension.zip；`SHA256SUMS.txt` 已生成。
+- 构建环境坑：global.json 锁 .NET 10.0.405，必须用用户目录 `~/.dotnet` 前置 PATH（系统目录只有 10.0.404）；`tools/cpu-temperature-probe/publish.ps1` 在 dotnet 调用期间临时把 EAP 降为 Continue，避免 PS 5.1 把 NuGet 进度 stderr 误判为终止错误。NuGet 锁文件保持 10.0.16 不动。
+- 更新文案按用户给定版本写入 CHANGELOG / RELEASE-1.5.0.md / updates/latest.json；上游合并内容用链接代替逐条列举。
