@@ -96,7 +96,9 @@ impl WgslFrame {
         //   env=[time, brightness, ppp, 1]  motion=[speed, light, morph, 0]
         // 之前 env.x 填 ppp、shape.zw 填纹理尺寸，导致材质动画停滞、指针涟漪错位。
         let mut frame = Self {
-            capture: [origin.0, origin.1, win_w as f32, win_h as f32],
+            // capture.zw = 画布物理尺寸（u.extra.xy），必须与 body/内置 HLSL 同坐标系；
+            // 不能用交换链 win_w×win_h（受 island_scale 影响会错位 → 材质全透明）。
+            capture: [origin.0, origin.1, u.extra[1], u.extra[2]],
             body: u.bounds,
             shape: [u.extra[0], u.params[2], u.misc[0], u.misc[1]],
             notch: [u.notch[0], u.notch[1], u.notch[2], 0.0],
@@ -1088,11 +1090,17 @@ impl D3d11Runtime {
                 // 一次性诊断：打印 WGSL Frame 关键几何，核对坐标系（只打一次避免刷屏）。
                 if !self.diag_frame_logged {
                     self.diag_frame_logged = true;
-                    dlog(&format!(
-                        "[wgsl-mat] FRAME win={win_w}x{win_h} bg={}x{} capture={:?} body={:?} tex={:?} count={:?}",
+                    let line = format!(
+                        "[wgsl-mat] FRAME win={win_w}x{win_h} bg={}x{} capture={:?} body={:?} tex={:?} count={:?}\n",
                         self.glass.bg_w, self.glass.bg_h,
                         frame.capture, frame.body, frame.tex, frame.count
-                    ));
+                    );
+                    use std::io::Write;
+                    let path = crate::model::config_dir().join("diagnostics").join("wgsl-mat.log");
+                    let _ = std::fs::create_dir_all(path.parent().unwrap());
+                    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+                        let _ = f.write_all(line.as_bytes());
+                    }
                 }
                 let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
                 if self.ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
