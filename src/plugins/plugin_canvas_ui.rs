@@ -208,7 +208,7 @@ fn shortcut_shape_hit(shape: &ShortcutShape, p: Pos2, scale: f32) -> bool {
 /// 内置快捷图标统一矢量定义：局部坐标以 0,0 为中心，和 page_shortcut_icon 一致。
 fn shortcut_shapes(page: usize, scale: f32) -> Vec<ShortcutShape> {
     use crate::app::{BLUETOOTH_PAGE, CALENDAR_PAGE, FOCUS_PAGE, MAIL_PAGE, MUSIC_PAGE,
-                     PERFORMANCE_PAGE, QUOTA_PAGE, SHELF_PAGE, TODO_PAGE, WATER_PAGE, WEATHER_PAGE};
+                     PERFORMANCE_PAGE, QUOTA_PAGE, SHELF_PAGE, TIME_ISLAND_PAGE, TODO_PAGE, WATER_PAGE, WEATHER_PAGE};
     // page_shortcut_icon 的坐标是±9px 的局部像素坐标，不是插件图标的 24×24 归一化坐标。
     // 缓存纹理覆盖 18×18 实际显示区域，保证线宽/半径按 1:1 还原。
     let pt = |x: f32, y: f32| Pos2::new((x + 9.0) * scale, (y + 9.0) * scale);
@@ -294,6 +294,15 @@ fn shortcut_shapes(page: usize, scale: f32) -> Vec<ShortcutShape> {
         BLUETOOTH_PAGE => vec![
             poly(&[(0.0, -6.0), (4.0, -2.9), (-3.8, 3.2)], false, 1.15),
             poly(&[(0.0, -6.0), (0.0, 6.0), (4.0, 2.9), (-3.8, -3.2)], false, 1.15),
+        ],
+        TIME_ISLAND_PAGE => vec![
+            // 夕阳形的表盘与水面倒影（与 page_shortcut_icon 同一坐标）。
+            poly(&[(-4.6, 1.0), (-4.6, -0.6), (-4.1, -2.6), (-2.8, -4.1), (-1.4, -4.8),
+                   (0.0, -5.0), (1.4, -4.8), (2.8, -4.1), (4.1, -2.6), (4.6, -0.6), (4.6, 1.0)], false, 1.15),
+            poly(&[(0.0, -3.0), (0.0, -0.3), (1.9, -1.6)], false, 1.15),
+            line((-6.0, 1.2), (6.0, 1.2), 1.15),
+            line((-3.5, 3.4), (3.5, 3.4), 1.15),
+            line((-1.4, 5.5), (1.4, 5.5), 1.15),
         ],
         _ => vec![rect(-5.5, -4.5, 11.0, 9.0)],
     }

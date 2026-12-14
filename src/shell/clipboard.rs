@@ -360,6 +360,25 @@ pub fn watch(_shared: Shared, _repaint: impl Fn() + Send + 'static) -> Option<Wa
 #[cfg(not(windows))]
 pub fn copy_history(_text: &str) -> bool { false }
 
+/// 界面里的普通「复制」：直接写入系统剪贴板（egui-winit 未启用 arboard，
+/// 它自带的回退剪贴板只在进程内有效，设置窗口的复制按钮会什么都写不进去）。
+#[cfg(windows)]
+pub fn copy_text(text: &str) -> bool {
+    clipboard_win::set_clipboard_string(text).is_ok()
+}
+
+#[cfg(not(windows))]
+pub fn copy_text(_text: &str) -> bool { false }
+
+/// 读取系统剪贴板文本，供设置窗口的粘贴动作兜底。
+#[cfg(windows)]
+pub fn read_text() -> Option<String> {
+    clipboard_win::get_clipboard_string().ok()
+}
+
+#[cfg(not(windows))]
+pub fn read_text() -> Option<String> { None }
+
 #[cfg(not(windows))]
 pub fn copy_history_image(_meta: &ImageMeta) -> bool { false }
 

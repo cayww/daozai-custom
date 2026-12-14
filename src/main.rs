@@ -196,7 +196,7 @@ impl Shell {
         let tray = app.start_tray(daozai::tray::State {
             pet: app.settings.pet,
             minimal: app.settings.minimal,
-            mouse_passthrough: app.mouse_passthrough(),
+            mouse_passthrough: app.mouse_passthrough_enabled(),
         });
         diagnostics::startup("初始化通知监听");
         // [daozai-custom] 对齐上游 v0.6.74：本机通知来源的桥要在这里启动，
@@ -314,7 +314,7 @@ impl Shell {
             t.sync(tray::State {
                 pet: self.app.settings.pet,
                 minimal: self.app.settings.minimal,
-                mouse_passthrough: self.app.mouse_passthrough(),
+                mouse_passthrough: self.app.mouse_passthrough_enabled(),
             });
         }
     }
@@ -597,7 +597,7 @@ impl Shell {
             }
             self.hidden=daozai::display_layout::hide_for_fullscreen(self.app.settings.hide_fullscreen,self.fullscreen,daozai::display_layout::selected(&self.app.displays,&self.app.settings.display_id).map(|d|d.bounds));
             // 毛玻璃：在岛体左右两侧和画布底边（都在窗口区域之外）取样，估计岛背后的明暗。
-            if self.app.settings.skin.is_glass() && !self.hidden {
+            if self.app.effective_skin().is_glass() && !self.hidden {
                 let sampler=self.backdrop.get_or_insert_with(daozai::backdrop::Sampler::start);
                 // 用窗口实际放置时的缩放换算采样点：跨屏后 egui 的 ppp 可能仍是旧屏值，
                 // 而窗口是按 placement_scale（目标屏 DPI）摆放的，二者不一致会让采样点偏到旧位置。
@@ -847,7 +847,7 @@ impl Shell {
             let region=if self.hidden {(0.0,0.0,0.0,0.0)} else {r(out.region)};
             // 极简细条收起时清空命中区，WM_NCHITTEST 全区返回 HTTRANSPARENT，
             // 点击自然落到下层窗口；有通知时保留命中以便点开。
-            let interactive = !self.hidden && !self.app.mouse_passthrough();
+            let interactive = !self.hidden;
             let hit=if !interactive || out.click_through && out.notice_hit.is_none() {(0.0,0.0,0.0,0.0)} else {r(out.hit)};
             native.update(region, hit,
                 if interactive {out.notice_hit.map(r)} else {None},
@@ -1067,6 +1067,8 @@ impl Shell {
         #[cfg(not(windows))] let autostart = false;
         let settings_start=Instant::now();
         self.app.settings_ui(&ctx, autostart);
+        #[cfg(windows)]
+        daozai::native::set_mouse_passthrough_key(self.app.active_mouse_passthrough_key());
         self.app.mail_reader_ui(&ctx);
         // 自研渲染循环不执行 egui 的 OpenUrl 命令；渲染层已把网址排到队列，
         // 这里和 Cmd::OpenUrl 用同一条校验/打开路径，保证「反馈设备适配」等链接生效。
@@ -1146,15 +1148,8 @@ impl Shell {
 impl eframe::App for Shell {
     fn raw_input_hook(&mut self,ctx:&egui::Context,input:&mut egui::RawInput) {
         if input.viewport_id!=egui::ViewportId::ROOT {return;}
-        let was_passthrough = self.app.mouse_passthrough();
         self.poll_tray(ctx);
         self.app.filter_todo_input(input);
-        self.app.filter_mouse_passthrough_input(input);
-        if !was_passthrough && self.app.mouse_passthrough() {
-            ctx.input_mut(|state| state.pointer = Default::default());
-            #[cfg(windows)]
-            if let Some(native) = &mut self.native { native.release_pointer_input(); }
-        }
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {

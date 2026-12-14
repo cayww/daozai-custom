@@ -702,6 +702,24 @@ fn row_separator(ui: &mut egui::Ui) {
 #[cfg(windows)]
 const CAPTURE_PERMISSION: &str = "读取岛体背后一小块屏幕画面，只在本机用于绘制材质，不保存、不上传；插件本身没有网络和文件权限。";
 #[cfg(windows)]
+/// 材质选择处的浅绿说明：定制版已内置 WGSL→D3D11 转译，不需要开启 D3D12 兼容渲染。
+fn material_translation_hint(ui: &mut egui::Ui) {
+    let ctx = ui.ctx();
+    let ink = color(
+        ctx,
+        Color32::from_rgb(127, 214, 155),
+        Color32::from_rgb(29, 122, 60),
+    );
+    ui.add(
+        egui::Label::new(
+            egui::RichText::new(crate::t!("local_ui.material_translation_hint"))
+                .size(11.5)
+                .color(ink),
+        )
+        .wrap(),
+    );
+}
+
 fn material_name(ui: &egui::Ui, name: &str, selected: bool, active: bool) -> egui::RichText {
     let title = egui::RichText::new(name);
     if !selected {
@@ -2028,7 +2046,7 @@ impl LocalPlugins {
         &mut self,
         ui: &mut egui::Ui,
         active: Option<&str>,
-        compatibility_enabled: bool,
+        _compatibility_enabled: bool,
     ) -> bool {
         if !self.records.values().any(|record| record.material_package().is_some()) {
             self.confirm_material_permission(ui);
@@ -2076,18 +2094,12 @@ impl LocalPlugins {
         }
         self.confirm_material_permission(ui);
         material_error(ui);
+        // 定制版把市场 WGSL 材质自动转译为 D3D11，无需开启兼容渲染（D3D12）。
+        material_translation_hint(ui);
 
         let Some(id) = self.selected_material_id().map(str::to_owned) else {
             return false;
         };
-        let mut restart = false;
-        if !compatibility_enabled && active != Some(id.as_str()) {
-            crate::extras::settings_hint(
-                ui,
-                crate::t!("local_ui.materials_require_compatibility_rendering_di"),
-            );
-            restart = ui.button(crate::t!("local_ui.enable_and_restart")).clicked();
-        }
         let record = &self.records[&id];
         let fields = &record.material_package().unwrap().manifest.settings;
         let mut changes = Vec::new();
@@ -2153,7 +2165,7 @@ impl LocalPlugins {
         for (key, value) in changes {
             material_changed(ui, self.set_material_parameter(&id, &key, value));
         }
-        restart
+        false
     }
 
     pub(crate) fn standalone_settings_pages(&self) -> impl Iterator<Item = (&str, &str)> {

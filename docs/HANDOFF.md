@@ -4090,3 +4090,17 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 状态/服务：`Settings.calendar_tasks_auto_sync`；`TaskCalendarState` 改多 feed 模型；日历服务加 `SyncScope` / `configure_tasks` / `TasksLoaded`；主程序独立 `task_cal` 服务按专用/复用账号与自动同步配置。
 - 玻璃透镜前景：`glassy()` 对齐上游 `material_appearance.glass_foreground`（Liquid=true、GlassLens=false、PluginMaterial 按清单 foreground）；玻璃透镜/foreground=skin 材质不再发布 GPU 控件，翻页箭头恢复深色圆底、设置齿轮恢复 hover 圆底与图标提亮。
 - 验证：全量 lib **1837 passed / 0 failed / 145 ignored**；部署 exe sha256 前 16 `c1796d82dc80e76f`（备份 `daozai.exe.bak-d17085a3`）。
+
+### 7.0zzzzzz 2026-12-15 01:35–02:35 用户反馈一轮修复（玻璃/剪贴板/图标/材质/MCP复制/鼠标穿透）
+
+- 玻璃透镜按钮：`glassy()` 恢复 GlassLens=true；新增 `hlsl_glass_pass()`（只有 D3D11 HLSL pass 画控件透镜），`ctl_glass_ready_for_controls` 据此返回 false，玻璃透镜与 WGSL 材质改由 egui 画玻璃预览片；剪贴板搜索融球仅 HLSL pass 启用；额度添加账号按钮补玻璃预览分支。
+- 专注/休息红绿：材质皮肤的 `GLASS_DARK` 调色板会把 `mix(BTN, accent, 0.22)` 的低饱和深红/深绿当低饱和中性色去色成灰。新增 `paint::keep_color_since`（identity tone span），专注/休息按钮（玻璃分支与普通胶囊分支）保留原色，不参与皮肤换色。定向测试 `focus_accent_buttons_keep_red_green_under_dark_glass_palette`。
+- 剪贴板：图片条目不显示「处理」按钮（`smart_width` 要求 `clip.image.is_none()`）；图片复制/预览保留。
+- 时光岛：`page_shortcut_icon` 与 `plugin_canvas_ui::shortcut_shapes` 补 TIME_ISLAND_PAGE 图标；`settings_page_icon` 补 time-island 映射；`settings_groups` 把时光岛移到天气与系统性能之间。
+- 无线设备设置页头：`settings_feature_header` 对 BLUETOOTH_PAGE 垫蓝底圆角+白蓝牙线稿（对齐上游 `paint_wireless_settings_icon`），浅色主题可见。
+- 设备图标：`smartphone-bold.svg` 改为带屏幕镂空的手机轮廓（10px 收起态不再像电池）；`receivers.rs` 移植上游 `shared_receiver_name`/`named_device_kind`，接收器快照与 `merge_enhanced` 按名称识别图标，`usb_battery::Poller::poll` 不再清空 `receiver_icon_kind`；Razer DeathAdder 等 2.4G 鼠标显示鼠标图标。
+- 插件材质逻辑：不再把 `settings.skin` 改写为 PluginMaterial；新增 `effective_skin()`/`material_overlay()`/`needs_glass_pass()`；runtime 用展开态中心 alpha 探测（`material_covers_body`）区分「整套外观」与「仅外圈叠加」；叠加型材质保留基础皮肤，材质 pass 在下层；GPU 玻璃基础皮肤+叠加材质时 runtime 先画 HLSL glass pass 再画 material pass；overlay 不参与材质主题明暗覆盖；`winit_runner` 抓屏标志改用 `needs_glass_pass()`，`main.rs` 毛玻璃采样改用 `effective_skin()`。
+- 外观材质提示：`material_settings` 去掉兼容渲染（D3D12）要求与「启用并重启」，新增浅绿提示 `local_ui.material_translation_hint`（「定制版已自动转译材质，无需开启兼容渲染（D3D12）」）；appearance 页不再触发 render_compat/RestartApp；测试同步更新。
+- MCP 复制配置：egui-winit 未启用 arboard，其 `CopyText` 只写进程内回退剪贴板；自研渲染循环新增 `drain_copy_text_commands`，主窗口与子视口把 CopyText 经 `clipboard_win::set_clipboard_string` 写入系统剪贴板；`drain_actions` 的 Paste 兜底读系统剪贴板。
+- 鼠标穿透：按上游语义重做。`MousePassthroughKey`（Alt/Ctrl/Shift/F1–F12，默认 Alt，持久化 `mouse_passthrough_key`）加入设置模型；`mouse_passthrough_enabled` 改为内存开关（不再阻止 expand/悬停/输入过滤）；`set_mouse_passthrough_style` 补 WS_EX_LAYERED+SetLayeredWindowAttributes（keep_layered 时保留 owner alpha=1）；键盘钩子回调改为 `click_through_key_changed(vkCode, down)`，由 `native::set_mouse_passthrough_key` 按设置过滤；设置页新增「鼠标穿透快捷键」下拉。
+- 验证：定向测试通过（`mouse_passthrough`、`hold_click_through`、`copy_text_commands_are_drained`、`focus_accent_buttons_keep`、focus 30 项、named_receivers、device_icons）；按用户要求未跑全量测试。dev-release exe sha256 前 16 `4a6011c979438f32`，部署到 `C://Program Files (x86)\DaozaiCustom`（备份 `daozai.exe.bak-83a5d83b`）。

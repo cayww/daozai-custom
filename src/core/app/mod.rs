@@ -58,6 +58,21 @@ pub fn drain_open_url_commands(commands: &mut Vec<egui::OutputCommand>) -> Vec<S
     urls
 }
 
+/// 从一次 egui pass 的 PlatformOutput.commands 中摘出 CopyText。
+/// 自研渲染循环不经过 egui-winit 的 arboard 剪贴板（未启用该特性，回退实现只在进程内），
+/// 必须由外壳拿到文本后调用 `clipboard::copy_text` 写入系统剪贴板。
+pub fn drain_copy_text_commands(commands: &mut Vec<egui::OutputCommand>) -> Vec<String> {
+    let mut texts = Vec::new();
+    commands.retain(|command| match command {
+        egui::OutputCommand::CopyText(text) => {
+            texts.push(text.clone());
+            false
+        }
+        _ => true,
+    });
+    texts
+}
+
 /// 渲染层收到 egui OpenUrl 命令时调用（主视口与 immediate 子视口都走这里）。
 pub fn queue_open_url(url: String) {
     OPEN_URL_QUEUE.with(|queue| queue.borrow_mut().push(url));
@@ -948,8 +963,9 @@ pub struct App {
     pub(crate) music_artwork: Option<(egui::TextureHandle,[f32;3],usize)>,
 
     forced_open_until:f64,
-    /// 托盘鼠标穿透：主岛不接收任何输入，点击落到下层窗口。
-    mouse_passthrough: bool,
+    /// 鼠标穿透开关：开启后按住 `settings.mouse_passthrough_key` 临时让主岛
+    /// 点击穿透到下层窗口，松开恢复；普通悬停展开与自动避让不受影响。
+    pub(crate) mouse_passthrough_enabled: bool,
     #[cfg(windows)]
     pub island_hotkey_error: bool,
     /// 控件弹簧：入场（跟着 `reveal` 张开，带过冲）与按压（果冻回弹）。
@@ -1396,7 +1412,7 @@ impl App {
             player:crate::state::MediaState::default(),
             music_artwork: None,
             forced_open_until:0.0,
-            mouse_passthrough: false,
+            mouse_passthrough_enabled: false,
             #[cfg(windows)]
             island_hotkey_error: false,
             ctl_appear:std::array::from_fn(|_|anim::Spring::new(0.0,CTL_APPEAR.0,CTL_APPEAR.1)),
@@ -1607,21 +1623,73 @@ impl App {
         Some(Rect::from_min_size(Pos2::new(x,y),Vec2::new(width,height)))
     }
 
-    /// 当前皮肤是不是「液态玻璃」：只有它用玻璃控件（其他皮肤没有折射层，
-    /// 半透明玻璃片会露出后面的壁纸，反而更脏）。
-    /// 前景是否走「材质/玻璃控件」风格（对齐上游 material_appearance.glass_foreground）：
-    /// - 液态玻璃：自定义 D3D11 HLSL 玻璃自带控件透镜 → true；
-    /// - 玻璃透镜：上游 glass_lens 材质 foreground=skin → false，翻页箭头用深色圆底、
-    ///   设置齿轮走普通 hover 高亮；
-    /// - 插件材质：按清单 `material.foreground`（skin 默认 / glass）；未启用材质时
-    ///   回退内置液态玻璃 pass → true。
+    /// 插件材质生效时的材质规格（玻璃透镜皮肤由内置透镜接管，不使用插件材质）。
+    #[cfg(all(windows, feature="sdk-js"))]
+    fn active_plugin_material(&self) -> Option<crate::local_plugins::MaterialSpec<'_>> {
+        if self.settings.skin == model::Skin::GlassLens { return None; }
+        self.plugins.active_material()
+    }
+
+    /// 当前插件材质是否只在岛体外圈叠加特效（如跑马灯）：不接管岛体外观，
+    /// 基础皮肤继续画岛体与常规前景，材质 pass 只负责外圈。
+    pub(crate) fn material_overlay(&self) -> bool {
+        #[cfg(all(windows, feature="sdk-js"))]
+        {
+            self.active_plugin_material().is_some_and(|spec| {
+                !spec.glass_foreground && !crate::gpu_glass::material_covers_body().unwrap_or(true)
+            })
+        }
+        #[cfg(not(all(windows, feature="sdk-js")))]
+        { false }
+    }
+
+    /// 当前渲染实际使用的基础皮肤：整套外观型插件材质接管为「插件材质」，
+    /// 仅外圈叠加型材质保留用户选择的皮肤（不再把 settings.skin 锁死成插件材质）。
+    pub fn effective_skin(&self) -> model::Skin {
+        #[cfg(all(windows, feature="sdk-js"))]
+        if self.settings.skin != model::Skin::GlassLens {
+            if let Some(spec) = self.plugins.active_material() {
+                if spec.glass_foreground || crate::gpu_glass::material_covers_body().unwrap_or(true) {
+                    return model::Skin::PluginMaterial;
+                }
+            }
+        }
+        self.settings.skin
+    }
+
+    /// 是否有玻璃/材质 pass 要绘制（需要 WGC 底片与岛体几何）。
+    pub fn needs_glass_pass(&self) -> bool {
+        if self.effective_skin().is_gpu_glass() { return true; }
+        #[cfg(all(windows, feature="sdk-js"))]
+        { self.active_plugin_material().is_some() }
+        #[cfg(not(all(windows, feature="sdk-js")))]
+        { false }
+    }
+
+    /// 前景是否走「玻璃/半透明控件」风格：液态玻璃、玻璃透镜都用玻璃片样式
+    /// （半透明胶囊/圆片，而不是实心深灰按钮）；整套外观型插件材质按清单
+    /// `material.foreground`（skin 默认 / glass），未启用材质时回退内置液态玻璃 pass → true。
+    /// 仅外圈叠加型材质不接管前景，沿用基础皮肤自己的样式。
     pub(crate) fn glassy(&self)->bool{
-        match self.settings.skin {
+        #[cfg(all(windows, feature="sdk-js"))]
+        if let Some(spec) = self.active_plugin_material() {
+            if spec.glass_foreground || crate::gpu_glass::material_covers_body().unwrap_or(true) {
+                return spec.glass_foreground;
+            }
+        }
+        matches!(self.effective_skin(), model::Skin::Liquid | model::Skin::GlassLens | model::Skin::PluginMaterial)
+    }
+
+    /// 自定义 D3D11 HLSL 玻璃 pass 是否在画岛体——只有它负责绘制控件透镜与融球水滴。
+    /// 玻璃透镜与整套外观型插件材质走 WGSL 材质单 pass，不画控件透镜；这种时候
+    /// `ctl_glass_ready_for_controls` 必须为 false，控件改由 egui 画矢量玻璃片。
+    pub(crate) fn hlsl_glass_pass(&self)->bool{
+        match self.effective_skin() {
             model::Skin::Liquid => true,
             model::Skin::GlassLens => false,
             model::Skin::PluginMaterial => {
                 #[cfg(all(windows, feature="sdk-js"))]
-                { self.plugins.active_material().map_or(true, |spec| spec.glass_foreground) }
+                { self.plugins.active_material().is_none() || self.material_overlay() }
                 #[cfg(not(all(windows, feature="sdk-js")))]
                 { true }
             }

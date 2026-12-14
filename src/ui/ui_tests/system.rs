@@ -37,6 +37,30 @@ fn open_url_commands_are_drained_for_native_shell(){
 }
 
 #[test]
+fn mouse_passthrough_enabled_keeps_hover_expansion(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    assert!(h.app.active_mouse_passthrough_key().is_none());
+    h.app.mouse_passthrough_enabled = true;
+    assert_eq!(h.app.active_mouse_passthrough_key().map(|key| key.name()), Some("Alt"));
+    h.app.settings.mouse_passthrough_key = crate::model::MousePassthroughKey::parse("Ctrl");
+    assert_eq!(h.app.active_mouse_passthrough_key().map(|key| key.name()), Some("Ctrl"));
+    h.hover(H::local(209.5, 12.0), 1.0);
+    assert!(h.app.progress() > 0.95, "开启鼠标穿透时，普通悬停仍应能展开岛仔");
+}
+
+#[test]
+fn copy_text_commands_are_drained_for_clipboard_writer(){
+    let mut commands=vec![
+        egui::OutputCommand::CopyText("MCP 配置".into()),
+        egui::OutputCommand::OpenUrl(egui::OpenUrl::new_tab("https://example.test")),
+    ];
+    let texts=crate::app::drain_copy_text_commands(&mut commands);
+    assert_eq!(texts,vec!["MCP 配置".to_string()]);
+    assert_eq!(commands.len(),1,"非 CopyText 命令要原样保留");
+}
+
+#[test]
 fn clicking_the_active_clipboard_tab_no_longer_opens_search() {
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.app.show_page(3);h.app.shelf_tab=1;
@@ -64,11 +88,18 @@ fn clipboard_image_entry_renders_without_panicking() {
     let drawn: Vec<String> = h.shapes.iter().filter_map(|s| if let egui::Shape::Text(t)=&s.shape {Some(t.galley.text().to_string())} else {None}).collect();
     assert!(h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t)if t.galley.text().contains("1200"))),
         "图片条目应显示尺寸描述，实际绘制：{drawn:?}");
+    assert!(!drawn.iter().any(|text| text == "处理"), "图片条目不能提供「处理」按钮：{drawn:?}");
     // 点击条目本体不应崩溃；Windows 下会因为找不到 PNG 走复制失败分支。
     h.hover(H::local(209.0,60.0),0.5);
     h.click(H::local(200.0,44.0));
     h.frame(vec![]);
     assert_eq!(h.app.clipboard.lock().items.len(),1,"点击复制不应改动历史");
+    // 文字条目仍应显示「处理」按钮（提取待办/翻译/润色）。
+    { let mut hist=h.app.clipboard.lock(); hist.items.clear(); hist.push("会议纪要：周四评审","10:01"); }
+    h.hover(H::local(209.0,60.0),0.5);
+    h.frame(vec![]);
+    let drawn: Vec<String> = h.shapes.iter().filter_map(|s| if let egui::Shape::Text(t)=&s.shape {Some(t.galley.text().to_string())} else {None}).collect();
+    assert!(drawn.iter().any(|text| text == "处理"), "文字条目应显示「处理」按钮：{drawn:?}");
 }
 
 #[test]

@@ -1175,6 +1175,20 @@ pub(crate) fn chrome_since(c: &Card, from: usize) {
     );
 }
 
+fn keep_original_color(color: Color32, _: &crate::skin_paint::Palette) -> Color32 { color }
+
+/// 把 `from` 起画的图形登记为保留原色，不参与皮肤换色。
+/// 用于选中态红/绿强调底：低饱和的深红/深绿在材质皮肤的调色板里会被当成中性色
+/// 去色成灰，导致「专注/休息」选中后看不出红绿。
+pub(crate) fn keep_color_since(c: &Card, from: usize) {
+    crate::skin_paint::tone_since(
+        c.ui.ctx(),
+        c.painter.layer_id(),
+        from,
+        keep_original_color,
+    );
+}
+
 pub fn glass_chip(c: &Card, x: f32, y: f32, w: f32, h: f32, r: f32, level: f32) {
     if w < 2.0 || h < 2.0 {
         return;

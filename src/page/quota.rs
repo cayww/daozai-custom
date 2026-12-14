@@ -388,7 +388,7 @@ impl App {
             let snapshot=self.quota.rows.get(&a.id).and_then(|r|r.as_ref().ok());
             if a.provider.balance(){
                 let wide=true;let extra=if wide{layout.widths[crate::bar_layout::quota_slot(position)]-27.0}else{0.0};let icon_x=x-extra/2.0;
-                if a.provider!=Provider::DeepSeek{logo(c,a.provider,icon_x,15.0,22.0);}else{deepseek_badge(c,self.settings.skin,icon_x,15.0,24.0);}
+                if a.provider!=Provider::DeepSeek{logo(c,a.provider,icon_x,15.0,22.0);}else{deepseek_badge(c,self.effective_skin(),icon_x,15.0,24.0);}
                 let loading=self.quota.balance_loading(&a.id);let stale=self.quota.stale.contains_key(&a.id);
                 if stale||(!loading&&snapshot.is_none()){
                     c.circle(icon_x+9.0,24.0,3.8,Color32::BLACK);
@@ -429,7 +429,7 @@ impl App {
             c.text(43.0,61.0,"还没有添加 AI 账号",13.0,W::Bold,theme::WHITE,H::Left);
             c.text(43.0,80.0,"连接 AI 账号，查看剩余额度",10.5,W::Regular,theme::GRAY,H::Left);
             // GPU 玻璃分支：透镜由着色器画（真折射），这里只留命中区、悬停反馈和文字；
-            // 没上 GPU 时退回实心胶囊（非液态皮肤本来就没有折射层）。
+            // 玻璃前景但没上 GPU（玻璃透镜 / WGSL 材质）时画矢量玻璃淡底，其他皮肤用实心胶囊。
             let (r,b)=if self.glassy() && self.ctl_on_gpu(Ctl::QuotaAdd) {
                 let r=c.hit(43.0,92.0,94.0,24.0,"add-quota-account");
                 let (hover,_)=c.hover_t(&r);
@@ -439,6 +439,12 @@ impl App {
                     b.fill(43.0,92.0,94.0,24.0,12.0,Color32::from_white_alpha((12.0+hover*16.0) as u8));
                     crate::paint::chrome_since(c,from);
                 }
+                (r,b)
+            }else if self.glassy() {
+                let r=c.hit(43.0,92.0,94.0,24.0,"add-quota-account");
+                let (hover,_)=c.hover_t(&r);
+                let b=c.scaled(90.0,104.0,self.ctl_scale(Ctl::QuotaAdd));
+                crate::paint::gpu_preview_chip(&b,43.0,92.0,94.0,24.0,12.0,Color32::from_white_alpha((10.0+hover*14.0) as u8));
                 (r,b)
             }else{
                 crate::paint::capsule(c,43.0,92.0,94.0,24.0,"add-quota-account",theme::BTN,theme::BTN_HOVER)
@@ -533,7 +539,7 @@ impl App {
             return;
         }
         if a.provider==Provider::DeepSeek{
-            deepseek_badge(c,self.settings.skin,85.0,105.0,50.0);
+            deepseek_badge(c,self.effective_skin(),85.0,105.0,50.0);
             if let Some(s)=snapshot{
                 if let Some(wallet)=&s.wallet{
                     let b=wallet.primary();
@@ -1171,7 +1177,7 @@ impl App {
         let summary;
         if a.provider.balance(){
             let icon_y=mid-7.0;
-            if a.provider!=Provider::DeepSeek{logo(c,a.provider,cx,icon_y,20.0);}else{deepseek_badge(c,self.settings.skin,cx,icon_y,22.0);}
+            if a.provider!=Provider::DeepSeek{logo(c,a.provider,cx,icon_y,20.0);}else{deepseek_badge(c,self.effective_skin(),cx,icon_y,22.0);}
             let loading=self.quota.balance_loading(&a.id);let stale=self.quota.stale.contains_key(&a.id);
             if stale||(!loading&&snapshot.is_none()){
                 c.circle(cx+8.0,icon_y+8.0,3.6,Color32::BLACK);

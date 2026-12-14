@@ -335,15 +335,21 @@ impl App {
         let (mut enable, mut open) = (false, false);
         settings_card(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.add(
-                    egui::Image::new({
-                        #[cfg(feature="sdk-js")]
-                        { self.plugins.appearance_icon(page,false).unwrap_or_else(||settings_page_icon(page)) }
-                        #[cfg(not(feature="sdk-js"))]
-                        { settings_page_icon(page) }
-                    })
-                        .fit_to_exact_size(egui::vec2(36.0, 36.0)),
-                );
+                let icon = {
+                    #[cfg(feature="sdk-js")]
+                    { self.plugins.appearance_icon(page,false).unwrap_or_else(||settings_page_icon(page)) }
+                    #[cfg(not(feature="sdk-js"))]
+                    { settings_page_icon(page) }
+                };
+                if page == crate::app::BLUETOOTH_PAGE {
+                    // 无线设备图标是白色蓝牙线稿，直接画在浅色卡片上会看不见：
+                    // 对齐上游垫一块蓝色圆角底，再用白色图标。
+                    let (rect, _) = ui.allocate_exact_size(egui::vec2(36.0, 36.0), egui::Sense::hover());
+                    ui.painter().rect_filled(rect, rect.width() * 0.25, Color32::from_rgb(57, 118, 211));
+                    egui::Image::new(icon).paint_at(ui, rect.shrink(rect.width() * 0.15));
+                } else {
+                    ui.add(egui::Image::new(icon).fit_to_exact_size(egui::vec2(36.0, 36.0)));
+                }
                 ui.add_space(4.0);
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;

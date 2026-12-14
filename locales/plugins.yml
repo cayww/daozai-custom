@@ -317,6 +317,10 @@ local_ui.materials_require_compatibility_rendering_di:
   zh-CN: "材质需要兼容渲染（Direct3D 12），开启后重启岛仔生效。"
   en: "Materials require compatibility rendering (Direct3D 12). Enable it and restart Daozai."
 
+local_ui.material_translation_hint:
+  zh-CN: "定制版已自动转译材质，无需开启兼容渲染（D3D12）"
+  en: "Custom build translates materials automatically — compatibility rendering (D3D12) is not required."
+
 local_ui.my_dates:
   zh-CN: "我的日子"
   en: "My dates"

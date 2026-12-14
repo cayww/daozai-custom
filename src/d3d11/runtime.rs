@@ -347,7 +347,7 @@ fn drain_actions(
                 egui_winit.egui_input_mut().events.push(egui::Event::Copy);
             }
             egui_winit::ActionRequested::Paste => {
-                if let Some(contents) = egui_winit.clipboard_text() {
+                if let Some(contents) = crate::clipboard::read_text().or_else(|| egui_winit.clipboard_text()) {
                     let contents = contents.replace("\r\n", "\n");
                     if !contents.is_empty() {
                         egui_winit.egui_input_mut().events.push(egui::Event::Paste(contents));
@@ -461,6 +461,9 @@ pub struct D3d11Runtime {
     material_vs: Option<ID3D11VertexShader>,
     #[cfg(feature="sdk-js")]
     material_gen: u64,
+    /// 已探测过「是否自绘岛体」的材质 generation；不等时在下一帧做一次中心 alpha 采样。
+    #[cfg(feature="sdk-js")]
+    material_probe_gen: u64,
     /// 当前材质是否 WGSL 转译而来（Frame cbuffer 布局 vs GlassParams 布局）。
     #[cfg(feature="sdk-js")]
     material_is_wgsl: bool,
@@ -567,6 +570,8 @@ impl D3d11Runtime {
             material_vs: None,
             #[cfg(feature="sdk-js")]
             material_gen: 0,
+            #[cfg(feature="sdk-js")]
+            material_probe_gen: 0,
             #[cfg(feature="sdk-js")]
             material_is_wgsl: false,
             #[cfg(feature="sdk-js")]
@@ -1034,10 +1039,13 @@ impl D3d11Runtime {
         let egui_output = ctx.run_ui(input, |ui| run_ui(&ctx, ui));
         // 自研渲染循环不执行 PlatformOutput::commands；把 hyperlink_to / ctx.open_url
         // 产生的网址攒起来交给外壳，否则设置页的反馈链接点了没反应。
-        let opens = ctx.output_mut(|output| {
-            crate::app::drain_open_url_commands(&mut output.commands)
+        let (opens, copies) = ctx.output_mut(|output| {
+            let opens = crate::app::drain_open_url_commands(&mut output.commands);
+            let copies = crate::app::drain_copy_text_commands(&mut output.commands);
+            (opens, copies)
         });
         for url in opens { crate::app::queue_open_url(url); }
+        for text in copies { crate::clipboard::copy_text(&text); }
         // 子 viewport 的 immediate run_ui 嵌在上面这次 pass 里，会先 take_delta()
         // 取走 Context 级纹理增量（字体图集/新图标）。父窗口必须在本帧 Paint 之前
         // 把这些增量上传进共享 TexturePool，否则岛体文字/图标会空一帧。
@@ -1111,14 +1119,18 @@ impl D3d11Runtime {
             self.material_gen = 0;
             self.material_is_wgsl = false;
             self.material_theme_last = None;
+            self.material_probe_gen = 0;
             crate::gpu_glass::clear_material_theme();
+            crate::gpu_glass::clear_material_covers_body();
             return;
         };
         if generation == self.material_gen { return; }
         self.material_gen = generation;
         self.material_is_wgsl = is_wgsl;
-        // 新材质：立刻重新采样其输出明暗，不沿用上一个材质的主题判定。
+        // 新材质：立刻重新采样其输出明暗与「是否自绘岛体」，不沿用上一个材质的结果。
         self.material_theme_last = None;
+        self.material_probe_gen = 0;
+        crate::gpu_glass::clear_material_covers_body();
         dlog(&format!("[wgsl-mat] sync_material_shader gen={generation} is_wgsl={is_wgsl} ps={} bytes vs={}",
             dxbc.len(), vs_dxbc.as_ref().map_or(0, |b| b.len())));
         unsafe {
@@ -1151,6 +1163,52 @@ impl D3d11Runtime {
         }
     }
 
+    /// 懒创建材质采样用的 1024×1024 staging 纹理（明暗采样与中心 alpha 探测共用）。
+    #[cfg(feature="sdk-js")]
+    fn ensure_theme_staging(&mut self) -> bool {
+        if self.material_theme_staging.is_some() { return true; }
+        let desc = D3D11_TEXTURE2D_DESC {
+            Width: 1024, Height: 1024, MipLevels: 1, ArraySize: 1,
+            Format: DXGI_FORMAT_R8G8B8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            Usage: D3D11_USAGE_STAGING, BindFlags: 0,
+            CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32, MiscFlags: 0,
+        };
+        let mut staging = None;
+        if unsafe { self.device.CreateTexture2D(&desc, None, Some(&mut staging)) }.is_err() { return false; }
+        self.material_theme_staging = staging;
+        self.material_theme_staging.is_some()
+    }
+
+    /// 读回 backbuffer 指定小块的像素并返回平均 alpha（0..255）。
+    #[cfg(feature="sdk-js")]
+    fn readback_alpha_avg(&self, x: u32, y: u32, w: u32, h: u32) -> Option<u8> {
+        if w == 0 || h == 0 || w > 1024 || h > 1024 { return None; }
+        let staging = self.material_theme_staging.clone()?;
+        let backbuffer = unsafe { self.swap.GetBuffer::<ID3D11Texture2D>(0) }.ok()?;
+        let region = D3D11_BOX {
+            left: x, top: y, right: x + w, bottom: y + h,
+            front: 0, back: 1,
+        };
+        unsafe {
+            self.ctx.CopySubresourceRegion(&staging, 0, 0, 0, 0, &backbuffer, 0, Some(&region));
+            let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
+            if self.ctx.Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).is_err() { return None; }
+            let pitch = mapped.RowPitch as usize;
+            let bytes = std::slice::from_raw_parts(mapped.pData.cast::<u8>(), pitch * h as usize);
+            let (mut sum, mut n) = (0u32, 0u32);
+            for row in 0..h as usize {
+                let line = &bytes[row * pitch..row * pitch + w as usize * 4];
+                for px in line.chunks_exact(4) {
+                    sum += px[3] as u32;
+                    n += 1;
+                }
+            }
+            self.ctx.Unmap(&staging, 0);
+            (n > 0).then_some((sum / n) as u8)
+        }
+    }
+
     /// 材质渲染出的岛体明暗 → 主题色判定（文字/控件用白字还是深墨字）。
     ///
     /// 材质包（如黑曜石底的虹彩光浪）会覆盖掉壁纸采样得到的底色：亮壁纸上岛体仍是黑的，
@@ -1173,18 +1231,7 @@ impl D3d11Runtime {
         let rh = (y1 - y0).min(1024);
         if rw < 2 || rh < 2 { return; }
         // 懒创建一块 1024×1024 staging（足够容纳岛体采样区，只在首帧/尺寸变大时创建）。
-        if self.material_theme_staging.is_none() {
-            let desc = D3D11_TEXTURE2D_DESC {
-                Width: 1024, Height: 1024, MipLevels: 1, ArraySize: 1,
-                Format: DXGI_FORMAT_R8G8B8A8_UNORM,
-                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
-                Usage: D3D11_USAGE_STAGING, BindFlags: 0,
-                CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32, MiscFlags: 0,
-            };
-            let mut staging = None;
-            if unsafe { self.device.CreateTexture2D(&desc, None, Some(&mut staging)) }.is_err() { return; }
-            self.material_theme_staging = staging;
-        }
+        if !self.ensure_theme_staging() { return; }
         let Some(staging) = self.material_theme_staging.clone() else { return; };
         let backbuffer = match unsafe { self.swap.GetBuffer::<ID3D11Texture2D>(0) } {
             Ok(tex) => tex,
@@ -1225,7 +1272,10 @@ impl D3d11Runtime {
                 }
             }
             self.ctx.Unmap(&staging, 0);
-            if n > 0 {
+            if crate::gpu_glass::material_covers_body() == Some(false) {
+                // 仅外圈叠加的材质（跑马灯等）不决定岛体明暗：保留基础皮肤/壁纸的主题判定。
+                crate::gpu_glass::clear_material_theme();
+            } else if n > 0 {
                 crate::gpu_glass::set_material_theme(sum_tone / n as f32, sum_luma / n as f32);
             }
         }
@@ -1265,6 +1315,10 @@ impl D3d11Runtime {
     fn draw_glass(&mut self, win_w: u32, win_h: u32, u: &GlassParams) {
         #[cfg(feature="sdk-js")]
         self.sync_material_shader();
+        #[cfg(feature="sdk-js")]
+        let mut probe_frame: Option<WgslFrame> = None;
+        #[cfg(feature="sdk-js")]
+        let mut real_frame: Option<WgslFrame> = None;
         unsafe {
             let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
             if self.ctx.Map(&self.glass.cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
@@ -1301,6 +1355,13 @@ impl D3d11Runtime {
                 let brightness = crate::gpu_glass::background_luma().clamp(0.0, 1.0);
                 let frame = WgslFrame::from_glass(u, plugin, self.glass.bg_w, self.glass.bg_h,
                     self.wgsl_time, self.wgsl_origin, expansion, speed, self.wgsl_morph, brightness);
+                if self.material_probe_gen != self.material_gen {
+                    // 新材质首帧：用展开态探测它是否自绘岛体（见下方 probe）。
+                    let mut probe = frame;
+                    probe.shape[1] = 1.0;
+                    probe_frame = Some(probe);
+                }
+                real_frame = Some(frame);
                 // 诊断：前 10 秒每秒打一帧（首帧参数未就绪，需看稳定态）。
                 let diag_due = self.wgsl_time - self.diag_last_t >= 1.0 && self.diag_frame_count < 12;
                 if diag_due {
@@ -1338,6 +1399,11 @@ impl D3d11Runtime {
                         mapped.pData as *mut u8, std::mem::size_of::<WgslFrame>());
                     self.ctx.Unmap(&self.glass.wgsl_frame_cbuf, 0);
                 }
+            }
+            #[cfg(feature="sdk-js")]
+            if probe_frame.is_some() {
+                // 探测要读回中心像素：先准备好 staging 纹理，避免与下面的 ctx 借用冲突。
+                let _ = self.ensure_theme_staging();
             }
             let ctx = &self.ctx;
             #[cfg(feature="sdk-js")]
@@ -1389,6 +1455,69 @@ impl D3d11Runtime {
             }]));
             ctx.OMSetBlendState(&self.glass.blend, Some(&[0.0; 4]), u32::MAX);
             ctx.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            #[cfg(feature="sdk-js")]
+            if let (Some(probe), Some(real)) = (probe_frame, real_frame) {
+                // 探测材质是否自绘岛体：用展开态画一帧，读回岛体中心小块的平均 alpha。
+                // 整套外观材质（液态流动/虹彩光浪）中心不透明 → covers-body；
+                // 仅外圈叠加的材质（跑马灯）中心透明 → overlay-only，保留基础皮肤。
+                let canvas_h = u.extra[2];
+                let x0 = u.bounds[0].max(0.0).floor() as i32;
+                let y0 = (canvas_h - u.bounds[1] - u.bounds[3]).max(0.0).floor() as i32;
+                let x1 = (u.bounds[0] + u.bounds[2]).min(win_w as f32).ceil() as i32;
+                let y1 = (canvas_h - u.bounds[1]).min(win_h as f32).ceil() as i32;
+                if x1 - x0 >= 6 && y1 - y0 >= 6 {
+                    let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
+                    if self.ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
+                        ptr::copy_nonoverlapping(&probe as *const WgslFrame as *const u8,
+                            mapped.pData as *mut u8, std::mem::size_of::<WgslFrame>());
+                        self.ctx.Unmap(&self.glass.wgsl_frame_cbuf, 0);
+                    }
+                    ctx.Draw(3, 0);
+                    let cx = ((x0 + x1) / 2).max(2) as u32;
+                    let cy = ((y0 + y1) / 2).max(2) as u32;
+                    let bx = (cx - 2).max(x0.max(0) as u32);
+                    let by = (cy - 2).max(y0.max(0) as u32);
+                    if let Some(alpha) = self.readback_alpha_avg(bx, by, 4, 4) {
+                        let covers = alpha >= 64;
+                        crate::gpu_glass::set_material_covers_body(covers);
+                        self.material_probe_gen = self.material_gen;
+                        crate::wgc::log(&format!(
+                            "[wgsl-mat] probe body alpha={alpha} -> {}",
+                            if covers { "covers-body" } else { "overlay-only" }
+                        ));
+                    }
+                    // 清回透明 RT，并恢复真实帧参数。
+                    if let Some(rt) = self.rt.clone() {
+                        ctx.ClearRenderTargetView(&rt, &[0.0, 0.0, 0.0, 0.0]);
+                    }
+                    let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
+                    if self.ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
+                        ptr::copy_nonoverlapping(&real as *const WgslFrame as *const u8,
+                            mapped.pData as *mut u8, std::mem::size_of::<WgslFrame>());
+                        self.ctx.Unmap(&self.glass.wgsl_frame_cbuf, 0);
+                    }
+                }
+            }
+            #[cfg(feature="sdk-js")]
+            if wgsl_material && crate::gpu_glass::material_glass_under() {
+                // 叠加型材质 + 液态玻璃基础皮肤：先画内置 HLSL 玻璃 pass（岛体/阴影/控件透镜），
+                // 再让材质 pass 以预乘 alpha 叠在外圈上。
+                ctx.VSSetShader(&self.glass.vs, None);
+                ctx.PSSetShader(&self.glass.ps, None);
+                ctx.PSSetConstantBuffers(0, Some(&[Some(self.glass.cbuf.clone())]));
+                ctx.PSSetConstantBuffers(1, Some(&[Some(self.glass.plugin_cbuf.clone())]));
+                ctx.PSSetShaderResources(0, Some(&[Some(self.glass.bg_srv.clone())]));
+                ctx.PSSetSamplers(0, Some(&[Some(self.glass.sampler.clone())]));
+                ctx.Draw(3, 0);
+                // 恢复材质 pass 绑定。
+                ctx.VSSetShader(vs, None);
+                ctx.PSSetShader(ps, None);
+                ctx.PSSetConstantBuffers(0, Some(&[Some(self.glass.wgsl_frame_cbuf.clone())]));
+                ctx.PSSetConstantBuffers(1, Some(&[Some(self.glass.plugin_cbuf.clone())]));
+                ctx.PSSetShaderResources(1, Some(&[Some(self.glass.bg_srv.clone())]));
+                let samplers = [None, None, Some(self.glass.sampler.clone())];
+                ctx.PSSetSamplers(0, Some(&samplers));
+            }
             ctx.Draw(3, 0);
         }
         #[cfg(feature="sdk-js")]

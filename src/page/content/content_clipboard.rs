@@ -19,7 +19,8 @@ impl App {
     pub(super) fn clip_search(&mut self, c: &Card, cmds: &mut Vec<Cmd>) {
         // 右下侧空白带：x 377..419 不画列表，y 在箭头(≤101)与页码豆(≈131)之间。
         // 液态皮肤下：点击放大镜 → 一滴玻璃从图标位置弹起、飞到表头位置、展开成搜索胶囊。
-        let glassy = self.glassy();
+        // 只有 HLSL 玻璃 pass 会画融球水滴；玻璃透镜/插件材质走 WGSL 材质时退回普通搜索框。
+        let droplet = self.glassy() && self.hlsl_glass_pass();
         let icon = c.hit(384.0, 105.0, 26.0, 20.0, "clip-search-open");
         let (h, _) = c.hover_t(&icon);
         if h > 0.01 { c.circle(397.0, 115.0, 10.5, Color32::from_white_alpha((22.0 * h) as u8)); }
@@ -28,7 +29,7 @@ impl App {
         c.seg((398.6, 116.6), (402.4, 120.4), 1.3, ink);
 
         // ---- 液态玻璃水滴搜索：点击 → 自动成形飞到搜索框位置 ----
-        if glassy && icon.clicked() {
+        if droplet && icon.clicked() {
             match self.liquid_search_state {
                 0 | 3 => {
                     // 从岛体顶部中间 snap 成一颗小融球水滴（：从顶部黑边长出），
@@ -52,8 +53,8 @@ impl App {
                 }
                 _ => {}
             }
-        } else if !glassy && icon.clicked() {
-            // 非液态皮肤：原来的点击展开/收起。
+        } else if !droplet && icon.clicked() {
+            // 非融球皮肤：原来的点击展开/收起。
             self.clip_search_open = !self.clip_search_open;
             self.clip_query.clear();
             self.clip_search_focus = false;
@@ -61,7 +62,7 @@ impl App {
 
         // 飞行 / 缩回途中：水滴本体由 HLSL 控件透镜画（真折射），egui 侧不画矢量玻璃。
         // 到位后（半宽接近胶囊目标）才由下面的搜索框接管。
-        let forming = glassy && self.liquid_search_state == 2 && self.ls_bx.pos < 150.0;
+        let forming = droplet && self.liquid_search_state == 2 && self.ls_bx.pos < 150.0;
 
         icon.on_hover_text(if self.clip_search_open { "收起搜索" } else { "点击弹出搜索" });
         // 飞行途中不渲染文字输入（等玻璃胶囊到位）。
@@ -70,7 +71,7 @@ impl App {
         // 输入框浮在列表卡片的上沿。液态皮肤下底/边交给 HLSL 控件透镜（真玻璃），
         // 这里只放文字；其他皮肤用原来的灰底 + 描边。
         let rect = c.rect(46.0, 32.0, 327.0, 20.0);
-        if !glassy {
+        if !droplet {
             c.fill(46.0, 32.0, 327.0, 20.0, 8.0, Color32::from_gray(64));
             c.stroke(46.0, 32.0, 327.0, 20.0, 8.0, 1.0, Color32::from_gray(102));
         }
@@ -99,7 +100,7 @@ impl App {
         }
         self.clip_typing=resp.has_focus();
         // 液态皮肤下白边由 GPU 玻璃透镜画；再叠一圈静态蓝边会和它错位不同步。
-        if resp.has_focus() && !glassy { c.stroke(46.0, 32.0, 327.0, 20.0, 8.0, 1.4, theme::BLUE); }
+        if resp.has_focus() && !droplet { c.stroke(46.0, 32.0, 327.0, 20.0, 8.0, 1.4, theme::BLUE); }
         // Esc 退出搜索：清空关键词并收起输入框。液态胶囊态一并缩回。
         if resp.has_focus() && c.ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
             self.clip_query.clear();
@@ -152,7 +153,8 @@ impl App {
         // 内容就提前少一行,而水滴还在飞,视觉上"让位"跑在动画前面。
         // 收起时融球一离开到位态(state!=2)内容立即恢复。
         let drop_landed = self.liquid_search_state == 2 && self.ls_bx.pos >= 150.0;
-        let searching = if self.glassy() {
+        let droplet = self.glassy() && self.hlsl_glass_pass();
+        let searching = if droplet {
             drop_landed || !self.clip_query.is_empty()
         } else {
             self.clip_search_open || !self.clip_query.is_empty()
@@ -272,9 +274,9 @@ impl App {
                 }
                 label_x = 88.0;
             }
-            // 文字区止于时间列，时间右侧留给「处理」按钮（仅文字条目），
+            // 文字区止于时间列，时间右侧留给「处理」按钮（仅文字条目；图片不能翻译/润色），
             // 置顶/图钉/删除依次排在 302+，互不重叠。
-            let smart_width = if cfg!(windows) && !clip.text.trim().is_empty() { 32.0 } else { 0.0 };
+            let smart_width = if cfg!(windows) && clip.image.is_none() && !clip.text.trim().is_empty() { 32.0 } else { 0.0 };
             let text = c.fit(&crate::clipboard::preview(&clip.text), size::BODY, W::Regular, 200.0 - (label_x - 68.0) - smart_width);
             c.text(label_x, y + 3.8, &text, size::BODY, W::Regular, Color32::from_gray(235), H::Left);
             c.text(300.0 - smart_width, y + 3.5, &clip.at, size::TINY, W::Regular, theme::DIM, H::Right);

@@ -143,6 +143,38 @@ pub fn clear_material_theme() {
 pub fn material_theme_active() -> bool {
     MATERIAL_THEME_ON.load(std::sync::atomic::Ordering::Relaxed)
 }
+
+// 材质是否自绘岛体：0=尚未探测，1=整套外观（材质画岛体），2=仅外圈叠加（如跑马灯）。
+// runtime 在材质 shader 换新后用展开态采样岛体中心 alpha 判定；App 据此决定
+// 是否让基础皮肤继续画岛体，以及是否保留基础皮肤的按钮/文字样式。
+static MATERIAL_BODY_COVERAGE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+/// 记录材质是否自绘岛体（runtime 探测结果）。
+pub fn set_material_covers_body(covers: bool) {
+    MATERIAL_BODY_COVERAGE.store(if covers { 1 } else { 2 }, std::sync::atomic::Ordering::Relaxed);
+}
+/// 材质停用/切换时清掉探测结果，等待新材质重新探测。
+pub fn clear_material_covers_body() {
+    MATERIAL_BODY_COVERAGE.store(0, std::sync::atomic::Ordering::Relaxed);
+}
+/// `Some(true)` 材质自绘岛体；`Some(false)` 材质只在岛体外圈叠加（保留基础皮肤）；`None` 尚未探测。
+pub fn material_covers_body() -> Option<bool> {
+    match MATERIAL_BODY_COVERAGE.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => Some(true),
+        2 => Some(false),
+        _ => None,
+    }
+}
+// 叠加型材质 + GPU 玻璃基础皮肤（液态玻璃）时，材质 pass 之前还要画一遍 HLSL 玻璃 pass。
+static MATERIAL_GLASS_UNDER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// App 每帧同步：材质 pass 之前是否需要先跑内置 HLSL 玻璃 pass。
+pub fn set_material_glass_under(on: bool) {
+    MATERIAL_GLASS_UNDER.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+/// runtime 读取：材质 pass 之前先画内置 HLSL 玻璃 pass。
+pub fn material_glass_under() -> bool {
+    MATERIAL_GLASS_UNDER.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn seed_theme_luma(v: f32) {
     // 播种到 wgc 的实时亮度（app::new 里也直接调 wgc::seed_theme_luma，幂等）。
     crate::wgc::seed_theme_luma(v);

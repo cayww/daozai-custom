@@ -1279,11 +1279,11 @@ fn material_management_waits_for_permission_and_offers_to_enable_compatibility()
     );
     assert_eq!(host.selected_material_id(), Some("example.material"));
 
-    let mut restart = false;
-    click(&ctx, "开启并重启", |ui| {
-        restart |= host.material_settings(ui, None, false)
+    // 定制版已内置 WGSL→D3D11 转译：材质直接生效，不再要求开启兼容渲染或重启。
+    let settings = frame(&ctx, vec![], |ui| {
+        assert!(!host.material_settings(ui, None, false));
     });
-    assert!(restart);
+    assert!(has_text(&settings, "无需开启兼容渲染"), "材质选择处应显示浅绿转译说明");
     assert_eq!(host.selected_material_id(), Some("example.material"));
     let settings = frame(&ctx, vec![], |ui| {
         host.material_settings(ui, None, false);

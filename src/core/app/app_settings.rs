@@ -48,7 +48,7 @@ impl App {
         // 浅背景深墨字（GLASS_LIGHT），让任何壁纸上都看得清。切换阈值走 liquid_k
         // 自带的滞回（相对亮度 0.23/0.39）+ 指数平滑，不会逐帧黑白跳变；玻璃材质深浅仍由
         // liquid_k 驱动 shader。原型 C：先用二选一，实机验证跳变是否可接受。
-        match self.settings.skin {
+        match self.effective_skin() {
             model::Skin::Cream=>Some(crate::skin_paint::CREAM),
             model::Skin::GlassLight=>Some(crate::skin_paint::GLASS_LIGHT),
             model::Skin::GlassDark=>Some(crate::skin_paint::GLASS_DARK),

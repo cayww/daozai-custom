@@ -28,6 +28,44 @@ const GANSS_GS3104T_PRO_RECEIVER: &str = "GANSS GS3104T Pro 2.4G 接收器";
 const SONIX_024F_RECEIVER: &str = "Sonix 2.4G 键盘接收器";
 const NUT108_RECEIVER: &str = "维咖 NUT108 2.4G 接收器";
 
+/// 键鼠共用接收器（一个 dongle 对应多台设备）不能按名字猜成单一设备类型。
+fn shared_receiver_name(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    [
+        "共用", "通用", "键鼠", "套装", "combo", "shared", "unifying", " bolt ",
+        " omni ", "slipstream",
+    ]
+    .iter()
+    .any(|part| name.contains(part))
+        || (name.contains("keyboard") && name.contains("mouse"))
+        || (name.contains("键盘") && name.contains("鼠标"))
+}
+
+/// 按接收器/设备名称推断设备类型（上游同名逻辑）：雷蛇系列名先按产品线判定，
+/// 其余交给 `device_kind`。找不到明确类型时返回 None，保留接收器图标。
+fn named_device_kind(name: &str) -> Option<DeviceKind> {
+    if shared_receiver_name(name) {
+        return None;
+    }
+    let normalized = name.to_ascii_lowercase();
+    let mut words = normalized.split_whitespace();
+    if matches!(words.next(), Some("razer" | "雷蛇")) {
+        match words.next() {
+            Some("viper" | "basilisk" | "deathadder" | "naga" | "orochi" | "cobra" | "mamba"
+                | "lancehead" | "atheris" | "ouroboros") => return Some(DeviceKind::Mouse),
+            Some("blackshark" | "barracuda" | "kraken" | "nari") => {
+                return Some(DeviceKind::Headphones);
+            }
+            Some("blackwidow" | "deathstalker") => return Some(DeviceKind::Keyboard),
+            _ => {}
+        }
+    }
+    match super::device_kind(name, false, None) {
+        DeviceKind::Other | DeviceKind::Phone => None,
+        kind => Some(kind),
+    }
+}
+
 fn receiver_snapshot(
     pack: Option<&Package>,
     instances: impl IntoIterator<Item = impl AsRef<str>>,
@@ -136,10 +174,13 @@ fn receiver_snapshot_with_product(
                     _ => listed,
                 }
             };
+            let receiver_icon_kind = named_device_kind(name)
+                .or_else(|| product_name(&instance).as_deref().and_then(named_device_kind));
             Some(Device {
                 id: format!("usb:{instance}"),
                 name: name.into(),
                 kind: if is_haute_4ds { DeviceKind::Gamepad } else { DeviceKind::Receiver24G },
+                receiver_icon_kind,
                 ..Default::default()
             })
         })
@@ -484,7 +525,9 @@ fn merge_enhanced(
             device.id.push('#');
             device.id.push_str(&observed.key);
             device.name.clone_from(&observed.name);
-            device.receiver_icon_kind = enhanced_icon_kind(&observed.kind);
+            device.receiver_icon_kind = enhanced_icon_kind(&observed.kind)
+                .or_else(|| named_device_kind(&observed.name))
+                .or(receiver.receiver_icon_kind);
             device.battery = observed.level;
             device.reading = observed
                 .level
@@ -722,6 +765,22 @@ mod tests {
         ] {
             assert_eq!(enhanced_icon_kind(kind), expected, "{kind}");
         }
+    }
+
+    #[test]
+    fn named_receivers_use_their_device_icon_kind() {
+        // 雷蛇 DeathAdder 等 2.4G 鼠标按型号名显示鼠标图标，不再退回 2.4G 接收器图标。
+        let devices = receiver_snapshot_with_product(
+            None,
+            [r"USB\VID_1532&PID_00B7\000000000000"],
+            |_| None,
+        );
+        assert_eq!(devices[0].name, "Razer DeathAdder V3 Pro");
+        assert_eq!(devices[0].icon_kind(), DeviceKind::Mouse);
+        assert_eq!(named_device_kind("Razer DeathAdder V3 Pro"), Some(DeviceKind::Mouse));
+        assert_eq!(named_device_kind("Razer BlackWidow V4 Pro"), Some(DeviceKind::Keyboard));
+        assert_eq!(named_device_kind("2.4G 键鼠套装接收器"), None);
+        assert_eq!(named_device_kind("Razer Generic Dongle"), None);
     }
 
     #[test]

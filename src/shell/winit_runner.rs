@@ -212,7 +212,7 @@ impl DaozaiApp {
             .unwrap_or(1.0);
         let ppp = w.scale_factor() as f32 * scale;
         let liquid = self.shell.as_ref()
-            .is_some_and(|s| s.app.settings.skin.is_gpu_glass());
+            .is_some_and(|s| s.app.needs_glass_pass());
         // 液态 WGC 需要排除自身；非液态不抓屏，必须允许截图/录屏。
         if self.capture_exclusion != Some(liquid) {
             if let Some(hwnd) = Self::hwnd(w) {
@@ -447,6 +447,9 @@ impl ApplicationHandler<Wakeup> for DaozaiApp {
                 // 不交给外壳就会无声丢弃；摘出 URL 统一排队打开。
                 let opens = crate::app::drain_open_url_commands(&mut output.platform_output.commands);
                 for url in opens { crate::app::queue_open_url(url); }
+                for text in crate::app::drain_copy_text_commands(&mut output.platform_output.commands) {
+                    daozai::clipboard::copy_text(&text);
+                }
                 VIEWPORT_REQ.with(|q| q.borrow_mut().push((id, window, output)));
             });
         }

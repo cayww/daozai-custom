@@ -2,7 +2,6 @@
 //! 从 extras.rs::settings_ui 机械搬运，行为不变。插件 UI 调用点随本页一起搬入。
 
 use eframe::egui;
-use crate::app::Cmd;
 use crate::extras::*;
 #[allow(unused_imports)]
 use crate::extras::{
@@ -41,14 +40,9 @@ impl crate::app::App {
         }
         #[cfg(all(windows, feature="sdk-js"))]
         {
-            // D3D11 材质包与内置液态玻璃互斥；material_settings 负责选择/调参。
+            // 材质包由 D3D11 转译直接生效，不再要求开启兼容渲染（D3D12）或重启。
             let active=self.plugins.selected_material_id().map(str::to_owned);
-            if self.plugins.material_settings(ui,active.as_deref(),self.settings.render_compat) {
-                self.settings.render_compat=true;
-                self.settings.render_compat_reason.clear();
-                self.pending.push(Cmd::RestartApp);
-                ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
-            }
+            let _ = self.plugins.material_settings(ui,active.as_deref(),self.settings.render_compat);
         }
         #[cfg(feature="sdk-js")]
         self.plugins.appearance_picker(ui,crate::local_plugins::appearance_assets::Kind::Icon,None);

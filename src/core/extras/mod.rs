@@ -1928,9 +1928,10 @@ fn settings_groups() -> Vec<(&'static str, usize, usize, &'static str)> {
         (crate::t!("local_ui.ai_quota"), 11, 11, ""),
         (crate::t!("settings_sidebar.calendar"), 8, 8, ""),
         (crate::t!("extras.weather"), 12, 12, ""),
+        // [daozai-custom] 对齐上游侧栏顺序：时光岛排在天气与系统性能之间。
+        (crate::t!("time_island.name"), SETTINGS_TAB_TIME_ISLAND, SETTINGS_TAB_TIME_ISLAND, ""),
         (crate::t!("resident_settings.system_performance"), SETTINGS_TAB_PERFORMANCE, SETTINGS_TAB_PERFORMANCE, ""),
         (crate::t!("local_ui.wireless"), SETTINGS_TAB_WIRELESS, SETTINGS_TAB_WIRELESS, ""),
-        (crate::t!("time_island.name"), SETTINGS_TAB_TIME_ISLAND, SETTINGS_TAB_TIME_ISLAND, ""),
     ];
     #[cfg(feature="sdk-js")]
     groups.push((crate::t!("local_ui.plugin"), SETTINGS_TAB_PLUGINS, SETTINGS_TAB_PLUGINS, crate::t!("settings_sidebar.customization")));
@@ -2302,6 +2303,10 @@ pub(crate) fn settings_page_icon(page: usize) -> egui::ImageSource<'static> {
         BLUETOOTH_PAGE => (
             "wireless",
             include_bytes!("../../../assets/device-icons/bluetooth-linear.svg"),
+        ),
+        TIME_ISLAND_PAGE => (
+            "time-island",
+            include_bytes!("../../../assets/settings-icons/system/time-island.svg"),
         ),
         _ => (
             "weather",

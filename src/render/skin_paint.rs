@@ -461,6 +461,29 @@ mod tests {
     }
 
     #[test]
+    fn focus_accent_buttons_keep_red_green_under_dark_glass_palette() {
+        let ctx = egui::Context::default();
+        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let layer = egui::LayerId::background();
+            let painter = ui.ctx().layer_painter(layer);
+            // 选中态底：mix(BTN, accent, 0.22) 的深红/深绿，原本会被当低饱和中性色去色成灰。
+            let red = crate::paint::mix(crate::theme::BTN, crate::theme::RED_TOP, 0.22);
+            let green = crate::paint::mix(crate::theme::BTN, crate::theme::SOFT_GREEN, 0.22);
+            let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(88.0, 25.0));
+            let from = shape_count(ui.ctx(), layer);
+            painter.rect_filled(rect, 12.5, red);
+            painter.rect_filled(rect.translate(egui::vec2(100.0, 0.0)), 12.5, green);
+            tone_since(ui.ctx(), layer, from, |c, _| c);
+            let to = shape_count(ui.ctx(), layer);
+            recolor_layer(ui.ctx(), layer, &[(from, to)], &GLASS_DARK);
+            let shapes: Vec<_> = ui.ctx().graphics_mut(|g| g.entry(layer).all_entries().cloned().collect());
+            let fills: Vec<_> = shapes.iter().filter_map(|s| match &s.shape { Shape::Rect(r) => Some(r.fill), _ => None }).collect();
+            assert!(fills.iter().any(|c| c.r() > c.g() + 20), "选中专注应保留红色：{fills:?}");
+            assert!(fills.iter().any(|c| c.g() > c.r() + 8), "选中休息应保留绿色：{fills:?}");
+        });
+    }
+
+    #[test]
     fn textured_meshes_are_left_alone() {
         let mut image = egui::Mesh::with_texture(egui::TextureId::User(7));
         image.vertices.push(eframe::epaint::Vertex { pos: egui::Pos2::ZERO, uv: egui::Pos2::ZERO, color: Color32::WHITE });

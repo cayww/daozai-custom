@@ -182,12 +182,22 @@ impl crate::app::App {
     }
     #[cfg(windows)]
     settings_card(ui, |ui| {
-        let on = self.mouse_passthrough();
+        let on = self.mouse_passthrough_enabled();
         let mut requested = on;
         setting_row(ui, crate::tr!("鼠标穿透", "Mouse click-through"),
-            crate::tr!("按住 F9 再点击，可操作岛仔下方的应用；松开恢复。", "Hold F9 and click to reach the app behind Daozai; release to restore."),
+            crate::tr!("开启后，按住下方快捷键再点击，可操作岛仔下方的应用。", "Enable to hold the key below and click through to the app behind Daozai."),
             &mut requested);
         if requested != on { self.toggle_mouse_passthrough(); }
+        ui.separator();
+        let key = &mut self.settings.mouse_passthrough_key;
+        settings_control_row(ui, crate::tr!("鼠标穿透快捷键", "Click-through key"), 122.0, |ui| {
+            egui::ComboBox::from_id_salt("mouse-passthrough-key").width(100.0)
+                .selected_text(key.name()).show_ui(ui, |ui| {
+                    for &(name, choice) in crate::model::MousePassthroughKey::CHOICES {
+                        ui.selectable_value(key, choice, name);
+                    }
+                }).response
+        });
     });
     settings_label(ui,crate::t!("extras.settings_appearance"));
     settings_card(ui,|ui|{

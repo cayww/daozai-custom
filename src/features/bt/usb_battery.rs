@@ -219,7 +219,6 @@ impl Poller {
             } else {
                 device.battery = None;
                 device.reading = None;
-                device.receiver_icon_kind = None;
             }
         }
     }

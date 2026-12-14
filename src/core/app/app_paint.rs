@@ -51,7 +51,7 @@ impl App {
     }
     /// 设置页预览用的岛体底色：没有真实模糊，毛玻璃按较实的玻璃表现。
     pub(crate) fn preview_fill(&self)->Color32 {
-        match self.settings.skin {
+        match self.effective_skin() {
             model::Skin::GlassDark=>{let (r,g,b)=glass::GROUND_DARK;Color32::from_rgba_unmultiplied(r,g,b,215)}
             model::Skin::GlassLight=>{let [r,g,b]=glass::LIGHT_GROUND.map(|v|(v*255.0).round() as u8);Color32::from_rgba_unmultiplied(r,g,b,225)}
             _=>self.glass_fill(),
@@ -60,7 +60,7 @@ impl App {
     /// 岛体底色：经典为纯黑；奶油为暖白；毛玻璃按当前着色量叠加深色或浅色玻璃。
     pub(super) fn glass_fill(&self)->Color32 {
         let alpha=(self.glass_tint.clamp(0.0,1.0)*255.0).round() as u8;
-        match self.settings.skin {
+        match self.effective_skin() {
             model::Skin::GlassDark=>{let (r,g,b)=glass::GROUND_DARK;Color32::from_rgba_unmultiplied(r,g,b,alpha)}
             model::Skin::GlassLight=>{let [r,g,b]=glass::LIGHT_GROUND.map(|v|(v*255.0).round() as u8);Color32::from_rgba_unmultiplied(r,g,b,alpha)}
             model::Skin::Cream=>{let [r,g,b]=crate::skin_paint::CREAM.paper;Color32::from_rgb(r,g,b)}
@@ -75,17 +75,25 @@ impl App {
     }
     /// 毛玻璃边缘高光：浅色玻璃更亮，像苹果的玻璃边缘。
     pub(super) fn glass_rim(&self)->Color32 {
-        let strength=if self.settings.skin==model::Skin::GlassLight {0.55} else {glass::rim_alpha()*0.7};
+        let strength=if self.effective_skin()==model::Skin::GlassLight {0.55} else {glass::rim_alpha()*0.7};
         Color32::from_white_alpha((255.0*strength).round() as u8)
     }
     /// 绘制岛体（或通知胶囊）的本体：经典皮肤为纯黑；毛玻璃为着色底 + 顶部柔光 + 边缘高光。
     pub(super) fn paint_body(&mut self,painter:&egui::Painter,rect:Rect,flare:f32,flare_h:f32,radius:f32,feather:f32,origin:Pos2){
-        let skin=self.settings.skin;
+        let skin=self.effective_skin();
         // 非液态皮肤不画 HLSL 玻璃：必须显式关掉，否则会沿用上一次液态皮肤
         // 发布的 body_rect（通常是收起态），在悬浮云/毛玻璃背景里留下不会随展开
         // 变大的折射残影。渲染循环的玻璃参数在 UI 之前构建，双保险见 winit_runner。
         // 液态玻璃与玻璃透镜都走 D3D11 HLSL 折射 pass。
-        if !skin.is_gpu_glass() {crate::gpu_glass::set_active(false);}
+        // 但叠加型插件材质（跑马灯等）仍需要材质 pass 拿到本帧岛体几何：先发布几何，
+        // 再照常画基础皮肤。
+        if !skin.is_gpu_glass() {
+            if self.needs_glass_pass() {
+                self.paint_gpu_glass(painter,rect,flare,flare_h,radius,origin);
+            } else {
+                crate::gpu_glass::set_active(false);
+            }
+        }
         if skin.is_gpu_glass() {
             // 显示器拓扑刚变过（切扩展/复制/仅主屏）后的稳定期：桌面还在播重建动画，
             // 抓屏会拿到「向内收拢 + 四周发黑」的中间态，旧纹理也是旧拓扑的画面。
@@ -198,13 +206,10 @@ impl App {
     /// 岛内设置页（subpage）原来整段禁掉 GPU 控件，导致专注设置的时间 ± 按钮
     /// 只有矢量淡底、没有真折射。主体仍有玻璃，所以这里单独放行控件透镜。
     pub(crate) fn ctl_glass_ready_for_controls(&self)->bool{
-        if !self.settings.skin.is_gpu_glass() {return false;}
-        // 前景走普通皮肤控件（玻璃透镜 / foreground=skin 的材质）时，材质着色器
-        // 不绘制控件透镜：不能让 ctl_on_gpu 为真，否则图标底下会缺背景与 hover。
-        if !self.glassy() {return false;}
-        #[cfg(all(windows, feature="sdk-js"))]
-        if self.settings.skin == model::Skin::PluginMaterial
-            && self.plugins.active_material().is_some_and(|spec| !spec.controls) {return false;}
+        if !self.effective_skin().is_gpu_glass() {return false;}
+        // 只有 D3D11 HLSL 玻璃 pass 会画控件透镜；玻璃透镜与已启用的 WGSL 材质
+        // 只跑材质单 pass，不画控件——ctl_on_gpu 为真会让控件底下的玻璃片整个消失。
+        if !self.hlsl_glass_pass() {return false;}
         // 拓扑变化后的稳定期内纹理是旧屏内容，控件一并回退矢量版本。
         if crate::wgc::settling() {return false;}
         if !self.open || self.reveal<0.6 {return false;}
@@ -303,7 +308,7 @@ impl App {
     /// 普通悬停。配置块在「外观」页（`SETTINGS_TAB_APPEARANCE`），离开该页或
     /// 关掉设置窗就不算调参。
     pub(crate) fn liquid_tuning(&self)->bool{
-        self.settings_open && self.settings_tab==crate::extras::SETTINGS_TAB_APPEARANCE && self.glassy() && !self.hover_lock && self.liquid_cfg_open
+        self.settings_open && self.settings_tab==crate::extras::SETTINGS_TAB_APPEARANCE && self.glassy() && self.hlsl_glass_pass() && !self.hover_lock && self.liquid_cfg_open
     }
     /// 液态玻璃试验皮肤：有 wgpu 设备时挂自定义 GPU pass 画物理折射，
     /// glow 后端（默认）下退回一层深色玻璃，保证功能不受影响。
@@ -318,7 +323,7 @@ impl App {
         let is_notch=self.settings.island_shape!=model::IslandShape::Pill;
         crate::gpu_glass::set_shape(flare,flare_h,is_notch);
         // 玻璃透镜固定走暗色光学（material=0），不随液态深浅主题变化。
-        let material=if self.settings.skin==model::Skin::GlassLens {0.0} else {self.liquid_k};
+        let material=if self.effective_skin()==model::Skin::GlassLens {0.0} else {self.liquid_k};
         crate::gpu_glass::set_body(rect,radius,(pointer.x,pointer.y),material);
         // WGSL 材质 Frame 语义：shape.y=展开进度、shape.zw 仅指针在窗口内时有效。
         crate::gpu_glass::set_expansion(self.progress().clamp(0.0, 1.0));
@@ -588,7 +593,7 @@ impl App {
             self.hover_since = None;
             if self.open {
                 let since = *self.leave_since.get_or_insert(t);
-                if self.mouse_passthrough || close_now || t - since >= LEAVE_DELAY {
+                if close_now || t - since >= LEAVE_DELAY {
                     self.open = false;
                     self.music_volume_open=false;
                     self.leave_since = None;

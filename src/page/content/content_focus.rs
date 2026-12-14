@@ -75,10 +75,17 @@ impl App {
                 let card=c.scaled(x+width/2.0,106.5,self.ctl_scale(ctl));
                 let tint=if selected{paint::alpha(accent,0.28)}else{paint::alpha(background,0.34)};
                 let fill=mix(tint,Color32::from_white_alpha((12.0+16.0*hover) as u8),hover);
+                let from=paint::chrome_mark(&card);
                 paint::gpu_preview_chip(&card,x,94.0,width,25.0,12.5,fill);
+                // 选中态红/绿强调底保留原色：材质皮肤的调色板会把低饱和深红/深绿当灰色映射。
+                paint::keep_color_since(&card,from);
                 (response,card)
             } else {
-                capsule(c,x,94.0,width,25.0,id,background,hover_bg)
+                let from=paint::chrome_mark(c);
+                let pair=capsule(c,x,94.0,width,25.0,id,background,hover_bg);
+                // 同上：选中态红/绿底不被材质调色板去色成灰。
+                paint::keep_color_since(c,from);
+                pair
             };
             button.text(x+width/2.0,110.0,label,size::BODY,W::Semibold,theme::WHITE,H::Center);
             if response.clicked(){self.set_phase(phase);}

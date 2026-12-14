@@ -187,7 +187,7 @@ impl SwitchKeys {
 mod shortcuts {
     use super::*;
     use std::cell::RefCell;
-    use windows::Win32::{Foundation::{HINSTANCE,LPARAM,LRESULT,WPARAM},System::LibraryLoader::GetModuleHandleW,UI::{Input::KeyboardAndMouse::VK_F9,WindowsAndMessaging::*}};
+    use windows::Win32::{Foundation::{HINSTANCE,LPARAM,LRESULT,WPARAM},System::LibraryLoader::GetModuleHandleW,UI::WindowsAndMessaging::*};
     thread_local!{static KEYS:RefCell<SwitchKeys>=RefCell::new(SwitchKeys::default());}
     pub struct Shortcuts(HHOOK);
     impl Shortcuts {
@@ -205,9 +205,8 @@ mod shortcuts {
             let event=&*(lp.0 as *const KBDLLHOOKSTRUCT);
             if !event.flags.contains(LLKHF_INJECTED){
                 let down = matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
-                if event.vkCode == VK_F9.0 as u32 {
-                    crate::shell::native::click_through_key_changed(down);
-                }
+                // 鼠标穿透按住键（默认 Alt，可在设置里改）由原生层按当前选择过滤。
+                crate::shell::native::click_through_key_changed(event.vkCode, down);
                 // [daozai-custom] Caps/Num/Scroll Lock 按下即打时间戳，
                 // 让 system 线程立即重采锁定键状态，弹窗不再等 500ms 定时采样。
                 if matches!(event.vkCode,0x14|0x90|0x91) && matches!(wp.0 as u32,WM_KEYDOWN|WM_SYSKEYDOWN){

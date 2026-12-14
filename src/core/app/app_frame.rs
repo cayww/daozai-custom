@@ -190,21 +190,28 @@ impl App {
     }
     /// 入口视觉同步：玻璃档位/主题/形变参数、浏览器最小态与截图坐标。
     pub(super) fn sync_visual_env(&mut self, env: &Env, win: Rect, dt: f32) {
-        if self.settings.skin.is_gpu_glass() {
+        let render_skin = self.effective_skin();
+        let glass_pass = self.needs_glass_pass();
+        if glass_pass {
             // 桌面拓扑检测放在这里（而不是只放在抓屏路径）：切显示模式时岛仔多半
             // 是收起态、根本不抓屏，只在抓屏时检测会整段错过 —— 展开后仍用旧拓扑
             // 的背景，玻璃直接花掉。内部自带 ~100ms 降频，开销可忽略。
             crate::wgc::poll_topology();
             // 液态玻璃的背景来自实时抓屏，有动画/悬停/拖动时要保持高节拍。
-            self.glass_tick = crate::core::frame::glass_tick(
-                self.settings.skin,
-                self.glass_morph,
-                self.ctl_down,
-                env.cursor.is_some_and(|p| win.contains(p)),
-            );
+            // 外圈叠加型材质（如跑马灯）同样需要持续刷新材质 pass。
+            let cursor_in_window = env.cursor.is_some_and(|p| win.contains(p));
+            self.glass_tick = if render_skin.is_gpu_glass() {
+                crate::core::frame::glass_tick(render_skin, self.glass_morph, self.ctl_down, cursor_in_window)
+            } else if self.glass_morph > 0.01 || self.ctl_down || cursor_in_window {
+                1
+            } else {
+                3
+            };
         } else {
             self.glass_tick = 0;
         }
+        // 叠加型材质 + GPU 玻璃基础皮肤时，材质 pass 之前还要先画一遍 HLSL 玻璃 pass。
+        crate::gpu_glass::set_material_glass_under(self.hlsl_glass_pass());
         // 液态玻璃深/浅主题：自动模式按 OKLab 感知亮度判断（0.61/0.73 滞回避免闪），
         // 手动模式直接固定深或浅；WCAG luma 只做极端值兜底：过亮必须深墨字、过暗必须白字。
         // GPU 透镜已在展开期提前放行，矢量预览与 GPU 读同一个 liquid_k，
@@ -224,7 +231,7 @@ impl App {
         self.glass_morph=(self.glass_morph*0.74).max((dp*0.30).min(1.0));
         // 形变强度倍数来自设置项，每帧同步给着色器（成本就是一次原子写）。
         crate::gpu_glass::set_morph_scale(self.settings.liquid_morph);
-        if self.settings.skin == model::Skin::GlassLens {
+        if render_skin == model::Skin::GlassLens {
             // 玻璃透镜：暗色棚灯光学——更强的色散与折射、更细更亮的边缘高光，
             // 与液态玻璃的柔和磨砂观感明显区分（参数不写入用户设置）。
             crate::gpu_glass::set_liquid_optics(24.0, 10.0);
@@ -244,9 +251,9 @@ impl App {
         self.screen=env.screen;
         self.window_origin=env.window_origin;
         self.cursor_win=env.cursor;
-        if self.settings.skin.is_glass() {
+        if render_skin.is_glass() {
             self.glass_tint=crate::core::frame::glass_tint_step(
-                self.settings.skin,env.backdrop,env.glass_blur,self.glass_tint,dt,
+                render_skin,env.backdrop,env.glass_blur,self.glass_tint,dt,
             );
         }
         // 下载流程（下载中/完成/取消的提示）活跃时不避让，保持常驻显示，
@@ -313,16 +320,10 @@ impl App {
         #[cfg(all(windows, feature="sdk-js"))]
         {
             // 每帧同步激活材质到 D3D11 运行时。源码未变时只更新参数，不会重复编译。
-            let material_on = self.plugins.active_material().is_some();
-            // 玻璃透镜是上游内置的 WGSL 材质（暗色棚灯反光），优先级高于插件材质：
-            // 选中它时不再把皮肤强制拉回「插件材质」，而是走内置透镜着色器。
+            // 不再把 settings.skin 改写为「插件材质」：整套外观型材质由 effective_skin()
+            // 临时接管渲染；仅外圈叠加型材质（跑马灯等）保留用户选择的皮肤作为基础外观。
+            // 玻璃透镜是上游内置的 WGSL 材质（暗色棚灯反光），优先级高于插件材质。
             let builtin_lens = self.settings.skin == crate::model::Skin::GlassLens;
-            if material_on && !builtin_lens && self.settings.skin != crate::model::Skin::PluginMaterial {
-                // 市场材质包依赖玻璃 pass；启用材质后皮肤固定为「插件材质」，
-                // 即使手动选了其它皮肤也会被拉回，避免出现"装了却没效果"。
-                self.settings.skin = crate::model::Skin::PluginMaterial;
-                crate::wgc::log("[wgsl-mat] 材质已启用，皮肤固定为「插件材质」");
-            }
             let applied = if builtin_lens {
                 // 内置玻璃透镜：上游 glass_lens.wgsl 原样转译，
                 // param(0) 控制棚灯反光是否随动画推进（0=静止）。
@@ -647,7 +648,7 @@ impl App {
             }
         }
         let want = want || self.hotkey_waiting_for_mouse;
-        let want = want && !self.mouse_passthrough && !hotkey_closed;
+        let want = want && !hotkey_closed;
         self.morph(want, hotkey_closed, env.t, dt);
         // 长条收窄后仍认原来的悬停位置，实际点击和滚轮继续按展开面板命中。
         if can_keep_hover && !was_open && self.open && hover_wants_open && !self.drag_hot {
@@ -715,7 +716,8 @@ impl App {
         let radius = if minimal_pill { BAR_H_MIN / 2.0 } else if pill { (w.min(h) * 0.5).min(lerp(thickness * 0.5, 26.0, pc)) } else { lerp(12.5, RAD * k.min(1.0), pc) };
         let flare_h = lerp(8.0, FLARE_H, pc);
         let thick = glass::thickness(PH);
-        let glass_skin = self.settings.skin.is_glass();
+        let render_skin = self.effective_skin();
+        let glass_skin = render_skin.is_glass();
         let layer = painter.layer_id();
         let palette = self.skin_palette();
         // 时光岛风景需要在岛体几何上绘制：page_time_island 会 take() 这个 backdrop，
@@ -734,9 +736,9 @@ impl App {
                 shoulder: (!pill).then_some((flare, flare_h)),
                 palette: palette.clone(),
                 translucent: glass_skin
-                    || self.settings.skin.is_gpu_glass()
-                    || self.settings.skin.animates()
-                    || matches!(self.settings.skin, model::Skin::Fluid),
+                    || render_skin.is_gpu_glass()
+                    || render_skin.animates()
+                    || matches!(render_skin, model::Skin::Fluid),
             });
         }
         // 换色时跳过的图形范围（岛体底色、阴影、吉祥物）。
@@ -753,7 +755,7 @@ impl App {
         // pill_shadow/shadow_docked 在迁移后全部失效。液态皮肤这里直接不画，
         // 交给 shader 按岛体 SDF 画外阴影，形状/位置/方向天然与玻璃一致。
         // 其他皮肤维持原有 egui 实心阴影观感。
-        let liquid_skin = self.settings.skin.is_gpu_glass();
+        let liquid_skin = render_skin.is_gpu_glass();
         let island_shadow=|r:Rect,flare:f32,flare_h:f32,radius:f32,strength:f32| {
             if liquid_skin {
                 // 投影已移到 shader，egui 不画（liquid_shadow 开关在 shader 侧生效）。
@@ -786,7 +788,7 @@ impl App {
             painter.rect_filled(r,r.width()/2.0,paint::alpha(self.glass_fill(),appear));
             if glass_skin {painter.rect_stroke(r,r.width()/2.0,egui::Stroke::new(1.0_f32,paint::alpha(self.glass_rim(),appear)),egui::StrokeKind::Inside);}
         }
-        if self.settings.skin==model::Skin::Fluid {
+        if render_skin==model::Skin::Fluid {
             self.fluid_origin=body.min;
             let art=self.music_artwork.as_ref().map(|(texture,_,_)|texture.id());
             if art!=self.fluid_art || self.player.now.title!=self.fluid_title {
@@ -1041,7 +1043,8 @@ impl App {
             || !self.notice_width.settled(1.0);
         let pet_visible=self.pet_a>0.01 && !self.open && !minimal_pill;
         // 星雨/深海的粒子与波纹需要持续重绘；悬浮云沿用自带 animating 判断。
-        let ambient=(self.settings.skin==model::Skin::Fluid && self.fluid.animating() || self.settings.skin.animates()) || self.pomo.running && (self.open && self.page==1 || !self.open && !minimal_pill && self.notice.is_none() && bar::animations_enabled())
+        let render_skin=self.effective_skin();
+        let ambient=(render_skin==model::Skin::Fluid && self.fluid.animating() || render_skin.animates()) || self.pomo.running && (self.open && self.page==1 || !self.open && !minimal_pill && self.notice.is_none() && bar::animations_enabled())
             || self.player.now.playing && (self.open && self.page==0 || !self.open && !minimal_pill && self.notice.is_none() && self.player.now.is_island_media())
             || self.notice.as_ref().is_some_and(|notice|notice.meeting.is_some())
             || self.wireless_animating();
@@ -1076,7 +1079,7 @@ impl App {
         // 抓屏管线本身，所以留了开关。任何输入事件都会让 egui 立即重绘，
         // 悬停/点击的唤醒是即时的；媒体/通知状态变化最多 1 秒内被发现并回升到 30/60fps。
         let pill_still=pill_still(PillStillInput{
-            liquid:self.settings.skin.is_gpu_glass(),
+            liquid:self.needs_glass_pass(),
             open:self.open, cursor_far, transitioning, ambient, lyric_scrolling,
             toast:self.toast.is_some(), media:self.player.now.playing,
             notice:self.notice.is_some(), hud:self.hud_notice.is_none(),

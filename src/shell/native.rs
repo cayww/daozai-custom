@@ -22,8 +22,9 @@ use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetCapture, ReleaseCapture, RegisterHotKey, UnregisterHotKey,
-    HOT_KEY_MODIFIERS, MOD_NOREPEAT, VK_F9, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
-    VK_XBUTTON1, VK_XBUTTON2,
+    HOT_KEY_MODIFIERS, MOD_NOREPEAT, VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LSHIFT,
+    VK_LBUTTON, VK_MENU, VK_MBUTTON, VK_RCONTROL, VK_RMENU, VK_RBUTTON, VK_RSHIFT,
+    VK_SHIFT, VK_XBUTTON1, VK_XBUTTON2,
 };
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -40,7 +41,7 @@ static FG_CHANGED: AtomicBool = AtomicBool::new(false);
 // 前台事件在安装钩子的 UI 线程上派发。
 thread_local! {
     static FG_CONTEXT: std::cell::RefCell<Option<eframe::egui::Context>> = const { std::cell::RefCell::new(None) };
-    static CLICK_THROUGH_HOLD: std::cell::Cell<ClickThroughHold> = const { std::cell::Cell::new(ClickThroughHold { hwnd: HWND(std::ptr::null_mut()), passive: false, key_down: false, active: false }) };
+    static CLICK_THROUGH_HOLD: std::cell::Cell<ClickThroughHold> = const { std::cell::Cell::new(ClickThroughHold { hwnd: HWND(std::ptr::null_mut()), passive: false, key: None, key_down: false, active: false }) };
     static ISLAND_HOTKEY: std::cell::Cell<Option<(HWND, i32, crate::model::WechatWakeShortcut)>> = const { std::cell::Cell::new(None) };
     static ISLAND_HOTKEY_PRESSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -49,6 +50,8 @@ thread_local! {
 struct ClickThroughHold {
     hwnd: HWND,
     passive: bool,
+    /// 当前生效的按住键；None 表示未开启鼠标穿透。
+    key: Option<crate::model::MousePassthroughKey>,
     key_down: bool,
     active: bool,
 }
@@ -65,7 +68,11 @@ impl ClickThroughHold {
         CLICK_THROUGH_HOLD.set(hold);
         if changed {
             unsafe {
-                set_mouse_passthrough_style(hold.hwnd, hold.passive || active);
+                // 分层显示窗口靠 owner alpha=1 承载画面；穿透时保留它，避免画面消失。
+                let mut alpha = 255;
+                let keep_layered = GetLayeredWindowAttributes(hold.hwnd, None, Some(&mut alpha), None).is_ok()
+                    && alpha == crate::layered::OWNER_ALPHA;
+                set_mouse_passthrough_style(hold.hwnd, hold.passive || active, keep_layered);
                 if active && GetCapture() == hold.hwnd { let _ = ReleaseCapture(); }
             }
         }
@@ -79,8 +86,45 @@ fn any_mouse_button_down() -> bool {
         .any(|key| unsafe { GetAsyncKeyState(key.0 as i32) < 0 })
 }
 
-/// 全局键盘钩子收到 F9 按下/松开时调用。
-pub(crate) fn click_through_key_changed(down: bool) {
+/// 钩子收到按键事件时判断「按住键」是否仍处于按下状态。
+/// Alt/Ctrl/Shift 左右键共用同一个虚拟键，钩子回调时异步状态尚未更新，
+/// 因此收到一侧松开时还要查另一侧是否仍按着。
+fn held_after_key_event(
+    key: crate::model::MousePassthroughKey,
+    code: u32,
+    down: bool,
+    is_down: impl Fn(u16) -> bool,
+) -> Option<bool> {
+    let key = key.virtual_key();
+    if code == u32::from(key) { return Some(down); }
+    let [left, right] = match key {
+        key if key == VK_MENU.0 => [VK_LMENU.0, VK_RMENU.0],
+        key if key == VK_CONTROL.0 => [VK_LCONTROL.0, VK_RCONTROL.0],
+        key if key == VK_SHIFT.0 => [VK_LSHIFT.0, VK_RSHIFT.0],
+        _ => return None,
+    };
+    if code == u32::from(left) { Some(down || is_down(right)) }
+    else if code == u32::from(right) { Some(down || is_down(left)) }
+    else { None }
+}
+
+/// 全局键盘钩子收到任意按键按下/松开时调用，由当前配置的穿透键过滤。
+pub(crate) fn click_through_key_changed(code: u32, down: bool) {
+    let Some(key) = CLICK_THROUGH_HOLD.get().key else { return; };
+    if let Some(held) = held_after_key_event(key, code, down, |key| unsafe { GetAsyncKeyState(i32::from(key)) < 0 }) {
+        update_click_through_key(held);
+    }
+}
+
+/// 设置里开启/关闭鼠标穿透或更换快捷键时调用。
+pub fn set_mouse_passthrough_key(key: Option<crate::model::MousePassthroughKey>) {
+    let hold = CLICK_THROUGH_HOLD.get();
+    if hold.key == key { return; }
+    CLICK_THROUGH_HOLD.set(ClickThroughHold { key, ..hold });
+    update_click_through_key(false);
+}
+
+fn update_click_through_key(down: bool) {
     let hold = CLICK_THROUGH_HOLD.get();
     if hold.hwnd.0.is_null() || hold.key_down == down { return; }
     ClickThroughHold::sync(down, any_mouse_button_down());
@@ -91,13 +135,20 @@ pub(crate) fn click_through_key_changed(down: bool) {
     });
 }
 
-unsafe fn set_mouse_passthrough_style(hwnd: HWND, passive: bool) {
+unsafe fn set_mouse_passthrough_style(hwnd: HWND, passive: bool, keep_layered: bool) {
     let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
     let transparent = WS_EX_TRANSPARENT.0 as isize;
-    if passive && ex & transparent == 0 {
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | transparent);
+    let layered = WS_EX_LAYERED.0 as isize;
+    if passive && (ex & (transparent | layered)) != (transparent | layered) {
+        // 跨进程点击穿透需要 WS_EX_LAYERED | WS_EX_TRANSPARENT；单靠 HTTRANSPARENT
+        // 只对同线程窗口有效。DComp 窗口加分层位后要显式给 alpha=255 才保持可见。
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | transparent | layered);
+        if !keep_layered {
+            let _ = SetLayeredWindowAttributes(hwnd, windows::Win32::Foundation::COLORREF(0), 255, LWA_ALPHA);
+        }
     } else if !passive && ex & transparent != 0 {
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex & !transparent);
+        let remove = if keep_layered { transparent } else { transparent | layered };
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex & !remove);
     }
 }
 
@@ -1015,10 +1066,12 @@ impl Window {
             px(region.0 + region.2),
             px(region.1 + region.3),
         );
-        // 按住 F9 临时穿透：只改点击目标，不改 D3D11 自绘栈的逐像素渲染。
+        // 按住配置的穿透键临时穿透：只改点击目标，不改 D3D11 自绘栈的逐像素渲染。
         let hold = CLICK_THROUGH_HOLD.get();
         let temporary_passthrough = hold.hwnd == self.hwnd && (hold.key_down || hold.active)
-            && ClickThroughHold::sync(unsafe { GetAsyncKeyState(VK_F9.0 as i32) < 0 }, any_mouse_button_down());
+            && ClickThroughHold::sync(hold.key_down && hold.key.is_some_and(|key| unsafe {
+                GetAsyncKeyState(i32::from(key.virtual_key())) < 0
+            }), any_mouse_button_down());
         // 仅在拖动进入感应区后扩大 OLE 接收区域，避免普通点击改变透明窗口裁剪。
         let button_down = unsafe {
             GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 || GetAsyncKeyState(VK_RBUTTON.0 as i32) < 0
@@ -1146,10 +1199,15 @@ impl Window {
         let raise = expanded && !self.expanded;
         unsafe { apply_style(self.hwnd, editing, raise) };
         let hold = CLICK_THROUGH_HOLD.get();
+        let keep_layered = matches!(self.layering, Layering::Active(_));
         if hold.hwnd == self.hwnd {
             CLICK_THROUGH_HOLD.set(ClickThroughHold { passive: is_passive, ..hold });
-            unsafe { set_mouse_passthrough_style(self.hwnd, is_passive || hold.active); }
+            if hold.active && self.blur {
+                if let Some(backdrop) = &mut self.backdrop { backdrop.hide(); }
+                self.blur = false;
+            }
         }
+        unsafe { set_mouse_passthrough_style(self.hwnd, is_passive || hold.hwnd == self.hwnd && hold.active, keep_layered); }
         if let Layering::Active(layered) = &mut self.layering {
             layered.sync(self.hwnd, raise);
         }
@@ -1201,6 +1259,51 @@ impl Drop for Window {
 mod tests {
     use super::*;
     static NATIVE_STATE_LOCK: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn mouse_passthrough_style_adds_layered_transparent_and_restores() {
+        let _windows = crate::test_locks::native_windows();
+        let _guard = NATIVE_STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        unsafe {
+            let hwnd = CreateWindowExW(
+                WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+                windows::core::w!("BUTTON"), windows::core::w!(""), WS_POPUP | WS_VISIBLE,
+                80, 80, 80, 32, None, None, None, None,
+            ).unwrap();
+            set_mouse_passthrough_style(hwnd, true, false);
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            assert_ne!(ex & WS_EX_TRANSPARENT.0 as isize, 0, "穿透需要 WS_EX_TRANSPARENT");
+            assert_ne!(ex & WS_EX_LAYERED.0 as isize, 0, "跨进程穿透需要 WS_EX_LAYERED");
+            set_mouse_passthrough_style(hwnd, false, false);
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            assert_eq!(ex & WS_EX_TRANSPARENT.0 as isize, 0, "松开后恢复透明位");
+            assert_eq!(ex & WS_EX_LAYERED.0 as isize, 0, "非分层显示恢复时移除分层位");
+
+            // 分层显示（owner alpha=1）时穿透必须保留分层位与 alpha，否则画面消失。
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED.0 as isize);
+            SetLayeredWindowAttributes(hwnd, windows::Win32::Foundation::COLORREF(0), crate::layered::OWNER_ALPHA, LWA_ALPHA).unwrap();
+            set_mouse_passthrough_style(hwnd, true, true);
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            assert_ne!(ex & WS_EX_TRANSPARENT.0 as isize, 0);
+            assert_ne!(ex & WS_EX_LAYERED.0 as isize, 0);
+            set_mouse_passthrough_style(hwnd, false, true);
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            assert_eq!(ex & WS_EX_TRANSPARENT.0 as isize, 0);
+            assert_ne!(ex & WS_EX_LAYERED.0 as isize, 0, "分层显示的分层位要保留");
+            let _ = DestroyWindow(hwnd);
+        }
+    }
+
+    #[test]
+    fn hold_click_through_uses_configured_key_and_keeps_other_alt_key_held() {
+        let key = crate::model::MousePassthroughKey::default();
+        let left = VK_LMENU.0;
+        let right = VK_RMENU.0;
+        assert_eq!(held_after_key_event(key, left.into(), true, |_| false), Some(true));
+        assert_eq!(held_after_key_event(key, right.into(), false, |key| key == left), Some(true));
+        assert_eq!(held_after_key_event(key, left.into(), false, |key| key == left), Some(false));
+        assert_eq!(held_after_key_event(key, u32::from(b'A'), true, |_| true), None);
+    }
 
     #[test]
     fn dcomp_keeps_rect_window_region_even_with_legacy_opaque_flag() {let _windows=crate::test_locks::native_windows();
