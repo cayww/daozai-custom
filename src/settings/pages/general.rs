@@ -13,6 +13,92 @@ use crate::extras::{
     TIME_RANGE_HOURS_W, TIME_RANGE_CLOCK_W,
 };
 
+/// 组合键录入：点击按钮后捕获真实按键（带修饰键），同时可展开「手动输入」字符串框。
+/// 移植自上游 extras.rs::shortcut_control。
+fn shortcut_control(ui: &mut egui::Ui, value: &mut String, example: &str) {
+    use crate::model::KeyCombination;
+    ui.push_id(example, |ui| {
+        let state_id = ui.id().with("recorder");
+        let manual_id = ui.id().with("manual");
+        let active = ui.data(|d| d.get_temp::<egui::Id>(state_id));
+        let mut manual = ui.data(|d| d.get_temp::<bool>(manual_id)).unwrap_or_default();
+        let recording = active.is_some_and(|id| ui.memory(|m| m.has_focus(id)))
+            && ui.input(|i| i.focused);
+        if active.is_some() && !recording {
+            ui.data_mut(|d| d.remove::<egui::Id>(state_id));
+        }
+
+        let response = settings_control_row(ui, crate::t!("extras.hotkey"), SETTINGS_LABEL_W, |ui| {
+            let caption = if recording {
+                crate::tr!("请按下组合键", "Press shortcut")
+            } else if value.is_empty() {
+                crate::tr!("点击设置", "Click to set")
+            } else {
+                value.as_str()
+            };
+            let mut button = egui::Button::new(caption).min_size(egui::vec2(138.0, 26.0));
+            if recording {
+                button = button.stroke(ui.visuals().selection.stroke);
+            }
+            ui.add(button)
+        });
+        let mut stop = active.is_some() && !recording;
+        if recording {
+            let outside_click = ui.input(|i| {
+                i.pointer.any_pressed() && !i.pointer.interact_pos().is_some_and(|p| response.rect.contains(p))
+            });
+            if outside_click {
+                stop = true;
+            } else {
+                let event = ui.input(|i| i.events.iter().rev().find_map(|event| match event {
+                    egui::Event::Key { key, pressed: true, repeat: false, modifiers, .. } => Some((*key, *modifiers)),
+                    _ => None,
+                }));
+                if let Some((key, modifiers)) = event {
+                    let mut parts = Vec::with_capacity(4);
+                    if modifiers.ctrl { parts.push("Ctrl"); }
+                    if modifiers.alt { parts.push("Alt"); }
+                    if modifiers.shift { parts.push("Shift"); }
+                    parts.push(key.name());
+                    let candidate = parts.join("+");
+                    if key == egui::Key::Escape || KeyCombination::parse(&candidate).is_some() {
+                        ui.input_mut(|i| i.consume_key(modifiers, key));
+                        if key != egui::Key::Escape { *value = candidate; }
+                        stop = true;
+                    }
+                }
+            }
+        } else if response.clicked() && !stop {
+            response.request_focus();
+            ui.data_mut(|d| d.insert_temp(state_id, response.id));
+            ui.ctx().request_repaint();
+        }
+        if stop {
+            if let Some(id) = active { ui.memory_mut(|m| m.surrender_focus(id)); }
+            ui.data_mut(|d| d.remove::<egui::Id>(state_id));
+            ui.ctx().request_repaint();
+        }
+        settings_control_row(ui, "", SETTINGS_LABEL_W, |ui| {
+            ui.horizontal(|ui| {
+                let r = ui.small_button(if manual {
+                    crate::tr!("收起手动输入", "Hide manual input")
+                } else {
+                    crate::tr!("手动输入", "Enter manually")
+                });
+                if r.clicked() {
+                    manual = !manual;
+                    ui.data_mut(|d| d.insert_temp(manual_id, manual));
+                }
+                if manual {
+                    ui.add(egui::TextEdit::singleline(value).desired_width(124.0).char_limit(48)
+                        .hint_text(example));
+                }
+                r
+            }).inner
+        });
+    });
+}
+
 impl crate::app::App {
     pub(crate) fn tab_general(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, autostart: crate::model::AutostartState) {
     settings_card(ui,|ui|{
@@ -63,6 +149,46 @@ impl crate::app::App {
             }
         });
     }
+    #[cfg(windows)]
+    {
+        settings_label(ui, crate::t!("extras.shortcuts"));
+        settings_card(ui, |ui| {
+            use crate::model::KeyCombination;
+            let enabled = self.settings.island_hotkey_enabled;
+            let mut requested = enabled;
+            setting_row(ui, crate::t!("extras.open_daozai"),
+                crate::t!("extras.after_the_pointer_enters_daozai_moving_away_collapses_the_island"),
+                &mut requested);
+            let draft_id = ui.id().with("island-hotkey-draft");
+            let mut key = ui.data(|data| data.get_temp::<String>(draft_id))
+                .unwrap_or_else(|| self.settings.island_hotkey.clone());
+            shortcut_control(ui, &mut key, crate::model::DEFAULT_ISLAND_HOTKEY);
+            if key.trim() == self.settings.island_hotkey {
+                ui.data_mut(|data| data.remove::<String>(draft_id));
+            } else {
+                ui.data_mut(|data| data.insert_temp(draft_id, key.clone()));
+            }
+            let valid = KeyCombination::parse_island(key.trim()).is_some();
+            let apply = key.trim() != self.settings.island_hotkey
+                && ui.add_enabled(valid, egui::Button::new(crate::t!("extras.apply_shortcut"))).clicked();
+            if !valid { settings_hint(ui, crate::t!("extras.enter_a_valid_shortcut_such_as")); }
+            if self.island_hotkey_error { settings_hint(ui, crate::t!("extras.could_not_register_shortcut")); }
+            if apply || requested != enabled {
+                let key = if apply { key.trim().into() } else { self.settings.island_hotkey.clone() };
+                self.pending.push(Cmd::SetIslandHotkey { enabled: requested, key });
+                ctx.request_repaint_of(egui::ViewportId::ROOT);
+            }
+        });
+    }
+    #[cfg(windows)]
+    settings_card(ui, |ui| {
+        let on = self.mouse_passthrough();
+        let mut requested = on;
+        setting_row(ui, crate::tr!("鼠标穿透", "Mouse click-through"),
+            crate::tr!("按住 F9 再点击，可操作岛仔下方的应用；松开恢复。", "Hold F9 and click to reach the app behind Daozai; release to restore."),
+            &mut requested);
+        if requested != on { self.toggle_mouse_passthrough(); }
+    });
     settings_label(ui,crate::t!("extras.settings_appearance"));
     settings_card(ui,|ui|{
         use crate::settings_theme::SettingsTheme;
@@ -99,40 +225,6 @@ impl crate::app::App {
             settings_control_row_right(ui,crate::t!("extras.show_date"),date_modes);
         }
     });
-    #[cfg(windows)]
-    {
-        settings_label(ui, crate::t!("extras.shortcuts"));
-        settings_card(ui, |ui| {
-            use crate::model::KeyCombination;
-            let enabled = self.settings.island_hotkey_enabled;
-            let mut requested = enabled;
-            setting_row(ui, crate::t!("extras.open_daozai"),
-                crate::t!("extras.after_the_pointer_enters_daozai_moving_away_collapses_the_island"),
-                &mut requested);
-            let draft_id = ui.id().with("island-hotkey-draft");
-            let mut key = ui.data(|data| data.get_temp::<String>(draft_id))
-                .unwrap_or_else(|| self.settings.island_hotkey.clone());
-            ui.horizontal(|ui| {
-                ui.label(crate::t!("extras.hotkey"));
-                ui.add(egui::TextEdit::singleline(&mut key).desired_width(150.0).char_limit(48));
-            });
-            if key.trim() == self.settings.island_hotkey {
-                ui.data_mut(|data| data.remove::<String>(draft_id));
-            } else {
-                ui.data_mut(|data| data.insert_temp(draft_id, key.clone()));
-            }
-            let valid = KeyCombination::parse_island(key.trim()).is_some();
-            let apply = key.trim() != self.settings.island_hotkey
-                && ui.add_enabled(valid, egui::Button::new(crate::t!("extras.apply_shortcut"))).clicked();
-            if !valid { settings_hint(ui, crate::t!("extras.enter_a_valid_shortcut_such_as")); }
-            if self.island_hotkey_error { settings_hint(ui, crate::t!("extras.could_not_register_shortcut")); }
-            if apply || requested != enabled {
-                let key = if apply { key.trim().into() } else { self.settings.island_hotkey.clone() };
-                self.pending.push(Cmd::SetIslandHotkey { enabled: requested, key });
-                ctx.request_repaint_of(egui::ViewportId::ROOT);
-            }
-        });
-    }
     settings_label(ui,crate::t!("extras.startup"));
     settings_card(ui,|ui|{
         use crate::model::AutostartState;
