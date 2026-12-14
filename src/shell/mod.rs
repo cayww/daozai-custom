@@ -16,3 +16,5 @@ pub mod native;
 pub mod wechat;
 #[cfg(windows)]
 pub mod tray;
+#[cfg(all(windows, feature="wgsl-translate"))]
+pub(crate) mod wgsl_translate;

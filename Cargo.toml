@@ -40,7 +40,9 @@ required-features = ["record"]
 [features]
 # 上游 v0.6.70 插件集市默认启用；GPU 材质插件（sdk-material）排除，液态玻璃走定制 D3D11。
 # D3D12 栈默认编译，供插件市场材质使用；运行时仍优先 D3D11 自绘栈。
-default = ["sdk-js", "d3d12"]
+default = ["sdk-js", "d3d12", "wgsl-translate"]
+# WGSL→HLSL 转译：市场 D3D12 材质包在 D3D11 栈编译，随默认构建启用。
+wgsl-translate = ["dep:naga"]
 record = []
 # 内存剖析：cargo build --features memprof。Profiler 在进程退出时把 dhat-heap.json
 # 写到工作目录，main 里再挪进 data\diagnostics；配合 DAOZAI_MEMPROF_EXIT=<秒> 自动优雅退出。
@@ -125,6 +127,9 @@ bytemuck = { version = "1", features = ["derive"], optional = true }
 pollster = { version = "0.4", optional = true }
 # D3D12 材质栈专用 egui 0.31（vendor），与默认 egui 0.38 以别名共存。
 eframe_d3d12 = { package = "eframe", path = "vendor/eframe", version = "0.31", optional = true, default-features = false, features = ["wgpu", "direct-composition", "default_fonts"] }
+# WGSL→HLSL 通用转译：让市场 D3D12(WGSL) 材质包能在 D3D11 栈编译。
+# 版本对齐 d3d12 材质栈用的 wgpu 24 内部的 naga；hlsl-out 让 naga 输出 HLSL。
+naga = { version = "24", optional = true, default-features = false, features = ["wgsl-in", "hlsl-out"] }
 zip = { version = "9.7", default-features = false, features = ["deflate-flate2"] }
 ureq = { version = "2.12", default-features = false, features = ["native-tls"] }
 tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }

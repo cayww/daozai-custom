@@ -677,6 +677,7 @@ dependencies = [
  "log",
  "mailparse",
  "memmap2",
+ "naga 24.0.0",
  "native-tls",
  "pollster",
  "raw-window-handle",

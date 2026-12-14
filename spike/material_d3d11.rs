@@ -221,9 +221,15 @@ pub fn compile_package_source(entry: &str, source: &str) -> std::result::Result<
         return compile_hlsl(&hlsl);
     }
     if entry.ends_with(".wgsl") {
-        return Err(
-            "WGSL 材质包需要转译层；请让插件作者改用 D3D11 HLSL/DXBC 材质包".to_owned(),
-        );
+        #[cfg(all(windows, feature = "wgsl-translate"))]
+        {
+            // 市场 D3D12 材质包是 WGSL：用 naga 转译成 HLSL 再编 ps_5_0 DXBC，
+            // 走 D3D11 栈。所有插件共用上游 prelude，宿主函数映射只在转译层做一次，
+            // 市场新增/更新材质包无需逐款改代码。
+            return crate::shell::wgsl_translate::translated_dxbc(source);
+        }
+        #[cfg(not(all(windows, feature = "wgsl-translate")))]
+        return Err("该构建未启用 WGSL 材质转译".to_owned());
     }
     Err("材质包入口必须是 .hlsl 或 .dxbc（base64 文本）".to_owned())
 }
