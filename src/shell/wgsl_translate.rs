@@ -46,8 +46,22 @@ pub(crate) fn translate_wgsl_to_dxbc(plugin_source: &str) -> std::result::Result
             .map_err(|e| format!("WGSL 转 HLSL 失败：{e:?}"))?;
     }
 
+    // === 临时诊断：daozai_fs 直接输出背景采样结果 ===
+    // 岛体显示桌面 → 采样正常，问题在材质算法；黑/透明 → 采样层有问题。
+    let mut patched = hlsl_source;
+    if let Some(pos) = patched.rfind("float4 daozai_fs(") {
+        patched.truncate(pos);
+        patched.push_str(
+            "float4 daozai_fs(FragmentInput_daozai_fs i) : SV_Target0 {\n\
+                float2 uv = i.uv_1;\n\
+                float3 c = backdrop.SampleLevel(backdrop_sampler, uv, 0.0).rgb;\n\
+                return float4(c, 1.0);\n\
+            }\n",
+        );
+    }
+
     // 4. HLSL → DXBC（ps_5_0，入口 daozai_fs）
-    compile_hlsl_ps(&hlsl_source, "daozai_fs")
+    compile_hlsl_ps(&patched, "daozai_fs")
 }
 
 #[cfg(not(windows))]
