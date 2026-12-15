@@ -166,7 +166,8 @@ float4 fs(VSOut i) : SV_TARGET {
     float ppp = max(params.y, 0.01);
     // 内置 glass.vs 的 uv 是底原点；WGSL 透镜材质用 daozai_vs（顶原点）。
     // 这里把 p 与 body 都翻到顶原点，和 glass_lens.wgsl 的坐标系完全一致。
-    float2 p_bottom = i.uv * extra.xy;
+    // extra.x 是圆角半径，extra.y/z 才是纹理宽高（内置 glass.hlsl 用 float2(extra.y, extra.z)）。
+    float2 p_bottom = i.uv * float2(extra.y, extra.z);
     float2 p = float2(p_bottom.x, extra.z - p_bottom.y);
     float2 body_xy = float2(bounds.x, extra.z - bounds.y - bounds.w);
     float2 body_zw = bounds.zw;
