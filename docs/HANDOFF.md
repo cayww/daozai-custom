@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 23:47
+> **最后更新**：2026-12-16 00:11
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4536,3 +4536,21 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   exe sha256 前 16 `AC64FA0D103981AC` 已替换并重启（PID 20784）。新增回归
   `upstream_new_manifest_fields_parse_without_breaking_validation`（上游新字段解析 + 双权限 source_kind
   + sourceFileOptional 约束）。
+### 修复插件常用网站点击不拉起浏览器 + 测试文件默认 features 编译（2026-12-16 00:11，提交 `67e62ae0` / `9c98cb1d`）
+
+- 用户反馈：上游「我的常用网站」（tingfeng.favorite-sites）点网站能拉起浏览器，定制版不能。
+  该插件用画布 `hit.open`（白名单域名 baidu/bilibili/github/zhihu）触发 `ctx.open_url`。
+- 根因（关键）：定制版自研渲染循环不执行 egui 的 `OpenUrl` 命令，靠手动 drain 排进队列交给外壳。
+  但 `src/d3d11/runtime.rs` 主视口原来从 `ctx.output_mut()` drain——`ctx.run_ui()` 返回 FullOutput 后，
+  Context 内部的 platform output **已被取走**，这里 drain 到的是空的；真正的命令在 `egui_output.platform_output.commands`
+  里，随后 `split_output` 拿到 `po` 直接 `handle_platform_output` 丢掉了 OpenUrl。
+  子视口 `render()` 同样漏 drain。
+- 修法：主视口删掉无效的 `ctx.output_mut()` drain，改为在 `split_output` 得到 `po` 后
+  （`handle_platform_output` 之前）drain OpenUrl/CopyText 排进队列；子视口 `render()` 同样补上。
+  回归测试 `open_url_lives_in_full_output_not_context_after_run` 证明命令在 FullOutput 而非 Context。
+- 顺带修复：解封测试时 `local_management_test.rs` 里 `manage()` 第 5 参数的条件写成了
+  `#[cfg(feature="sdk-material")]` / `#[cfg(all(windows, feature="sdk-material"))]`，但方法签名是
+  `#[cfg(windows)]`——默认 features 下少传参报错。统一改为 `#[cfg(windows)]` 并去掉重复参数，
+  默认 features 与 sdk-js,sdk-material 两种配置均编译通过（提交 `9c98cb1d`）。
+- 验证：全量 lib `2020 passed / 0 failed / 156 ignored`（`--test-threads=1`）；双 bin 编译通过；
+  exe sha256 前 16 `0FE40826C1596A8C` 已替换并重启（PID 33476）。
