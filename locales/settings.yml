@@ -665,6 +665,10 @@ extras.liquid_glass_settings:
   zh-CN: "液态玻璃配置"
   en: "Liquid glass settings"
 
+extras.public_settings:
+  zh-CN: "公用参数"
+  en: "Shared settings"
+
 extras.loaded:
   zh-CN: "已读取"
   en: "Loaded"
@@ -1737,6 +1741,14 @@ appearance_page.liquid_glass_hint:
   zh-CN: "折射、色散、投影、休眠等液态玻璃专属参数，弹窗里调"
   en: "Refraction, chromatic aberration, shadows, idle behaviour and other liquid-glass settings, in a dialog."
 
+appearance_page.configure_public_settings:
+  zh-CN: "配置公用参数"
+  en: "Configure shared settings"
+
+appearance_page.public_settings_hint:
+  zh-CN: "显卡优先、主题、捕获鼠标指针、动效与性能等公用参数，弹窗里调"
+  en: "Shared options such as GPU preference, theme, cursor capture, motion and performance, in a dialog."
+
 appearance_page.island_interaction:
   zh-CN: "岛体交互"
   en: "Island interaction"
@@ -1884,6 +1896,10 @@ settings_sidebar.custom_integrations:
 liquid_cfg.intro:
   zh-CN: "左侧选分类，右侧只显示这一类参数；岛仔会保持预览形态，方便直接看效果"
   en: "Pick a category on the left; only that group is shown on the right. Daozai keeps the preview form so you can see changes immediately."
+
+liquid_cfg.public_intro:
+  zh-CN: "左侧选分类，右侧只显示这一类参数；这里的设置与用到它们的皮肤/材质共用同一份数值"
+  en: "Pick a category on the left; only that group is shown on the right. These values are shared by every skin or material that uses them."
 
 liquid_cfg.appearance_theme:
   zh-CN: "外观与主题"

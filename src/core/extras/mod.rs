@@ -1523,36 +1523,52 @@ fn liquid_cfg_slider_u8(
 
 /// （设置页开着 + 外观页 + 玻璃皮肤 + 弹窗开着）；离开外观页或关掉设置窗就自动收起弹窗。
 fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
-    // 液态玻璃参数与「兼容渲染（Direct3D 12）」无关：D3D11 自绘栈下也要能调。
-    // 只按入口按钮的显示条件收起弹窗（设置页 + 外观页 + 液态皮肤）。
-    if !(app.settings_open
-        && app.settings_tab == SETTINGS_TAB_APPEARANCE
-        && app.settings.skin == crate::model::Skin::Liquid)
-    {
+    // 液态玻璃/公用参数与「兼容渲染（Direct3D 12）」无关：D3D11 自绘栈下也要能调。
+    // 只按入口按钮的显示条件收起弹窗（设置页 + 外观页）。
+    if !(app.settings_open && app.settings_tab == SETTINGS_TAB_APPEARANCE) {
         app.liquid_cfg_open = false;
     }
     let mut open = app.liquid_cfg_open;
     if !open {
         return;
     }
-    egui::Window::new(egui::RichText::new(crate::t!("extras.liquid_glass_settings")).size(14.0).strong())
+    // 按当前皮肤/材质决定弹窗内容与标题：
+    //  - 液态玻璃：全部 5 类（含专属光学/高光）；
+    //  - 玻璃透镜 / 材质接管（材质皮肤）：主题、动效与性能、系统兼容（公用参数）；
+    //  - 其它皮肤：动效与性能、系统兼容（完全通用参数，如显卡优先）。
+    let skin = app.effective_skin();
+    let is_liquid = skin == crate::model::Skin::Liquid;
+    let glass_like = matches!(skin,
+        crate::model::Skin::Liquid | crate::model::Skin::GlassLens | crate::model::Skin::PluginMaterial);
+    let window_title = if is_liquid {
+        crate::t!("extras.liquid_glass_settings")
+    } else {
+        crate::t!("extras.public_settings")
+    };
+    egui::Window::new(egui::RichText::new(window_title).size(14.0).strong())
         .open(&mut open)
         .collapsible(false).resizable(false).default_width(650.0)
         .show(ctx, |ui| {
             ui.set_min_width(610.0);
-            settings_hint(ui, crate::t!("liquid_cfg.intro"));
+            settings_hint(ui, if is_liquid { crate::t!("liquid_cfg.intro") } else { crate::t!("liquid_cfg.public_intro") });
             ui.add_space(6.0);
             ui.horizontal_top(|ui| {
                 ui.vertical(|ui| {
                     ui.set_width(118.0);
                     ui.spacing_mut().item_spacing.y = 4.0;
-                    let sections: [(u8, &str); 5] = [
-                        (0, crate::t!("liquid_cfg.appearance_theme")),
-                        (1, crate::t!("liquid_cfg.optics")),
-                        (2, crate::t!("liquid_cfg.highlights")),
-                        (3, crate::t!("liquid_cfg.animation")),
-                        (4, crate::t!("liquid_cfg.system")),
-                    ];
+                    let mut sections: Vec<(u8, &'static str)> = Vec::new();
+                    if is_liquid {
+                        sections.push((0, crate::t!("liquid_cfg.appearance_theme")));
+                        sections.push((1, crate::t!("liquid_cfg.optics")));
+                        sections.push((2, crate::t!("liquid_cfg.highlights")));
+                    } else if glass_like {
+                        sections.push((0, crate::t!("liquid_cfg.appearance_theme")));
+                    }
+                    sections.push((3, crate::t!("liquid_cfg.animation")));
+                    sections.push((4, crate::t!("liquid_cfg.system")));
+                    if !sections.iter().any(|(tab, _)| *tab == app.liquid_cfg_tab) {
+                        app.liquid_cfg_tab = sections[0].0;
+                    }
                     for (tab, label) in sections {
                         if liquid_cfg_nav(ui, label, app.liquid_cfg_tab == tab).clicked() {
                             app.liquid_cfg_tab = tab;
@@ -1575,12 +1591,15 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                             settings_hint(ui, crate::t!("liquid_cfg.theme_intro"));
                             ui.add_space(4.0);
                             settings_card(ui, |ui| {
-                                let forms: [(bool, &str); 2] = [(false, crate::t!("liquid_cfg.expanded")), (true, crate::t!("liquid_cfg.collapsed"))];
-                                settings_control_row_right(ui, crate::t!("liquid_cfg.preview_form"), |ui| {
-                                    settings_segmented(ui, &mut app.liquid_preview_collapsed, &forms, 62.0);
-                                });
-                                settings_hint(ui, crate::t!("liquid_cfg.preview_form_hint"));
-                                ui.add_space(6.0);
+                                // 预览形态只属于液态玻璃调参；玻璃透镜/材质皮肤的公用参数里不显示。
+                                if is_liquid {
+                                    let forms: [(bool, &str); 2] = [(false, crate::t!("liquid_cfg.expanded")), (true, crate::t!("liquid_cfg.collapsed"))];
+                                    settings_control_row_right(ui, crate::t!("liquid_cfg.preview_form"), |ui| {
+                                        settings_segmented(ui, &mut app.liquid_preview_collapsed, &forms, 62.0);
+                                    });
+                                    settings_hint(ui, crate::t!("liquid_cfg.preview_form_hint"));
+                                    ui.add_space(6.0);
+                                }
                                 let themes: [(crate::model::LiquidTheme, &str); 3] = [
                                     (crate::model::LiquidTheme::Auto, crate::t!("liquid_cfg.auto")),
                                     (crate::model::LiquidTheme::Dark, crate::t!("liquid_cfg.dark")),
@@ -1667,11 +1686,14 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                                         if ui.button(crate::t!("liquid_cfg.restart_now")).clicked() { app.pending.push(crate::app::Cmd::RestartApp); }
                                     });
                                 }
-                                ui.add_space(6.0);
-                                let before = app.settings.liquid_cursor_capture;
-                                setting_row(ui, crate::t!("extras.capture_mouse_cursor"), crate::t!("extras.let_wgc_draw_the_desktop_cursor_into_the_gla_desc"), &mut app.settings.liquid_cursor_capture);
-                                if before != app.settings.liquid_cursor_capture { app.settings.save(); }
-                                settings_hint(ui, crate::t!("liquid_cfg.cursor_hint"));
+                                // 捕获鼠标指针只对走 WGC 抓屏的玻璃类皮肤/材质有意义。
+                                if glass_like {
+                                    ui.add_space(6.0);
+                                    let before = app.settings.liquid_cursor_capture;
+                                    setting_row(ui, crate::t!("extras.capture_mouse_cursor"), crate::t!("extras.let_wgc_draw_the_desktop_cursor_into_the_gla_desc"), &mut app.settings.liquid_cursor_capture);
+                                    if before != app.settings.liquid_cursor_capture { app.settings.save(); }
+                                    settings_hint(ui, crate::t!("liquid_cfg.cursor_hint"));
+                                }
                             });
                         }
                     }

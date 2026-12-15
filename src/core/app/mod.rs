@@ -1681,9 +1681,9 @@ impl App {
     pub(crate) fn hlsl_glass_pass(&self)->bool{
         match self.effective_skin() {
             model::Skin::Liquid => true,
-            // 玻璃透镜默认由内置 WGSL 透镜材质画；叠加型材质（跑马灯等）叠在它上面时
-            // 材质 pass 被插件占用，底座改由 HLSL 玻璃 pass（透镜光学参数）代画。
-            model::Skin::GlassLens => self.material_overlay(),
+            // 玻璃透镜始终由内置 WGSL 透镜材质画（含叠加型材质：底座用 set_base_lens 单独画，
+            // 外观保持暗色棚灯，不再被液态玻璃 HLSL pass 顶替）。
+            model::Skin::GlassLens => false,
             model::Skin::PluginMaterial => {
                 #[cfg(all(windows, feature="sdk-js"))]
                 { self.plugins.active_material().is_none() || self.material_overlay() }

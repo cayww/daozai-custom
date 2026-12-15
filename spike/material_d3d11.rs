@@ -188,6 +188,84 @@ pub fn set_active(id: Option<&str>, entry: &str, source: &str, params: [f32; 32]
     }
 }
 
+/// 叠加型材质（只画外圈）场景的「玻璃透镜底座」材质。
+///
+/// 玻璃透镜（Skin::GlassLens）原本由内置 glass_lens.wgsl 材质渲染；一旦启用只画外圈的
+/// 叠加型材质（多彩描边等），材质 pass 被插件占用，底座就不能再靠 HLSL 玻璃 pass 顶替
+/// （那样外观会从暗色棚灯变成液态玻璃）。这里单独存一份底座材质：runtime 先画它，再叠插件材质。
+struct BaseMaterial {
+    generation: u64,
+    key: String,
+    dxbc: Option<Vec<u8>>,
+    vs_dxbc: Option<Vec<u8>>,
+    params: [f32; 32],
+    is_wgsl: bool,
+}
+
+fn base() -> &'static Mutex<BaseMaterial> {
+    static BASE: Mutex<BaseMaterial> = Mutex::new(BaseMaterial {
+        generation: 0,
+        key: String::new(),
+        dxbc: None,
+        vs_dxbc: None,
+        params: [0.0; 32],
+        is_wgsl: false,
+    });
+    &BASE
+}
+
+fn base_lock() -> std::sync::MutexGuard<'static, BaseMaterial> {
+    base().lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// 设置玻璃透镜底座材质（内置 glass_lens.wgsl）。源码不变时只更新参数。
+pub fn set_base_lens(entry: &str, source: &str, params: [f32; 32]) -> Result<()> {
+    if source.is_empty() { clear_base_lens(); return Ok(()); }
+    let key = format!("{entry}\0{source}");
+    {
+        let state = base_lock();
+        if state.key == key && state.dxbc.is_some() {
+            let mut state = base_lock();
+            state.params = params;
+            return Ok(());
+        }
+    }
+    let compiled = compile_package_shaders(entry, source);
+    let mut state = base_lock();
+    state.generation += 1;
+    state.key = key;
+    state.params = params;
+    state.is_wgsl = entry.ends_with(".wgsl");
+    match compiled {
+        Ok((dxbc, vs_dxbc)) => { state.dxbc = Some(dxbc); state.vs_dxbc = vs_dxbc; Ok(()) }
+        Err(error) => { state.dxbc = None; state.vs_dxbc = None; Err(fail(&error)) }
+    }
+}
+
+/// 清掉玻璃透镜底座材质（离开叠加材质/玻璃透镜皮肤时调用）。
+pub fn clear_base_lens() {
+    let mut state = base_lock();
+    if state.dxbc.is_none() && state.key.is_empty() { return; }
+    state.generation += 1;
+    state.key.clear();
+    state.dxbc = None;
+    state.vs_dxbc = None;
+    state.params = [0.0; 32];
+    state.is_wgsl = false;
+}
+
+/// 取底座透镜材质：`(generation, ps_dxbc, vs_dxbc, params, is_wgsl)`。
+pub fn base_snapshot() -> Option<(u64, Vec<u8>, Option<Vec<u8>>, [f32; 32], bool)> {
+    let state = base_lock();
+    let dxbc = state.dxbc.clone()?;
+    Some((state.generation, dxbc, state.vs_dxbc.clone(), state.params, state.is_wgsl))
+}
+
+/// 底座透镜材质参数（变化不递增 generation）。
+pub fn base_params() -> [f32; 32] {
+    base_lock().params
+}
+
 /// 没有激活材质时清掉像素着色器，D3D11 运行时回退到内置液态玻璃 pass。
 pub fn clear() {
     let mut state = lock();

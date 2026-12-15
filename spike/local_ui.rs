@@ -2101,8 +2101,8 @@ impl LocalPlugins {
         if let Some(takes_over) = takes_over {
             settings_hint(ui, if takes_over {
                 crate::tr!(
-                    "当前材质接管整套外观，皮肤选择已隐藏；停用材质后恢复。",
-                    "This material takes over the whole appearance, so the skin picker is hidden. Disable it to restore the skin."
+                    "当前材质接管整套外观，皮肤处显示为「材质皮肤」；切换其它皮肤会停用材质并恢复。",
+                    "This material takes over the whole appearance and is shown as the Material skin. Picking another skin disables the material and restores that skin."
                 )
             } else {
                 crate::tr!(

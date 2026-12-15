@@ -987,8 +987,8 @@ model.deep_sea_description:
   zh-CN: "深邃蓝渐变，缓慢流动的波纹"
   en: "Deep blue gradient with slowly drifting ripples"
 model.plugin_material:
-  zh-CN: "插件材质"
-  en: "Plugin Material"
+  zh-CN: "材质皮肤"
+  en: "Material skin"
 model.plugin_material_description:
-  zh-CN: "由已启用的插件材质包渲染岛体外观"
-  en: "Rendered by the enabled plugin material pack"
+  zh-CN: "由已启用的材质接管整套岛体外观；在下方切换材质，点其它皮肤会停用材质"
+  en: "The enabled material takes over the whole island. Switch packs in the Material dropdown below; picking another skin disables the material."

@@ -467,6 +467,15 @@ pub struct D3d11Runtime {
     /// 当前材质是否 WGSL 转译而来（Frame cbuffer 布局 vs GlassParams 布局）。
     #[cfg(feature="sdk-js")]
     material_is_wgsl: bool,
+    /// 叠加型材质 + 玻璃透镜皮肤时的「底座透镜材质」（内置 glass_lens.wgsl）。
+    #[cfg(feature="sdk-js")]
+    base_ps: Option<ID3D11PixelShader>,
+    #[cfg(feature="sdk-js")]
+    base_vs: Option<ID3D11VertexShader>,
+    #[cfg(feature="sdk-js")]
+    base_gen: u64,
+    #[cfg(feature="sdk-js")]
+    base_is_wgsl: bool,
     /// 材质输出明暗采样：节流时刻与读回暂存纹理（用于决定文字/控件主题色）。
     #[cfg(feature="sdk-js")]
     material_theme_last: Option<std::time::Instant>,
@@ -569,6 +578,14 @@ impl D3d11Runtime {
             material_probe_gen: 0,
             #[cfg(feature="sdk-js")]
             material_is_wgsl: false,
+            #[cfg(feature="sdk-js")]
+            base_ps: None,
+            #[cfg(feature="sdk-js")]
+            base_vs: None,
+            #[cfg(feature="sdk-js")]
+            base_gen: 0,
+            #[cfg(feature="sdk-js")]
+            base_is_wgsl: false,
             #[cfg(feature="sdk-js")]
             material_theme_last: None,
             #[cfg(feature="sdk-js")]
@@ -1204,6 +1221,38 @@ impl D3d11Runtime {
         }
     }
 
+    /// 底座透镜材质（glass_lens.wgsl）DXBC 变化时重建 PS/VS。
+    #[cfg(feature="sdk-js")]
+    fn sync_base_shader(&mut self) {
+        let Some((generation, dxbc, vs_dxbc, _, is_wgsl)) = crate::local_plugins::material_d3d11::base_snapshot() else {
+            self.base_ps = None;
+            self.base_vs = None;
+            self.base_gen = 0;
+            self.base_is_wgsl = false;
+            return;
+        };
+        if generation == self.base_gen { return; }
+        self.base_gen = generation;
+        self.base_is_wgsl = is_wgsl;
+        unsafe {
+            self.base_vs = None;
+            if let Some(vs_bytes) = vs_dxbc.as_ref() {
+                let mut vs = None;
+                if self.device.CreateVertexShader(vs_bytes, None, Some(&mut vs)).is_ok() {
+                    self.base_vs = vs;
+                }
+            }
+            let mut ps = None;
+            match self.device.CreatePixelShader(&dxbc, None, Some(&mut ps)) {
+                Ok(()) => { self.base_ps = ps; }
+                Err(error) => {
+                    dlog(&format!("base lens pixel shader FAILED: {error:?}"));
+                    self.base_ps = None;
+                }
+            }
+        }
+    }
+
     /// 懒创建材质采样用的 1024×1024 staging 纹理（明暗采样与中心 alpha 探测共用）。
     #[cfg(feature="sdk-js")]
     fn ensure_theme_staging(&mut self) -> bool {
@@ -1371,11 +1420,16 @@ impl D3d11Runtime {
 
     fn draw_glass(&mut self, win_w: u32, win_h: u32, u: &GlassParams) {
         #[cfg(feature="sdk-js")]
-        self.sync_material_shader();
+        {
+            self.sync_material_shader();
+            self.sync_base_shader();
+        }
         #[cfg(feature="sdk-js")]
         let mut probe_frame: Option<WgslFrame> = None;
         #[cfg(feature="sdk-js")]
         let mut real_frame: Option<WgslFrame> = None;
+        #[cfg(feature="sdk-js")]
+        let mut base_frame: Option<WgslFrame> = None;
         unsafe {
             let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
             if self.ctx.Map(&self.glass.cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
@@ -1412,6 +1466,12 @@ impl D3d11Runtime {
                 let brightness = crate::gpu_glass::background_luma().clamp(0.0, 1.0);
                 let frame = WgslFrame::from_glass(u, plugin, self.glass.bg_w, self.glass.bg_h,
                     self.wgsl_time, self.wgsl_origin, expansion, speed, self.wgsl_morph, brightness);
+                if self.base_ps.is_some() && self.base_is_wgsl {
+                    // 玻璃透镜底座：参数用 base 材质的（玻璃透镜 param(0)=棚灯动画开关）。
+                    let bp = crate::local_plugins::material_d3d11::base_params();
+                    base_frame = Some(WgslFrame::from_glass(u, bp, self.glass.bg_w, self.glass.bg_h,
+                        self.wgsl_time, self.wgsl_origin, expansion, speed, self.wgsl_morph, brightness));
+                }
                 if self.material_probe_gen != self.material_gen {
                     // 新材质首帧：用展开态探测它是否自绘岛体（见下方 probe）。
                     let mut probe = frame;
@@ -1557,15 +1617,57 @@ impl D3d11Runtime {
             }
             #[cfg(feature="sdk-js")]
             if wgsl_material && crate::gpu_glass::material_glass_under() {
-                // 叠加型材质 + 液态玻璃基础皮肤：先画内置 HLSL 玻璃 pass（岛体/阴影/控件透镜），
-                // 再让材质 pass 以预乘 alpha 叠在外圈上。
-                ctx.VSSetShader(&self.glass.vs, None);
-                ctx.PSSetShader(&self.glass.ps, None);
-                ctx.PSSetConstantBuffers(0, Some(&[Some(self.glass.cbuf.clone())]));
-                ctx.PSSetConstantBuffers(1, Some(&[Some(self.glass.plugin_cbuf.clone())]));
-                ctx.PSSetShaderResources(0, Some(&[Some(self.glass.bg_srv.clone())]));
-                ctx.PSSetSamplers(0, Some(&[Some(self.glass.sampler.clone())]));
-                ctx.Draw(3, 0);
+                if let (Some(base_ps), Some(base)) = (self.base_ps.as_ref(), base_frame.as_ref()) {
+                    // 叠加型材质 + 玻璃透镜皮肤：底座用内置玻璃透镜材质（glass_lens.wgsl），
+                    // 再让插件材质以预乘 alpha 叠在外圈上。
+                    let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
+                    if self.ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
+                        ptr::copy_nonoverlapping(base as *const WgslFrame as *const u8,
+                            mapped.pData as *mut u8, std::mem::size_of::<WgslFrame>());
+                        self.ctx.Unmap(&self.glass.wgsl_frame_cbuf, 0);
+                    }
+                    let bp = crate::local_plugins::material_d3d11::base_params();
+                    let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
+                    if self.ctx.Map(&self.glass.plugin_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
+                        ptr::copy_nonoverlapping(bp.as_ptr() as *const u8,
+                            mapped.pData as *mut u8, bp.len() * std::mem::size_of::<f32>());
+                        self.ctx.Unmap(&self.glass.plugin_cbuf, 0);
+                    }
+                    ctx.VSSetShader(self.base_vs.as_ref().unwrap_or(&self.glass.vs), None);
+                    ctx.PSSetShader(base_ps, None);
+                    ctx.PSSetConstantBuffers(0, Some(&[Some(self.glass.wgsl_frame_cbuf.clone())]));
+                    ctx.PSSetConstantBuffers(1, Some(&[Some(self.glass.plugin_cbuf.clone())]));
+                    ctx.PSSetShaderResources(1, Some(&[Some(self.glass.bg_srv.clone())]));
+                    let samplers = [None, None, Some(self.glass.sampler.clone())];
+                    ctx.PSSetSamplers(0, Some(&samplers));
+                    ctx.Draw(3, 0);
+                    // 恢复叠加材质 pass：frame / plugin 参数写回当前材质。
+                    if let Some(real) = real_frame.as_ref() {
+                        let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
+                        if self.ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
+                            ptr::copy_nonoverlapping(real as *const WgslFrame as *const u8,
+                                mapped.pData as *mut u8, std::mem::size_of::<WgslFrame>());
+                            self.ctx.Unmap(&self.glass.wgsl_frame_cbuf, 0);
+                        }
+                    }
+                    let overlay = crate::local_plugins::material_d3d11::active_params();
+                    let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
+                    if self.ctx.Map(&self.glass.plugin_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
+                        ptr::copy_nonoverlapping(overlay.as_ptr() as *const u8,
+                            mapped.pData as *mut u8, overlay.len() * std::mem::size_of::<f32>());
+                        self.ctx.Unmap(&self.glass.plugin_cbuf, 0);
+                    }
+                } else {
+                    // 叠加型材质 + 液态玻璃皮肤：先画内置 HLSL 玻璃 pass（岛体/阴影/控件透镜），
+                    // 再让材质 pass 以预乘 alpha 叠在外圈上。
+                    ctx.VSSetShader(&self.glass.vs, None);
+                    ctx.PSSetShader(&self.glass.ps, None);
+                    ctx.PSSetConstantBuffers(0, Some(&[Some(self.glass.cbuf.clone())]));
+                    ctx.PSSetConstantBuffers(1, Some(&[Some(self.glass.plugin_cbuf.clone())]));
+                    ctx.PSSetShaderResources(0, Some(&[Some(self.glass.bg_srv.clone())]));
+                    ctx.PSSetSamplers(0, Some(&[Some(self.glass.sampler.clone())]));
+                    ctx.Draw(3, 0);
+                }
                 // 恢复材质 pass 绑定。
                 ctx.VSSetShader(vs, None);
                 ctx.PSSetShader(ps, None);
