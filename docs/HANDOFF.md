@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 22:04
+> **最后更新**：2026-12-15 22:22
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4434,3 +4434,23 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 验证：cargo check --all-targets 通过；新增单测通过；dev-release 全量 lib `1871 passed / 0 failed / 145 ignored`
   （`--test-threads=1`）；dev-release 双 bin 编译通过；exe sha256 前 16 `B33190826CA0F265` 已替换安装目录并
   重启（PID 21828）。实机设置弹窗请用户确认。
+### 插件契约补漏：Codex 启动方法名 + 常驻动作结果提示（2026-12-15 22:22，提交 `4c531cbb`）
+
+- 承接上一节「还会不会漏接」的盘点：先更正一处判断——**Codex 启动校验并未缺失**，定制版
+  `spike/local.rs` 用 `is_action = matches!(&call, Call::Action { .. })` 已等价实现上游
+  `Call::can_request_host_launch()`（上游方法体就是这句 `matches!`）。本次只是补回方法名，
+  `local.rs` 改用 `call.can_request_host_launch()`，行为完全不变，并让上游测试里的同名调用
+  重新有对应实现。新增 `only_action_calls_can_request_host_launch` 锁定契约。
+- 真正的漏接是 pinned 结果：`spike/plugin_interactions.rs::finish_pinned_action` 在
+  `local.rs` 有 3 处写入 `pinned_action_results`，但全仓搜不到消费者（上游 `src/app.rs:5109`
+  每帧 `take_pinned_action_result()` 并显示「操作已完成/失败」）。后果：常驻插件按钮点击后
+  没有异步完成提示，队列只增不减。
+- 修法：补回 `LocalPlugins::take_pinned_action_result()`；`src/core/app/mod.rs` 主循环在
+  `tick_features_with_visible_status` 后每帧取一次，`self.say(...)` + `toast_below = true`
+  显示提示；新增 i18n `local_ui.action_complete` / `local_ui.action_failed`（zh/en）。
+- 验证：`cargo check --all-targets` 通过；新增两项契约测试通过；dev-release 全量 lib
+  `1873 passed / 0 failed / 145 ignored`（`--test-threads=1`）；dev-release 双 bin 编译通过；
+  exe sha256 前 16 `DE0E860B1BFA2D61` 已替换安装目录并重启（PID 30116）。
+- 盘点遗留（本轮未动）：75 个被 `feature="__spike_tests_off__"` 屏蔽的 spike 契约测试；
+  `script_settings_ui.rs` 的时区控件缺拖拽排序（有等价搜索选择器，不阻塞）；
+  `market*.rs` 的上新/发布通道差异（影响发现新插件，不影响已装插件运行）。
