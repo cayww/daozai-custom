@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 20:18
+> **最后更新**：2026-12-15 20:27
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4300,3 +4300,18 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   - `material_after_ui` 仅对 `overlay-only`（描边型）为真；`overlay-covers-collapsed` 仍在 egui 之前画（内容之下）。
   - `App::material_collapsed_cover()`（overlay + covers_collapsed + 非 GPU 玻璃皮肤）；`paint_body` 用 `smoothstep(0.02,0.35,progress)` multiply_opacity 淡出 egui 皮肤底色，收起态只留材质背景采样，内容仍可见。
 - 验证：编译通过；按用户要求未跑全量测试。运行中 `active-material=cijianke.transparent-island`、`skin=glass_lens`，`diagnostics/liquid-glass.log` 出现 `probe body alpha=0 collapsed=Some(255) -> overlay-covers-collapsed`，分类正确。dev-release exe sha256 前 16 `ee8096e0ac87c7d8` 已部署重启（PID 26440）。其余皮肤实机待确认。
+
+### 外观材质宿主健壮性加固（2026-12-15 20:27，提交 `b6d712f3`）
+
+- 用户已实测全部外观材质插件（除屏蔽的液态玻璃/圣诞桌面），要求排查后续新外观插件的健壮性风险。
+- 本轮修复：
+  1. 材质编译失败/非 WGSL 转译/runtime 建 PS·VS 失败：`material_d3d11::usable()` + `mark_unusable(gen)`，`App::active_plugin_material()` 返回 None → 回退基础皮肤（不再出现 `needs_glass_pass` 为真却落到 `glass.ps` 把经典/奶油等画成液态玻璃）；`set_active` 同源码失败直接返回，不再每帧重编/刷日志。
+  2. 参数变化：`ActiveMaterial.probe_epoch` 递增，runtime 重新探测材质类型（不重建 shader）。
+  3. 探测改为岛体内部 5 点（中心+上下左右 1/4）读回最大 alpha，降低局部覆盖/镂空材质误判。
+- 已知残留（未改，属设计/契约层面，详见对话）：
+  - 外圈描边型 + egui 自绘皮肤只能在 egui 之后画材质（内容会被描边盖到），egui 底色与内容同 pass 无法拆分；
+  - 清单 `material.shadow` / `controls` / `spring` 字段宿主未消费（WGSL Frame ctl_* 固定值）；
+  - 探测为启发式（仅展开/收起两态覆盖），依赖参数/时间/指针才显现的材质可能分错类；overlay-covers-collapsed 与插件淡出曲线是约定值 0.02..0.35；
+  - 非 GPU 皮肤的叠加材质动画走 glass_tick，静止时按 idle_fps 节流；
+  - 单材质（不能叠加两个外观材质）；探测前 1~2 帧按整套材质渲染，切换瞬间可能有闪变。
+- 验证：dev-release 编译通过；dev-release exe sha256 前 16 `894ee02594e8e412` 已部署重启（PID 25744）。按用户要求未跑全量测试。
