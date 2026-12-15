@@ -97,6 +97,10 @@
           "calendar.source",
           "lyrics.source",
           "quota.source",
+          "quota.read",
+          "apps.launch",
+          "selection.read",
+          "appearance.christmas",
           "status.page",
           "status.canvas",
           "island.pinned",
@@ -128,9 +132,16 @@
       "uniqueItems": true
     },
     "refreshSeconds": {"type":"integer","minimum":5,"maximum":86400,"default":60},
+    "loopbackDefaultUrl": {"type":"string","maxLength":2048,"pattern":"^[Hh][Tt][Tt][Pp]://","description":"回环读取授权弹窗的预填地址。"},
+    "sourceFileOptional": {"type":"boolean","description":"上游字段。只读文件未授权时不阻塞渲染；仅用于 file 来源。"},
+    "writeSources": {"type":"array","maxItems":4,"description":"上游字段。本机动作目标；定制版不落地 POST 代理。"},
+    "loopbackBearer": {"type":"boolean","description":"上游字段。本机动作凭据开关；定制版不落地凭据代理。"},
     "network": {
       "type": "object",
       "properties": {
+        "userUrl": {"type":"boolean","description":"上游字段。定制版不支持用户自填 HTTPS 地址。"},
+        "userPost": {"type":"boolean","description":"上游字段。定制版不支持用户点击时 POST。"},
+        "allowPrivate": {"type":"boolean","description":"上游字段。定制版不支持授权内网地址。"},
         "hosts": {
           "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true,
           "items": {
@@ -291,7 +302,7 @@
     "events": {
       "description": "订阅宿主事件，声明 event 能力时必填。",
       "type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": true,
-      "items": {"enum": ["focus.finished", "device.use", "keyboard.key"]}
+      "items": {"enum": ["focus.finished", "device.use", "keyboard.key", "selection.triggered"]}
     },
     "keyboardKeys": {
       "type": "array", "minItems": 1, "maxItems": 10, "uniqueItems": true,
@@ -324,6 +335,10 @@
         "source.read": {
           "enum": ["file", "loopback", "https"],
           "description": "Windows 试用版 JS 插件的单一只读来源，由用户在安装后授权本地文件、本机 HTTP 或白名单内的 HTTPS 地址。"
+        },
+        "source.write": {
+          "enum": ["loopback", "https"],
+          "description": "上游字段。定制版可解析但不落地写入代理。"
         },
         "hosts": {
           "type": "array",

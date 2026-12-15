@@ -33,6 +33,15 @@ pub(super) const REFRESH_FIELD: &str = "";
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub(super) struct Network {
     pub(super) hosts: Vec<String>,
+    /// 上游新增：用户自填 HTTPS 地址。定制版无对应授权 UI，为真时明确拒绝。
+    #[serde(default, skip_serializing_if = "super::is_false")]
+    pub(super) user_url: bool,
+    /// 上游新增：用户点击时 POST。定制版不落地，为真时明确拒绝。
+    #[serde(default, skip_serializing_if = "super::is_false")]
+    pub(super) user_post: bool,
+    /// 上游新增：允许授权内网地址。定制版不落地，为真时明确拒绝。
+    #[serde(default, skip_serializing_if = "super::is_false")]
+    pub(super) allow_private: bool,
     #[serde(
         default,
         deserialize_with = "super::present_value",
@@ -144,6 +153,10 @@ impl Network {
     }
 
     pub(super) fn valid(&self, settings: &Values) -> bool {
+        // 定制版未落地这三种 HTTPS 扩展模式：字段可被解析，但为真时不通过校验。
+        if self.user_url || self.user_post || self.allow_private {
+            return false;
+        }
         (1..=4).contains(&self.hosts.len())
             && self.hosts.iter().enumerate().all(|(i, host)| {
                 valid_host(host)

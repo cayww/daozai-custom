@@ -94,6 +94,8 @@ const PAGE_SHORTCUT_ENTRY: &str = "shortcuts.json";
 const SCRIPT_SOURCE_LIMIT: u64 = 256 * 1024;
 const BACKDROP_PERMISSION: &str = "screen.backdrop";
 const SOURCE_PERMISSION: &str = "source.read";
+#[cfg(windows)]
+const SOURCE_WRITE_PERMISSION: &str = "source.write";
 const API_VERSION: u32 = 2;
 const WIRELESS_PLUGIN_ID: &str = "daozai.wireless-receivers";
 /// 液态玻璃已内置在 D3D11 栈里，只屏蔽这个插件 ID，不影响其他材质包。
@@ -226,6 +228,16 @@ struct MaterialSpring {
     stiffness: f32,
     damping: f32,
 }
+
+/// 上游清单字段 writeSources 的元素：本机动作目标（key + 路径）。定制版不落地 POST 代理，
+/// 只保留结构让清单可解析，并在校验中约束格式。
+#[cfg(windows)]
+#[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct WriteSource {
+    key: String,
+    path: String,
+}
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub(crate) struct Manifest {
@@ -248,6 +260,17 @@ pub(crate) struct Manifest {
     capabilities: Vec<String>,
     data_version: u32,
     permissions: BTreeMap<String, Value>,
+    /// 上游新增：只读文件未授权时不阻塞渲染。定制版无对应的独立授权态，按声明接受。
+    #[serde(default, skip_serializing_if = "is_false")]
+    source_file_optional: bool,
+    /// 上游新增：本机动作目标。定制版不落地 POST 代理，声明仅用于让清单可解析。
+    #[cfg(windows)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    write_sources: Vec<WriteSource>,
+    /// 上游新增：本机动作凭据开关。定制版无凭据代理，声明仅用于让清单可解析。
+    #[cfg(windows)]
+    #[serde(default, skip_serializing_if = "is_false")]
+    loopback_bearer: bool,
     #[cfg(windows)]
     #[serde(default, deserialize_with = "present_value", skip_serializing_if = "Option::is_none")]
     loopback_default_url: Option<String>,
@@ -626,7 +649,12 @@ impl Manifest {
     }
 
     fn source_kind(&self) -> Option<SourceKind> {
-        if !cfg!(windows) || self.runtime != "js" || self.permissions.len() != 1 {
+        #[cfg(windows)]
+        let source_permissions = self.permissions.len()
+            - usize::from(self.permissions.contains_key(SOURCE_WRITE_PERMISSION));
+        #[cfg(not(windows))]
+        let source_permissions = self.permissions.len();
+        if !cfg!(windows) || self.runtime != "js" || source_permissions != 1 {
             return None;
         }
         match self.permissions.get(SOURCE_PERMISSION)?.as_str()? {
@@ -705,9 +733,17 @@ impl Manifest {
         {
             return Err(fail("请核对插件 ID、作者、版本和 API 版本"));
         }
+        if m.source_file_optional && m.source_kind() != Some(SourceKind::File) {
+            return Err(fail("sourceFileOptional 仅用于 source.read: file"));
+        }
         let min_refresh = m.min_refresh_seconds();
         if !(min_refresh..=86400).contains(&m.refresh_seconds) {
             return Err(fail(&format!("refreshSeconds 须为 {min_refresh}～86400 秒")));
+        }
+        #[cfg(windows)]
+        if (m.loopback_bearer || !m.write_sources.is_empty())
+            && m.permissions.get(SOURCE_WRITE_PERMISSION).and_then(Value::as_str) != Some("loopback") {
+            return Err(fail("本机动作目标和凭据需要 source.write 权限"));
         }
         #[cfg(windows)]
         if m.loopback_default_url.as_deref().is_some_and(|url| {

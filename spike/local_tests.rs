@@ -994,6 +994,39 @@ fn loopback_default_url_is_parsed_and_validated() -> Result<()> {
 
 #[cfg(windows)]
 #[test]
+fn upstream_new_manifest_fields_parse_without_breaking_validation() -> Result<()> {
+    // 上游新增的清单字段都必须能被解析，避免插件安装时报 unknown field。
+    let base = json!({
+        "id": "example.upstream-fields", "name": "上游字段", "author": "示例", "version": "1.0.0",
+        "api": 1, "runtime": "js", "entry": "main.js", "owner": "status",
+        "capabilities": ["status.page", "event", "selection.read"],
+        "dataVersion": 1, "permissions": {"source.read": "loopback"}, "settings": [],
+        "events": ["selection.triggered"],
+        "sourceFileOptional": false,
+        "writeSources": [{"key": "action", "path": "/do"}],
+        "loopbackBearer": false
+    });
+    // 这些字段本身必须能被 serde 解析（这是安装失败的直接原因）。
+    let manifest: Manifest = serde_json::from_value(base.clone())?;
+    assert!(!manifest.write_sources.is_empty(), "writeSources 应被解析");
+    assert_eq!(manifest.source_kind(), Some(SourceKind::Loopback));
+
+    // 上游允许 source.read + source.write 双权限，定制版要能识别其数据源类型。
+    let mut with_write = base.clone();
+    with_write["permissions"] = json!({"source.read": "loopback", "source.write": "loopback"});
+    let with_write: Manifest = serde_json::from_value(with_write)?;
+    assert_eq!(with_write.source_kind(), Some(SourceKind::Loopback));
+    assert!(with_write.validate().is_ok(), "双权限清单应可通过校验");
+
+    // sourceFileOptional 只能用于 file 来源，这条结构校验仍应生效。
+    let mut bad_optional = base.clone();
+    bad_optional["sourceFileOptional"] = json!(true);
+    assert!(serde_json::from_value::<Manifest>(bad_optional)?.validate().is_err());
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
 fn codex_task_monitor_manifest_is_accepted() -> Result<()> {
     // Codex 任务监控 v2.0.0 的能力组合与数据来源声明（用户实际装不上的那份）。
     let manifest = json!({

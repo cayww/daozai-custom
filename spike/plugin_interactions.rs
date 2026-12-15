@@ -53,6 +53,8 @@ pub(super) enum EventName {
     DeviceUse,
     #[serde(rename = "keyboard.key")]
     KeyboardKey,
+    #[serde(rename = "selection.triggered")]
+    SelectionTriggered,
 }
 
 #[derive(Clone, Serialize)]

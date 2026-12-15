@@ -57,6 +57,9 @@ pub(super) const CAPABILITIES: &[Capability] = &[
     Capability { name: "navigation.goto", runtime: "js", role: Role::Helper },
     Capability { name: "codex.tasks", runtime: "js", role: Role::Helper },
     Capability { name: "input.state", runtime: "js", role: Role::Helper },
+    // 上游新增能力：清单声明可通过，但定制版没有对应基础设施，功能不生效。
+    Capability { name: "selection.read", runtime: "js", role: Role::Helper },
+    Capability { name: "appearance.christmas", runtime: "js", role: Role::Helper },
     Capability {
         name: "appearance.material",
         runtime: "material",
