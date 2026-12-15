@@ -13,7 +13,7 @@ use windows::core::Interface;
 use windows::Win32::{
     Foundation::{BOOL, HMODULE, HWND, RECT},
     Graphics::{
-        Direct3D::{D3D_DRIVER_TYPE_UNKNOWN, D3D_FEATURE_LEVEL_11_0, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST},
+        Direct3D::{D3D_DRIVER_TYPE_UNKNOWN, D3D_DRIVER_TYPE_WARP, D3D_FEATURE_LEVEL_11_0, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST},
         Direct3D11::*,
         DirectComposition::{DCompositionCreateDevice2, IDCompositionDevice, IDCompositionTarget, IDCompositionVisual},
         Dxgi::{Common::*, *},
@@ -642,16 +642,34 @@ impl D3d11Runtime {
         score
     }
 
+    /// 硬件 D3D11 设备创建/交换链/DComp 任一步失败时，退回 WARP 软件渲染。
+    /// 这样某些显卡驱动崩溃或黑屏时岛仔仍能显示（性能较低，但功能可用）。
     fn create_device_swap(window: HWND, w: u32, h: u32, prefer_dgpu: bool)
         -> windows::core::Result<(ID3D11Device, ID3D11DeviceContext, IDXGISwapChain1, DcompState)> {
         let factory: IDXGIFactory2 = unsafe { CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS::default()) }?;
-        let adapter = Self::choose_adapter(&factory, prefer_dgpu)?;
+        let hardware = (|| -> windows::core::Result<_> {
+            let adapter = Self::choose_adapter(&factory, prefer_dgpu)?;
+            Self::create_device_swap_with(&factory, window, w, h, Some(&adapter), D3D_DRIVER_TYPE_UNKNOWN)
+        })();
+        match hardware {
+            Ok(parts) => Ok(parts),
+            Err(error) => {
+                dlog(&format!("hardware D3D11 init failed ({error:?}), falling back to WARP software rendering"));
+                Self::create_device_swap_with(&factory, window, w, h, None, D3D_DRIVER_TYPE_WARP)
+            }
+        }
+    }
+
+    fn create_device_swap_with(
+        factory: &IDXGIFactory2, window: HWND, w: u32, h: u32,
+        adapter: Option<&IDXGIAdapter>, driver: windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE,
+    ) -> windows::core::Result<(ID3D11Device, ID3D11DeviceContext, IDXGISwapChain1, DcompState)> {
         let mut device = None;
         let mut ctx = None;
         unsafe {
             // windows 0.58: 第 3 参 software 是 Param<HMODULE>，与 0.62 直接 HMODULE 不同。
             D3D11CreateDevice(
-                &adapter, D3D_DRIVER_TYPE_UNKNOWN, HMODULE(ptr::null_mut()),
+                adapter, driver, HMODULE(ptr::null_mut()),
                 D3D11_CREATE_DEVICE_BGRA_SUPPORT, Some(&[D3D_FEATURE_LEVEL_11_0]),
                 D3D11_SDK_VERSION, Some(&mut device), None, Some(&mut ctx),
             )?;

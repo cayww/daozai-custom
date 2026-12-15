@@ -782,3 +782,10 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - `BROWSER_ONLY_VERSIONS = ["v1.5.1"]`，`release_info` / `mirror_release` 对其返回无安装包；UI 显示浏览器下载引导，弹窗主按钮改为「去浏览器下载安装」。新增单测覆盖。
 - 发布注意：v1.5.1 的 GitHub release zip 不要写 `sha256:` digest，Gitee 清单也不要给有效 size/sha256，旧客户端才能识别为「需浏览器下载」。
 - 验证：lib 1852 passed；正式包 sha256 `30c662044491652e69e9eef9e478ddcc07e4a9b4fc194e62d9321903d6b9d776`。
+
+
+## 42. D3D11 WARP 软件渲染兜底（2026-12-15 15:05）
+
+- `create_device_swap` 硬件路径失败（适配器选择/设备/交换链/DComp 任一步）时记录诊断并改用 `D3D_DRIVER_TYPE_WARP` 重建，避免显卡驱动异常导致黑屏退出。
+- 发布说明补「渲染兜底」条目并重打正式包：安装包 sha256 `2fd45ec262f57c4aa4104fd1418ae9932e53cc5d6c93c6e6c176f0592ff6ebcf`。
+- 验证：lib 1852 passed；实机部署后正常启动。

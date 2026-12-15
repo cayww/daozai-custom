@@ -4199,3 +4199,9 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 实现：`updates.rs` 增加 `BROWSER_ONLY_VERSIONS = ["v1.5.1"]`，`release_info` / `mirror_release` 对该版本返回 `package: None`；关于页与更新弹窗在 `package: None` 时显示「此版本需通过浏览器下载」及原因说明，弹窗主按钮改为「去浏览器下载安装」并直接打开发布页。新增单测 `browser_only_release_never_exposes_an_in_app_package`。
 - 注意：旧客户端要识别这个策略，发布 v1.5.1 时 GitHub release 的 zip asset 不要填 `sha256:` digest（Gitee `updates/latest.json` 也不要提供有效 size/sha256），旧客户端解析不到包就会走浏览器下载引导；从 v1.5.1 检查未来版本不受影响。
 - 验证：全量 lib **1852 passed / 0 failed / 145 ignored**；正式包 sha256 前 16 `30c662044491652e69e9eef9e478ddcc07e4a9b4fc194e62d9321903d6b9d776`，zip `41a5a4ac76fbdbebc...`；部署 exe sha256 前 16 `10daf4c5cce442ce`（备份 `daozai.exe.bak-4388f9a1`）。
+
+
+### 7.0zzzzz-cr D3D11 硬件初始化失败时 WARP 软件渲染兜底（2026-12-15 15:05）
+- `d3d11/runtime.rs::create_device_swap` 拆成硬件路径与 `create_device_swap_with`；硬件适配器选择/设备创建/交换链/DComp 任一步失败都会记日志并改用 `D3D_DRIVER_TYPE_WARP`（无适配器）重建，驱动异常时岛体与控件仍可显示（软件渲染，性能较低）。
+- 发布说明保留用户精简后的条目，补上「渲染兜底」一条；重打正式包并更新 SHA-256：安装包 `2fd45ec262f57c4...`、zip `989a96ca0f0ec5bb...`；部署 exe sha256 前 16 `a53b4bf52f1d4784`（备份 `daozai.exe.bak-10daf4c5`）。
+- 验证：全量 lib **1852 passed / 0 failed / 145 ignored**；实机已重启。
