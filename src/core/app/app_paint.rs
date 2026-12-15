@@ -1304,7 +1304,7 @@ impl App {
         // 普通前景（玻璃透镜/foreground=skin 材质）补回 hover 圆底与图标提亮。
         let (gear_s, gear_gpu)=(self.ctl_scale(Ctl::Gear), self.ctl_on_gpu(Ctl::Gear));
         let gear_ink=if self.glassy() {
-            if !gear_gpu {paint::gpu_preview_disc(&c.scaled(394.0,18.0,gear_s),394.0,18.0,13.0,0.12+hover*0.72);}
+            if !gear_gpu {paint::gpu_preview_disc(&c.scaled(394.0,18.0,gear_s).unsnapped(),394.0,18.0,13.0,0.12+hover*0.72);}
             theme::WHITE
         } else {
             c.circle(394.0,18.0,13.0,Color32::from_white_alpha((hover*24.0) as u8));

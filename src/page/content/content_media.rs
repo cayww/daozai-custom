@@ -142,7 +142,7 @@ impl App {
                 let (r,a)=if gpu {(crate::app::MEDIA_CTL_R,14.0)} else {(12.5,20.0)};
                 c.faded(hover).circle(x,y,r,Color32::from_white_alpha(a as u8));
             }
-            (response,c.scaled(x,y,s))
+            (response,c.scaled(x,y,s).unsnapped())
         };
         // 视频页不画「词」和音乐应用音量：网页媒体没有歌词，也没有对应的应用内音量通道。
         let lyrics=if video {
@@ -206,7 +206,7 @@ impl App {
                 // 上了 GPU 真折射之后这里只画文字，玻璃由着色器出。
                 let button=c.hit(279.0,108.0,68.0,20.0,"m-island-lyrics");
                 let (hover,_)=c.hover_t(&button);
-                let card=c.scaled(313.0,118.0,is_s);
+                let card=c.scaled(313.0,118.0,is_s).unsnapped();
                 if is_gpu {
                     // 玻璃由着色器出；「开着」的状态以前靠矢量玻璃片的填充深浅表达，
                     // 那层现在归 GPU 了，这里补一层很淡的白把开关状态留住。

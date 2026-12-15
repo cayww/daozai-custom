@@ -1284,7 +1284,7 @@ fn setting_button_liquid(app: &App, c: &Card, x: f32, y: f32, w: f32, text: &str
     let (hv, _) = c.hover_t(&r);
     let s = app.ctl_scale(ctl);
     // 这几个小按钮要文字和图标一起弹：显式 k_text=s，保证与图标同一弹簧倍率。
-    let b = c.scaled_text(x + w * 0.5, y + 9.5, s, s);
+    let b = c.scaled_text(x + w * 0.5, y + 9.5, s, s).unsnapped();
     if !app.ctl_on_gpu(ctl) {
         crate::paint::gpu_preview_chip(&b, x, y, w, 19.0, 9.5,
             Color32::from_white_alpha((12.0 + 16.0 * hv) as u8));

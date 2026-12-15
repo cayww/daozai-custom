@@ -23,7 +23,7 @@ impl App {
             let (go, gc) = if glassy && self.ctl_on_gpu(Ctl::MailSetup) {
                 let go = c.hit(42.0, 88.0, 84.0, 26.0, "mail-setup");
                 let (hover, _) = c.hover_t(&go);
-                let gc = c.scaled(84.0, 101.0, self.ctl_scale(Ctl::MailSetup));
+                let gc = c.scaled(84.0, 101.0, self.ctl_scale(Ctl::MailSetup)).unsnapped();
                 if hover > 0.01 {
                     let from = paint::chrome_mark(c);
                     gc.fill(42.0, 88.0, 84.0, 26.0, 13.0, Color32::from_white_alpha((12.0 + hover * 16.0) as u8));
@@ -33,7 +33,7 @@ impl App {
             } else if glassy {
                 let r=c.hit(42.0,88.0,84.0,26.0,"mail-setup");
                 let (hover,_)=c.hover_t(&r);
-                let b=c.scaled(84.0,101.0,self.ctl_scale(Ctl::MailSetup));
+                let b=c.scaled(84.0,101.0,self.ctl_scale(Ctl::MailSetup)).unsnapped();
                 paint::gpu_preview_chip(&b,42.0,88.0,84.0,26.0,13.0,
                     Color32::from_white_alpha((10.0+hover*14.0) as u8));
                 (r,b)
@@ -134,7 +134,7 @@ impl App {
                 // 透镜由着色器出（真折射），这里只留命中区、悬停反馈和文字。
                 let r=c.hit(182.0,33.0,100.0,19.0,"mail-account-filter");
                 let (hover,_)=c.hover_t(&r);
-                let b=c.scaled(232.0,42.5,self.ctl_scale(Ctl::MailAccount));
+                let b=c.scaled(232.0,42.5,self.ctl_scale(Ctl::MailAccount)).unsnapped();
                 if hover>0.01 {
                     let from=paint::chrome_mark(c);
                     b.fill(182.0,33.0,100.0,19.0,9.5,Color32::from_white_alpha((12.0+hover*16.0) as u8));
@@ -182,7 +182,7 @@ impl App {
                 // 透镜由着色器出（真折射），这里只留命中区、悬停反馈和文字。
                 let r=c.hit(acct_x,33.0,acct_w,19.0,"mail-account-filter");
                 let (hover,_)=c.hover_t(&r);
-                let b=c.scaled(acct_x+acct_w/2.0,42.5,self.ctl_scale(Ctl::MailAccount));
+                let b=c.scaled(acct_x+acct_w/2.0,42.5,self.ctl_scale(Ctl::MailAccount)).unsnapped();
                 if hover>0.01 {
                     let from=paint::chrome_mark(c);
                     b.fill(acct_x,33.0,acct_w,19.0,9.5,Color32::from_white_alpha((12.0+hover*16.0) as u8));

@@ -74,6 +74,8 @@ pub struct Card<'a> {
     pub live: bool,
     /// 构造时的设备像素比。`fill/stroke/rect` 用它把屏幕坐标对齐到物理像素。
     ppp: f32,
+    /// 是否做物理像素对齐。默认开；[`Self::unsnapped`] 关闭（弹簧缩放中的 GPU 控件内容）。
+    snap_px: bool,
     /// 文字缩放策略，默认 `Auto`。
     text_scale: TextScale,
     /// `scaled()` 写入：(不动点局部坐标, 缩放前基准 s)。后写的缩放覆盖先写的，
@@ -95,6 +97,7 @@ impl<'a> Card<'a> {
             s: 1.0,
             live: true,
             ppp,
+            snap_px: true,
             text_scale: TextScale::Auto,
             text_anchor: None,
             text_k: None,
@@ -110,6 +113,7 @@ impl<'a> Card<'a> {
     /// 同一条边在相邻两帧分别占 1 个像素和 2×50%，渲染出来就忽粗忽细。
     pub fn rect(&self, x: f32, y: f32, w: f32, h: f32) -> Rect {
         let r = Rect::from_min_size(self.pos(x, y), Vec2::new(w, h) * self.s);
+        if !self.snap_px { return r; }
         self.snap_rect(r, w > 0.0, h > 0.0)
     }
     /// 逻辑矩形 → 屏幕矩形，但**不做物理像素对齐**。
@@ -143,6 +147,7 @@ impl<'a> Card<'a> {
     /// 局部坐标 → 屏幕坐标，再对齐到像素边界。
     pub fn snapped_pos(&self, x: f32, y: f32) -> Pos2 {
         let p = self.pos(x, y);
+        if !self.snap_px { return p; }
         Pos2::new(self.snap(p.x), self.snap(p.y))
     }
     pub fn to_local(&self, p: Pos2) -> Pos2 {
@@ -159,6 +164,17 @@ impl<'a> Card<'a> {
     pub fn shifted(&self, dx: f32, dy: f32) -> Self {
         let mut c = self.clone();
         c.origin += Vec2::new(dx, dy) * self.s;
+        c
+    }
+    /// 关闭物理像素对齐（位置/圆角/描边保持连续坐标）。
+    ///
+    /// 给弹簧缩放或随展开/翻页上下移动的控件内容用（胶囊预览底色、图标）：
+    /// 同一控件的 GPU 玻璃透镜由 HLSL 按连续坐标绘制，而 egui 的 fill/circle/seg
+    /// 默认会对齐到物理像素网格——展开/翻页后的弹簧回弹尾振里两者相差 0~1 物理像素
+    /// 并来回跳，表现为胶囊上沿/图标上下抖。岛体越大像素比越高，振幅越大、受影响控件越多。
+    pub fn unsnapped(&self) -> Self {
+        let mut c = self.clone();
+        c.snap_px = false;
         c
     }
     /// 以局部点 (cx, cy) 为中心整体缩放（按钮按下的回弹）。
@@ -450,7 +466,7 @@ impl<'a> Card<'a> {
     fn stroke_rect(&self, x: f32, y: f32, w: f32, h: f32, width: f32) -> Rect {
         let wd = width * self.s;
         let rc = self.rect(x, y, w, h);
-        if wd * self.ppp <= 2.0 {
+        if self.snap_px && wd * self.ppp <= 2.0 {
             Rect::from_min_max(
                 Pos2::new(self.snap_center(rc.min.x), self.snap_center(rc.min.y)),
                 Pos2::new(self.snap_center(rc.max.x), self.snap_center(rc.max.y)),
@@ -477,7 +493,7 @@ impl<'a> Card<'a> {
     fn seg_points(&self, a: (f32, f32), b: (f32, f32), width: f32) -> [Pos2; 2] {
         let mut p0 = self.pos(a.0, a.1);
         let mut p1 = self.pos(b.0, b.1);
-        if width * self.s * self.ppp <= 2.0 {
+        if self.snap_px && width * self.s * self.ppp <= 2.0 {
             if (p0.x - p1.x).abs() < 0.01 {
                 let x = self.snap_center((p0.x + p1.x) * 0.5);
                 p0.x = x;

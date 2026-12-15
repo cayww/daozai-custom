@@ -429,7 +429,7 @@ fn paint_sun_times(c: &Card, snapshot: &weather::Snapshot, now: i64, t: f32, sli
     // 文字显式用 Follow —— 保证文字与玻璃共用同一个弹簧倍率，不依赖死区阈值。
     let back = crate::t!("weather_ui.back_to_weather");
     {
-        let back_c = c.scaled(72.0, 46.5, back_scale).text_scale(paint::TextScale::Follow);
+        let back_c = c.scaled(72.0, 46.5, back_scale).text_scale(paint::TextScale::Follow).unsnapped();
         let c = &back_c;
         let back_tw = c.text_w(&back, 10.0, W::Regular);
         let back_left = 34.0 + (76.0 - (8.5 + back_tw)).max(0.0) / 2.0;

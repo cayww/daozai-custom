@@ -433,7 +433,7 @@ impl App {
             let (r,b)=if self.glassy() && self.ctl_on_gpu(Ctl::QuotaAdd) {
                 let r=c.hit(43.0,92.0,94.0,24.0,"add-quota-account");
                 let (hover,_)=c.hover_t(&r);
-                let b=c.scaled(90.0,104.0,self.ctl_scale(Ctl::QuotaAdd));
+                let b=c.scaled(90.0,104.0,self.ctl_scale(Ctl::QuotaAdd)).unsnapped();
                 if hover>0.01 {
                     let from=crate::paint::chrome_mark(c);
                     b.fill(43.0,92.0,94.0,24.0,12.0,Color32::from_white_alpha((12.0+hover*16.0) as u8));
@@ -443,7 +443,7 @@ impl App {
             }else if self.glassy() {
                 let r=c.hit(43.0,92.0,94.0,24.0,"add-quota-account");
                 let (hover,_)=c.hover_t(&r);
-                let b=c.scaled(90.0,104.0,self.ctl_scale(Ctl::QuotaAdd));
+                let b=c.scaled(90.0,104.0,self.ctl_scale(Ctl::QuotaAdd)).unsnapped();
                 crate::paint::gpu_preview_chip(&b,43.0,92.0,94.0,24.0,12.0,Color32::from_white_alpha((10.0+hover*14.0) as u8));
                 (r,b)
             }else{

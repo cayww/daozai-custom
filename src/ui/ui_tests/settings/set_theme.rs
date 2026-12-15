@@ -685,6 +685,40 @@ fn public_config_hides_discrete_gpu_preference_for_skins_that_need_no_capture(){
     }
 }
 
+#[cfg(windows)]
+#[test]
+fn focus_pill_overlay_follows_gpu_lens_without_pixel_snap(){
+    // 回归：150% 岛体（125% 屏 × 150% → ppp 1.875）展开/翻页后，专注/休息按钮的胶囊底色
+    // 上沿上下抖。原因是底色 fill 走 Card::rect 吸附物理像素，而同一控件的 GPU 透镜按连续
+    // 坐标绘制，弹簧回弹尾振里两者差 0~1 像素来回跳。胶囊底色必须与 GPU 透镜矩形逐点一致。
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.ctx.set_zoom_factor(1.875);
+    h.app.settings.skin=crate::model::Skin::Liquid;
+    h.app.show_page(1);
+    h.hover(H::local(200.0,40.0),1.2);
+    for _ in 0..90 {h.frame(vec![]);}
+    assert!(h.app.progress()>0.98 && h.app.reveal>0.99,"面板要完全展开");
+    let origin=h.app.content_origin(Rect::from_min_size(Pos2::ZERO,Vec2::new(WIN_W,WIN_H)));
+    let ctls=h.app.glass_controls(origin);
+    let mut lens:Vec<Rect>=ctls.iter()
+        .filter(|c|(c.rect.width()-88.0).abs()<0.02 && (c.rect.height()-25.0).abs()<0.02)
+        .map(|c|c.rect).collect();
+    lens.sort_by(|a,b|a.min.x.partial_cmp(&b.min.x).unwrap());
+    assert_eq!(lens.len(),2,"专注/休息两块 GPU 透镜");
+    let mut chips:Vec<Rect>=h.shapes.iter().filter_map(|s|match &s.shape{
+        egui::Shape::Rect(r) if (r.rect.width()-88.0).abs()<0.02 && (r.rect.height()-25.0).abs()<0.02 => Some(r.rect),
+        _=>None}).collect();
+    chips.sort_by(|a,b|a.min.x.partial_cmp(&b.min.x).unwrap());
+    assert_eq!(chips.len(),2,"专注/休息两个胶囊底色都应画出");
+    for (chip,lens) in chips.iter().zip(lens.iter()) {
+        assert!((chip.min.y-lens.min.y).abs()<0.002,
+            "胶囊底色上沿必须与 GPU 透镜一致（不能吸附整像素）：chip={:?} lens={:?}", chip.min.y, lens.min.y);
+        assert!((chip.max.y-lens.max.y).abs()<0.002,
+            "胶囊底色下沿必须与 GPU 透镜一致：chip={:?} lens={:?}", chip.max.y, lens.max.y);
+    }
+}
+
 #[test]
 fn liquid_theme_auto_or_manual_decides_the_light_dark_target(){
     use crate::model::LiquidTheme as T;

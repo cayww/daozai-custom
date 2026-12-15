@@ -46,7 +46,7 @@ impl App {
         let r = c.hit(317.0, 38.0, 24.0, 24.0, "f-reset");
         let (h, _) = c.hover_t(&r);
         let reset_ctl = Ctl::FocusReset;
-        let rc = c.scaled(329.0, 50.0, self.ctl_scale(reset_ctl));
+        let rc = c.scaled(329.0, 50.0, self.ctl_scale(reset_ctl)).unsnapped();
         if glassy {
             if !self.ctl_on_gpu(reset_ctl) {
                 paint::gpu_preview_disc(&rc, 329.0, 50.0, 11.0, 0.14 + h * 0.40);
@@ -72,7 +72,7 @@ impl App {
                 // 不画白色描边（GPU 接管后白边会消失，提前画只会闪一下）。
                 let response=c.hit(x,94.0,width,25.0,id);
                 let (hover,_)=c.hover_t(&response);
-                let card=c.scaled(x+width/2.0,106.5,self.ctl_scale(ctl));
+                let card=c.scaled(x+width/2.0,106.5,self.ctl_scale(ctl)).unsnapped();
                 let tint=if selected{paint::alpha(accent,0.28)}else{paint::alpha(background,0.34)};
                 let fill=mix(tint,Color32::from_white_alpha((12.0+16.0*hover) as u8),hover);
                 let from=paint::chrome_mark(&card);
@@ -154,7 +154,7 @@ impl App {
         let (s, sc) = if glassy {
             let s = c.hit(111.0, 98.0, 66.0, 25.0, "w-set");
             let (hv, _) = c.hover_t(&s);
-            let sc = c.scaled_text(144.0, 110.5, set_s, set_s);
+            let sc = c.scaled_text(144.0, 110.5, set_s, set_s).unsnapped();
             if !self.ctl_on_gpu(set_ctl) {
                 paint::gpu_preview_chip(&sc, 111.0, 98.0, 66.0, 25.0, 12.5,
                     Color32::from_white_alpha((12.0 + 16.0 * hv) as u8));
@@ -244,7 +244,7 @@ impl App {
         let (d, dc) = if glassy {
             let d = c.hit(43.0, 98.0, 62.0, 25.0, "w-drink");
             let (hv, _) = c.hover_t(&d);
-            let dc = c.scaled_text(74.0, 110.5, drink_s, drink_s);
+            let dc = c.scaled_text(74.0, 110.5, drink_s, drink_s).unsnapped();
             if !self.ctl_on_gpu(drink_ctl) {
                 paint::gpu_preview_chip(&dc, 43.0, 98.0, 62.0, 25.0, 12.5,
                     mix(paint::alpha(theme::BLUE, 0.28), Color32::from_white_alpha((10.0 + 12.0 * hv) as u8), hv));
@@ -346,7 +346,7 @@ impl App {
         let (b, bc) = if glassy {
             let b = c.hit(43.0, 98.0, 62.0, 25.0, "sit-stand");
             let (hv, _) = c.hover_t(&b);
-            let bc = c.scaled_text(74.0, 110.5, stand_s, stand_s);
+            let bc = c.scaled_text(74.0, 110.5, stand_s, stand_s).unsnapped();
             if !self.ctl_on_gpu(stand_ctl) {
                 paint::gpu_preview_chip(&bc, 43.0, 98.0, 62.0, 25.0, 12.5,
                     mix(paint::alpha(theme::SIT_GREEN, 0.28), Color32::from_white_alpha((10.0 + 12.0 * hv) as u8), hv));
