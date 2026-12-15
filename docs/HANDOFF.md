@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 23:27
+> **最后更新**：2026-12-15 23:47
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4515,3 +4515,24 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 功能边界：安装与核心任务监控（loopback 数据源 + Hooks）可用；「共享岛仔额度账号」可用；
   「一键启动桥接」因缺本机应用授权模块不可用，需手动运行 CodexBridge.exe。上游同期还有
   `selection.read` / `appearance.christmas` 等新能力未接，市场目前无插件用到。
+### 插件契约全量对齐上游（2026-12-15 23:47，提交 `e2053cad`）
+
+- 用户痛点：不希望每装一个插件就报一次「unknown field / 不支持能力」。改为一次性系统对齐：
+  `git fetch upstream main`（FETCH_HEAD = 1dfb829a，0.6.77 期）后，逐项对比能力表、Manifest 字段、
+  schema 顶层字段/能力枚举、宿主 API 注册、事件枚举。
+- 本轮补齐（承接前两轮的 loopbackDefaultUrl / quota.read / apps.launch）：
+  - 能力：`selection.read`、`appearance.christmas`（清单可声明；定制版无划词/圣诞外观基础设施，功能不生效）。
+  - 事件：`selection.triggered`（`EventName` 枚举）。
+  - Manifest 字段：`sourceFileOptional`、`writeSources`（含 `WriteSource 结构` 结构）、
+    `loopbackBearer`；`source_kind()` 忽略 `source.write` 计数，使 read+write 双权限清单能识别数据源。
+  - `network` 字段：`userUrl`/`userPost`/`allowPrivate`（解析保留，为真时 `Network::valid()` 明确拒绝，
+    因为定制版没有对应授权 UI/写入代理）。
+  - schema 文档同步上述全部字段/能力/事件，保持与运行时一致（运行时不读 schema，仅避免误导）。
+- 对齐结果：复查脚本显示**能力表、事件枚举、schema 字段、schema 能力枚举、宿主 API 全部无差异**。
+  Manifest 「差异」仅为正则误抓的内部变量/Output 字段，非清单字段。
+- 原则：**清单能解析、能力能声明，功能无基础设施时明确拒绝或降级**，不再出现安装期的 unknown field /
+  不支持能力错误。已知功能边界：本机应用启动、划词读取、圣诞外观、HTTPS 用户自填/POST/内网授权不落地。
+- 验证：全量 lib `2019 passed / 0 failed / 156 ignored`（`--test-threads=1`）；双 bin 编译通过；
+  exe sha256 前 16 `AC64FA0D103981AC` 已替换并重启（PID 20784）。新增回归
+  `upstream_new_manifest_fields_parse_without_breaking_validation`（上游新字段解析 + 双权限 source_kind
+  + sourceFileOptional 约束）。
