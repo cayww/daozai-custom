@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 21:40
+> **最后更新**：2026-12-15 22:04
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4408,3 +4408,29 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   当前激活材质 `vitohuang.shiba-pet`（岛仔小柴，正是用户点名的两层按钮材质），实机观感待确认。
 - 仍与上游一致的设计差异（非 bug）：静止态两层完全重合；按压瞬间宿主皮肤按钮缩小 5%，
   材质底板按 `ctl_spring.z` 放大 5.5%（上游是 14%），这是上游材质契约本身的按压表现。
+### 数据源授权：恢复上游多凭据对话框，修复 GitHub 热榜授权失败（2026-12-15 22:04，提交 `e5f66072`）
+
+- 用户反馈：上游 GitHub 热榜插件在设置里点「授权数据源」能成功，定制版报「此插件未声明该数据源凭据」。
+- 根因定位：`github.hot` 清单 `network` 只有 `hosts` + `sources`（top/fresh），**没有** `credential`/`credentials`。
+  定制版早期把 `spike/local_ui.rs::SourceDialog` 从上游的多槽位结构简化为单个 `secret: String`，
+  且 HTTPS 分支**无条件**调用 `set_source_grant_with_secret(id, grant, Some(&dialog.secret))`，
+  即使插件未声明任何凭据也会构造 `changes = {"": Some("")}`。`spike/source_secrets.rs` 的
+  `set_source_secrets` 严格校验 changes 中每个 slot 必须出现在清单 `Network::credential_slots()` 里，
+  空 slot `""` 找不到 → 报「此插件未声明该数据源凭据」。上游 `dialog.changes()` 只提交用户实际填写/
+  清除的槽位，无凭据插件 changes 为空 → 放行。两版 `source_secrets.rs` / `source_https.rs` 实质一致，
+  差异全在 UI 层。
+- 附带差异：定制版对话框也丢了上游的「来源目标列表」（`api.github.com · top` / `· fresh`、请求头）、
+  多凭据槽位独立输入框与已保存/清除状态、以及 `same_authorization` 变更重建逻辑，正是两张截图的区别。
+- 修法：按上游 `spike/local_ui.rs` 完整恢复 `SourceDialog.network/secrets`、`SecretInput`、
+  `load_secrets`/`changes`、`source_destination`/`source_credentials_ui`、`same_authorization` 检查；
+  授权提交改为 `set_source_secrets(id, grant, dialog.changes())`，成功后 `load_secrets(!revoke)`。
+  适配定制版现状：egui 0.37 用 `Id::unique` 与 `ctx.content_rect()`（原 `Context::screen_rect()` 已移除），
+  文案全部走 `crate::t!`，新增 6 个 `local_ui.*` i18n key（access_revoked / clear_this_credential /
+  credential_header / enter_key / not_configured_you_can_add_it_later / saved_enter_a_new_value_to_replace_it）。
+- 为什么旧测试没发现：上游同名回归测试 `multiple_source_settings_confirm_authorization_once`
+  在定制版被 `feature="__spike_tests_off__"` 屏蔽。本次新增启用态测试
+  `source_dialog_tests::https_sources_without_credentials_can_be_authorized`，用 gold-price（同构：无凭据多来源）
+  走完整 UI 点击，断言授权成功且不再出现错误文案。
+- 验证：cargo check --all-targets 通过；新增单测通过；dev-release 全量 lib `1871 passed / 0 failed / 145 ignored`
+  （`--test-threads=1`）；dev-release 双 bin 编译通过；exe sha256 前 16 `B33190826CA0F265` 已替换安装目录并
+  重启（PID 21828）。实机设置弹窗请用户确认。
