@@ -300,6 +300,24 @@ struct MailViewEntry {
 fn default_refresh() -> u32 {
     60
 }
+
+/// 只把已连接账户的展示名与快照交给插件，绝不携带 API key、cookie 等凭据。
+#[cfg(windows)]
+fn quota_accounts_from(config: &crate::quota::Config, cache: &Value) -> Vec<Value> {
+    config.accounts.iter()
+        .filter(|account| account.enabled)
+        .filter_map(|account| {
+            let snapshot = account.cached_snapshot(cache)?;
+            Some(json!({
+                "provider": account.provider.name(),
+                "name": if account.alias.trim().is_empty() { account.provider.name() } else { account.alias.as_str() },
+                "slot": account.slot,
+                "reason": "ok",
+                "snapshot": snapshot,
+            }))
+        })
+        .collect()
+}
 type Values = BTreeMap<String, String>;
 #[derive(Clone, Serialize, Deserialize)]
 struct Package {
@@ -487,6 +505,10 @@ struct Output {
     #[cfg(windows)]
     #[serde(rename = "openCodexTask")]
     open_codex_task: Option<CodexTaskRequest>,
+    /// 上游 apps.launch 能力：定制版没有本机应用授权，收到即明确拒绝，不静默忽略。
+    #[cfg(windows)]
+    #[serde(default, rename = "launchApp")]
+    launch_app: Option<String>,
 }
 
 #[cfg(windows)]
@@ -1210,7 +1232,7 @@ impl Package {
         mock: Option<&devtools::MockInput>,
         logs: &mut Vec<String>,
     ) -> Result<(Output, String)> {
-        self.render_input_with_context(values, storage, today, source, call, mock, None, None, None, logs)
+        self.render_input_with_context(values, storage, today, source, call, mock, None, None, None, &[], logs)
     }
 
     fn render_input_with_context(
@@ -1224,6 +1246,7 @@ impl Package {
         codex: Option<&Value>,
         input_state: Option<&crate::input::PluginInputState>,
         pinned_entry: Option<&PinnedEntry>,
+        quota_accounts: &[Value],
         logs: &mut Vec<String>,
     ) -> Result<(Output, String)> {
         let mut input = json!({"settings":values,"storage":storage,"today":today});
@@ -1238,6 +1261,13 @@ impl Package {
         }
         if let Some(codex) = codex.filter(|_| self.manifest.has_capability("codex.tasks")) {
             input["codexTasks"] = codex.clone();
+        }
+        if self.manifest.has_capability("quota.read") {
+            input["quotaAccounts"] = json!(quota_accounts);
+        }
+        if self.manifest.has_capability("apps.launch") {
+            // 定制版没有本机应用授权模块：提供空列表，插件据此禁用「启动桥接」入口。
+            input["localApps"] = json!([]);
         }
         if self.manifest.has_capability("input.state") {
             input["inputState"] = serde_json::to_value(mock.and_then(|input| input.input_state.as_ref()).or(input_state))?;
@@ -1296,6 +1326,10 @@ impl Package {
                 || !crate::plugin_status::valid_text(&task.id, 128)
         }) {
             return Err(fail("打开 Codex 会话需要用户点击已授权的 Codex 任务动作"));
+        }
+        #[cfg(windows)]
+        if output.launch_app.is_some() {
+            return Err(fail("当前版本不支持启动本机应用（apps.launch）"));
         }
         let surfaces = self.manifest.surfaces();
         let has = |surface| surfaces.contains(&surface);
@@ -1510,6 +1544,8 @@ pub struct LocalPlugins {
     /// 上一轮开着的输出位置。模块重新打开时，让其他归属的插件立刻补算这个位置的内容。
     live: Vec<Surface>,
     quota: BTreeMap<String, PluginQuota>,
+    /// 已连接额度账户的只读快照，经 quota.read 能力注入脚本（不含任何凭据）。
+    quota_accounts: Vec<Value>,
     status: BTreeMap<String, std::result::Result<(u64, PluginStatus), StatusHealth>>,
     interactions: InteractionState,
     keyboard_jump: Option<(String, usize)>,
@@ -1571,6 +1607,7 @@ impl LocalPlugins {
             markers: BTreeMap::new(),
             live: Vec::new(),
             quota: BTreeMap::new(),
+            quota_accounts: Vec::new(),
             status: BTreeMap::new(),
             interactions: InteractionState::default(),
             keyboard_jump: None,
@@ -2106,6 +2143,16 @@ impl LocalPlugins {
         }));
     }
 
+    /// 从岛仔的额度账户与缓存快照构造插件只读输入（quota.read）。不含任何密钥或凭据。
+    #[cfg(windows)]
+    fn refresh_quota_accounts(&mut self) {
+        use crate::quota::Config as QuotaConfig;
+        let config = QuotaConfig::load();
+        let cache: Value = std::fs::read(crate::model::config_dir().join("ai-quota-cache.json"))
+            .ok().and_then(|raw| serde_json::from_slice(&raw).ok()).unwrap_or_default();
+        self.quota_accounts = quota_accounts_from(&config, &cache);
+    }
+
     #[cfg(windows)]
     fn poll_codex_tasks(&mut self) {
         let active = |record: &Record| {
@@ -2274,6 +2321,7 @@ impl LocalPlugins {
         #[cfg(windows)]
         {
             self.tick_device_use(tasks_on, calendar_on, quota_on);
+            self.refresh_quota_accounts();
             self.poll_codex_tasks();
         }
         let finished: Vec<_> = self
@@ -2536,6 +2584,12 @@ impl LocalPlugins {
             let script_logs = self.devtools.logs.clone();
             #[cfg(windows)]
             let codex = self.codex_tasks_granted(&id).then(|| self.codex_snapshot.clone());
+            #[cfg(windows)]
+            let quota_input = r.package.as_ref()
+                .filter(|pkg| pkg.manifest.has_capability("quota.read"))
+                .map(|_| self.quota_accounts.clone()).unwrap_or_default();
+            #[cfg(not(windows))]
+            let quota_input: Vec<Value> = Vec::new();
             let input_state = r.package.as_ref().filter(|pkg| pkg.manifest.has_capability("input.state"))
                 .and(self.input_state.as_ref()).cloned();
             let plugin_id = id.clone();
@@ -2585,7 +2639,7 @@ impl LocalPlugins {
                 #[cfg(not(windows))]
                 let codex_input: Option<Value> = None;
                 let output = package.render_input_with_context(
-                    &r.values, &r.storage, &today, source, call, None, codex_input.as_ref(), input_state.as_ref(), worker_entry.as_ref(), &mut logs,
+                    &r.values, &r.storage, &today, source, call, None, codex_input.as_ref(), input_state.as_ref(), worker_entry.as_ref(), quota_input.as_ref(), &mut logs,
                 );
                 if worker_cancelled.load(Ordering::Acquire) {
                     return Err("读取已取消".into());

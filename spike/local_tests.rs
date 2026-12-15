@@ -992,6 +992,26 @@ fn loopback_default_url_is_parsed_and_validated() -> Result<()> {
     Ok(())
 }
 
+#[cfg(windows)]
+#[test]
+fn codex_task_monitor_manifest_is_accepted() -> Result<()> {
+    // Codex 任务监控 v2.0.0 的能力组合与数据来源声明（用户实际装不上的那份）。
+    let manifest = json!({
+        "id": "yzq.codextask", "name": "Codex 任务监控", "author": "小叶不想敲代码",
+        "version": "2.0.0", "api": 1, "runtime": "js", "entry": "main.js",
+        "cover": "cover.png", "owner": "status",
+        "capabilities": ["settings", "storage", "timer", "notice", "status.page",
+            "status.canvas", "island.pinned", "action", "quota.read", "apps.launch"],
+        "dataVersion": 1, "permissions": {"source.read": "loopback"},
+        "loopbackDefaultUrl": "http://127.0.0.1:17863/codex",
+        "settings": [], "refreshSeconds": 5
+    });
+    let manifest: Manifest = serde_json::from_value(manifest)?;
+    manifest.validate()?;
+    assert_eq!(manifest.source_kind(), Some(SourceKind::Loopback));
+    Ok(())
+}
+
 #[cfg(feature = "sdk-material")]
 mod material_tests {
     use super::*;

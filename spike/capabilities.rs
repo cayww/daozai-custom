@@ -41,6 +41,7 @@ pub(super) const CAPABILITIES: &[Capability] = &[
     Capability { name: "card", runtime: "js", role: Role::Output(Surface::TasksCard) },
     Capability { name: "calendar.marker", runtime: "js", role: Role::Output(Surface::CalendarMarker) },
     Capability { name: "quota.source", runtime: "js", role: Role::Output(Surface::Quota) },
+    Capability { name: "quota.read", runtime: "js", role: Role::Helper },
     Capability { name: "status.page", runtime: "js", role: Role::Output(Surface::StatusPage) },
     Capability { name: "status.canvas", runtime: "js", role: Role::CanvasOutput },
     Capability { name: "island.pinned", runtime: "js", role: Role::Output(Surface::IslandPinned) },
@@ -48,6 +49,7 @@ pub(super) const CAPABILITIES: &[Capability] = &[
     Capability { name: "timer", runtime: "js", role: Role::Helper },
     Capability { name: "storage", runtime: "js", role: Role::Helper },
     Capability { name: "action", runtime: "js", role: Role::Helper },
+    Capability { name: "apps.launch", runtime: "js", role: Role::Helper },
     Capability { name: "browser.open", runtime: "js", role: Role::Helper },
     Capability { name: "event", runtime: "js", role: Role::Helper },
     Capability { name: "notice", runtime: "js", role: Role::Helper },
@@ -140,6 +142,12 @@ pub(super) fn check(runtime: &str, owner: &str, names: &[String]) -> Result<Vec<
     if seen.contains("browser.open") && !seen.contains("action") {
         return Err("打开浏览器链接需要同时声明 action".into());
     }
+    if seen.contains("quota.read") && owner != "status" {
+        return Err("AI 额度只读权限仅适用于独立状态页".into());
+    }
+    if seen.contains("apps.launch") && (!cfg!(windows) || owner != "status" || !seen.contains("action")) {
+        return Err("本机应用启动需要 Windows 独立状态页和 action 能力".into());
+    }
     if seen.contains("status.canvas") && !seen.contains("status.page") {
         return Err("自绘画布需要同时声明 status.page".into());
     }
@@ -187,6 +195,9 @@ mod tests {
             ("js", "quota", &["quota.source", "settings", "timer"]),
             ("js", "status", &["status.page", "timer", "storage"]),
             ("js", "status", &["status.page", "status.canvas"]),
+            // Codex 任务监控 v2 同款：状态页 + 额度只读 + 本机应用启动。
+            ("js", "status", &["settings", "storage", "timer", "notice", "status.page",
+                "status.canvas", "island.pinned", "action", "quota.read", "apps.launch"]),
             ("material", "appearance", &["appearance.material", "settings"]),
             ("assets", "pages", &["navigation.shortcuts"]),
             ("assets", "wireless", &["wireless.receivers"]),
