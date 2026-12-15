@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-16 00:20
+> **最后更新**：2026-12-16 00:38
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4574,3 +4574,24 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   （定制版有自己的 src/ui/input.rs 体系，改动风险大，属另一类问题非命令丢弃）。
 - 验证：全量 lib `2021 passed / 0 failed / 156 ignored`；双 bin 编译通过；
   exe sha256 前 16 `C0D6F43902E09D78` 已替换并重启（PID 13168）。
+
+### 屏蔽邮箱增强插件 + 修复通知详情页液态玻璃残留（2026-12-16 00:38，提交 `aa9a8487` / `ea353394`）
+
+- 用户反馈 1：`holo.mail-enhanced`（邮箱增强）应屏蔽，因为定制版已内置增强邮箱页。
+  该插件是 `mail.view` 能力 + `owner=mail` + `runtime=assets` 的邮箱视图插件。
+  修法：`spike/local.rs` 加 `MAIL_ENHANCED_PLUGIN_ID` 到 `blocked_plugin_id`（市场列表/UI 过滤），
+  并在 `plugin_blocked(manifest)` 里加 `manifest.is_mail_view()` 判断（覆盖所有同类邮箱视图插件，不止 holo）；
+  新增 `blocked_manifest_message` 按清单给出「已内置增强邮箱页」提示，安装/加载/集市三处都改用。
+  测试：屏蔽测试加 holo ID 断言，新增 `mail_view_plugins_are_blocked_for_custom_mail_ui`。
+- 用户反馈 2：右侧圆形通知点开详情页后，残留翻页的液态玻璃和设置的液态玻璃。
+  根因：控件玻璃透镜的就绪判定 `ctl_glass_ready_for_controls` 和 `paint_gpu_glass` 的
+  `set_controls(&[])` 分支只排除了 `notifications_open`/`approval_open`，没排除通知详情页
+  （`plugin_notice_detail_open()` 与 `notice_details`），导致底层翻页/设置控件玻璃透出并残留。
+  修法：两处都加上这两个详情页状态；`notice_details` 字段改为 pub(crate) 便于测试。
+  测试 `notice_detail_takes_over_gpu_glass_controls`：液态展开态 ready=true，详情页 ready=false，关闭后恢复。
+- 系统排查其他残留：确认 set_controls 仅 4 处调用且都在 paint_gpu_glass 同一判断内；
+  metaball 只在剪贴板水滴搜索时开启、详情页 mb_on=false；build_glass_params 有皮肤校验不信残留 active；
+  设置窗是独立视口不改 controls。未发现其他同类残留。
+- 注：修正了一次提交里 `spike/local.rs` 换行符误翻（CRLF→LF 回退）导致的超大 diff，amend 后恢复为 61 行正常改动。
+- 验证：全量 lib `2023 passed / 0 failed / 156 ignored`；双 bin 编译通过；
+  exe sha256 前 16 `1BF81998EEBE9BB6` 已替换并重启（PID 30268）。
