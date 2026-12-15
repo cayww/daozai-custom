@@ -654,7 +654,7 @@ fn decode_zip(raw: &[u8], allow_material: bool) -> Result<Package> {
     let manifest = Manifest::decode(&zip_text(&mut zip, "plugin.json", MANIFEST_LIMIT)?)?;
     // [daozai-custom] 液态玻璃（已内置）与圣诞桌面（缺少底层）不再从集市接收。
     if super::plugin_blocked(&manifest) {
-        return Err(fail(super::blocked_plugin_message(&manifest.id)));
+        return Err(fail(super::blocked_manifest_message(&manifest)));
     }
     supported(&manifest, allow_material)?;
     let canvas = manifest.has_capability("status.canvas");
