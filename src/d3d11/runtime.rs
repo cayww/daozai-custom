@@ -1538,7 +1538,7 @@ impl D3d11Runtime {
             {
                 // 材质路径（WGSL 材质 pass）没有 HLSL 玻璃 pass 的外圈投影。
                 // 这里借内置 glass.ps 的 shadow-only 模式（lightcfg.y=1：岛内 discard、
-                // 只画岛体外高斯阴影）补画投影，然后再画材质本体（岛体外透明，不覆盖阴影）。
+                // 只画岛体外多层落影）补画投影，然后再画材质本体（岛体外透明，不覆盖阴影）。
                 // 完整 HLSL 底座路径（叠加材质+液态玻璃，lightcfg.y=0）已含投影，跳过。
                 let full_hlsl_under = crate::gpu_glass::material_glass_under() && self.base_ps.is_none();
                 if wgsl_material && !full_hlsl_under && u.lightcfg[2] > 0.5 {

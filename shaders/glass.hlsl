@@ -126,6 +126,32 @@ float hash21(float2 p) {
     return frac((q.x + q.y) * q.x);
 }
 
+// 岛体投影（多层落影）：与 egui 侧非玻璃皮肤的 4 层落影同款，
+// 参数逐项对齐 src/render/shape.rs::shadow_mapped 与 src/core/app/mod.rs::pill_shadow：
+//   (grow 逻辑点, 起始 alpha) = (10, .035) (6.5, .05) (3.5, .07) (1.5, .09)
+// 每层形状外扩 grow*0.6、羽化宽 grow*0.9，alpha 在羽化带内线性降到 0；
+// 层间按 A = 1 - Π(1 - a_i) 叠加。d 是岛体 SDF（设备像素），除 ppp 换算回逻辑点。
+// 旧写法是单层高斯 0.28*exp(-t²/2σ²)（σ=5 设备像素）：边缘同样是 0.28，但中段拖尾很长
+// （6px 处 0.17、10px 处 0.055），比多层落影明显偏黑、外围也不透明，且不随 DPI 缩放。
+// 改这里必须同步 glass_lens.hlsl 的同名函数。
+float layered_shadow(float d, float ppp, float strength) {
+    float t = d / max(ppp, 0.01);
+    float keep = 1.0;
+    keep *= 1.0 - strength * 0.035 * saturate((6.00 + 9.00 - t) / 9.00);
+    keep *= 1.0 - strength * 0.050 * saturate((3.90 + 5.85 - t) / 5.85);
+    keep *= 1.0 - strength * 0.070 * saturate((2.10 + 3.15 - t) / 3.15);
+    keep *= 1.0 - strength * 0.090 * saturate((0.90 + 1.35 - t) / 1.35);
+    return 1.0 - keep;
+}
+
+// 阴影强度：与 Rust 侧非玻璃皮肤的 shadow_k 对齐——
+// shadow_alpha(0.0, thickness(PH)) / 0.12 = (0.12 + 0.06*(140-37)/(220-37)) / 0.12 ≈ 1.2814；
+// 展开进度用同款 smoothstep(0.1, 0.9, pc) 渐入（收起态无影、展开完成满强）。
+// lightcfg.z = 岛体投影开关，lightcfg.w = 展开进度。
+float shadow_strength(float enable, float open) {
+    return enable * smoothstep(0.1, 0.9, saturate(open)) * 1.2814;
+}
+
 float3 sample_px_lod(float2 px, float lod) {
     if (misc.w > 1.5) {
         // Anti-aliased grid (FLAT=2): makes refraction/dispersion/overflow visible.
@@ -331,9 +357,9 @@ float4 fs(VSOut i) : SV_TARGET {
 
     // Outside the island: paint the desktop back (or stay transparent under DComp).
     // 液态玻璃的投影就画在这里——D3D11 是「先玻璃、后 egui」，egui 侧阴影会盖住
-    // 折射玻璃（迁移前 wgpu 顺序相反才没事）。shader 用岛体 SDF 的高斯衰减画外阴影，
-    // 形状/位置/方向自动跟随刘海或胶囊、任意停靠方向都对，且只画在 d>0 的外围。
-    //  8 件套同款：shadow = 0.5*exp(-sd²/2σ²)，再用 SDF 把内部裁掉。
+    // 折射玻璃（迁移前 wgpu 顺序相反才没事）。shader 按岛体 SDF 的距离复现
+    // egui 侧同款 4 层多层落影（layered_shadow），形状/位置/方向自动跟随刘海或胶囊、
+    // 任意停靠方向都对，且只画在岛体外围。
     float thresh = (notch.w > 0.5) ? 1.0 : (inset - 0.25);
     // shadowOnly 模式（玻璃透镜/材质皮肤走 WGSL 材质 pass 时，借 HLSL 只画外圈投影）：
     // 岛体内直接 discard，避免 HLSL 液态玻璃盖住半透明的 WGSL 材质。
@@ -341,17 +367,15 @@ float4 fs(VSOut i) : SV_TARGET {
     if (d > thresh) {
         if (notch.w > 0.5) {
             // DComp 逐像素 alpha：输出预乘的黑色阴影，越靠近岛体越浓、向外衰减到透明。
-            float sigma = 5.0;
-            float shadow = exp(-pow(max(d - 1.0, 0.0), 2.0) / (2.0 * sigma * sigma));
-            shadow *= lightcfg.z;   // 岛体投影开关（0=关，1=开）
-            shadow *= saturate(lightcfg.w); // 展开进度：收起态(0)无投影，展开态(1)完整投影
+            // 4 层落影（与非玻璃皮肤的 egui 多层落影同款）：近处叠加到 ~0.27，外围逐层变淡到 0。
+            float shadow = layered_shadow(d, params.y, shadow_strength(lightcfg.z, lightcfg.w));
             // 内边界抗锯齿：这里原本 d 刚过 thresh 就把 alpha 从岛体侧的 ~0.05
             // 硬跳到 0.28，沿轮廓一圈无过渡 → 展开态四边锯齿，开投影尤其明显。
             // 用屏幕导数 fwidth(d) 做 1~2 像素的平滑淡入，和岛体边缘 aa_w 同宽，
             // 使阴影从岛体边缘连续长出，不出现台阶。
             float sh_aa = max(fwidth(d), 1.0) * 1.4;
             float edge_fade = smoothstep(thresh, thresh + sh_aa, d);
-            return float4(0, 0, 0, saturate(shadow) * 0.28 * edge_fade);
+            return float4(0, 0, 0, saturate(shadow) * edge_fade);
         }
         float3 bgcol = sample_px(p);
         float sh = (1.0 - smoothstep(0.0, 7.0, d - 1.0)) * lerp(0.06, 0.02, mat);

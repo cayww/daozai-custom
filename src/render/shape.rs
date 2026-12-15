@@ -220,6 +220,11 @@ fn gradient_mesh(rect:Rect,flare:f32,flare_h:f32,radius:f32,top:Color32,bottom:C
 }
 
 /// 柔和的落影：多层半透明轮廓叠加，近似高斯模糊（不依赖 GPU 模糊）。
+///
+/// 玻璃皮肤（液态玻璃 / 玻璃透镜 / 材质 shadow-only）不经过这里，而是由
+/// `shaders/glass.hlsl` / `shaders/glass_lens.hlsl` 的 `layered_shadow` 按岛体 SDF
+/// 解析复现下面同一组 4 层参数（grow / 起始 alpha / 外扩 0.6grow / 羽化 0.9grow），
+/// 改层参数时两边必须同步。
 pub fn shadow(painter: &egui::Painter, rect: Rect, flare: f32, flare_h: f32, radius: f32, strength: f32) {
     shadow_mapped(painter, rect, EdgeMap::TOP, flare, flare_h, radius, strength);
 }
