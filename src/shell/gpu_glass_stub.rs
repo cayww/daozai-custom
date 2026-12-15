@@ -155,6 +155,7 @@ pub fn set_material_covers_body(covers: bool) {
 /// 材质停用/切换时清掉探测结果，等待新材质重新探测。
 pub fn clear_material_covers_body() {
     MATERIAL_BODY_COVERAGE.store(0, std::sync::atomic::Ordering::Relaxed);
+    MATERIAL_COVERS_COLLAPSED.store(false, std::sync::atomic::Ordering::Relaxed);
 }
 /// `Some(true)` 材质自绘岛体；`Some(false)` 材质只在岛体外圈叠加（保留基础皮肤）；`None` 尚未探测。
 pub fn material_covers_body() -> Option<bool> {
@@ -163,6 +164,15 @@ pub fn material_covers_body() -> Option<bool> {
         2 => Some(false),
         _ => None,
     }
+}
+/// 仅外圈叠加材质里「收起态用背景采样盖住岛体」的类型（透明标）：展开态中心透明，
+/// 但收起态中心不透明。此类材质必须画在 egui 内容之下，且基础皮肤收起态要让出岛体底色。
+static MATERIAL_COVERS_COLLAPSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn set_material_covers_collapsed(on: bool) {
+    MATERIAL_COVERS_COLLAPSED.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+pub fn material_covers_collapsed() -> bool {
+    MATERIAL_COVERS_COLLAPSED.load(std::sync::atomic::Ordering::Relaxed)
 }
 // 叠加型材质 + GPU 玻璃基础皮肤（液态玻璃）时，材质 pass 之前还要画一遍 HLSL 玻璃 pass。
 /// 内置玻璃透镜走 HLSL 预编译 PS（而非 WGSL 转译材质）的标志。

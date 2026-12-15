@@ -1441,6 +1441,8 @@ impl D3d11Runtime {
         #[cfg(feature="sdk-js")]
         let mut probe_frame: Option<WgslFrame> = None;
         #[cfg(feature="sdk-js")]
+        let mut probe_collapsed_frame: Option<WgslFrame> = None;
+        #[cfg(feature="sdk-js")]
         let mut real_frame: Option<WgslFrame> = None;
         #[cfg(feature="sdk-js")]
         let mut base_frame: Option<WgslFrame> = None;
@@ -1488,10 +1490,14 @@ impl D3d11Runtime {
                         self.wgsl_time, self.wgsl_origin, expansion, speed, self.wgsl_morph, brightness));
                 }
                 if self.material_probe_gen != self.material_gen {
-                    // 新材质首帧：用展开态探测它是否自绘岛体（见下方 probe）。
+                    // 新材质首帧：展开态探测它是否整套自绘岛体（见下方 probe）；
+                    // 再用收起态探测「收起态盖住岛体」的叠加材质（透明标）。
                     let mut probe = frame;
                     probe.shape[1] = 1.0;
                     probe_frame = Some(probe);
+                    let mut collapsed = frame;
+                    collapsed.shape[1] = 0.0;
+                    probe_collapsed_frame = Some(collapsed);
                 }
                 real_frame = Some(frame);
                 // 诊断：前 10 秒每秒打一帧（首帧参数未就绪，需看稳定态）。
@@ -1634,40 +1640,49 @@ impl D3d11Runtime {
             ctx.OMSetBlendState(&self.glass.blend, Some(&[0.0; 4]), u32::MAX);
             ctx.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             #[cfg(feature="sdk-js")]
-            if let (Some(probe), Some(real)) = (probe_frame, real_frame) {
-                // 探测材质是否自绘岛体：用展开态画一帧，读回岛体中心小块的平均 alpha。
-                // 整套外观材质（液态流动/虹彩光浪）中心不透明 → covers-body；
-                // 仅外圈叠加的材质（跑马灯）中心透明 → overlay-only，保留基础皮肤。
+            if let (Some(probe), Some(collapsed_probe), Some(real)) = (probe_frame, probe_collapsed_frame, real_frame) {
+                // 探测材质类型：展开态岛体中心 alpha 高 → 整套自绘（covers-body）；
+                // 展开态透明但收起态中心 alpha 高 → 收起态盖住岛体（透明标等）；
+                // 两者都透明 → 仅外圈叠加（跑马灯/多彩描边），保留基础皮肤。
                 let canvas_h = u.extra[2];
                 let x0 = u.bounds[0].max(0.0).floor() as i32;
                 let y0 = (canvas_h - u.bounds[1] - u.bounds[3]).max(0.0).floor() as i32;
                 let x1 = (u.bounds[0] + u.bounds[2]).min(win_w as f32).ceil() as i32;
                 let y1 = (canvas_h - u.bounds[1]).min(win_h as f32).ceil() as i32;
                 if x1 - x0 >= 6 && y1 - y0 >= 6 {
-                    let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
-                    if self.ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
-                        ptr::copy_nonoverlapping(&probe as *const WgslFrame as *const u8,
-                            mapped.pData as *mut u8, std::mem::size_of::<WgslFrame>());
-                        self.ctx.Unmap(&self.glass.wgsl_frame_cbuf, 0);
-                    }
-                    ctx.Draw(3, 0);
                     let cx = ((x0 + x1) / 2).max(2) as u32;
                     let cy = ((y0 + y1) / 2).max(2) as u32;
                     let bx = (cx - 2).max(x0.max(0) as u32);
                     let by = (cy - 2).max(y0.max(0) as u32);
-                    if let Some(alpha) = self.readback_alpha_avg(bx, by, 4, 4) {
+                    let run_probe = |frame: &WgslFrame| -> Option<u8> {
+                        let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
+                        if self.ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
+                            ptr::copy_nonoverlapping(frame as *const WgslFrame as *const u8,
+                                mapped.pData as *mut u8, std::mem::size_of::<WgslFrame>());
+                            self.ctx.Unmap(&self.glass.wgsl_frame_cbuf, 0);
+                        }
+                        ctx.Draw(3, 0);
+                        let alpha = self.readback_alpha_avg(bx, by, 4, 4);
+                        if let Some(rt) = self.rt.clone() {
+                            ctx.ClearRenderTargetView(&rt, &[0.0, 0.0, 0.0, 0.0]);
+                        }
+                        alpha
+                    };
+                    let expanded = run_probe(&probe);
+                    let collapsed = run_probe(&collapsed_probe);
+                    if let Some(alpha) = expanded {
                         let covers = alpha >= 64;
+                        let covers_collapsed = !covers && collapsed.unwrap_or(0) >= 64;
                         crate::gpu_glass::set_material_covers_body(covers);
+                        crate::gpu_glass::set_material_covers_collapsed(covers_collapsed);
                         self.material_probe_gen = self.material_gen;
                         crate::wgc::log(&format!(
-                            "[wgsl-mat] probe body alpha={alpha} -> {}",
-                            if covers { "covers-body" } else { "overlay-only" }
+                            "[wgsl-mat] probe body alpha={alpha} collapsed={:?} -> {}",
+                            collapsed,
+                            if covers { "covers-body" } else if covers_collapsed { "overlay-covers-collapsed" } else { "overlay-only" }
                         ));
                     }
-                    // 清回透明 RT，并恢复真实帧参数。
-                    if let Some(rt) = self.rt.clone() {
-                        ctx.ClearRenderTargetView(&rt, &[0.0, 0.0, 0.0, 0.0]);
-                    }
+                    // 恢复真实帧参数。
                     let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
                     if self.ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
                         ptr::copy_nonoverlapping(&real as *const WgslFrame as *const u8,

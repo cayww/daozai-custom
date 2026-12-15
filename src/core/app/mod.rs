@@ -1639,6 +1639,19 @@ impl App {
         { false }
     }
 
+    /// 仅外圈叠加材质里「收起态用背景采样盖住岛体」的类型（透明标等）：
+    /// 基础皮肤在收起态需让出岛体底色，由材质 pass 画采样背景，egui 内容仍叠在上面。
+    pub(crate) fn material_collapsed_cover(&self) -> bool {
+        #[cfg(all(windows, feature="sdk-js"))]
+        {
+            self.material_overlay()
+                && crate::gpu_glass::material_covers_collapsed()
+                && !self.effective_skin().is_gpu_glass()
+        }
+        #[cfg(not(all(windows, feature="sdk-js")))]
+        { false }
+    }
+
     /// 当前渲染实际使用的基础皮肤：整套外观型插件材质接管为「插件材质」，
     /// 仅外圈叠加型材质保留用户选择的皮肤（不再把 settings.skin 锁死成插件材质）。
     pub fn effective_skin(&self) -> model::Skin {

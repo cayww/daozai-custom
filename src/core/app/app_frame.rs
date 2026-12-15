@@ -225,7 +225,9 @@ impl App {
         // 外圈叠加材质 + egui 自绘岛体的皮肤：描边在内侧，egui 岛体随后绘制会盖住它，
         // 材质 pass 改到 egui 之后补画（GPU 底座的液态玻璃/玻璃透镜仍在玻璃 pass 内紧跟底座）。
         crate::gpu_glass::set_material_after_ui(
-            self.material_overlay() && !self.effective_skin().is_gpu_glass(),
+            self.material_overlay()
+                && !crate::gpu_glass::material_covers_collapsed()
+                && !self.effective_skin().is_gpu_glass(),
         );
         crate::gpu_glass::set_time(self.t as f32);
         // 液态玻璃深/浅主题：自动模式按 OKLab 感知亮度判断（0.61/0.73 滞回避免闪），
