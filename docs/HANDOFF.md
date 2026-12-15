@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 20:42
+> **最后更新**：2026-12-15 20:53
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4325,3 +4325,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   - `runtime`：`draw_glass` 在 `material_via_callback` 时跳过主材质 Draw（保留投影 pass、探测与 GPU 玻璃底座路径）；`render()` 在标记处两段 `Renderer::render`，中间 `draw_material_pass_only()`；首次切分写日志 `[wgsl-mat] PaintCallback split: before=.. after=.. gen=..`。
   - 玻璃透镜/液态玻璃的材质仍在玻璃 pass 内紧跟底座（不经 callback）。
 - 验证：两个单测通过（egui 保持 Callback 顺序、take_split 去标记保序）；dev-release 编译通过并按用户要求未跑全量测试；exe sha256 前 16 `9aa116890981baec` 已部署重启（PID 5068）。当前激活材质是 prism-wave（整套，不走 callback），待用户切到多彩描边/透明标 + 经典/奶油/深海等实机验证，日志可见 split 行。
+
+### P1：材质 Frame.ctl_* 控件数据与 material.shadow（2026-12-15 20:53，提交 `c9d92bc6`）
+
+- 控件数据：`ctl.rs::Ctl::role()` 按协议附录映射 1..20（扩展控件 0）；`gpu_glass::Ctl` 增 `role/hover/press/scale`；App 增 `ctl_hover` 悬停弹簧（`update_ctl_springs` 推进）；`app_paint` 拆出 `controls_inner` + `material_controls()`（不要求 GPU 玻璃底座、不依赖 ctl_gpu，`open && reveal>=0.6` 后发布当前页+翻页旧页控件）；`paint_gpu_glass` 在材质 `controls:true` 时发布。`WgslFrame::from_glass` 填 `ctl_shape=[radius,enabled,hover,press]`、`ctl_spring=[0,0,scale,role]`，>16 块按「优先角色→面积降序」截断再按面积升序交给着色器。
+- 投影：`material_shadow_scale`（默认 1.0 夹 0..1.5）；`App::material_shadow()` 读清单 `material.shadow`；egui 多层落影 `shadow_k` 与 HLSL `lightcfg.z`（改传系数）同步生效；材质 shadow-only 门槛改 `>0.01`。
+- 顺带修正 `effective_skin()` 绕过 `usable()` 的问题。
+- 未兑现：`material.spring.stiffness/damping` 仍用宿主全局动效设置；`ctl_spring` 位移 x/y 暂恒 0（无跟手压缩）。
+- 验证：单测 `control_roles_follow_material_protocol_appendix`、`material_shadow_scale_defaults_to_one_and_clamps` 通过（未跑全量）；dev-release exe sha256 前 16 `3b0ffae19949f1a4` 已部署重启（PID 16192）。
