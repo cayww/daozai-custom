@@ -1205,15 +1205,6 @@ impl D3d11Runtime {
             self.probe_material_pre_ui(&u, (ws.width, ws.height));
         }
         let egui_output = ctx.run_ui(input, |ui| run_ui(&ctx, ui));
-        // 自研渲染循环不执行 PlatformOutput::commands；把 hyperlink_to / ctx.open_url
-        // 产生的网址攒起来交给外壳，否则设置页的反馈链接点了没反应。
-        let (opens, copies) = ctx.output_mut(|output| {
-            let opens = crate::app::drain_open_url_commands(&mut output.commands);
-            let copies = crate::app::drain_copy_text_commands(&mut output.commands);
-            (opens, copies)
-        });
-        for url in opens { crate::app::queue_open_url(url); }
-        for text in copies { crate::clipboard::copy_text(&text); }
         // 子 viewport 的 immediate run_ui 嵌在上面这次 pass 里，会先 take_delta()
         // 取走 Context 级纹理增量（字体图集/新图标）。父窗口必须在本帧 Paint 之前
         // 把这些增量上传进共享 TexturePool，否则岛体文字/图标会空一帧。
@@ -1225,6 +1216,15 @@ impl D3d11Runtime {
         refresh_control_uniforms(&mut u);
         let platform = {
             let (ro, mut po, viewports) = super::renderer::split_output(egui_output);
+            // 自研渲染循环不执行 PlatformOutput.commands：必须从本帧的 po 里摘出
+            // hyperlink_to / ctx.open_url 产生的网址排队给外壳，否则插件里点常用网站
+            // （画布 hit.open → ctx.open_url）和设置页链接都会被 egui_winit 静默丢弃。
+            for url in crate::app::drain_open_url_commands(&mut po.commands) {
+                crate::app::queue_open_url(url);
+            }
+            for text in crate::app::drain_copy_text_commands(&mut po.commands) {
+                crate::clipboard::copy_text(&text);
+            }
             // egui 输出在放大后的逻辑点里；egui_winit 期待原生逻辑点，换回去。
             scale_root_platform_output(&mut po, root_scale);
             // 记录 egui 请求的重绘间隔（岛仔隐藏态 1fps、常态按设置 fps）
@@ -2137,7 +2137,15 @@ impl PlainWindow {
         input.viewport_id = viewport_id;
         egui_winit::update_viewport_info(&mut self.viewport_info, egui_ctx, window, false);
         let output = egui_ctx.run_ui(input, |ui| run_ui(ui));
-        let (ro, po, viewports) = super::renderer::split_output(output);
+        let (ro, mut po, viewports) = super::renderer::split_output(output);
+        // 自研渲染循环不执行 OpenUrl/CopyText 命令：子 viewport 里点开的插件链接
+        // （如常用网站插件的画布 hit.open）必须在这里摘出排队，否则被 egui_winit 静默丢弃。
+        for url in crate::app::drain_open_url_commands(&mut po.commands) {
+            crate::app::queue_open_url(url);
+        }
+        for text in crate::app::drain_copy_text_commands(&mut po.commands) {
+            crate::clipboard::copy_text(&text);
+        }
         if let Some(vo) = viewports.get(&viewport_id) {
             egui_winit::process_viewport_commands(egui_ctx, &mut self.viewport_info,
                 vo.commands.clone(), window, &mut self.actions);

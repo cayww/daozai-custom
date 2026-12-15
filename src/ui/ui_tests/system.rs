@@ -36,6 +36,18 @@ fn open_url_commands_are_drained_for_native_shell(){
     assert!(matches!(&commands[0],egui::OutputCommand::CopyText(text) if text=="keep"));
 }
 
+/// 自研渲染循环必须从 run_ui 返回的 FullOutput 里摘 OpenUrl，不能从 ctx.output_mut() 读：
+/// 后者在 pass 结束后已被取走，插件画布 hit.open（常用网站）会因此静默丢链接。
+#[test]
+fn open_url_lives_in_full_output_not_context_after_run(){
+    let ctx=egui::Context::default();
+    let mut output=ctx.run_ui(egui::RawInput::default(),|ui|{
+        ui.ctx().open_url(egui::OpenUrl::new_tab("https://www.baidu.com"));
+    });
+    let from_full=crate::app::drain_open_url_commands(&mut output.platform_output.commands);
+    assert_eq!(from_full,vec!["https://www.baidu.com".to_string()],"命令必须在 FullOutput 里");
+}
+
 #[test]
 fn mouse_passthrough_enabled_keeps_hover_expansion(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
