@@ -126,21 +126,47 @@ float hash21(float2 p) {
     return frac((q.x + q.y) * q.x);
 }
 
-// 岛体投影（多层落影）：与 egui 侧非玻璃皮肤的 4 层落影同款，
-// 参数逐项对齐 src/render/shape.rs::shadow_mapped 与 src/core/app/mod.rs::pill_shadow：
+// 岛体投影（多层落影）：与 egui 侧非玻璃皮肤的 4 层落影同款，参数逐项对齐
+// src/render/shape.rs::shadow_mapped（刘海：带羽化）与 src/core/app/mod.rs::pill_shadow
+// （胶囊：4 层实心圆角矩形直接叠、没有羽化带）：
 //   (grow 逻辑点, 起始 alpha) = (10, .035) (6.5, .05) (3.5, .07) (1.5, .09)
-// 每层形状外扩 grow*0.6、羽化宽 grow*0.9，alpha 在羽化带内线性降到 0；
-// 层间按 A = 1 - Π(1 - a_i) 叠加。d 是岛体 SDF（设备像素），除 ppp 换算回逻辑点。
-// 旧写法是单层高斯 0.28*exp(-t²/2σ²)（σ=5 设备像素）：边缘同样是 0.28，但中段拖尾很长
-// （6px 处 0.17、10px 处 0.055），比多层落影明显偏黑、外围也不透明，且不随 DPI 缩放。
+// 每层形状外扩 grow*0.6；层间按 A = 1 - Π(1 - a_i) 叠加。d 是岛体 SDF（设备像素），
+// 除 ppp 换算回逻辑点。
+//   feather=true （刘海 notch）：每层 alpha 在 grow*0.9 羽化带内线性降到 0（总范围 15 逻辑点）；
+//   feather=false（胶囊 pill） ：每层是实心圆角矩形，边界只留 1 设备像素抗锯齿，
+//                                最外层到 grow*0.6=6 逻辑点为止（总范围 6 逻辑点）。
+// 每层起始 alpha 在 egui 侧是 (255*a*strength) as u8 截断成 8 位，这里同样量化——否则
+// 满强度时边缘是 0.280 而不是 egui 的 0.2737，会系统性偏黑约 2%。
 // 改这里必须同步 glass_lens.hlsl 的同名函数。
-float layered_shadow(float d, float ppp, float strength) {
-    float t = d / max(ppp, 0.01);
+float shadow_layer_alpha(float a, float strength) {
+    return floor(255.0 * a * strength + 0.001) / 255.0;
+}
+
+float layered_shadow(float d, float ppp, float strength, bool feather) {
+    float p = max(ppp, 0.01);
+    float t = d / p;
+    float a1 = shadow_layer_alpha(0.035, strength);
+    float a2 = shadow_layer_alpha(0.050, strength);
+    float a3 = shadow_layer_alpha(0.070, strength);
+    float a4 = shadow_layer_alpha(0.090, strength);
+    float c1, c2, c3, c4;
+    if (feather) {
+        c1 = saturate((6.00 + 9.00 - t) / 9.00);
+        c2 = saturate((3.90 + 5.85 - t) / 5.85);
+        c3 = saturate((2.10 + 3.15 - t) / 3.15);
+        c4 = saturate((0.90 + 1.35 - t) / 1.35);
+    } else {
+        // 实心层边界：跨 1 设备像素线性 AA（egui rect_filled 同款）。
+        c1 = saturate((6.00 - t) * p + 0.5);
+        c2 = saturate((3.90 - t) * p + 0.5);
+        c3 = saturate((2.10 - t) * p + 0.5);
+        c4 = saturate((0.90 - t) * p + 0.5);
+    }
     float keep = 1.0;
-    keep *= 1.0 - strength * 0.035 * saturate((6.00 + 9.00 - t) / 9.00);
-    keep *= 1.0 - strength * 0.050 * saturate((3.90 + 5.85 - t) / 5.85);
-    keep *= 1.0 - strength * 0.070 * saturate((2.10 + 3.15 - t) / 3.15);
-    keep *= 1.0 - strength * 0.090 * saturate((0.90 + 1.35 - t) / 1.35);
+    keep *= 1.0 - a1 * c1;
+    keep *= 1.0 - a2 * c2;
+    keep *= 1.0 - a3 * c3;
+    keep *= 1.0 - a4 * c4;
     return 1.0 - keep;
 }
 
@@ -368,7 +394,7 @@ float4 fs(VSOut i) : SV_TARGET {
         if (notch.w > 0.5) {
             // DComp 逐像素 alpha：输出预乘的黑色阴影，越靠近岛体越浓、向外衰减到透明。
             // 4 层落影（与非玻璃皮肤的 egui 多层落影同款）：近处叠加到 ~0.27，外围逐层变淡到 0。
-            float shadow = layered_shadow(d, params.y, shadow_strength(lightcfg.z, lightcfg.w));
+            float shadow = layered_shadow(d, params.y, shadow_strength(lightcfg.z, lightcfg.w), notch.z > 0.5);
             // 内边界抗锯齿：这里原本 d 刚过 thresh 就把 alpha 从岛体侧的 ~0.05
             // 硬跳到 0.28，沿轮廓一圈无过渡 → 展开态四边锯齿，开投影尤其明显。
             // 用屏幕导数 fwidth(d) 做 1~2 像素的平滑淡入，和岛体边缘 aa_w 同宽，

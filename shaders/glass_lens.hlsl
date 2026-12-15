@@ -153,15 +153,37 @@ float island_sdf(float2 p, float2 body_xy, float2 body_zw, float2 half_size, flo
     return min(max(q.x, q.y), 0.0) + length(max(q, float2(0.0, 0.0))) - radius;
 }
 
-// 岛体投影（多层落影）：与 glass.hlsl::layered_shadow 及 egui 侧
-// src/render/shape.rs::shadow_mapped 同款 4 层，参数逐项一致（改这里必须同步 glass.hlsl）。
-float layered_shadow(float d, float ppp, float strength) {
-    float t = d / max(ppp, 0.01);
+// 岛体投影（多层落影）：与 glass.hlsl::layered_shadow 逐行一致，参数对齐 egui 侧
+// src/render/shape.rs::shadow_mapped（刘海，带羽化）与 src/core/app/mod.rs::pill_shadow
+// （胶囊，4 层实心圆角矩形、无羽化，最外层到 6 逻辑点）。改这里必须同步 glass.hlsl。
+float shadow_layer_alpha(float a, float strength) {
+    return floor(255.0 * a * strength + 0.001) / 255.0;
+}
+
+float layered_shadow(float d, float ppp, float strength, bool feather) {
+    float p = max(ppp, 0.01);
+    float t = d / p;
+    float a1 = shadow_layer_alpha(0.035, strength);
+    float a2 = shadow_layer_alpha(0.050, strength);
+    float a3 = shadow_layer_alpha(0.070, strength);
+    float a4 = shadow_layer_alpha(0.090, strength);
+    float c1, c2, c3, c4;
+    if (feather) {
+        c1 = saturate((6.00 + 9.00 - t) / 9.00);
+        c2 = saturate((3.90 + 5.85 - t) / 5.85);
+        c3 = saturate((2.10 + 3.15 - t) / 3.15);
+        c4 = saturate((0.90 + 1.35 - t) / 1.35);
+    } else {
+        c1 = saturate((6.00 - t) * p + 0.5);
+        c2 = saturate((3.90 - t) * p + 0.5);
+        c3 = saturate((2.10 - t) * p + 0.5);
+        c4 = saturate((0.90 - t) * p + 0.5);
+    }
     float keep = 1.0;
-    keep *= 1.0 - strength * 0.035 * saturate((6.00 + 9.00 - t) / 9.00);
-    keep *= 1.0 - strength * 0.050 * saturate((3.90 + 5.85 - t) / 5.85);
-    keep *= 1.0 - strength * 0.070 * saturate((2.10 + 3.15 - t) / 3.15);
-    keep *= 1.0 - strength * 0.090 * saturate((0.90 + 1.35 - t) / 1.35);
+    keep *= 1.0 - a1 * c1;
+    keep *= 1.0 - a2 * c2;
+    keep *= 1.0 - a3 * c3;
+    keep *= 1.0 - a4 * c4;
     return 1.0 - keep;
 }
 
@@ -197,7 +219,7 @@ float4 fs(VSOut i) : SV_TARGET {
     // 收起态展开进度=0 → 无投影；展开态渐入。
     float thresh = 0.65;
     if (distance > thresh) {
-        float shadow = layered_shadow(distance, ppp, shadow_strength(lightcfg.z, lightcfg.w));
+        float shadow = layered_shadow(distance, ppp, shadow_strength(lightcfg.z, lightcfg.w), notch.z > 0.5);
         float sh_aa = max(fwidth(distance), 1.0) * 1.4;
         float edge_fade = smoothstep(thresh, thresh + sh_aa, distance);
         return float4(0, 0, 0, saturate(shadow) * edge_fade);
