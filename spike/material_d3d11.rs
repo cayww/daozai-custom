@@ -225,6 +225,9 @@ pub fn set_base_lens(entry: &str, source: &str, params: [f32; 32]) -> Result<()>
     {
         let state = base_lock();
         if state.key == key && state.dxbc.is_some() {
+            // 先释放 std::sync::Mutex 守卫再重新加锁：守卫被遮蔽不会提前 drop，
+            // 直接再次 base_lock() 会自死锁（整帧卡死无响应）。与 set_active 一致。
+            drop(state);
             let mut state = base_lock();
             state.params = params;
             return Ok(());
@@ -700,6 +703,24 @@ fn material(i : MaterialIn) -> vec4<f32> {
         assert!(bottom[0] > 80 && bottom[1] < 60, "下部应透出红色背景（方向正确）：{bottom:?}");
     }
 
+    }
+
+    /// 回归：set_base_lens 重复调用（同源码只更新参数）必须先释放 Mutex 守卫再重新加锁。
+    /// 曾经因漏 drop 自死锁：玻璃透镜 + 多彩描边第二帧直接整帧卡死无响应。
+    #[test]
+    #[cfg(all(windows, feature = "wgsl-translate"))]
+    fn set_base_lens_repeated_calls_do_not_deadlock() {
+        let source = include_str!("../src/render/material_wgsl/glass_lens.wgsl");
+        let mut p0 = [0.0_f32; 32];
+        p0[0] = 1.0;
+        assert!(set_base_lens("material.wgsl", source, p0).is_ok());
+        let mut p1 = [0.0_f32; 32];
+        p1[0] = 0.0;
+        assert!(set_base_lens("material.wgsl", source, p1).is_ok(), "重复设置同源码不应死锁");
+        assert_eq!(base_params(), p1, "同源码重复设置应更新参数");
+        assert!(base_snapshot().is_some());
+        clear_base_lens();
+        assert!(base_snapshot().is_none(), "清掉后底座透镜材质应消失");
     }
 
     #[test]
