@@ -19,6 +19,12 @@ const STARTUP_WINDOW: Duration = Duration::from_secs(10);
 const CHECK_INTERVAL: Duration = Duration::from_secs(3600);
 const RETRY_INTERVAL: Duration = Duration::from_secs(3600);
 const MANUAL_INTERVAL: Duration = Duration::from_secs(30);
+/// 这些版本只引导用户去浏览器下载安装包覆盖安装：
+/// 应用内更新脚本是「旧版本自带的」，当更新程序本身有改动时旧脚本无法处理新文件，
+/// 因此 v1.5.1（更新脚本加入 -NoRestart、新增 Codex 适配器替换）必须走完整安装包。
+const BROWSER_ONLY_VERSIONS: &[&str] = &["v1.5.1"];
+
+fn browser_only(tag: &str) -> bool { BROWSER_ONLY_VERSIONS.contains(&tag) }
 /// 自动更新仅在 Windows 正式版可用（测试构建关闭，避免干扰测试）。
 pub(crate) const AUTO_UPDATE_AVAILABLE: bool = cfg!(all(windows, not(debug_assertions))) && option_env!("DAOZAI_TEST_BUILD").is_none();
 /// 历史文件结构版本：追加 etag/last-modified 之后必须让旧状态立即到期，
@@ -367,10 +373,11 @@ impl State {
                 if ui.button(crate::t!("updates.version_available_view_update", arg0 = release.version)).clicked() {
                     self.dialog_open = true; self.focus_requested = true;
                 }
-                if self.auto_update == Some(true) && release.package.is_none() {
+                if release.package.is_none() {
                     if ui.link(crate::t!("updates.this_version_requires_browser_download")).clicked() {
                         self.pending_cmds.push(crate::app::Cmd::OpenUrl(release.page.clone()));
                     }
+                    ui.weak(crate::t!("updates.browser_install_recommended_when_updater_changed"));
                 }
             }
             Some(Ok(None)) => { ui.label(crate::t!("updates.you_have_the_latest_version")); }
@@ -508,15 +515,21 @@ impl State {
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
                                 if ui.add_enabled(!installing,egui::Button::new(crate::t!("updates.later")).fill(theme::BTN).min_size(egui::vec2(110.0,40.0))).clicked() { self.dismiss(); }
-                                let label = if installing { crate::t!("updates.preparing_to_restart") }
+                                let label = if release.package.is_none() { crate::t!("updates.open_browser_to_install") }
+                                    else if installing { crate::t!("updates.preparing_to_restart") }
                                     else if self.staged_ready() { crate::t!("updates.install_and_restart_now") }
                                     else { crate::t!("updates.download_and_install") };
                                 let install = egui::Button::new(egui::RichText::new(label).color(theme::WHITE))
                                     .fill(theme::BLUE).min_size(egui::vec2(ui.available_width(),40.0));
-                                if ui.add_enabled(release.package.is_some() && self.rx.is_none(),install).clicked() {
-                                    let staged = self.staged.0.lock().unwrap().take();
-                                    if let Some(update) = staged { self.install_now(ui.ctx(), update); }
-                                    else { self.start_download(ui.ctx(), &release, false); }
+                                if ui.add_enabled(self.rx.is_none(),install).clicked() {
+                                    if release.package.is_none() {
+                                        self.pending_cmds.push(crate::app::Cmd::OpenUrl(release.page.clone()));
+                                        self.dismiss();
+                                    } else {
+                                        let staged = self.staged.0.lock().unwrap().take();
+                                        if let Some(update) = staged { self.install_now(ui.ctx(), update); }
+                                        else { self.start_download(ui.ctx(), &release, false); }
+                                    }
                                 }
                             });
                         }
@@ -730,11 +743,13 @@ fn mirror_release(value: &serde_json::Value, current: &str) -> Result<Option<Rel
     let hash = value["sha256"].as_str().ok_or_else(invalid)?;
     if !valid_package_fields(size, hash) { return Err(invalid()); }
     if latest <= version(current).ok_or_else(invalid)? { return Ok(None); }
+    let package = if browser_only(tag) { None }
+        else { Some(Package {url: gitee_zip(tag), size, hash: hash.to_ascii_lowercase()}) };
     Ok(Some(Release {
         version: tag.into(),
         notes: value["notes"].as_str().unwrap_or("").to_owned(),
         page: format!("{GITEE_REPO}/releases/tag/{tag}"),
-        package: Some(Package {url: gitee_zip(tag), size, hash: hash.to_ascii_lowercase()}),
+        package,
     }))
 }
 
@@ -805,13 +820,16 @@ fn release_info(value: &serde_json::Value, current: &str) -> Result<Option<Relea
     let Some(tag) = parse_release(value, current)? else { return Ok(None); };
     let name = package_name(&tag);
     let expected = format!("{REPOSITORY}/releases/download/{tag}/{name}");
-    let package = value["assets"].as_array().and_then(|assets| assets.iter().find(|asset| asset["name"] == name))
-        .and_then(|asset| {
-            let hash = asset["digest"].as_str()?.strip_prefix("sha256:")?;
-            let size = asset["size"].as_u64()?;
-            (asset["browser_download_url"].as_str()? == expected && valid_package_fields(size, hash))
-                .then(|| Package { url: expected, size, hash: hash.to_ascii_lowercase() })
-        });
+    let package = if browser_only(&tag) { None }
+        else {
+            value["assets"].as_array().and_then(|assets| assets.iter().find(|asset| asset["name"] == name))
+                .and_then(|asset| {
+                    let hash = asset["digest"].as_str()?.strip_prefix("sha256:")?;
+                    let size = asset["size"].as_u64()?;
+                    (asset["browser_download_url"].as_str()? == expected && valid_package_fields(size, hash))
+                        .then(|| Package { url: expected, size, hash: hash.to_ascii_lowercase() })
+                })
+        };
     Ok(Some(Release { page: format!("{REPOSITORY}/releases/tag/{tag}"), version: tag,
         notes: value["body"].as_str().unwrap_or("").to_owned(), package }))
 }
@@ -1015,6 +1033,27 @@ mod auto_update_tests {
             state.set_auto_update(false);
             assert_eq!(cancel.load(Ordering::Relaxed), background);
         }
+    }
+
+    #[test]
+    fn browser_only_release_never_exposes_an_in_app_package() {
+        let github = serde_json::json!({
+            "tag_name": "v1.5.1", "draft": false, "prerelease": false,
+            "assets": [{
+                "name": package_name("v1.5.1"),
+                "size": 1024,
+                "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "browser_download_url": format!("{REPOSITORY}/releases/download/v1.5.1/{}", package_name("v1.5.1"))
+            }]
+        });
+        let release = release_info(&github, "1.5.0").unwrap().unwrap();
+        assert!(release.package.is_none(), "v1.5.1 更新程序本身有变动，只引导浏览器安装");
+        let gitee = serde_json::json!({"schema": 1, "version": "v1.5.1", "size": 1024,
+            "sha256": "a".repeat(64), "notes": ""});
+        assert!(mirror_release(&gitee, "1.5.0").unwrap().unwrap().package.is_none());
+        let next = serde_json::json!({"schema": 1, "version": "v1.5.2", "size": 1024,
+            "sha256": "a".repeat(64), "notes": ""});
+        assert!(mirror_release(&next, "1.5.1").unwrap().unwrap().package.is_some());
     }
 
     #[test]

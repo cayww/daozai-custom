@@ -774,3 +774,11 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - 自动更新开启：自动检查 → 后台下载 → 暂存 `DownloadedUpdate`；用户从托盘退出时安装（更新脚本 `-NoRestart`，不自动重启）或在弹窗点「立即安装并重启」。关闭开关取消下载/丢弃暂存。手动检查仍走确认弹窗。
 - `update.ps1` 加 `-NoRestart`，新增 `daozai-codex-adapter.exe` 替换计划；托盘退出回调 `ExitAction::apply()`；`own_files_kb` 同步。
 - 验证：lib 1851 passed；`tests/update_installer.ps1` 5 个场景通过；正式包 sha256 `1b6c5daa353f58602a1e0206339086f30dac5a8a235fc3f98cf9a9cf63e1256e`。
+
+
+## 41. v1.5.1 强制浏览器下载安装（2026-12-15 14:50）
+
+- 更新脚本由旧版本内置，v1.5.1 改动了 `update.ps1`（`-NoRestart`、Codex 适配器替换），旧脚本无法处理新文件，故该版本只引导浏览器安装。
+- `BROWSER_ONLY_VERSIONS = ["v1.5.1"]`，`release_info` / `mirror_release` 对其返回无安装包；UI 显示浏览器下载引导，弹窗主按钮改为「去浏览器下载安装」。新增单测覆盖。
+- 发布注意：v1.5.1 的 GitHub release zip 不要写 `sha256:` digest，Gitee 清单也不要给有效 size/sha256，旧客户端才能识别为「需浏览器下载」。
+- 验证：lib 1852 passed；正式包 sha256 `30c662044491652e69e9eef9e478ddcc07e4a9b4fc194e62d9321903d6b9d776`。

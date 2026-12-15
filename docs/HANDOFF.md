@@ -4192,3 +4192,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 更新脚本：`installer/update.ps1` 支持 `-NoRestart`，新增 `daozai-codex-adapter.exe` 的替换计划与体积统计；`updates.rs` 的 `own_files_kb` 同步加入适配器等组件；托盘 `start_tray` 的退出回调调用 `ExitAction::apply()`。
 - 验证：全量 lib **1851 passed / 0 failed / 145 ignored**；`tests/update_installer.ps1` 五个场景通过（含适配器替换）；正式包 sha256 前 16 `1b6c5daa353f5860`，zip `94e592ed891fa4dd`。
 - 部署：`Program Files (x86)\DaozaiCustom\daozai.exe` sha256 前 16 `4388f9a1d049baed`（备份 `daozai.exe.bak-fc6637e7`），同时放入 `daozai-codex-adapter.exe`；实机已重启。
+
+
+### 7.0zzzzz-cq v1.5.1 强制浏览器下载安装（2026-12-15 14:50）
+- 原因：应用内更新脚本由「当前旧版本」内置，v1.5.1 改了更新脚本（`-NoRestart`、Codex 适配器替换），旧脚本处理不了新文件；因此 v1.5.1 不能走应用内下载更新，必须引导用户用浏览器下载完整安装包覆盖安装。
+- 实现：`updates.rs` 增加 `BROWSER_ONLY_VERSIONS = ["v1.5.1"]`，`release_info` / `mirror_release` 对该版本返回 `package: None`；关于页与更新弹窗在 `package: None` 时显示「此版本需通过浏览器下载」及原因说明，弹窗主按钮改为「去浏览器下载安装」并直接打开发布页。新增单测 `browser_only_release_never_exposes_an_in_app_package`。
+- 注意：旧客户端要识别这个策略，发布 v1.5.1 时 GitHub release 的 zip asset 不要填 `sha256:` digest（Gitee `updates/latest.json` 也不要提供有效 size/sha256），旧客户端解析不到包就会走浏览器下载引导；从 v1.5.1 检查未来版本不受影响。
+- 验证：全量 lib **1852 passed / 0 failed / 145 ignored**；正式包 sha256 前 16 `30c662044491652e69e9eef9e478ddcc07e4a9b4fc194e62d9321903d6b9d776`，zip `41a5a4ac76fbdbebc...`；部署 exe sha256 前 16 `10daf4c5cce442ce`（备份 `daozai.exe.bak-4388f9a1`）。

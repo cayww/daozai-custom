@@ -897,6 +897,14 @@ updates.downloading_update_automatically:
   zh-CN: "正在自动下载更新"
   en: "Downloading update automatically"
 
+updates.open_browser_to_install:
+  zh-CN: "去浏览器下载安装"
+  en: "Download and install in browser"
+
+updates.browser_install_recommended_when_updater_changed:
+  zh-CN: "本次更新改动了安装/更新程序，旧版内置更新脚本无法处理，请用浏览器下载安装包覆盖安装。"
+  en: "This update changes the installer/updater, so the old in-app updater cannot handle it. Download the installer in your browser and install over the existing version."
+
 updates.update_ready_install_on_tray_exit:
   zh-CN: "更新已就绪，从托盘退出岛仔时安装。"
   en: "Update ready. It will install when you quit Daozai from the tray."
