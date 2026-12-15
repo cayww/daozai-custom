@@ -4164,3 +4164,9 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 注释清理：`app_frame.rs`、`appearance.rs`、`layered.rs`、`native.rs`、`wgsl_translate.rs`、`resources.rs`、`material_d3d11.rs` 中描述当前行为或已退役 D3D12 栈的表述改为现状（D3D11+DComp 逐像素 alpha / 旧兼容后端历史说明），源码与 spike 中不再出现 D3D12 字样（历史文档除外）。
 - 验证：`cargo check --locked --profile dev-release --lib --bins --tests` 通过；全量 lib **1849 passed / 0 failed / 145 ignored**（新增 `blocks_builtin_liquid_glass_and_unsupported_christmas_desktop`）；实机启动正常。
 - 部署 exe sha256 前 16 `a6f1a72eff8123eb`（备份 `daozai.exe.bak-d0cf9246`）。
+
+
+### 7.0zzzzz-cm 修复待办页已完成文字下方多出空玻璃透镜（2026-12-15 13:36）
+- 根因：`Ctl::TodoAdd` / `Ctl::TodoEdit` 仍按旧版「加一个/改一下」按钮坐标 `(41,96,74,26)`、`(121,96,68,26)` 发布 GPU 控件透镜；待办页改成整卡内联新建后按钮已移除，透镜落在「已完成」统计文字下方。
+- 修复：`Ctl::TodoAdd` 几何改为顶部「添加」按钮 `(326,34,45,18)`、半径 9；删除已无对应按钮的 `Ctl::TodoEdit`（`CTL_N` 40→39）；`page_todo` 的添加按钮改用 `material_capsule`（GPU 透镜接管时不再叠矢量玻璃片），与日历「新增」一致；顺手更新 `ctl.rs` 中过期的 wgpu/兼容渲染注释。
+- 验证：新增 `todo_glass_controls_align_with_inline_ui`（断言新坐标且旧按钮区域无任何透镜）；全量 lib **1850 passed / 0 failed / 145 ignored**；部署 exe sha256 前 16 `80fc8bf6158077a2`（备份 `daozai.exe.bak-a6f1a72e`）。

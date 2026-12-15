@@ -745,3 +745,10 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - 过滤入口同步：`market.rs` 目录解析 `entries.retain(!blocked_plugin_id)`、`market_browse_ui.rs` 浏览列表、`local_ui.rs` 已安装列表。
 - 清理 `spike/material_d3d11.rs`、`src/core/app/app_frame.rs`、`src/settings/pages/appearance.rs`、`src/render/layered.rs`、`src/shell/native.rs`、`src/shell/wgsl_translate.rs`、`src/ui/resources.rs` 中过期 D3D12 表述。
 - 验证：全量 lib **1849 passed / 0 failed / 145 ignored**；部署 exe sha256 前 16 `a6f1a72eff8123eb`（备份 `daozai.exe.bak-d0cf9246`）。
+
+
+## 37. 修复待办页已完成文字下方多出空玻璃透镜（2026-12-15 13:36）
+
+- `Ctl::TodoAdd` 几何由旧按钮 `(41,96,74,26)` 改为顶部添加按钮 `(326,34,45,18)` 半径 9；移除 `Ctl::TodoEdit`（`CTL_N` 40→39）。
+- `content_todo.rs` 添加按钮改走 `material_capsule`（GPU 接管时不叠矢量玻璃片）；`ctl.rs` 过期 wgpu 注释更新。
+- 验证：全量 lib **1850 passed / 0 failed / 145 ignored**；部署 exe sha256 前 16 `80fc8bf6158077a2`（备份 `daozai.exe.bak-a6f1a72e`）。

@@ -87,8 +87,13 @@ impl App {
 
         let can_add = self.editing.is_none();
         let button = if can_add { c.clone() } else { c.faded(0.45).ghost() };
+        // 液态玻璃下走 material_capsule：GPU 控件透镜接管时只保留悬停反馈，
+        // 不再叠一层矢量玻璃片（与日历「新增」按钮一致）。
         let (add, face) = if glassy {
-            paint::glass_capsule(&button, 326.0, 34.0, 45.0, 18.0, "t-add", 0.16, 0.42)
+            paint::material_capsule(
+                &button, 326.0, 34.0, 45.0, 18.0, "t-add", theme::BTN, theme::BTN_HOVER,
+                Some((self.ctl_glass_ready(), 0.16, 0.42)),
+            )
         } else {
             capsule(&button, 326.0, 34.0, 45.0, 18.0, "t-add", theme::BTN, theme::BTN_HOVER)
         };

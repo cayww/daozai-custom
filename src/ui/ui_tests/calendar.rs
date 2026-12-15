@@ -1040,6 +1040,26 @@ fn calendar_picker_drops_editor_glass_geometry(){
 }
 
 #[test]
+fn todo_glass_controls_align_with_inline_ui(){
+    // 待办页改成整卡内联新建后，旧「加一个/改一下」两个按钮已不存在；
+    // GPU 控件若仍按旧坐标发布，会在「已完成」统计文字下方多出空玻璃。
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.app.settings.skin=crate::model::Skin::Liquid;
+    h.app.show_page(4);
+    h.app.todos.items.push(crate::model::TodoItem::new("任务"));
+    let (rect,radius)=h.app.ctl_geom(crate::app::Ctl::TodoAdd).expect("待办添加按钮应有透镜几何");
+    assert_eq!(rect,egui::Rect::from_min_size(egui::Pos2::new(326.0,34.0),egui::vec2(45.0,18.0)));
+    assert_eq!(radius,9.0);
+    let old_area=egui::Rect::from_min_max(egui::Pos2::new(36.0,90.0),egui::Pos2::new(200.0,124.0));
+    for ctl in crate::app::Ctl::ALL {
+        if let Some((r,_))=h.app.ctl_geom(ctl) {
+            assert!(!r.intersects(old_area),"待办页旧按钮位置仍有透镜：{ctl:?} {r:?}");
+        }
+    }
+}
+
+#[test]
 fn todo_wrap_shows_two_lines_without_shifting_actions_to_another_item() {
     let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut h = H::new();

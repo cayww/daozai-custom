@@ -6,9 +6,9 @@
 ///
 /// 以前只有歌词卡一块走 GPU，其余小控件用 egui 画的矢量玻璃片 —— 那种做法
 /// 只有「像玻璃」的配色，没有真折射。现在全部走真折射，矢量玻璃片只在
-/// 没有 wgpu 设备（没开兼容渲染）时兜底。
+/// 没有 GPU 玻璃 pass（普通皮肤、材质单 pass）时兜底。
 /// 控件玻璃的槽位数（= `Ctl::ALL` 的长度；**同时可见数** ≤ `gpu_glass::MAX_CTL`）。
-pub(crate) const CTL_N: usize = 40;
+pub(crate) const CTL_N: usize = 39;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Ctl {
@@ -60,9 +60,8 @@ pub(crate) enum Ctl {
     HealthSettings,
     WaterDrink,
     SitStand,
-    /// 待办页「加一个」「改一下」。
+    /// 待办页顶部「添加」按钮（整卡内联新建后不再有「改一下」按钮）。
     TodoAdd,
-    TodoEdit,
     /// 天气页「日出 / 日落」入口卡（weather_ui::paint_forecast 的第四张 stat_tile）。
     /// 已有悬停提亮与按下微缩，是最自然的一块小透镜：GPU 接管后矢量端只跳过暖色底填充。
     WeatherSolar,
@@ -78,7 +77,7 @@ const _: () = {
 };
 
 impl Ctl {
-    pub(crate) const ALL: [Ctl; CTL_N] = [Ctl::Gear, Ctl::Lyric, Ctl::Prev, Ctl::Play, Ctl::Next, Ctl::Volume, Ctl::IslandLyrics, Ctl::NavL, Ctl::NavR, Ctl::Seek, Ctl::Focus, Ctl::Rest, Ctl::QuotaAdd, Ctl::CalAdd, Ctl::CalAllDay, Ctl::CalRem0, Ctl::CalRem1, Ctl::CalRem2, Ctl::CalRem3, Ctl::CalRem4, Ctl::CalDelete, Ctl::CalCancel, Ctl::CalSave, Ctl::MailTab, Ctl::MailAccount, Ctl::MailSetup, Ctl::ShelfTabBar, Ctl::ShelfTab, Ctl::FocusReset, Ctl::FocusMinus0, Ctl::FocusPlus0, Ctl::FocusMinus1, Ctl::FocusPlus1, Ctl::HealthSettings, Ctl::WaterDrink, Ctl::SitStand, Ctl::TodoAdd, Ctl::TodoEdit, Ctl::WeatherSolar, Ctl::WeatherBack];
+    pub(crate) const ALL: [Ctl; CTL_N] = [Ctl::Gear, Ctl::Lyric, Ctl::Prev, Ctl::Play, Ctl::Next, Ctl::Volume, Ctl::IslandLyrics, Ctl::NavL, Ctl::NavR, Ctl::Seek, Ctl::Focus, Ctl::Rest, Ctl::QuotaAdd, Ctl::CalAdd, Ctl::CalAllDay, Ctl::CalRem0, Ctl::CalRem1, Ctl::CalRem2, Ctl::CalRem3, Ctl::CalRem4, Ctl::CalDelete, Ctl::CalCancel, Ctl::CalSave, Ctl::MailTab, Ctl::MailAccount, Ctl::MailSetup, Ctl::ShelfTabBar, Ctl::ShelfTab, Ctl::FocusReset, Ctl::FocusMinus0, Ctl::FocusPlus0, Ctl::FocusMinus1, Ctl::FocusPlus1, Ctl::HealthSettings, Ctl::WaterDrink, Ctl::SitStand, Ctl::TodoAdd, Ctl::WeatherSolar, Ctl::WeatherBack];
     pub(crate) fn idx(self) -> usize { self as usize }
     /// 日程编辑器提醒分段的槽位下标（CalRem0..4）。
     pub(crate) fn rem_index(self) -> usize { self as usize - Ctl::CalRem0 as usize }

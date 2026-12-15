@@ -168,15 +168,13 @@ impl App {
                 if page!=2 || self.subpage.is_some() || !self.sit_mode {return None;}
                 (Rect::from_min_size(Pos2::new(43.0,98.0),Vec2::new(62.0,25.0)),12.5)
             }
-            // 待办页两个主按钮。
+            // 待办页顶部「添加」按钮：与 page_todo 的 material_capsule 同坐标
+            // （326,34,45,18，胶囊半径 9）。旧的「加一个/改一下」两个按钮已随
+            // 整卡内联新建移除，这里不能再按旧坐标发布透镜，否则会在已完成统计
+            // 文字下方多出一块空玻璃。
             Ctl::TodoAdd=>{
                 if page!=4 || self.subpage.is_some() {return None;}
-                (Rect::from_min_size(Pos2::new(41.0,96.0),Vec2::new(74.0,26.0)),13.0)
-            }
-            Ctl::TodoEdit=>{
-                if page!=4 || self.subpage.is_some() || self.todos.items.is_empty()
-                    || self.adding || self.editing.is_some() {return None;}
-                (Rect::from_min_size(Pos2::new(121.0,96.0),Vec2::new(68.0,26.0)),13.0)
+                (Rect::from_min_size(Pos2::new(326.0,34.0),Vec2::new(45.0,18.0)),9.0)
             }
             // 上游 v0.6.70：置物架/剪贴板分栏是静态选中填充，不做滑动透镜。
             Ctl::ShelfTabBar | Ctl::ShelfTab => return None,
