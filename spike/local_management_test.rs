@@ -284,7 +284,7 @@ fn storage_limit_error_is_visible_in_local_plugin_details() -> Result<()> {
             true,
             true,
             true,
-            #[cfg(feature = "sdk-material")]
+            #[cfg(windows)]
             None,
         );
     };
@@ -406,7 +406,7 @@ fn status_page_management_opens_and_switches_independently() -> Result<()> {
             true,
             true,
             true,
-            #[cfg(all(windows, feature = "sdk-material"))]
+            #[cfg(windows)]
             None,
         )
     };
@@ -702,8 +702,8 @@ fn management_buttons_jump_disable_and_confirm_uninstall() -> Result<()> {
             true,
             true,
             true,
-            #[cfg(all(windows, feature = "sdk-material"))]
-            None,
+        #[cfg(windows)]
+        None,
         );
     });
     assert!(has_text(&first, "暂无封面"));
@@ -715,8 +715,8 @@ fn management_buttons_jump_disable_and_confirm_uninstall() -> Result<()> {
                 true,
                 true,
                 true,
-                #[cfg(all(windows, feature = "sdk-material"))]
-                None,
+            #[cfg(windows)]
+            None,
             );
             if let Some(SettingsNavigation::Plugin(id)) = navigation {
                 jumped |= host.settings_destination(&id) == Some(4);
@@ -793,7 +793,7 @@ fn management_module_pause_and_plugin_switch_keep_their_own_choices() -> Result<
             owner,
             true,
             true,
-            #[cfg(all(windows, feature = "sdk-material"))]
+            #[cfg(windows)]
             None,
         )
     };
@@ -864,8 +864,8 @@ fn invalid_record_can_be_removed_from_the_installed_list() -> Result<()> {
             true,
             true,
             true,
-            #[cfg(all(windows, feature = "sdk-material"))]
-            None,
+        #[cfg(windows)]
+        None,
         );
     };
     assert!(has_text(&frame(&ctx, vec![], &mut draw), "需要处理"));
@@ -908,8 +908,8 @@ fn market_buttons_install_and_update_an_existing_sample() -> Result<()> {
             true,
             true,
             true,
-            #[cfg(all(windows, feature = "sdk-material"))]
-            None,
+        #[cfg(windows)]
+        None,
         );
     };
     let click_button = |host: &mut LocalPlugins, label| click(&ctx, label, |ui| draw(host, ui));
@@ -1102,7 +1102,7 @@ fn official_market_only_requests_uncached_data_or_explicit_refresh() -> Result<(
             true,
             true,
             true,
-            #[cfg(feature = "sdk-material")]
+            #[cfg(windows)]
             None,
         );
     };
@@ -1205,7 +1205,7 @@ fn official_market_only_requests_uncached_data_or_explicit_refresh() -> Result<(
     Ok(())
 }
 
-#[cfg(all(windows, feature = "sdk-material"))]
+#[cfg(windows)]
 #[test]
 #[ignore = "定制版材质设置页数值展示与上游不同"]
 fn material_management_waits_for_permission_and_offers_to_enable_compatibility() -> Result<()> {
@@ -1384,7 +1384,7 @@ fn market_shows_one_installable_online_channel_and_optional_local_catalog() -> R
             true,
             true,
             true,
-            #[cfg(feature = "sdk-material")]
+            #[cfg(windows)]
             None,
         );
     };
@@ -1460,7 +1460,7 @@ fn market_channel_toolbar_keeps_categories_clickable_at_narrow_width() -> Result
             true,
             true,
             true,
-            #[cfg(feature = "sdk-material")]
+            #[cfg(windows)]
             None,
         );
     };
@@ -1634,7 +1634,7 @@ fn guide_opens_from_the_market_copies_a_prompt_and_stacks_the_template_form() {
             true,
             true,
             true,
-            #[cfg(feature = "sdk-material")]
+            #[cfg(windows)]
             None,
         );
     };
