@@ -4170,3 +4170,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 根因：`Ctl::TodoAdd` / `Ctl::TodoEdit` 仍按旧版「加一个/改一下」按钮坐标 `(41,96,74,26)`、`(121,96,68,26)` 发布 GPU 控件透镜；待办页改成整卡内联新建后按钮已移除，透镜落在「已完成」统计文字下方。
 - 修复：`Ctl::TodoAdd` 几何改为顶部「添加」按钮 `(326,34,45,18)`、半径 9；删除已无对应按钮的 `Ctl::TodoEdit`（`CTL_N` 40→39）；`page_todo` 的添加按钮改用 `material_capsule`（GPU 透镜接管时不再叠矢量玻璃片），与日历「新增」一致；顺手更新 `ctl.rs` 中过期的 wgpu/兼容渲染注释。
 - 验证：新增 `todo_glass_controls_align_with_inline_ui`（断言新坐标且旧按钮区域无任何透镜）；全量 lib **1850 passed / 0 failed / 145 ignored**；部署 exe sha256 前 16 `80fc8bf6158077a2`（备份 `daozai.exe.bak-a6f1a72e`）。
+
+
+### 7.0zzzzz-cn 修复 CPU 采集器启动未提权并重打正式包（2026-12-15 13:57）
+- 现象：正式包内置了 CPU 采集器仍读不出温度。排查：本机 `CpuTemperatureProbe.exe` 直接运行返回 `driver_not_detected`（未安装 PawnIO 驱动）；且 `start_cpu_probe()` 移植时把上游的 `ShellExecuteW(..., "runas", ...)` 写成了 `"open"`，普通权限下采集器会因非管理员返回 `access_denied`；同时校验句柄在启动前就被释放。
+- 修复：`cpu_native.rs` 对齐上游——`runas` 提权启动、保留校验句柄到启动后、已采样时直接返回。
+- 说明：CPU 封装温度仍需单独安装 PawnIO 驱动（或运行 Core Temp）；Windows 热区兜底在本机无计数器。已重打 v1.5.1 正式包：`dist/Daozai-Setup-v1.5.1-x64.exe`（sha256 `267c9a4f...`）、`Daozai-v1.5.1-windows-x64.zip`。
+- 验证：全量 lib **1850 passed / 0 failed / 145 ignored**；`CpuTemperatureProbe --self-test` 通过；实机采集器运行返回 `driver_not_detected`（驱动未装）。

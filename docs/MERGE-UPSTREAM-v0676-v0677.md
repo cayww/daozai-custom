@@ -752,3 +752,11 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - `Ctl::TodoAdd` 几何由旧按钮 `(41,96,74,26)` 改为顶部添加按钮 `(326,34,45,18)` 半径 9；移除 `Ctl::TodoEdit`（`CTL_N` 40→39）。
 - `content_todo.rs` 添加按钮改走 `material_capsule`（GPU 接管时不叠矢量玻璃片）；`ctl.rs` 过期 wgpu 注释更新。
 - 验证：全量 lib **1850 passed / 0 failed / 145 ignored**；部署 exe sha256 前 16 `80fc8bf6158077a2`（备份 `daozai.exe.bak-a6f1a72e`）。
+
+
+## 38. 修复 CPU 采集器启动未提权并重打正式包（2026-12-15 13:57）
+
+- `cpu_native.rs::start_cpu_probe` 对齐上游：`open` → `runas`（申请管理员权限）、`_verified` 句柄保留到启动之后、已采样时提前返回。
+- 本机未安装 PawnIO 驱动（采集器返回 `driver_not_detected`），Windows 热区计数器也不可用，因此正式包仍需装 PawnIO 或运行 Core Temp 才能读 CPU 封装温度。
+- 重打正式包：`dist/Daozai-Setup-v1.5.1-x64.exe`（sha256 `267c9a4f5700e7fd69406a505d408ca2bc2dec6fc3162237aecfbcb512b88f2c`）。
+- 验证：全量 lib **1850 passed / 0 failed / 145 ignored**。

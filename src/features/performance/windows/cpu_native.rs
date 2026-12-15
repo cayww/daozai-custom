@@ -123,17 +123,21 @@ pub(crate) fn start_cpu_probe() -> Result<(), &'static str> {
     if !NATIVE_CPU_AVAILABLE {
         return Err(failed);
     }
+    // 模块重新开启后，首帧读数可能还没回到界面。
+    if read().2 {
+        return Ok(());
+    }
     if !pawnio_installed() {
         return Err(crate::tr!("请先安装 PawnIO 驱动", "Install the PawnIO driver first"));
     }
     #[cfg(daozai_bundled_cpu_probe)]
-    let path = {
+    let (path, _verified) = {
         const BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/CpuTemperatureProbe.exe"));
         let path = crate::model::config_dir().join("cpu-temperature-probe")
             .join(concat!("CpuTemperatureProbe-", env!("CARGO_PKG_VERSION"), ".exe"));
         // 保持只共享读的句柄到启动之后，防止已校验文件被覆盖。
-        let _verified = prepare_bundled_probe(&path, BYTES).map_err(|_| failed)?;
-        path
+        let verified = prepare_bundled_probe(&path, BYTES).map_err(|_| failed)?;
+        (path, verified)
     };
     #[cfg(not(daozai_bundled_cpu_probe))]
     let path = std::env::current_exe().map_err(|_| failed)?
@@ -146,7 +150,7 @@ pub(crate) fn start_cpu_probe() -> Result<(), &'static str> {
     let result = unsafe {
         ShellExecuteW(
             None,
-            windows::core::w!("open"),
+            windows::core::w!("runas"),
             windows::core::PCWSTR(path.as_ptr()),
             windows::core::PCWSTR(args.as_ptr()),
             None,
