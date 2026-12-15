@@ -41,13 +41,12 @@ pub(crate) fn shared_edge(b:Bounds, other:Bounds, (x,y):(i32,i32))->Option<(i32,
 }
 
 /// 光标越过共享边 16 个目标屏逻辑点后才换屏。一次快速移动可以直接命中远处的显示器。
-/// `scale` 是岛体画布的实际像素比（100% 基准画布的绝对缩放，见 `Settings::island_scale`）。
-pub(crate) fn drag_target<'a>(displays:&'a [Display],active:&'a Display,point:(i32,i32),scale:f32)->&'a Display {
+pub(crate) fn drag_target<'a>(displays:&'a [Display],active:&'a Display,point:(i32,i32),zoom:f32)->&'a Display {
     displays.iter().find(|d|{
         let b=d.bounds;
         (b.left..b.right).contains(&point.0) && (b.top..b.bottom).contains(&point.1)
     }).filter(|d|d.id!=active.id && shared_edge(d.bounds,active.bounds,point)
-        .is_none_or(|(depth,_)|depth as f32>=16.0*scale)).unwrap_or(active)
+        .is_none_or(|(depth,_)|depth as f32>=16.0*d.scale(zoom))).unwrap_or(active)
 }
 
 impl Display {

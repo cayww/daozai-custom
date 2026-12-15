@@ -126,9 +126,8 @@ impl Dock {
     }
     pub fn is_side(self) -> bool { matches!(self, Self::Left | Self::Right) }
 }
-/// 岛体大小（百分比）的范围与步进。
-/// 百分比是相对 100% 基准画布的**绝对**缩放（125 = 1.25 倍像素比，不再叠乘系统 DPI）；
-/// 默认 = 当前屏幕缩放百分比（见 [`default_island_size`]）。
+/// 岛体大小（百分比）的范围与步进。百分比是相对系统缩放的倍率（旧语义）：
+/// 实际画布 = 屏幕缩放 × 百分比，默认 100，上限 200。
 pub const ISLAND_SIZE_MIN: u32 = 80;
 pub const ISLAND_SIZE_MAX: u32 = 200;
 pub const ISLAND_SIZE_STEP: u32 = 5;
@@ -138,22 +137,23 @@ pub fn island_size_value(value: u32) -> u32 {
     let value = value.clamp(ISLAND_SIZE_MIN, ISLAND_SIZE_MAX);
     (value + ISLAND_SIZE_STEP / 2) / ISLAND_SIZE_STEP * ISLAND_SIZE_STEP
 }
-/// 当前屏幕的系统缩放比例（125% 屏 = 1.25）。由主窗口每帧写入（winit `scale_factor`），
-/// 供「岛体大小」默认值/恢复默认跟随屏幕缩放、以及需要相对系统缩放的效果使用；未知时按 1.0。
-static SCREEN_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-pub fn set_screen_scale(scale: f32) {
-    if scale.is_finite() && scale > 0.0 {
-        SCREEN_SCALE.store(scale.to_bits(), std::sync::atomic::Ordering::Relaxed);
-    }
+/// 过渡自测版（18:16 那版曾把岛体大小存成「绝对百分比」= 相对倍率 × 屏幕缩放）写下的值，
+/// 折回相对倍率：125% 屏上存 165（1.65 倍）→ 165 / 1.25 = 132 → 130（1.25 × 1.30 = 1.625 倍）。
+pub fn fold_absolute_island_size(absolute: u32, native: f32) -> u32 {
+    let native = if native.is_finite() && native > 0.0 { native } else { 1.0 };
+    island_size_value((absolute as f32 / native).round() as u32)
 }
-pub fn screen_scale() -> f32 {
-    let bits = SCREEN_SCALE.load(std::sync::atomic::Ordering::Relaxed);
-    if bits == 0 { 1.0 } else { f32::from_bits(bits) }
+/// 当前显示器的系统缩放（dpi / 96）。仅用于把过渡自测版保存的绝对百分比折回相对倍率。
+#[cfg(windows)]
+pub fn native_display_scale(display_id: &str) -> f32 {
+    let displays = crate::display_layout::connected();
+    crate::display_layout::selected(&displays, display_id)
+        .map(|d| d.dpi as f32 / 96.0)
+        .filter(|s| s.is_finite() && *s > 0.0)
+        .unwrap_or(1.0)
 }
-/// 岛体大小的默认值 = 屏幕缩放百分比（125% 屏 → 125%），按步进取整并夹到 [MIN, MAX]。
-pub fn default_island_size(screen_scale: f32) -> u32 {
-    island_size_value((screen_scale * 100.0).round() as u32)
-}
+#[cfg(not(windows))]
+pub fn native_display_scale(_display_id: &str) -> f32 { 1.0 }
 /// 收起时与时钟并排显示的日期（上游 v0.6.70 常驻日期）。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ResidentDate {

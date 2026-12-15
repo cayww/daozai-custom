@@ -28,10 +28,10 @@ impl App {
             let mut seam:Option<(f32,model::Dock)>=None;
             let mut bottom_inset=0.0;
             if let (Some(point),Some(active))=(env.desktop_cursor,crate::display_layout::selected(&self.displays,current_id)) {
-                // 岛体大小是绝对像素比（不再乘屏幕 DPI）：物理坐标 ÷ scale = 岛体画布逻辑点。
-                let scale=self.settings.island_scale()*ctx.zoom_factor();
-                let target=crate::display_layout::drag_target(&self.displays,active,point,scale);
+                let zoom=self.settings.island_scale()*ctx.zoom_factor();
+                let target=crate::display_layout::drag_target(&self.displays,active,point,zoom);
                 crossed=target.id!=active.id;
+                let scale=target.scale(zoom);
                 let b=target.dock_bounds(self.dock(),self.settings.avoids_top_bar());
                 if self.dock()!=model::Dock::Bottom {bottom_inset=(b.bottom-target.bottom_edge()) as f32/scale;}
                 geometry=Some((Vec2::new((point.0-b.left) as f32,(point.1-b.top) as f32)/scale,

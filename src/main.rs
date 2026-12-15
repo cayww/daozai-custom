@@ -528,10 +528,18 @@ impl Shell {
                 self.placement_at=PollClock::now();
                 self.app.displays=daozai::display_layout::connected();
             }
-            // 窗口物理尺寸始终是「画布逻辑尺寸 × 岛体大小」：岛体大小已是绝对缩放（100% 基准），
-            // 跨屏时不再乘目标屏 DPI，直接沿用当前 ctx.pixels_per_point()（= 岛体大小 × 缩放）。
-            // 顶部/底部/左右停靠都走同一个像素比，换停靠边或跨屏都不会把窗口放到屏幕外。
-            let scale=ctx.pixels_per_point();
+            // 只有真正换了显示器（display_id 变化）才按目标屏 DPI 放置。
+            // 换停靠边（Top→Bottom）也会改 bounds，但那不是跨屏——若据此切 scale，
+            // d.scale()（dpi/96）与 ctx.ppp（window.scale_factor）在非整数缩放下不一致，
+            // 窗口会按错误缩放被放到屏幕外（设置里选底部只闪一下就消失）。
+            // placement_scale 初值 0，绝不能直接当定位输入。
+            let cross_screen=self.placed && self.placement_key.0!=placement_key.0;
+            let scale=if cross_screen {
+                daozai::display_layout::selected(&self.app.displays,&self.app.settings.display_id)
+                    .map(|d|d.scale(self.app.settings.island_scale()*ctx.zoom_factor()))
+                    .filter(|s|s.is_finite() && *s>0.0)
+                    .unwrap_or_else(||ctx.pixels_per_point())
+            }else{ctx.pixels_per_point()};
             self.placement_scale=scale;
             self.placement_key=placement_key;
             let display=daozai::display_layout::selected(&self.app.displays,&self.app.settings.display_id);

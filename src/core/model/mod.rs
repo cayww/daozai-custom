@@ -396,44 +396,38 @@ mod tests {
     }
 
     #[test]
-    fn island_size_default_follows_screen_scale_and_caps_at_200() {
+    fn island_size_max_is_200_and_transient_absolute_values_fold_back() {
         assert_eq!(ISLAND_SIZE_MAX, 200, "岛体大小最大 200%");
         assert_eq!(island_size_value(200), 200);
-        assert_eq!(default_island_size(1.0), 100);
-        assert_eq!(default_island_size(1.25), 125, "125% 屏默认 125%");
-        assert_eq!(default_island_size(1.5), 150);
-        assert_eq!(default_island_size(1.75), 175);
-        assert_eq!(default_island_size(2.0), 200);
-        assert_eq!(default_island_size(2.5), 200, "高于 200% 的屏幕也封顶 200%");
+        assert_eq!(island_size_value(140), 140, "旧版 140% 保持原来的大小");
+        assert_eq!(island_size_value(999), 200);
+        // 过渡自测版（18:16）曾把岛体大小存成绝对百分比（island_size_abs=1），这里折回相对倍率。
+        assert_eq!(fold_absolute_island_size(165, 1.25), 130);
+        assert_eq!(fold_absolute_island_size(175, 1.25), 140);
+        assert_eq!(fold_absolute_island_size(200, 1.0), 200);
+        assert_eq!(fold_absolute_island_size(999, 1.0), 200);
     }
 
     #[test]
-    fn settings_load_resolves_island_size_absolute_and_migrates_legacy_values() {
+    fn settings_load_keeps_old_relative_island_size_semantics() {
         let _guard = crate::ui_tests::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("daozai-island-size-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("settings.txt");
         let previous = std::env::var_os("DAOZAI_DATA_DIR");
         std::env::set_var("DAOZAI_DATA_DIR", &dir);
-        let old_scale = screen_scale();
-        set_screen_scale(1.25);
 
-        // 首次启动（无配置文件）：默认 = 屏幕缩放百分比。
+        // 无配置：默认 100（相对系统缩放的倍率）。
         let _ = fs::remove_file(&path);
-        assert_eq!(Settings::load().island_size, 125, "125% 屏默认应为 125%");
-        // 旧配置（相对系统 DPI、无绝对标记）：140% 折算成 140×1.25=175%，保持升级前后观感。
+        assert_eq!(Settings::load().island_size, 100);
+        // 旧版写下的 140 直接按 140 读回（不折算），上限 200。
         fs::write(&path, "island_size=140\n").unwrap();
-        let legacy = Settings::load();
-        assert_eq!(legacy.island_size, 175);
-        // 保存后写入绝对语义标记，读回不重复折算；超过上限封顶 200。
-        legacy.save();
-        assert_eq!(Settings::load().island_size, 175);
-        fs::write(&path, "island_size=200\nisland_size_abs=1\n").unwrap();
+        assert_eq!(Settings::load().island_size, 140);
+        fs::write(&path, "island_size=200\n").unwrap();
         assert_eq!(Settings::load().island_size, 200);
-        fs::write(&path, "island_size=999\nisland_size_abs=1\n").unwrap();
+        fs::write(&path, "island_size=999\n").unwrap();
         assert_eq!(Settings::load().island_size, 200);
 
-        set_screen_scale(old_scale);
         match previous {
             Some(previous) => std::env::set_var("DAOZAI_DATA_DIR", previous),
             None => std::env::remove_var("DAOZAI_DATA_DIR"),

@@ -91,9 +91,8 @@ pub struct Settings {
     /// `pill_shadow` 实心 4 层，玻璃皮肤由 HLSL `layered_shadow` 按同参数复现。
     /// 关掉后玻璃皮肤 lightcfg.z=0 / 非玻璃皮肤 island_shadow 强度传 0，岛体外围不再画影子。
     pub liquid_shadow: bool,
-    /// 岛体大小（%）：相对 100% 基准画布的绝对缩放（不再叠乘系统 DPI）。
-    /// 默认 / 恢复默认 = 当前屏幕缩放百分比（如 125% 屏 → 125），最大 [`ISLAND_SIZE_MAX`] = 200%。
-    /// 旧配置里相对系统 DPI 的数值在 [`Settings::load`] 中按屏幕缩放折算成绝对值。
+    /// 岛体大小（%）：相对系统缩放的倍率（实际画布 = 屏幕缩放 × 百分比），默认 100（恢复默认也是 100），
+    /// 上限 [`ISLAND_SIZE_MAX`] = 200%。过渡自测版写下的绝对百分比在 [`Settings::load`] 中折回倍率。
     pub island_size: u32,
     pub island_offset: i32,
     /// OLED 像素偏移：岛体收起静止时沿停靠边缓慢移动几个像素，减轻 OLED 静态显示留下的痕迹。
@@ -330,8 +329,7 @@ impl Settings {
         }
     }
 
-    /// 主窗口的实际像素比（1.0 = 100% 基准画布）。
-    /// [`island_size`](Self::island_size) 已是绝对值（默认 = 屏幕缩放百分比），这里不再乘系统 DPI。
+    /// 主窗口（灵动岛）的界面缩放倍率。
     pub fn island_scale(&self) -> f32 {
         island_size_value(self.island_size) as f32 / 100.0
     }
@@ -367,7 +365,7 @@ impl Settings {
         let mut s = Self::default();
         let mut performance_temperature = None;
         let mut tasks_auto_sync = None;
-        // 岛体大小：旧配置的 `island_size` 相对系统 DPI，新格式额外写 `island_size_abs=1` 标记。
+        // 岛体大小：只识别过渡自测版写下的 `island_size_abs=1`（绝对百分比）标记，其余按旧语义直接读。
         let mut island_size_abs = false;
         let mut saved_island_size: Option<u32> = None;
         for (k, v) in read_kv(&config_dir().join("settings.txt")) {
@@ -569,18 +567,16 @@ impl Settings {
             if !s.weather_saved.contains(&position) {s.weather_saved.insert(0,position);}
         }
         s.weather_saved.dedup();s.weather_saved.truncate(crate::weather::MAX_CITIES);
-        // 岛体大小语义（v1.5.2+）：
-        //  - 带 `island_size_abs=1`：存储值就是绝对缩放百分比（125 = 1.25 倍像素比）；
-        //  - 旧配置（无标记）：旧值相对系统 DPI，实际视觉比例 = 旧值 × 屏幕缩放，折算成绝对值
-        //    （如 125% 屏上的旧 140 → 175）保持升级前后大小一致；
-        //  - 从未写过：默认 = 当前屏幕缩放百分比（125% 屏 → 125）。
-        s.island_size = if island_size_abs {
-            island_size_value(saved_island_size.unwrap_or_else(|| default_island_size(screen_scale())))
-        } else if let Some(old) = saved_island_size {
-            island_size_value((old as f32 * screen_scale()).round() as u32)
-        } else {
-            default_island_size(screen_scale())
-        };
+        // 岛体大小保持旧语义（相对系统缩放的倍率，默认 100，上限 200）。
+        // 过渡自测版曾把它存成「绝对百分比」（带 island_size_abs=1）：按屏幕缩放折回倍率
+        // （125% 屏上存 165 → 130），避免这些配置被当成相对倍率放大成 1.25×1.65 倍。
+        if island_size_abs {
+            if let Some(absolute) = saved_island_size {
+                s.island_size = fold_absolute_island_size(absolute, native_display_scale(&s.display_id));
+            }
+        } else if let Some(v) = saved_island_size {
+            s.island_size = island_size_value(v);
+        }
         s
     }
 
@@ -611,7 +607,6 @@ impl Settings {
                 ("liquid_edge_op".into(),format!("{:.2}",self.liquid_edge_op)),
                 ("liquid_light_mode".into(),format!("{:.0}",self.liquid_light_mode)),
                 ("island_size".into(),island_size_value(self.island_size).to_string()),
-                ("island_size_abs".into(),"1".into()),
                 ("island_offset".into(),self.island_offset.clamp(-ISLAND_OFFSET_MAX,ISLAND_OFFSET_MAX).to_string()),
                 ("oled_shift".into(),(self.oled_shift as u8).to_string()),
                 ("settings_theme".into(),self.settings_theme.key().into()),

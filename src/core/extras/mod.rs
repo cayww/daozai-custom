@@ -1611,11 +1611,8 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                                 });
                                 if theme_before != app.settings.liquid_theme { app.settings.save(); }
                                 settings_hint(ui, crate::t!("liquid_cfg.theme_hint"));
-                                ui.add_space(6.0);
-                                let before = app.settings.liquid_shadow;
-                                setting_row(ui, crate::t!("extras.island_shadow"), crate::t!("extras.layered_shadows_around_the_capsule_desc"), &mut app.settings.liquid_shadow);
-                                if before != app.settings.liquid_shadow { app.settings.save(); }
-                                settings_hint(ui, crate::t!("liquid_cfg.shadow_hint"));
+                                // 岛体投影开关已统一挪到外观页「岛体外观」卡（所有皮肤共用），
+                                // 这里不再重复放一份。
                             });
                         }
                         1 => {
@@ -1772,11 +1769,7 @@ fn liquid_glass_config_window_legacy(app: &mut crate::app::App, ctx: &egui::Cont
                                 if before!=app.settings.liquid_deep_sleep {app.settings.save();}
                                 settings_hint(ui,"默认开；省电可保持开启");
                                 ui.separator();
-                                let before=app.settings.liquid_shadow;
-                                setting_row(ui,crate::t!("extras.island_shadow"),crate::t!("extras.layered_shadows_around_the_capsule_desc"),&mut app.settings.liquid_shadow);
-                                if before!=app.settings.liquid_shadow {app.settings.save();}
-                                settings_hint(ui,"默认开；浅色壁纸上比较明显，关掉外围更干净");
-                                ui.separator();
+                                // 岛体投影开关已统一挪到外观页，这里不再重复放一份。
                                 let before=app.settings.liquid_cursor_capture;
                                 setting_row(ui,crate::t!("extras.capture_mouse_cursor"),crate::t!("extras.let_wgc_draw_the_desktop_cursor_into_the_gla_desc"),&mut app.settings.liquid_cursor_capture);
                                 if before!=app.settings.liquid_cursor_capture {app.settings.save();}
