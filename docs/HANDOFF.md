@@ -4345,3 +4345,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   - pre-UI 阶段若上一帧还没有玻璃几何（如从经典皮肤首次切到材质），用窗口尺寸构造画布中心 85%×50% 的典型岛体矩形兜底探测；首帧仍无效时 draw_glass 用真实刷新后的帧在主 pass 前同步补探一次。
   - 删除旧 `readback_alpha_avg` 与交换链上的探测分支；`draw_glass` 的 `probe_frame/probe_collapsed_frame/probe_epoch` 及后端探测块移除。
 - 验证：新增 `probe_tests::probe_coverage_counts_inner_body_pixels`、`classify_material_coverage_splits_three_kinds` 及既有 PaintCallback 2 测通过（按要求未跑全量）；dev-release 编译通过并部署重启（exe sha256 前 16 `C50815966BCF527B`，PID 26132），实机日志出现 `set_active → sync_material_shader → probe coverage expanded=1.00 collapsed=1.00 -> covers-body`（当前 prism-wave）。
+### 外观材质 P2 收尾：layer 声明、动画帧率 30fps、拒绝 HLSL/DXBC 入口（2026-12-15 21:18，提交 `9ece834e`）
+
+- 清单 `material.layer` 可选值 `body`/`overlay`/`collapsed`（`spike/local.rs::MaterialLayer`）：声明后 `runtime::apply_declared_layer` 直接设置 covers_body/covers_collapsed 并标记已探测，跳过离屏覆盖率探测（pre-UI 同步探测与 draw_glass 兜底都先走它）；不写时仍走覆盖率探测，与上游现有插件完全兼容。`MaterialSpec.layer` → `material_d3d11::set_active(..., layer)`（layer/params 变化均刷新 probe_epoch）→ `layer_hint()`。
+- 动画材质帧率：`app_frame::sync_visual_env` 中激活插件材质时 `glass_tick` 静止空闲从 3（idle_fps 默认 15）提到 2（30fps），交互/形变仍 1（60fps），深休眠仍降 1Hz；内置玻璃皮肤档位不变。
+- `.hlsl/.dxbc` 入口：`Manifest::validate` 材质分支只允许 `.wgsl`，明确报错「材质入口仅支持 .wgsl（定制版自动转译为 D3D11，不再支持 .hlsl/.dxbc）」；`validate_code_free_files` 类型文案改 WGSL。
+- docs：`docs/plugins/gpu-material.md` 清单字段表、`docs/plugins/sdk-v1.schema.json` material 属性增补可选 `layer`（纯文档；schema 运行时不读取，上游插件无该字段不受影响）。
+- 验证：local_tests 增 `material_manifest_validates_optional_layer`、`material_manifest_rejects_legacy_hlsl_and_dxbc_entries_with_hint`（__spike_tests_off__ 下启用）；dev-release 编译通过，部署重启 PID 22984（exe sha256 前 16 `4914404E183B6652`），日志 `probe coverage expanded=1.00 collapsed=1.00 -> covers-body` 正常。未跑全量测试。
+- 用户疑问「方块三界/虹彩光浪/岛仔小柴按钮看起来有两层」：正常，非宿主 bug。这些材质是 foreground=skin + controls:true，着色器自己按 `frame.ctl_*` 画一层按钮底板/棱镜玻璃，宿主按规范在材质之上再画基础皮肤样式按钮；材质皮肤调色板 GLASS_DARK 的 `dark_alpha=0.5` 让宿主深色按钮半透明，于是底下的材质按钮层透出来形成双层（液态流动 foreground=glass 宿主不画按钮底，所以只有一层）。水涟漪也声明 controls:true 但并不读 ctl_*，不能用 controls 开关一刀切隐藏宿主按钮。
