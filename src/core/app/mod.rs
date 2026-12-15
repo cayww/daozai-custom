@@ -1623,6 +1623,9 @@ impl App {
     /// 插件材质生效时的材质规格（玻璃透镜皮肤由内置透镜接管，不使用插件材质）。
     #[cfg(all(windows, feature="sdk-js"))]
     fn active_plugin_material(&self) -> Option<crate::local_plugins::MaterialSpec<'_>> {
+        // 编译失败、不是可渲染的 WGSL 转译材质、或 runtime 建 PS/VS 失败时按「未启用」
+        // 处理，让 effective_skin / needs_glass_pass 回退基础皮肤，而不是落回内置玻璃 pass。
+        if !crate::local_plugins::material_d3d11::usable() { return None; }
         self.plugins.active_material()
     }
 

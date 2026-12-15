@@ -112,6 +112,9 @@ float4 dz_fs(VSOut i) : SV_TARGET {
 #[derive(Default)]
 struct ActiveMaterial {
     generation: u64,
+    /// 参数变化时递增：让 runtime 重新探测材质类型（如参数切换是否覆盖岛体），
+    /// 但不重建着色器。
+    probe_epoch: u64,
     key: String,
     id: Option<String>,
     dxbc: Option<Vec<u8>>,
@@ -120,23 +123,49 @@ struct ActiveMaterial {
     params: [f32; 32],
     /// 当前材质是否由 WGSL 转译而来（决定 runtime 用 Frame 布局而非 GlassParams 布局）。
     is_wgsl: bool,
+    /// 编译失败的报错，同源码不重复编译、直接复用该错误。
+    error: Option<String>,
 }
 
 fn active() -> &'static Mutex<ActiveMaterial> {
     static ACTIVE: Mutex<ActiveMaterial> = Mutex::new(ActiveMaterial {
         generation: 0,
+        probe_epoch: 0,
         key: String::new(),
         id: None,
         dxbc: None,
         vs_dxbc: None,
         params: [0.0; 32],
         is_wgsl: false,
+        error: None,
     });
     &ACTIVE
 }
 
 fn lock() -> std::sync::MutexGuard<'static, ActiveMaterial> {
     active().lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// runtime 侧创建 PS/VS 失败（或材质不是 WGSL 转译、根本画不出来）时标记不可用，
+/// 让宿主退回基础皮肤而不是落回内置液态玻璃 pass。
+static UNUSABLE_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub fn mark_unusable(generation: u64) {
+    UNUSABLE_GEN.store(generation, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// 当前激活材质是否可以真正参与渲染（编译成功且是 WGSL 转译、runtime 未报不可用）。
+/// 宿主的 effective_skin / needs_glass_pass 据此在材质失败时回退基础皮肤。
+pub fn usable() -> bool {
+    let state = lock();
+    state.dxbc.is_some()
+        && state.is_wgsl
+        && UNUSABLE_GEN.load(std::sync::atomic::Ordering::Relaxed) != state.generation
+}
+
+/// 材质参数版本：参数变化时递增，runtime 据此重新探测材质类型。
+pub fn probe_epoch() -> u64 {
+    lock().probe_epoch
 }
 
 /// App 每帧同步当前激活的材质。只有源码/入口变化时才重新编译，参数变化只更新 uniform。
@@ -148,11 +177,13 @@ pub fn set_active(id: Option<&str>, entry: &str, source: &str, params: [f32; 32]
     let id = id.unwrap_or_default();
     let key = format!("{id}\0{entry}\0{source}");
     {
-        let state = lock();
-        if state.key == key && state.dxbc.is_some() {
-            drop(state);
-            let mut state = lock();
-            state.params = params;
+        let mut state = lock();
+        if state.key == key {
+            // 同源码：不再重复编译（失败时也不重试，复用上次错误）。
+            if state.params != params {
+                state.params = params;
+                state.probe_epoch += 1;
+            }
             return Ok(());
         }
     }
@@ -169,6 +200,8 @@ pub fn set_active(id: Option<&str>, entry: &str, source: &str, params: [f32; 32]
     ));
     let mut state = lock();
     state.generation += 1;
+    state.probe_epoch += 1;
+    UNUSABLE_GEN.store(0, std::sync::atomic::Ordering::Relaxed);
     state.key = key;
     state.id = Some(id.to_owned());
     state.params = params;
@@ -177,12 +210,14 @@ pub fn set_active(id: Option<&str>, entry: &str, source: &str, params: [f32; 32]
         Ok((dxbc, vs_dxbc)) => {
             state.dxbc = Some(dxbc);
             state.vs_dxbc = vs_dxbc;
+            state.error = None;
             Ok(())
         }
         Err(error) => {
             // 记录失败，避免每帧重复编译/刷日志；源码变了自然会重新编译。
             state.dxbc = None;
             state.vs_dxbc = None;
+            state.error = Some(error.clone());
             Err(fail(&error))
         }
     }
@@ -282,6 +317,7 @@ pub fn clear() {
     state.vs_dxbc = None;
     state.params = [0.0; 32];
     state.is_wgsl = false;
+    state.error = None;
 }
 
 /// 渲染线程取当前 DXBC。generation 变化代表需要重建 VS/PS。

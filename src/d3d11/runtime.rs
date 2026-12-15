@@ -472,6 +472,9 @@ pub struct D3d11Runtime {
     /// 已探测过「是否自绘岛体」的材质 generation；不等时在下一帧做一次中心 alpha 采样。
     #[cfg(feature="sdk-js")]
     material_probe_gen: u64,
+    /// 已探测过的材质参数版本：参数改变可能改变覆盖语义（如是否覆盖岛体），需要重探。
+    #[cfg(feature="sdk-js")]
+    material_probe_epoch: u64,
     /// 当前材质是否 WGSL 转译而来（Frame cbuffer 布局 vs GlassParams 布局）。
     #[cfg(feature="sdk-js")]
     material_is_wgsl: bool,
@@ -584,6 +587,8 @@ impl D3d11Runtime {
             material_gen: 0,
             #[cfg(feature="sdk-js")]
             material_probe_gen: 0,
+            #[cfg(feature="sdk-js")]
+            material_probe_epoch: 0,
             #[cfg(feature="sdk-js")]
             material_is_wgsl: false,
             #[cfg(feature="sdk-js")]
@@ -1192,6 +1197,7 @@ impl D3d11Runtime {
             self.material_is_wgsl = false;
             self.material_theme_last = None;
             self.material_probe_gen = 0;
+            self.material_probe_epoch = 0;
             crate::gpu_glass::clear_material_theme();
             crate::gpu_glass::clear_material_covers_body();
             return;
@@ -1202,12 +1208,15 @@ impl D3d11Runtime {
         // 新材质：立刻重新采样其输出明暗与「是否自绘岛体」，不沿用上一个材质的结果。
         self.material_theme_last = None;
         self.material_probe_gen = 0;
+        self.material_probe_epoch = 0;
         crate::gpu_glass::clear_material_covers_body();
         dlog(&format!("[wgsl-mat] sync_material_shader gen={generation} is_wgsl={is_wgsl} ps={} bytes vs={}",
             dxbc.len(), vs_dxbc.as_ref().map_or(0, |b| b.len())));
         unsafe {
             // WGSL 材质必须配套转译出的 daozai_vs（顶原点 uv），不能沿用底原点的内置 glass.vs。
             self.material_vs = None;
+            self.material_ps = None;
+            let mut vs_ok = !is_wgsl;
             if is_wgsl {
                 if let Some(vs_bytes) = vs_dxbc.as_ref() {
                     let mut vs = None;
@@ -1215,6 +1224,7 @@ impl D3d11Runtime {
                         Ok(()) => {
                             dlog("[wgsl-mat] CreateVertexShader OK");
                             self.material_vs = vs;
+                            vs_ok = true;
                         }
                         Err(error) => dlog(&format!("material vertex shader FAILED: {error:?}")),
                     }
@@ -1228,9 +1238,15 @@ impl D3d11Runtime {
                 },
                 Err(error) => {
                     dlog(&format!("material pixel shader FAILED: {error:?}"));
-                    self.material_ps = None;
                     crate::gpu_glass::clear_material_theme();
                 }
+            }
+            if !vs_ok || !is_wgsl || self.material_ps.is_none() {
+                // 建 PS/VS 失败，或旧式 HLSL/DXBC 材质（没有 WGSL Frame 布局，当前栈画不出来）：
+                // 标记不可用，让 App 回退基础皮肤，而不是落回内置玻璃 pass 顶替岛体。
+                crate::local_plugins::material_d3d11::mark_unusable(generation);
+                self.material_ps = None;
+                self.material_vs = None;
             }
         }
     }
@@ -1443,6 +1459,8 @@ impl D3d11Runtime {
         #[cfg(feature="sdk-js")]
         let mut probe_collapsed_frame: Option<WgslFrame> = None;
         #[cfg(feature="sdk-js")]
+        let mut probe_epoch: u64 = 0;
+        #[cfg(feature="sdk-js")]
         let mut real_frame: Option<WgslFrame> = None;
         #[cfg(feature="sdk-js")]
         let mut base_frame: Option<WgslFrame> = None;
@@ -1489,8 +1507,11 @@ impl D3d11Runtime {
                     base_frame = Some(WgslFrame::from_glass(u, bp, self.glass.bg_w, self.glass.bg_h,
                         self.wgsl_time, self.wgsl_origin, expansion, speed, self.wgsl_morph, brightness));
                 }
-                if self.material_probe_gen != self.material_gen {
-                    // 新材质首帧：展开态探测它是否整套自绘岛体（见下方 probe）；
+                // 参数改变可能切换覆盖语义（例如某个设置决定是否盖住岛体），也要重探。
+                let epoch = crate::local_plugins::material_d3d11::probe_epoch();
+                if self.material_probe_gen != self.material_gen || self.material_probe_epoch != epoch {
+                    probe_epoch = epoch;
+                    // 展开态探测它是否整套自绘岛体（见下方 probe）；
                     // 再用收起态探测「收起态盖住岛体」的叠加材质（透明标）。
                     let mut probe = frame;
                     probe.shape[1] = 1.0;
@@ -1650,10 +1671,14 @@ impl D3d11Runtime {
                 let x1 = (u.bounds[0] + u.bounds[2]).min(win_w as f32).ceil() as i32;
                 let y1 = (canvas_h - u.bounds[1]).min(win_h as f32).ceil() as i32;
                 if x1 - x0 >= 6 && y1 - y0 >= 6 {
-                    let cx = ((x0 + x1) / 2).max(2) as u32;
-                    let cy = ((y0 + y1) / 2).max(2) as u32;
-                    let bx = (cx - 2).max(x0.max(0) as u32);
-                    let by = (cy - 2).max(y0.max(0) as u32);
+                    // 采样岛体内部 5 个点（中心 + 上下左右 1/4 处）取最大 alpha：
+                    // 比只测中心更不容易被局部镂空/局部覆盖的材质误判。
+                    let (cx, cy) = ((x0 + x1) / 2, (y0 + y1) / 2);
+                    let (dx, dy) = ((x1 - x0) / 4, (y1 - y0) / 4);
+                    let clamp_x = |x: i32| (x - 2).clamp(x0.max(0), (x1 - 4).max(x0.max(0))) as u32;
+                    let clamp_y = |y: i32| (y - 2).clamp(y0.max(0), (y1 - 4).max(y0.max(0))) as u32;
+                    let points: Vec<(u32, u32)> = [(cx, cy), (cx - dx, cy), (cx + dx, cy), (cx, cy - dy), (cx, cy + dy)]
+                        .into_iter().map(|(x, y)| (clamp_x(x), clamp_y(y))).collect();
                     let run_probe = |frame: &WgslFrame| -> Option<u8> {
                         let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
                         if self.ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
@@ -1662,11 +1687,16 @@ impl D3d11Runtime {
                             self.ctx.Unmap(&self.glass.wgsl_frame_cbuf, 0);
                         }
                         ctx.Draw(3, 0);
-                        let alpha = self.readback_alpha_avg(bx, by, 4, 4);
+                        let mut best: Option<u8> = None;
+                        for &(bx, by) in &points {
+                            if let Some(a) = self.readback_alpha_avg(bx, by, 4, 4) {
+                                best = Some(best.map_or(a, |b: u8| b.max(a)));
+                            }
+                        }
                         if let Some(rt) = self.rt.clone() {
                             ctx.ClearRenderTargetView(&rt, &[0.0, 0.0, 0.0, 0.0]);
                         }
-                        alpha
+                        best
                     };
                     let expanded = run_probe(&probe);
                     let collapsed = run_probe(&collapsed_probe);
@@ -1676,6 +1706,7 @@ impl D3d11Runtime {
                         crate::gpu_glass::set_material_covers_body(covers);
                         crate::gpu_glass::set_material_covers_collapsed(covers_collapsed);
                         self.material_probe_gen = self.material_gen;
+                        self.material_probe_epoch = probe_epoch;
                         crate::wgc::log(&format!(
                             "[wgsl-mat] probe body alpha={alpha} collapsed={:?} -> {}",
                             collapsed,
