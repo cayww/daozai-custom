@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 19:05
+> **最后更新**：2026-12-15 19:27
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4257,3 +4257,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 改动：`liquid_glass_config_window` 用 `app.needs_glass_pass()` 判是否真需要抓屏；不需要时导航不出现「系统与兼容」分页（该页只有优先独立显卡 + 捕获鼠标指针两项，原捕获鼠标指针已按 glass_like 隐藏），需要的外观看两项照旧。旧版回退窗口（未调用）未动。
 - 测试：新增 `public_config_hides_discrete_gpu_preference_for_skins_that_need_no_capture`（Classic/Cream/GlassLight/GlassDark/StarRain 无「优先独立显卡」「系统与兼容」且自动落到动效页；Liquid/GlassLens 保留）；全量 lib `1858 passed / 0 failed / 145 ignored`。
 - dev-release exe sha256 前 16 `d85fe2c094a90eeb` 已部署重启（PID 15292）。18:52 打好的 v1.5.2 release 包未含此改动（未重打）。
+
+### 展开/翻页后控件胶囊上沿与图标抖动修复（2026-12-15 19:27，提交 `df5080a7`）
+
+- 用户反馈：150% 岛体大小时专注/休息按钮（有胶囊底色）上沿边缘在展开后或翻页后上下抖；大小越大受影响控件越多，200% 时健康提醒页设置按钮和图标也抖。
+- 诊断（临时测试打印逐帧量）：`ctl_appear`（ζ=0.55）与 `page_height`（ζ=0.8）弹簧在展开/翻页后有过冲回弹，`ctl_scale` 与 `content_origin.y` 连续微动；egui 控件底色/图标经 `Card::rect`（snap_rect）/`circle`（snapped_pos）/`seg`（snap_center）吸附物理像素网格，而同一控件的 GPU 透镜（HLSL `ctrl_glass`）按连续坐标绘制 → 两者在回弹尾振中相差 0~1 物理像素并来回跳（ppp 越大物理振幅越大，越容易跨取整边界，所以 150%→200% 波及更多控件）。实测 ppp=1.875 时专注胶囊底色顶 176.0dev、透镜顶 176.25dev。
+- 修法：`Card` 增 `snap_px: bool`（默认 true）与 `unsnapped()`；`rect/snapped_pos/stroke_rect/seg_points` 尊重该开关。跟随 `ctl_scale` 弹簧缩放的控件内容统一 `.unsnapped()`：content_focus（重置圆钮、专注/休息胶囊底色、设置/喝水/起身卡片）、content_media（媒体圆片、岛上歌词胶囊）、content_mail 4 处、quota 2 处、weather 返回胶囊、extras::setting_button_liquid、app_paint 齿轮预览圆片、paint::icons::chevron。
+- 测试：新增 `focus_pill_overlay_follows_gpu_lens_without_pixel_snap`（ppp=1.875，胶囊底色矩形须与 GPU 透镜逐点一致）；全量 lib `1859 passed / 0 failed / 145 ignored`。
+- 部署 dev-release exe sha256 前 16 `811cb29dfc78d27f`，已替换重启（PID 29736）。注意 18:52 的 v1.5.2 release 包（`f755c3c8…`/`e713abdd…`）之后又提交了 `6025cc4c`（独显项隐藏）与 `df5080a7`（本次），**尚未重打 release 包**。
