@@ -86,5 +86,49 @@ impl Ctl {
     pub(crate) fn mag(self) -> f32 {
         match self { Ctl::IslandLyrics => 1.06, Ctl::Seek => 1.9, _ => 1.12 }
     }
+    /// 材质 `Frame.ctl_spring.w` 的角色编号（对齐 `docs/plugins/gpu-material.md` 附录）。
+    /// 附录之外的新控件（设置页按钮、健康页、天气等）暂归 0（未分类）。
+    pub(crate) fn role(self) -> u32 {
+        match self {
+            Ctl::Gear => 1,
+            Ctl::Lyric => 2,
+            Ctl::Prev => 3,
+            Ctl::Play => 4,
+            Ctl::Next => 5,
+            Ctl::Volume => 6,
+            Ctl::IslandLyrics => 7,
+            Ctl::NavL => 8,
+            Ctl::NavR => 9,
+            Ctl::Seek => 10,
+            Ctl::Focus => 11,
+            Ctl::Rest => 12,
+            Ctl::QuotaAdd => 13,
+            Ctl::CalAdd => 14,
+            Ctl::CalAllDay => 15,
+            Ctl::CalRem0 | Ctl::CalRem1 | Ctl::CalRem2 | Ctl::CalRem3 | Ctl::CalRem4 => 16,
+            Ctl::CalDelete => 17,
+            Ctl::CalCancel => 18,
+            Ctl::CalSave => 19,
+            Ctl::MailSetup => 20,
+            _ => 0,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn control_roles_follow_material_protocol_appendix() {
+        assert_eq!(Ctl::Gear.role(), 1);
+        assert_eq!(Ctl::Play.role(), 4);
+        assert_eq!(Ctl::Seek.role(), 10);
+        assert_eq!(Ctl::CalRem2.role(), 16, "提醒分段共用 16");
+        assert_eq!(Ctl::MailSetup.role(), 20);
+        // 附录之外的扩展控件暂归未分类 0。
+        assert_eq!(Ctl::HealthSettings.role(), 0);
+        assert_eq!(Ctl::WeatherBack.role(), 0);
+    }
 }
 

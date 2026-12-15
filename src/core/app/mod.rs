@@ -970,6 +970,8 @@ pub struct App {
     /// 公式 a = -k(x-target) - 2ζ√k·v，和岛体自己的 w/h 同一套实现。
     pub(crate) ctl_appear:[anim::Spring; CTL_N],
     pub(crate) ctl_press:[anim::Spring; CTL_N],
+    /// 控件悬停 0..1 弹簧：供材质 Frame.ctl_shape.z（悬停）使用，与按压弹簧同节奏。
+    pub(crate) ctl_hover:[anim::Spring; CTL_N],
     /// 进度条圆钮拖动中的实时目标位置（秒）。pages.rs 拖动中每帧写入、松手清空。
     /// GPU 圆钮的几何（`seek_geom`）必须用它 —— `music_seek_ui` 只在松手时写入，
     /// 拖动中圆钮会停在播放器旧位置，表现为「进度条动了圆钮延迟才到」。
@@ -1414,6 +1416,7 @@ impl App {
             island_hotkey_error: false,
             ctl_appear:std::array::from_fn(|_|anim::Spring::new(0.0,CTL_APPEAR.0,CTL_APPEAR.1)),
             ctl_press:std::array::from_fn(|_|anim::Spring::new(0.0,CTL_PRESS.0,CTL_PRESS.1)),
+            ctl_hover:std::array::from_fn(|_|anim::Spring::new(0.0,300.0,1.0)),
             music_seek_drag:None,
             seek_drag:anim::Spring::new(0.0,1000.0,1.0),
             ctl_gpu:[false; CTL_N],
@@ -1629,6 +1632,22 @@ impl App {
         self.plugins.active_material()
     }
 
+    /// 当前激活材质是否声明需要控件数据（`material.controls`）。
+    #[cfg(all(windows, feature="sdk-js"))]
+    pub(crate) fn material_controls_requested(&self) -> bool {
+        self.active_plugin_material().is_some_and(|spec| spec.controls)
+    }
+    #[cfg(not(all(windows, feature="sdk-js")))]
+    pub(crate) fn material_controls_requested(&self) -> bool { false }
+
+    /// 当前激活材质声明的投影强度（`material.shadow`，0..1.5）；未声明返回 None。
+    #[cfg(all(windows, feature="sdk-js"))]
+    pub(crate) fn material_shadow(&self) -> Option<f32> {
+        self.active_plugin_material().and_then(|spec| spec.shadow)
+    }
+    #[cfg(not(all(windows, feature="sdk-js")))]
+    pub(crate) fn material_shadow(&self) -> Option<f32> { None }
+
     /// 当前插件材质是否只在岛体外圈叠加特效（如跑马灯）：不接管岛体外观，
     /// 基础皮肤继续画岛体与常规前景，材质 pass 只负责外圈。
     pub(crate) fn material_overlay(&self) -> bool {
@@ -1646,7 +1665,7 @@ impl App {
     /// 仅外圈叠加型材质保留用户选择的皮肤（不再把 settings.skin 锁死成插件材质）。
     pub fn effective_skin(&self) -> model::Skin {
         #[cfg(all(windows, feature="sdk-js"))]
-        if let Some(spec) = self.plugins.active_material() {
+        if let Some(spec) = self.active_plugin_material() {
             // 插件材质优先于皮肤（包括玻璃透镜）：整套外观型接管岛体外观。
             if spec.glass_foreground || crate::gpu_glass::material_covers_body().unwrap_or(true) {
                 return model::Skin::PluginMaterial;

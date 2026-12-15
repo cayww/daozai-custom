@@ -230,7 +230,15 @@ impl App {
     /// 平移 `page_slide_tx()`，透镜跟图标逐像素对齐。齿轮和翻页箭头是全局 chrome
     /// （body()/nav() 直接画，不参与滑移），保持原位。
     pub(crate) fn glass_controls(&self,origin:Pos2)->Vec<crate::gpu_glass::Ctl>{
-        if !self.ctl_glass_ready_for_controls() {return Vec::new();}
+        self.controls_inner(origin,false)
+    }
+    /// 外观材质 Frame 用的控件数据：不要求 GPU 玻璃底座，也不依赖 `ctl_gpu`；
+    /// 只在外观材质声明 `material.controls` 时由 paint_gpu_glass 调用。
+    pub(crate) fn material_controls(&self,origin:Pos2)->Vec<crate::gpu_glass::Ctl>{
+        self.controls_inner(origin,true)
+    }
+    fn controls_inner(&self,origin:Pos2,for_material:bool)->Vec<crate::gpu_glass::Ctl>{
+        if !for_material && !self.ctl_glass_ready_for_controls() {return Vec::new();}
         let e=self.page_e();
         let in_tx=self.page_from!=self.page && e<PAGE_TURN_DURATION;
         let old_a=if in_tx { self.page_outgoing_opacity(e) } else {0.0};
@@ -243,10 +251,7 @@ impl App {
             if alpha<=0.001 {return;}
             let s=self.ctl_scale(ctl);
             let short=rect.width().min(rect.height());
-            // 圆钮的放大镜倍数跟拖动弹簧走：未拖 mag=1（浅玻璃胶囊）、拖动 1.9
-            //（标准），与胶囊尺寸的 ×(1+0.9·sp) 同步。
             let mag=if ctl==Ctl::Seek {1.0+0.9*self.seek_drag.pos.clamp(0.0,1.0)}else{ctl.mag()};
-            // 「＋ 新增」画在 header 上，和其它全局 chrome 一样不跟正文滑。
             let rect=if shift!=0.0 && !matches!(ctl,Ctl::Gear|Ctl::NavL|Ctl::NavR|Ctl::CalAdd) {
                 rect.translate(egui::vec2(shift,0.0))
             }else{rect};
@@ -256,6 +261,9 @@ impl App {
                 Ctl::WaterDrink=>3, Ctl::SitStand=>4,
                 _=>0,
             };
+            let idx=ctl.idx();
+            let press=if ctl==Ctl::Seek {self.seek_drag.pos.clamp(0.0,1.0)} else {self.ctl_press[idx].pos.clamp(0.0,1.0)};
+            let hover=self.ctl_hover[idx].pos.clamp(0.0,1.0);
             out.push(crate::gpu_glass::Ctl {
                 rect:Rect::from_center_size(rect.center(),rect.size()*s).translate(origin.to_vec2()),
                 radius:radius*s,
@@ -264,27 +272,40 @@ impl App {
                 refract:(short/70.0).clamp(0.30,1.0),
                 style,
                 alpha,
+                role:ctl.role(),
+                hover,
+                press,
+                scale:s,
             });
         };
+        let material_visible=for_material && self.open && self.reveal>=0.6;
         for ctl in Ctl::ALL {
-            // 齿轮/翻页箭头是全局 chrome，不随页内容滑移；只发布一次并保持不透明，
-            // 否则旧页 alpha 淡出与新页 alpha 淡入会在同一位置互相覆盖，抖一下。
+            // 齿轮/翻页箭头是全局 chrome，不随页内容滑移；只发布一次并保持不透明。
             let global=matches!(ctl,Ctl::Gear|Ctl::NavL|Ctl::NavR);
             if global {
-                if self.ctl_gpu[ctl.idx()] {
+                let include=if for_material {material_visible} else {self.ctl_gpu[ctl.idx()]};
+                if include {
                     if let Some((rect,radius))=self.ctl_geom(ctl) {
                         push(&mut out,ctl,rect,radius,1.0,0.0);
                     }
                 }
                 continue;
             }
-            // 翻页旧页：按 page_from 取几何，透明度跟随旧页淡出；
-            // 新页：按当前页取几何，透明度跟随新页滑入。两套透镜同时发布。
-            // 旧页分支有意不看 ctl_gpu：ctl_gpu 按「当前页」的 ctl_geom 算，
-            // 旧页控件在新页几何里是 None（会被置 false），看它就会漏掉整张旧页。
-            // 真正的判据是下面的 ctl_geom_for(ctl, page_from) 是否为 Some —— 它
-            // 同时检查了 calendar.draft / mail.open_uid 等当前状态，编辑器或详情页
-            // 已经替换正文时旧页控件同样不会发布，不会留下空玻璃。
+            if for_material {
+                if !material_visible {continue;}
+                // 翻页旧页与新页控件都发布，透明度跟随各自淡入淡出。
+                if in_tx && old_a>0.001 {
+                    if let Some((rect,radius))=self.ctl_geom_for(ctl,self.page_from) {
+                        push(&mut out,ctl,rect,radius,old_a,self.page_from_offset);
+                    }
+                }
+                if let Some((rect,radius))=self.ctl_geom(ctl) {
+                    let alpha=if in_tx {new_a}else{1.0};
+                    push(&mut out,ctl,rect,radius,alpha,tx);
+                }
+                continue;
+            }
+            // 翻页旧页分支有意不看 ctl_gpu：旧页控件在新页几何里是 None（会被置 false）。
             if in_tx && old_a>0.001 {
                 if let Some((rect,radius))=self.ctl_geom_for(ctl,self.page_from) {
                     push(&mut out,ctl,rect,radius,old_a,self.page_from_offset);
@@ -296,8 +317,7 @@ impl App {
                 push(&mut out,ctl,rect,radius,alpha,tx);
             }
         }
-        // 融球水滴由 shader 的 meta/meta2 uniform 直接画（见 paint_gpu_glass），
-        // 不再作为控件透镜注入——否则和融球形状双层。
+        // 融球水滴由 shader 的 meta/meta2 uniform 直接画，不在这里重复注入。
         out
     }
     /// 是不是正在「液态玻璃配置」弹窗里调参。
@@ -334,7 +354,13 @@ impl App {
         if self.notifications_open || self.approval_open {
             crate::gpu_glass::set_controls(&[]);
         } else {
-            crate::gpu_glass::set_controls(&self.glass_controls(origin));
+            if self.ctl_glass_ready_for_controls() {
+                crate::gpu_glass::set_controls(&self.glass_controls(origin));
+            } else if self.material_controls_requested() {
+                crate::gpu_glass::set_controls(&self.material_controls(origin));
+            } else {
+                crate::gpu_glass::set_controls(&[]);
+            }
         }
         // 融球水滴搜索：把弹簧几何写进 shader uniform。中心/半宽高是面板局部逻辑点，
         // 加上 content_origin 换成窗口内逻辑点（runtime 再 ×ppp）。锚点=面板上沿 y=8。

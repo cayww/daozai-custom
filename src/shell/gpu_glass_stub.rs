@@ -22,9 +22,14 @@ pub struct Ctl {
     pub style: u8,
     /// 透镜透明度。翻页旧页用它跟随淡出；常驻控件恒为 1。
     pub alpha: f32,
+    /// 材质 Frame 用的控件状态：角色编号（协议附录）、悬停 0..1、按下 0..1、当前缩放。
+    pub role: u32,
+    pub hover: f32,
+    pub press: f32,
+    pub scale: f32,
 }
 impl Ctl {
-    const fn none() -> Self { Self { rect: Rect::ZERO, radius: 0.0, mag: 1.0, refract: 1.0, style: 0, alpha: 0.0 } }
+    const fn none() -> Self { Self { rect: Rect::ZERO, radius: 0.0, mag: 1.0, refract: 1.0, style: 0, alpha: 0.0, role: 0, hover: 0.0, press: 0.0, scale: 1.0 } }
 }
 impl Default for Ctl {
     fn default() -> Self { Self::none() }
@@ -209,6 +214,18 @@ pub fn set_material_via_callback(on: bool) {
 }
 pub fn material_via_callback() -> bool {
     MATERIAL_VIA_CALLBACK.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// 材质 `material.shadow`（0..1.5）缺省 1.0：宿主投影强度系数。
+/// 同时作用于 egui 多层落影与 HLSL 投影 pass（lightcfg.z 传系数而不是 0/1）。
+static MATERIAL_SHADOW_SCALE: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(0x3F80_0000); // 1.0f32 bits
+pub fn set_material_shadow_scale(v: f32) {
+    let v = if v.is_finite() { v.clamp(0.0, 1.5) } else { 1.0 };
+    MATERIAL_SHADOW_SCALE.store(v.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+pub fn material_shadow_scale() -> f32 {
+    f32::from_bits(MATERIAL_SHADOW_SCALE.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 pub fn seed_theme_luma(v: f32) {
@@ -404,5 +421,19 @@ mod tests {
         set_light_follow(-1.0);
         assert_eq!(uniforms().light_follow, 0.0);
         set_light_follow(1.0);
+    }
+
+    #[test]
+    fn material_shadow_scale_defaults_to_one_and_clamps() {
+        set_material_shadow_scale(1.0);
+        assert_eq!(material_shadow_scale(), 1.0);
+        set_material_shadow_scale(0.0);
+        assert_eq!(material_shadow_scale(), 0.0);
+        set_material_shadow_scale(2.5);
+        assert_eq!(material_shadow_scale(), 1.5);
+        set_material_shadow_scale(-1.0);
+        assert_eq!(material_shadow_scale(), 0.0);
+        set_material_shadow_scale(f32::NAN);
+        assert_eq!(material_shadow_scale(), 1.0);
     }
 }

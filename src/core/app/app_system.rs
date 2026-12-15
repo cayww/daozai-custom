@@ -119,8 +119,13 @@ impl App {
         for ctl in Ctl::ALL {
             let i=ctl.idx();
             let Some((rect,_))=self.ctl_geom(ctl) else {
-                self.ctl_appear[i].snap(0.0);self.ctl_press[i].snap(0.0);self.ctl_gpu[i]=false;continue;
+                self.ctl_appear[i].snap(0.0);self.ctl_press[i].snap(0.0);self.ctl_hover[i].snap(0.0);self.ctl_gpu[i]=false;continue;
             };
+            // 悬停弹簧：材质 Frame.ctl_shape.z 用；鼠标在控件热区内目标 1，否则 0。
+            let hovered=env.cursor.is_some_and(|p|rect.translate(origin.to_vec2()).contains(p));
+            self.ctl_hover[i].target=if hovered {1.0}else{0.0};
+            self.ctl_hover[i].tune(300.0*sk,1.0);
+            self.ctl_hover[i].step(dt);
             // 进度条圆钮：按在整条进度条上都算按下（滑块上下 40px 内都算，否则几像素很难按中），
             // 否则只有几像素的圆钮很难按中，拖动时放大镜效果出不来。
             let down=if ctl==Ctl::Seek {

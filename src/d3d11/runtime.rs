@@ -127,7 +127,6 @@ impl WgslFrame {
         }
         let dock = u.extra[3].round().clamp(0.0, 3.0) as u32;
         let (ctls, count) = crate::gpu_glass::controls_snapshot();
-        let n = count.min(16);
         let mut frame = Self {
             // capture.xy = 抓屏纹理左上角的屏幕物理坐标（供材质判断是否贴屏幕边）；
             // zw = 窗口画布物理尺寸，与 daozai_vs 的 uv 相乘得到画布像素坐标 p。
@@ -141,7 +140,7 @@ impl WgslFrame {
             tex: [bg_w as f32, bg_h as f32, bg_w as f32, bg_h as f32],
             // count=[控件数, 停靠方向 0顶/1左/2右/3底, residual.x 位模式, residual.y 位模式]。
             // prelude 的 sample_backdrop 用 count.zw 把画布坐标换算成抓屏纹理坐标。
-            count: [n as u32, dock, rx.to_bits(), ry.to_bits()],
+            count: [0, dock, rx.to_bits(), ry.to_bits()],
             ctl_rect: [[0.0; 4]; 16],
             ctl_shape: [[0.0; 4]; 16],
             ctl_spring: [[0.0; 4]; 16],
@@ -153,10 +152,22 @@ impl WgslFrame {
         //   ctl_rect   = [x, y, w, h] 顶原点物理像素（纹理局部）
         //   ctl_shape  = [radius, enabled, hover, press]
         //   ctl_spring = [offset.x, offset.y, scale, role]
-        // 之前把内置玻璃的 cprm/cstyle 直接塞进来（x=启用位、y=style），
-        // 导致 WGSL 材质里 radius=1、enabled=0，所有控件透镜都被跳过。
+        // 协议：超过 16 块时先保留优先角色，再按面积从大到小补足；入选者按面积
+        // 从小到大交给着色器（小控件叠在大底板上层）。
+        let mut list: Vec<crate::gpu_glass::Ctl> = ctls.iter().take(count).copied().collect();
+        if list.len() > 16 {
+            let priority = |role: u32| matches!(role, 1 | 3 | 4 | 5 | 6 | 8 | 9 | 10);
+            list.sort_by(|a, b| {
+                priority(b.role).cmp(&priority(a.role))
+                    .then_with(|| b.rect.area().total_cmp(&a.rect.area()))
+            });
+            list.truncate(16);
+        }
+        list.sort_by(|a, b| a.rect.area().total_cmp(&b.rect.area()));
+        let n = list.len();
+        frame.count[0] = n as u32;
         for i in 0..n {
-            let c = ctls[i];
+            let c = list[i];
             let r = c.rect;
             frame.ctl_rect[i] = [
                 r.min.x * ppp,
@@ -164,8 +175,13 @@ impl WgslFrame {
                 r.width() * ppp,
                 r.height() * ppp,
             ];
-            frame.ctl_shape[i] = [c.radius * ppp, if c.alpha > 0.01 { 1.0 } else { 0.0 }, 0.0, 0.0];
-            frame.ctl_spring[i] = [0.0, 0.0, 1.0, 0.0];
+            frame.ctl_shape[i] = [
+                c.radius * ppp,
+                if c.alpha > 0.01 { 1.0 } else { 0.0 },
+                c.hover.clamp(0.0, 1.0),
+                c.press.clamp(0.0, 1.0),
+            ];
+            frame.ctl_spring[i] = [0.0, 0.0, c.scale.max(0.01), c.role as f32];
         }
         for i in 0..8 {
             let j = i * 4;
@@ -205,7 +221,8 @@ fn refresh_glass_uniforms(u: &mut GlassParams) {
     u.look = [snap.blur * ppp, snap.band * ppp, 0.7 * ppp, snap.edge_op];
     // lightcfg: x=高光模式, y=shadowOnly(材质路径临时置1), z=投影开关, w=展开进度。
     // 投影在 shader 里乘 w：收起态(0)无投影，展开态(1)完整投影（所有皮肤一致）。
-    u.lightcfg = [snap.light_follow, 0.0, snap.shadow, snap.expansion];
+    u.lightcfg = [snap.light_follow, 0.0,
+        snap.shadow * crate::gpu_glass::material_shadow_scale(), snap.expansion];
     // glass_lens.hlsl 的参数通道（内置液态玻璃不使用 meta2）：
     // x=棚灯动画开关, y=透明反光模式, z=水滴开关(透镜时为0), w=时间。
     // 动画开关跟随动效设置；时间用 uniform 里的 env 时间（与 app 的 frame.env.x 同源）。
@@ -1614,7 +1631,7 @@ impl D3d11Runtime {
                 // 只画岛体外多层落影）补画投影，然后再画材质本体（岛体外透明，不覆盖阴影）。
                 // 完整 HLSL 底座路径（叠加材质+液态玻璃，lightcfg.y=0）已含投影，跳过。
                 let full_hlsl_under = crate::gpu_glass::material_glass_under() && self.base_ps.is_none();
-                if wgsl_material && !full_hlsl_under && u.lightcfg[2] > 0.5 {
+                if wgsl_material && !full_hlsl_under && u.lightcfg[2] > 0.01 {
                     // 临时把 glass.cbuf 的 lightcfg.y 改成 1（shadow-only）；画完恢复为 0。
                     let mut shadow_u = *u;
                     shadow_u.lightcfg[1] = 1.0;

@@ -263,6 +263,9 @@ impl App {
         crate::gpu_glass::set_light_follow(self.settings.liquid_light_mode);
         // 岛体投影开关：投影已移到 HLSL 玻璃 pass 里画，egui 侧不再画。
         crate::gpu_glass::set_shadow(self.settings.liquid_shadow);
+        // 材质清单 material.shadow（0..1.5）缺省 1.0：作为投影强度系数，同时作用于
+        // egui 多层落影与 HLSL 投影 pass（lightcfg.z 传系数而非 0/1）。
+        crate::gpu_glass::set_material_shadow_scale(self.material_shadow().unwrap_or(1.0));
         if let Some(at_top)=env.browser_at_top {self.browser_at_top=at_top;}
         self.screen=env.screen;
         self.window_origin=env.window_origin;
@@ -766,7 +769,8 @@ impl App {
         // 这里的 shadow_k 对液态皮肤不再使用（island_shadow 闭包里直接跳过）。
         // 「岛体投影」开关（外观页，所有皮肤共用）：非液态皮肤在下面传 0 强度即可关掉；
         // shadow_k 本身不归零，保持预告详情卡片（0.5*shadow_k）的投影不受影响。
-        let shadow_k = glass::shadow_alpha(0.0, thick) / 0.12 * skin_shadow;
+        let shadow_k = glass::shadow_alpha(0.0, thick) / 0.12 * skin_shadow
+            * self.material_shadow().map(|v| v.clamp(0.0, 1.5)).unwrap_or(1.0);
         // 液态玻璃的投影由 HLSL 在玻璃 pass 里画（见 glass.hlsl 的 outside 分支）：
         // D3D11 栈是「先画玻璃、后画 egui」，egui 侧任何阴影都会盖在折射玻璃上——
         // 迁移前 wgpu 是反过来（阴影先画、paint callback 的玻璃后画），所以那套
