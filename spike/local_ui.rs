@@ -1027,8 +1027,9 @@ impl LocalPlugins {
         self.records
             .iter()
             .filter(|(id, r)| {
-                // 只屏蔽内置的液态玻璃插件；其他 D3D11 材质包要能在「已安装」里出现。
-                id.as_str() != super::LIQUID_GLASS_PLUGIN_ID
+                // 只屏蔽定制版不接收的插件（内置液态玻璃、无底层的圣诞桌面）；
+                // 其他 D3D11 材质包要能在「已安装」里出现。
+                !super::blocked_plugin_id(id.as_str())
                     && r.package.is_some()
             })
             .map(|(id, _)| id.clone())
