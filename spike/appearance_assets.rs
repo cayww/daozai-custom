@@ -295,7 +295,7 @@ pub(super) fn load_static_svg(svg: &str, bytes: usize, side: u32) -> Result<efra
     egui_extras::image::load_svg_bytes(svg.as_bytes(), &Default::default()).map_err(|e| fail(&e))
 }
 
-#[cfg(all(test, feature="__spike_tests_off__"))]
+#[cfg(test)]
 #[path = "appearance_assets_tests.rs"]
 mod tests;
 

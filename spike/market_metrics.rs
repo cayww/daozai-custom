@@ -74,7 +74,7 @@ pub(super) struct MarketMetrics {
 }
 
 impl MarketMetrics {
-    #[cfg(all(test, feature="__spike_tests_off__"))]
+#[cfg(test)]
     pub(super) fn for_test(dir: &Path, endpoint: Url) -> Self {
         Self::with_endpoint(dir, Some(endpoint), "preview", "preview-test", true)
     }
@@ -306,8 +306,8 @@ impl MarketMetrics {
     }
 }
 
-#[cfg(all(test, feature="__spike_tests_off__"))]
-pub(super) mod tests {
+#[cfg(test)]
+pub(crate) mod tests {
     use super::*;
     use std::{
         fs,
@@ -338,7 +338,7 @@ pub(super) mod tests {
         Url::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap()
     }
 
-    pub(in crate::sdk_spike::local) fn next_request(
+    pub(crate) fn next_request(
         socket: &mut TcpStream,
     ) -> (String, serde_json::Value) {
         socket

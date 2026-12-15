@@ -144,7 +144,7 @@ pub(super) fn plugin_feedback(ui: &egui::Ui) {
     });
 }
 
-#[cfg(all(test, feature="__spike_tests_off__"))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::collections::BTreeMap;

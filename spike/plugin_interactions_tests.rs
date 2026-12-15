@@ -473,7 +473,7 @@ fn status_page_egui_button_submits_form_and_updates_output() -> Result<()> {
             ID,
             crate::plugin_status_ui::StatusBackdrop { palette: None, island: eframe::egui::Color32::BLACK },
             false,
-            crate::display_layout::DEFAULT_INTERACTION_INTERVAL,
+            false,
         );
     };
     let before = frame(&ctx, vec![], &mut draw);
@@ -497,7 +497,7 @@ fn status_page_egui_button_submits_form_and_updates_output() -> Result<()> {
             ID,
             crate::plugin_status_ui::StatusBackdrop { palette: None, island: eframe::egui::Color32::BLACK },
             false,
-            crate::display_layout::DEFAULT_INTERACTION_INTERVAL,
+            false,
         );
     });
     assert!(has_text(&after, "便签 1 / 8"));
@@ -513,7 +513,7 @@ fn status_page_egui_button_submits_form_and_updates_output() -> Result<()> {
             ID,
             crate::plugin_status_ui::StatusBackdrop { palette: None, island: eframe::egui::Color32::BLACK },
             false,
-            crate::display_layout::DEFAULT_INTERACTION_INTERVAL,
+            false,
         );
     });
     settle(&mut host);
@@ -564,7 +564,7 @@ function action({action}) {
             &card, ID,
             crate::plugin_status_ui::StatusBackdrop { palette: None, island: egui::Color32::BLACK },
             false,
-            crate::display_layout::DEFAULT_INTERACTION_INTERVAL,
+            false,
         );
     };
     let page = frame(&ctx, vec![], &mut draw);
@@ -582,7 +582,7 @@ function action({action}) {
     click_at(&ctx, search.center(), &mut draw);
     frame(&ctx, vec![
         egui::Event::Ime(egui::ImeEvent::Enabled),
-        egui::Event::Ime(egui::ImeEvent::Preedit("素材".into())),
+        egui::Event::Ime(egui::ImeEvent::Preedit { text: "素材".into(), active_range_chars: None }),
         egui::Event::Ime(egui::ImeEvent::Commit("素材".into())),
     ], &mut draw);
     frame(&ctx, vec![egui::Event::Key {
@@ -637,7 +637,7 @@ fn host_actions_validate_links_and_dispatch_without_running_script() -> Result<(
     let current = revision(&host);
     host.status.insert(ID.into(), Ok((current, status)));
     let ctx = egui::Context::default();
-    let out = ctx.run(Default::default(), |ctx| {
+    let out = ctx.run_ui(Default::default(), |ctx| {
         assert!(host.submit_action(ctx, ID, current, ClickTarget::Button(0)));
         assert!(host.submit_action(ctx, ID, current, ClickTarget::CopyItem(0)));
         assert!(!host.submit_action(ctx, ID, current - 1, ClickTarget::CopyItem(0)));
@@ -690,7 +690,7 @@ fn saved_browser_links_require_an_explicit_confirmation() -> Result<()> {
             egui::OutputCommand::OpenUrl(url) => Some(url.url.clone()), _ => None,
         }).collect::<Vec<_>>()
     };
-    let initial = ctx.run(Default::default(), |ctx| {
+    let initial = ctx.run_ui(Default::default(), |ctx| {
         assert!(!host.submit_action(ctx, ID, current.wrapping_sub(1), ClickTarget::Item(0)));
         assert!(!host.confirm_browser_link(ctx, ID, current));
         assert!(host.submit_action(ctx, ID, current, ClickTarget::Item(0)));
@@ -698,7 +698,7 @@ fn saved_browser_links_require_an_explicit_confirmation() -> Result<()> {
     });
     assert!(opened(&initial).is_empty());
     assert!(!host.interactions.has_call(ID));
-    let rejected = ctx.run(Default::default(), |ctx| {
+    let rejected = ctx.run_ui(Default::default(), |ctx| {
         assert!(!host.confirm_browser_link(ctx, ID, current.wrapping_add(1)));
         assert!(!host.confirm_browser_link(ctx, ID, current));
         assert!(host.submit_action(ctx, ID, current, ClickTarget::Item(0)));
@@ -706,7 +706,7 @@ fn saved_browser_links_require_an_explicit_confirmation() -> Result<()> {
         assert!(!host.confirm_browser_link(ctx, ID, current));
     });
     assert!(opened(&rejected).is_empty());
-    let confirmed = ctx.run(Default::default(), |ctx| {
+    let confirmed = ctx.run_ui(Default::default(), |ctx| {
         assert!(host.submit_action(ctx, ID, current, ClickTarget::Item(0)));
         assert!(host.confirm_browser_link(ctx, ID, current));
         assert!(!host.confirm_browser_link(ctx, ID, current));
@@ -777,7 +777,7 @@ fn declarative_island_interactions_are_bounded_and_return_typed_results() -> Res
         (InteractionOutcome::Timeout, json!({"outcome":"timeout"})),
     ] {
         let mut input = json!({});
-        let call = Call::Interaction { id:"choose".into(), form: Values::new(), outcome };
+        let call = Call::Interaction { id:"choose".into(), form: Values::new(), outcome, entry: None };
         #[cfg(windows)]
         assert!(!call.can_request_host_launch());
         let entry = call.prepare(&mut input);
@@ -785,7 +785,7 @@ fn declarative_island_interactions_are_bounded_and_return_typed_results() -> Res
         assert_eq!(input["action"], json!({"id":"choose","form":{},"interaction":expected}));
     }
     #[cfg(windows)]
-    assert!(Call::Action { id: "launch".into(), form: Values::new() }.can_request_host_launch());
+    assert!(Call::Action { id: "launch".into(), form: Values::new(), entry: None }.can_request_host_launch());
     Ok(())
 }
 

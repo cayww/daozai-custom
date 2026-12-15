@@ -2216,7 +2216,7 @@ impl LocalPlugins {
         }
     }
 
-    #[cfg(all(test, feature="__spike_tests_off__"))]
+#[cfg(test)]
     fn tick(&mut self, tasks_on: bool, calendar_on: bool, today: &str) {
         self.tick_features(tasks_on, calendar_on, false, today);
     }
@@ -2803,24 +2803,22 @@ impl Drop for LocalPlugins {
     }
 }
 
-#[cfg(all(test, feature="__spike_tests_off__"))]
+#[cfg(test)]
 #[path = "local_management_test.rs"]
 mod management_test;
-#[cfg(all(test, feature="__spike_tests_off__"))]
+#[cfg(test)]
 #[path = "local_tests.rs"]
 mod tests;
 #[cfg(all(test, windows))]
-#[cfg(all(test, feature="__spike_tests_off__"))]
 #[path = "source_lifecycle_tests.rs"]
 mod source_lifecycle_tests;
 #[cfg(all(test, windows))]
 #[path = "quota_source_tests.rs"]
 mod quota_source_tests;
 #[cfg(all(test, windows))]
-#[cfg(all(test, feature="__spike_tests_off__"))]
 #[path = "status_source_tests.rs"]
 mod status_source_tests;
-#[cfg(all(test, feature="__spike_tests_off__"))]
+#[cfg(test)]
 #[path = "script_input_tests.rs"]
 mod script_input_tests;
 

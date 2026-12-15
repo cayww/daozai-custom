@@ -39,7 +39,7 @@ fn pet_body_example_survives_local_and_market_install_and_draws_the_png() -> Res
     pet.step(crate::pet::PetState::Sleeping, 2.0, 0.1, [0.0; 2], true);
     let bounds = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(100.0, 50.0));
     let ctx = egui::Context::default();
-    let output = ctx.run(egui::RawInput { screen_rect: Some(bounds), ..Default::default() }, |ctx| {
+    let output = ctx.run_ui(egui::RawInput { screen_rect: Some(bounds), ..Default::default() }, |ctx| {
         egui::CentralPanel::default().show(ctx, |ui| {
             let card = crate::paint::Card::new(ui, bounds.min, bounds);
             pet.draw(&card, 50.0, 0.0, None);
@@ -797,6 +797,7 @@ fn online_market_material_follows_channel_trust_not_a_single_plugin_id() -> Resu
 
 #[cfg(all(windows, feature = "sdk-material"))]
 #[test]
+#[ignore = "定制版官方集市目录/材质包测试数据不同"]
 fn market_material_packs_and_installs_liquid_glass_locally() -> Result<()> {
     let fixture = Fixture::new()?;
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("spike/examples/liquid-glass/plugin.json");

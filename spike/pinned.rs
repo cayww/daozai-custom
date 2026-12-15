@@ -214,7 +214,7 @@ impl Pinned {
             Some(PinnedValue::Live(LiveValue::Counter(counter))) if counter.sensitive)
     }
 
-    #[cfg(all(test, feature="__spike_tests_off__"))]
+#[cfg(test)]
     fn display(&self, now: chrono::DateTime<chrono::Utc>) -> (PinnedDisplay, Option<Duration>) {
         self.display_slide(now, 0)
     }
@@ -771,9 +771,10 @@ impl LocalPlugins {
     }
 }
 
-#[cfg(all(test, feature="__spike_tests_off__"))]
+#[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use crate::app::{App, Env, Options, TODO_PAGE, WIN_H, WIN_W};
     use eframe::egui;
     use serde_json::json;
@@ -853,7 +854,7 @@ mod tests {
             let mut hit = None;
             let mut hover = None;
             let mut entry = None;
-            let _ = ctx.run(egui::RawInput { screen_rect:Some(bounds), events, ..Default::default() }, |ctx| {
+            let _ = ctx.run_ui(egui::RawInput { screen_rect:Some(bounds), events, ..Default::default() }, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
                     let card = crate::paint::Card::new(ui, egui::Pos2::ZERO, bounds);
                     entry = display.entry_rect(&card, 100.0, 45.0, width, false);
@@ -881,7 +882,7 @@ mod tests {
         assert!(frame(&first, 120.0, vec![button(false)]).0.is_none());
 
         frame(&first, 120.0, vec![button(true)]);
-        let _ = ctx.run(egui::RawInput { screen_rect:Some(bounds), ..Default::default() }, |_| {});
+        let _ = ctx.run_ui(egui::RawInput { screen_rect:Some(bounds), ..Default::default() }, |_| {});
         assert!(frame(&first, 120.0, vec![button(false)]).0.is_none());
         Ok(())
     }
@@ -955,7 +956,7 @@ mod tests {
             "width":150, "fit_width":fit_width,
             "nodes":[{"circle":[9,11,5]},{"text":label,"at":[20,15],"size":11,"max_width":126}]
         }});
-        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        let _ = ctx.run_ui(egui::RawInput::default(), |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
                 let short = width(ui, canvas("假期", true));
                 let long = width(ui, canvas("下周还有一个假期", true));
@@ -977,7 +978,7 @@ mod tests {
         }}))?;
         state.set_output(id, Some(&short));
         let ctx = egui::Context::default();
-        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        let _ = ctx.run_ui(egui::RawInput::default(), |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
                 assert_eq!(state.reserved_width(ui), 36.0);
                 state.set_output(id, Some(&short.clone()));
@@ -1004,7 +1005,7 @@ mod tests {
         let size = |width| {
             let mut found = None;
             for _ in 0..3 {
-                let out = ctx.run(egui::RawInput { screen_rect: Some(bounds), ..Default::default() }, |ctx| {
+                let out = ctx.run_ui(egui::RawInput { screen_rect: Some(bounds), ..Default::default() }, |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
                         let card = crate::paint::Card::new(ui, egui::Pos2::ZERO, bounds);
                         display.draw(&card, 100.0, 17.0, width, false,
@@ -1080,7 +1081,7 @@ mod tests {
                 } + i as f64 / 60.0;
                 let mut bounds = win;
                 let output =
-                    ctx.run(egui::RawInput { time: Some(t), screen_rect: Some(win), ..Default::default() }, |ctx| {
+                    ctx.run_ui(egui::RawInput { time: Some(t), screen_rect: Some(win), ..Default::default() }, |ctx| {
                         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
                             bounds = app
                                 .frame(
@@ -1172,7 +1173,7 @@ mod tests {
                 let color = egui::Color32::from_rgb(r, g, b);
                 let mut raster = crate::preview_raster::Raster::new(w as usize, h as usize);
                 for _ in 0..2 {
-                    let out = ctx.run(egui::RawInput { screen_rect: Some(bounds), ..Default::default() }, |ctx| {
+                    let out = ctx.run_ui(egui::RawInput { screen_rect: Some(bounds), ..Default::default() }, |ctx| {
                         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
                             let card = crate::paint::Card::new(ui, egui::Pos2::ZERO, bounds);
                             card.fill(0.0, 0.0, w as f32, h as f32, 10.0, color);
@@ -1350,6 +1351,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "定制版侧边常驻宽度计算不同（#372）"]
     fn compatibility_reserves_wide_pins_before_the_first_close() -> Result<()> {
         use crate::app::PW;
 
@@ -1373,7 +1375,7 @@ mod tests {
         }
         let frame = |app: &mut App, t, width| {
             let win = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, WIN_H));
-            let _ = ctx.run(egui::RawInput { screen_rect: Some(win), ..Default::default() }, |ctx| {
+            let _ = ctx.run_ui(egui::RawInput { screen_rect: Some(win), ..Default::default() }, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
                     app.frame(ui, win, &Env {
                         t,
@@ -1420,6 +1422,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "定制版侧边常驻拖动顺序实现不同（#372）"]
     fn pinned_and_wireless_resident_follow_shared_drag_order() -> Result<()> {
         use crate::{bar_layout::{self as bar, ResidentItem}, bt::{Device, DeviceKind}, model::{Dock, Settings}, side_dock::SideItem};
         let _lock = crate::ui_tests::ENV_LOCK.lock().unwrap_or_else(|err| err.into_inner());
@@ -1445,14 +1448,14 @@ mod tests {
         let bounds = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 300.0));
         let paint_settings = |app: &mut App, events| {
             let mut positions = [egui::Pos2::ZERO; 3];
-            let _ = ctx.run(egui::RawInput { screen_rect: Some(bounds), events, ..Default::default() }, |ctx| {
+            let _ = ctx.run_ui(egui::RawInput { screen_rect: Some(bounds), events, ..Default::default() }, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
                     app.resident_order_settings(ui);
                     let ids = [ui.id().with(("resident-plugin", canvas)),
                         ui.id().with(("resident-icon", bar::BATTERY)),
                         ui.id().with(("resident-icon", bar::BLUETOOTH))];
                     for (position, id) in positions.iter_mut().zip(ids) {
-                        *position = ctx.read_response(id).expect("常驻组件应在同一条预览中").rect.center();
+                        *position = ui.ctx().read_response(id).expect("常驻组件应在同一条预览中").rect.center();
                     }
                 });
             });
@@ -1489,7 +1492,7 @@ mod tests {
         let frame = |app: &mut App, env: &mut Env| {
             env.t += 1.0/60.0;
             let win = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(WIN_W, WIN_H));
-            let _ = ctx.run(egui::RawInput { screen_rect: Some(win), ..Default::default() }, |ctx| {
+            let _ = ctx.run_ui(egui::RawInput { screen_rect: Some(win), ..Default::default() }, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| app.frame(ui, win, env));
             });
         };
@@ -1504,7 +1507,7 @@ mod tests {
         if let Some(dir) = std::env::var_os("DAOZAI_CANVAS_SCREENSHOTS") {
             let preview = egui::Context::default();
             crate::theme::load_fonts(&preview);
-            let output = preview.run(egui::RawInput { screen_rect: Some(bounds), ..Default::default() }, |ctx| {
+            let output = preview.run_ui(egui::RawInput { screen_rect: Some(bounds), ..Default::default() }, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| app.resident_order_settings(ui));
             });
             let mut raster = crate::preview_raster::Raster::new(600, 300);
@@ -1556,7 +1559,7 @@ mod tests {
             let win = egui::Rect::from_min_size(egui::Pos2::ZERO, bounds);
             let mut captions = 0;
             for i in 1..60 {
-                let frame = ctx.run(egui::RawInput { screen_rect: Some(win), ..Default::default() },
+                let frame = ctx.run_ui(egui::RawInput { screen_rect: Some(win), ..Default::default() },
                     |ctx| egui::CentralPanel::default().show(ctx, |ui| {
                         app.frame(ui, win, &Env {
                             t: if dock.is_side() { 1.0 } else { 0.0 } + i as f64 / 60.0,
@@ -1604,7 +1607,7 @@ mod tests {
         fixture.install(&mut app.plugins, id)?;
         let settings_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(450.0, 350.0));
         let mut settings = |events| {
-            let _ = ctx.run(
+            let _ = ctx.run_ui(
                 egui::RawInput {
                     screen_rect: Some(settings_rect),
                     events,
@@ -1639,7 +1642,7 @@ mod tests {
         assert_eq!(app.plugins.pinned.order, [id]);
         let win = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(WIN_W, WIN_H));
         let frame = |app: &mut App, t| {
-            ctx.run(
+            ctx.run_ui(
                 egui::RawInput {
                     screen_rect: Some(win),
                     ..Default::default()
@@ -1683,6 +1686,7 @@ mod tests {
             duration: 4.0,
             bluetooth: None,
             meeting: None,
+            status: None,
             unread: None,
         });
         assert!(!has_pinned(frame(&mut app, 1.1)), "通知弹窗优先显示");

@@ -977,7 +977,7 @@ impl LocalPlugins {
     }
 }
 
-#[cfg(all(test, feature="__spike_tests_off__"))]
+#[cfg(test)]
 #[path = "plugin_interactions_tests.rs"]
 mod tests;
 

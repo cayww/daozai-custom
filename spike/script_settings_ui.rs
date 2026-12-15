@@ -457,7 +457,7 @@ fn list_field(ui: &mut egui::Ui, plugin: &str, field: &Field, value: &mut String
     submit
 }
 
-#[cfg(all(test, feature="__spike_tests_off__"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -488,7 +488,7 @@ mod tests {
         };
         let frame = |events, value: &mut String| {
             let mut submitted = false;
-            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |ctx| {
+            let _ = ctx.run_ui(egui::RawInput { events, ..Default::default() }, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
                     let id = ui.make_persistent_id("multiline");
                     ui.memory_mut(|memory| memory.request_focus(id));

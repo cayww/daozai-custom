@@ -442,7 +442,7 @@ pub(crate) fn draw_navigation_icon(
     );
 }
 
-#[cfg(all(test, feature="__plugin_tests_disabled__"))]
+#[cfg(test)]
 pub(crate) fn draw(
     c: &Card,
     id: &str,

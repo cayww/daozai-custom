@@ -1538,6 +1538,13 @@ impl App {
         }
     }
 
+    /// 侧边常驻插件请求的水平宽度（上游同名测试 API）。
+    #[cfg(test)]
+    pub fn requested_horizontal_width(&self) -> f32 {
+        #[cfg(feature = "sdk-js")] { self.pinned_horizontal_width }
+        #[cfg(not(feature = "sdk-js"))] { crate::app::WIN_W }
+    }
+
     pub fn say(&mut self, msg: impl Into<String>) {
         self.toast = Some((msg.into(), self.t));
         self.toast_below = false;

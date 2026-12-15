@@ -37,7 +37,6 @@ fn official_index_path(channel: &str) -> String {
     format!("/api/v5/repos/{GITEE_REPOSITORY}/contents/{channel}/catalog.json")
 }
 
-#[cfg(not(test))]
 pub(super) fn official_index_url() -> Result<Url> {
     if IS_PREVIEW_BUILD {
         index_url("preview")
@@ -46,12 +45,10 @@ pub(super) fn official_index_url() -> Result<Url> {
     }
 }
 
-#[cfg(not(test))]
 pub(super) fn stable_index_url() -> Result<Url> {
     index_url("stable")
 }
 
-#[cfg(not(test))]
 fn index_url(channel: &str) -> Result<Url> {
     Ok(Url::parse(&format!(
         "https://gitee.com{}?ref=master",
@@ -1186,7 +1183,7 @@ pub(crate) fn author_command(args: &[OsString]) -> Option<ExitCode> {
     })
 }
 
-#[cfg(all(test, feature="__spike_tests_off__"))]
+#[cfg(test)]
 #[path = "market_tests.rs"]
 mod tests;
 
