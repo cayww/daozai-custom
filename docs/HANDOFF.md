@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-16 00:38
+> **最后更新**：2026-12-16 00:52
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4595,3 +4595,21 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 注：修正了一次提交里 `spike/local.rs` 换行符误翻（CRLF→LF 回退）导致的超大 diff，amend 后恢复为 61 行正常改动。
 - 验证：全量 lib `2023 passed / 0 failed / 156 ignored`；双 bin 编译通过；
   exe sha256 前 16 `1BF81998EEBE9BB6` 已替换并重启（PID 30268）。
+
+### v1.5.2 release 重新打包，准备上传（2026-12-16 00:52，提交 `614f3f85`）
+
+- 背景：18:52 的 v1.5.2 包之后累积了当天全部修复（独显项、材质、插件契约对齐、OpenUrl、
+  邮箱屏蔽、通知详情玻璃残留等），包严重过时。用户选择「仍用 v1.5.2」覆盖打包 + 「一起更新」latest.json。
+- 打包入口：`installer/build-innosetup.ps1 -CargoProfile release`（PATH 前置 `C:\Users\cay\.dotnet`
+  提供 .NET 10.0.405 供 CPU 采集器还原）。注意：后台执行会被 2 分钟硬超时杀在「Compiling daozai」，
+  必须用前台 + 600000ms 超时并输出重定向到日志（前两次后台尝试失败，日志停在编译主程序、无 exit 文件）。
+- 产物（覆盖 18:52 旧包）：
+  - `dist/Daozai-Setup-v1.5.2-x64.exe` 49,366,606 B sha256 `c0e37c6b076d722930532cd274f010d03657326bcf157a3a1ceb004c21b7371a`
+  - `dist/Daozai-v1.5.2-windows-x64.zip` 53,711,248 B sha256 `deb3cbbd82d856ebdeaafc9b3c6720a30911b49ca3e637ef8ec7e6ed1dd27007`
+  - release exe `target/release/daozai.exe` sha256 `e24b335429c67a7615f45d4d9799aac423196c54370627cf7c076ad7bd22e928`
+  - `dist/SHA256SUMS.txt` 已更新（含 BrowserExtension.zip `2f81f20a…`），实际 sha256 复核一致。
+  - ISCC `Successful compile (12.390 sec)`，仅一条历史既有的 PrivilegesRequired 警告。
+- `updates/latest.json`：version v1.5.1→v1.5.2，notes 链接同步改到 v1.5.2 release tag。
+  当前运行版本也是 1.5.2，parse_release 返回 None（不提示自更新到同版本，符合预期）；release 相关 18 测试通过。
+- 未做：未 git push、未上传 Gitee/GitHub Release、未部署 release exe 到本机运行目录（本机继续用 dev-release）。
+  上传时需用上面 sha256 核对。
