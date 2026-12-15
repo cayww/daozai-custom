@@ -889,6 +889,26 @@ updates.release_notes:
   zh-CN: "查看发布说明"
   en: "Release notes"
 
+updates.this_version_requires_browser_download:
+  zh-CN: "此版本需通过浏览器下载"
+  en: "Download this version in your browser"
+
+updates.downloading_update_automatically:
+  zh-CN: "正在自动下载更新"
+  en: "Downloading update automatically"
+
+updates.update_ready_install_on_tray_exit:
+  zh-CN: "更新已就绪，从托盘退出岛仔时安装。"
+  en: "Update ready. It will install when you quit Daozai from the tray."
+
+updates.after_download_install_on_tray_exit:
+  zh-CN: "更新下载完成后，将在你从托盘退出岛仔时安装。"
+  en: "After downloading, the update will install when you quit Daozai from the tray."
+
+updates.install_and_restart_now:
+  zh-CN: "立即安装并重启"
+  en: "Install and restart now"
+
 updates.showing_the_last_result_check_again_in_seconds_s:
   zh-CN: "显示上次结果，本机 %{seconds} 秒后可重新检查。"
   en: "Showing the last result. Check again in %{seconds} sec."

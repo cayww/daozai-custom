@@ -21,6 +21,7 @@ try {
     New-Item -ItemType Directory -Path $targetDir | Out-Null
 $target = Join-Path $targetDir 'daozai.exe'
 $haloTarget = Join-Path $targetDir 'daozai-halo.exe'
+$codexTarget = Join-Path $targetDir 'daozai-codex-adapter.exe'
 $bridgeDir = Join-Path $targetDir 'bridge'
 $bridgeTarget = Join-Path $bridgeDir 'daozai_bridge.exe'
 $extensionDir = Join-Path $bridgeDir 'extension'
@@ -37,11 +38,13 @@ Set-Content -LiteralPath $data -Value 'keep-user-data'
         if (Test-Path -LiteralPath $started) { Remove-Item -LiteralPath $started -Force }
         Set-Content -LiteralPath $target -Value 'previous-program'
         Set-Content -LiteralPath $haloTarget -Value 'previous-halo'
+        Set-Content -LiteralPath $codexTarget -Value 'previous-codex'
         Set-Content -LiteralPath $bridgeTarget -Value 'previous-bridge'
         Set-Content -LiteralPath $swTarget -Value 'previous-sw'
         Set-Content -LiteralPath $manifestTarget -Value 'previous-manifest'
         $before = (Get-FileHash -LiteralPath $target).Hash
         $haloBefore = (Get-FileHash -LiteralPath $haloTarget).Hash
+        $codexBefore = (Get-FileHash -LiteralPath $codexTarget).Hash
         $bridgeBefore = (Get-FileHash -LiteralPath $bridgeTarget).Hash
         $swBefore = (Get-FileHash -LiteralPath $swTarget).Hash
         $manifestBefore = (Get-FileHash -LiteralPath $manifestTarget).Hash
@@ -53,6 +56,7 @@ Set-Content -LiteralPath $data -Value 'keep-user-data'
         $entry = if ($case -eq 'traversal') {'../daozai.exe'} else {"Daozai-v$version-windows-x64/daozai.exe"}
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $fixture, $entry) | Out-Null
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $fixture, "Daozai-v$version-windows-x64/daozai-halo.exe") | Out-Null
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $fixture, "Daozai-v$version-windows-x64/daozai-codex-adapter.exe") | Out-Null
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $fixture, "Daozai-v$version-windows-x64/daozai-bridge.exe") | Out-Null
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $fixture, "Daozai-v$version-windows-x64/sw.js") | Out-Null
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $fixture, "Daozai-v$version-windows-x64/manifest.json") | Out-Null
@@ -76,6 +80,7 @@ Set-Content -LiteralPath $data -Value 'keep-user-data'
             if ($code -ne 0) { throw "更新安装失败：$case" }
             if ((Get-FileHash -LiteralPath $target).Hash -ne (Get-FileHash -LiteralPath $fixture).Hash) { throw '未替换为新版程序' }
             if ((Get-FileHash -LiteralPath $haloTarget).Hash -ne (Get-FileHash -LiteralPath $fixture).Hash) { throw '未替换为新版电量组件' }
+            if ((Get-FileHash -LiteralPath $codexTarget).Hash -ne (Get-FileHash -LiteralPath $fixture).Hash) { throw '未替换为新版 Codex 适配器' }
             if ((Get-FileHash -LiteralPath $bridgeTarget).Hash -ne (Get-FileHash -LiteralPath $fixture).Hash) { throw '未替换为新版桥接组件' }
             if ((Get-FileHash -LiteralPath $swTarget).Hash -ne (Get-FileHash -LiteralPath $fixture).Hash) { throw '未替换为新版浏览器扩展脚本' }
             if ((Get-FileHash -LiteralPath $manifestTarget).Hash -ne (Get-FileHash -LiteralPath $fixture).Hash) { throw '未替换为新版浏览器扩展清单' }
@@ -85,6 +90,7 @@ Set-Content -LiteralPath $data -Value 'keep-user-data'
             if ($code -eq 0 -or -not (Test-Path -LiteralPath (Join-Path $work 'error.txt'))) { throw "未拒绝无效更新：$case" }
             if ((Get-FileHash -LiteralPath $target).Hash -ne $before) { throw '无效更新修改了原程序' }
             if ((Get-FileHash -LiteralPath $haloTarget).Hash -ne $haloBefore) { throw '无效更新修改了电量组件' }
+            if ((Get-FileHash -LiteralPath $codexTarget).Hash -ne $codexBefore) { throw '无效更新修改了 Codex 适配器' }
             if ((Get-FileHash -LiteralPath $bridgeTarget).Hash -ne $bridgeBefore) { throw '无效更新修改了桥接组件' }
             if ((Get-FileHash -LiteralPath $swTarget).Hash -ne $swBefore) { throw '无效更新修改了浏览器扩展脚本' }
             if ((Get-FileHash -LiteralPath $manifestTarget).Hash -ne $manifestBefore) { throw '无效更新修改了浏览器扩展清单' }

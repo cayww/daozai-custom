@@ -766,3 +766,11 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 
 - `installer/build-innosetup.ps1` 增加 `--bin daozai-codex-adapter` 构建、文件检查与便携 zip 复制；`installer/daozai.iss` `[Files]` 增加 `{app}\daozai-codex-adapter.exe`；`Cargo.toml` 注释同步。
 - 重打正式包：安装包 sha256 `818ac25e1616d481bb1410b26c8790daef3959779ff577a9ee2e4ad64421ae3b`；zip sha256 `585542436dd11c83f5aa43b2c76c2654f43f5a33b5a97054f5506ef7582c8a62`。
+
+
+## 40. 关于页检查更新对齐上游：自动下载、用户安装（2026-12-15 14:34）
+
+- `about.rs` 使用上游布局（版本 + 自动更新复选框 + `updates.ui()` 竖排）；`updates.rs` 的 `ui()` 对齐上游按钮、链接、进度条与提示，并保留 custom 的 Gitee 镜像/ETag 条件请求。
+- 自动更新开启：自动检查 → 后台下载 → 暂存 `DownloadedUpdate`；用户从托盘退出时安装（更新脚本 `-NoRestart`，不自动重启）或在弹窗点「立即安装并重启」。关闭开关取消下载/丢弃暂存。手动检查仍走确认弹窗。
+- `update.ps1` 加 `-NoRestart`，新增 `daozai-codex-adapter.exe` 替换计划；托盘退出回调 `ExitAction::apply()`；`own_files_kb` 同步。
+- 验证：lib 1851 passed；`tests/update_installer.ps1` 5 个场景通过；正式包 sha256 `1b6c5daa353f58602a1e0206339086f30dac5a8a235fc3f98cf9a9cf63e1256e`。

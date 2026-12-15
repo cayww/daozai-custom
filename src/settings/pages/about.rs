@@ -21,16 +21,17 @@ impl crate::app::App {
         ui.horizontal(|ui|{
             ui.label(egui::RichText::new(crate::t!("extras.version", arg0 = env!("CARGO_PKG_VERSION"))).size(13.0));
             ui.add_space(8.0);
+            // 与上游一致：自动更新开关和版本号同一行，下面竖排检查更新界面。
+            let toggle = ui.add_enabled(crate::updates::AUTO_UPDATE_AVAILABLE, egui::Checkbox::new(
+                &mut self.settings.auto_update, crate::t!("extras.auto_update")));
+            if toggle.changed() {
+                self.settings.save();
+                self.updates.set_auto_update(self.settings.auto_update);
+            }
+            toggle.on_hover_text(crate::t!("extras.auto_update_hover"))
+                .on_disabled_hover_text(crate::t!("extras.auto_update_windows_release_only"));
             ui.vertical(|ui|self.updates.ui(ui));
         });
-        ui.separator();
-        // 检测始终开启（不可关）；这个开关只控制是否自动下载并安装新版本。
-        let before=self.settings.auto_update;
-        setting_row(ui,crate::t!("extras.auto_update"),crate::t!("extras.auto_download_and_install_new_versions_on_de_desc"), &mut self.settings.auto_update);
-        if before!=self.settings.auto_update{
-            self.settings.save();
-            self.updates.set_auto_update(self.settings.auto_update);
-        }
         ui.label(egui::RichText::new(crate::t!("extras.a_desktop_companion_for_music_focus_reminder")).size(12.0).color(settings_color(ui.ctx(),Color32::from_gray(180),Color32::from_gray(75))));
         ui.horizontal_wrapped(|ui|{
             if ui.button(crate::t!("extras.open_data_folder")).clicked(){self.pending.push(Cmd::Open(crate::model::config_dir()));}

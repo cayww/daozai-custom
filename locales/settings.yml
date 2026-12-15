@@ -125,10 +125,6 @@ extras.apps_on_count_of_total_enabled:
   zh-CN: "按应用接收（已开 %{on_count} / 共 %{total}）"
   en: "Apps (%{on_count} of %{total} enabled)"
 
-extras.auto_download_and_install_new_versions_on_de_desc:
-  zh-CN: "发现新版本后自动下载并立即安装重启；关闭时仅弹窗提醒，检测始终开启"
-  en: "Auto-download and install new versions on detection; when off, only a popup reminder is shown. Update checks are always on"
-
 extras.auto_sync:
   zh-CN: "自动同步"
   en: "Auto Sync"
@@ -136,6 +132,14 @@ extras.auto_sync:
 extras.auto_update:
   zh-CN: "自动更新"
   en: "Auto update"
+
+extras.auto_update_hover:
+  zh-CN: "后台下载，从托盘退出岛仔时安装，下次打开即生效。"
+  en: "Download updates in the background and install when you quit from the tray."
+
+extras.auto_update_windows_release_only:
+  zh-CN: "自动更新仅在 Windows 正式版中可用。"
+  en: "Automatic updates are available in Windows release builds."
 
 extras.awaiting_approval:
   zh-CN: "等待审批"

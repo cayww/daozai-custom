@@ -4184,3 +4184,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 改动：`installer/build-innosetup.ps1` 构建 `--bin daozai-codex-adapter`、前置检查 `target/<profile>/daozai-codex-adapter.exe`、便携 zip 根目录随包复制；`installer/daozai.iss` 的 `[Files]` 加入 `{app}\daozai-codex-adapter.exe`；`Cargo.toml` 注释更新为随安装包与便携包分发。
 - 产物：`dist/Daozai-Setup-v1.5.1-x64.exe`（sha256 `818ac25e...`）、`Daozai-v1.5.1-windows-x64.zip`（sha256 `58554243...`，根目录含 `daozai-codex-adapter.exe` 803,328 字节）。
 - 说明：CPU 自采集需先安装 PawnIO 驱动是正常设计（LibreHardwareMonitor 通过 PawnIO 读 CPU 传感器）；无驱动时也可用已运行的 Core Temp 或 Windows 热区兜底。
+
+
+### 7.0zzzzz-cp 关于页检查更新对齐上游：自动下载、用户安装（2026-12-15 14:34）
+- 界面：`settings/pages/about.rs` 改为上游布局——版本号同一行的「自动更新」复选框（仅 Windows 正式版可用，带悬停说明），右侧竖排检查更新区；`updates.rs::ui()` 对齐上游：检查更新按钮、发现新版本入口、已是最新、错误页链接、检查中、后台自动下载进度条、提示文字与冷却秒数。
+- 逻辑：自动更新开启时只做自动检查并后台下载；下载完成后暂存 `DownloadedUpdate`（`ExitAction`），**不自动安装/重启**——用户从托盘退出岛仔时执行安装且不自动重启（更新脚本 `-NoRestart`），或在更新弹窗点「立即安装并重启」；关闭自动更新会取消后台下载并丢弃暂存包；手动检查仍走原来的弹窗确认下载/安装路径。新增 `AUTO_UPDATE_AVAILABLE` 构建门槛。
+- 更新脚本：`installer/update.ps1` 支持 `-NoRestart`，新增 `daozai-codex-adapter.exe` 的替换计划与体积统计；`updates.rs` 的 `own_files_kb` 同步加入适配器等组件；托盘 `start_tray` 的退出回调调用 `ExitAction::apply()`。
+- 验证：全量 lib **1851 passed / 0 failed / 145 ignored**；`tests/update_installer.ps1` 五个场景通过（含适配器替换）；正式包 sha256 前 16 `1b6c5daa353f5860`，zip `94e592ed891fa4dd`。
+- 部署：`Program Files (x86)\DaozaiCustom\daozai.exe` sha256 前 16 `4388f9a1d049baed`（备份 `daozai.exe.bak-fc6637e7`），同时放入 `daozai-codex-adapter.exe`；实机已重启。

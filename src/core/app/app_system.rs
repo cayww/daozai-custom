@@ -11,8 +11,13 @@ impl App {
     #[cfg(windows)]
     pub fn start_tray(&self,state:crate::tray::State)->Option<crate::tray::Tray>{
         let layout=self.settings_window.clone();
+        // 自动更新后台下载完成后暂存在这里：用户从托盘退出时安装（不自动重启）。
+        let update=self.updates.exit_action();
         // 原生文件选择框会占用界面线程，托盘退出时直接保存最近一次观察到的布局。
-        crate::tray::Tray::start_with_exit(state,move||{layout.lock().unwrap_or_else(|e|e.into_inner()).close();})
+        crate::tray::Tray::start_with_exit(state,move||{
+            layout.lock().unwrap_or_else(|e|e.into_inner()).close();
+            update.apply();
+        })
     }
 
     /// 剪贴板监听是否应运行：置物架模块开启且打开了「记录剪贴板」。

@@ -1,4 +1,4 @@
-﻿param([Parameter(Mandatory=$true)][string]$WorkPath, [Parameter(Mandatory=$true)][string]$TargetExe, [int]$ParentProcessId)
+﻿param([Parameter(Mandatory=$true)][string]$WorkPath, [Parameter(Mandatory=$true)][string]$TargetExe, [int]$ParentProcessId, [switch]$NoRestart)
 $ErrorActionPreference = 'Stop'
 # 更新只使用当前 PowerShell 自带模块，避免继承其他终端版本的模块路径。
 $env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
@@ -74,12 +74,14 @@ try {
     $stagedHalo = Join-Path $targetDir ('daozai-halo-update-' + $guid + '.exe')
     $stagedProbe = Join-Path $targetDir ('hid-probe-update-' + $guid + '.exe')
     $stagedBridge = Join-Path $targetDir ('daozai-bridge-update-' + $guid + '.exe')
+    $stagedCodex = Join-Path $targetDir ('daozai-codex-adapter-update-' + $guid + '.exe')
     $stagedSw = Join-Path $targetDir ('sw-update-' + $guid + '.js')
     $stagedManifest = Join-Path $targetDir ('manifest-update-' + $guid + '.json')
     $backupMain = Join-Path $workRoot 'previous.exe'
     $backupHalo = Join-Path $workRoot 'previous-halo.exe'
     $backupProbe = Join-Path $workRoot 'previous-hid-probe.exe'
     $backupBridge = Join-Path $workRoot 'previous-bridge.exe'
+    $backupCodex = Join-Path $workRoot 'previous-codex-adapter.exe'
     $backupSw = Join-Path $workRoot 'previous-sw.js'
     $backupManifest = Join-Path $workRoot 'previous-manifest.json' 
     $version = (Get-Content -LiteralPath (Join-Path $workRoot 'version.txt') -Raw).Trim()
@@ -96,6 +98,7 @@ try {
             [pscustomobject]@{ Name='daozai-halo.exe'; Entry=($prefix + 'daozai-halo.exe'); Target=(Join-Path $targetDir 'daozai-halo.exe'); Staged=$stagedHalo; Backup=$backupHalo; Required=$false },
             [pscustomobject]@{ Name='hid-probe.exe'; Entry=($prefix + 'hid-probe.exe'); Target=(Join-Path $targetDir 'hid-probe.exe'); Staged=$stagedProbe; Backup=$backupProbe; Required=$false },
             [pscustomobject]@{ Name='daozai-bridge.exe'; Entry=($prefix + 'daozai-bridge.exe'); Target=(Join-Path $targetDir 'bridge\daozai_bridge.exe'); Staged=$stagedBridge; Backup=$backupBridge; Required=$false },
+            [pscustomobject]@{ Name='daozai-codex-adapter.exe'; Entry=($prefix + 'daozai-codex-adapter.exe'); Target=(Join-Path $targetDir 'daozai-codex-adapter.exe'); Staged=$stagedCodex; Backup=$backupCodex; Required=$false },
             [pscustomobject]@{ Name='sw.js'; Entry=($prefix + 'sw.js'); Target=(Join-Path $targetDir 'bridge\extension\sw.js'); Staged=$stagedSw; Backup=$backupSw; Required=$false },
             [pscustomobject]@{ Name='manifest.json'; Entry=($prefix + 'manifest.json'); Target=(Join-Path $targetDir 'bridge\extension\manifest.json'); Staged=$stagedManifest; Backup=$backupManifest; Required=$false }
         )
@@ -129,13 +132,13 @@ try {
     foreach ($plan in $done) {
         [IO.File]::Replace($plan.Staged, $plan.Target, [NullString]::Value)
     }
-    Start-Process -FilePath $target -WorkingDirectory $targetDir -WindowStyle Hidden
+    if (-not $NoRestart) { Start-Process -FilePath $target -WorkingDirectory $targetDir -WindowStyle Hidden }
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Daozai'
     $registered = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
     if ($registered -and [string]::Equals($registered.InstallLocation.TrimEnd('\'), $targetDir, [StringComparison]::OrdinalIgnoreCase)) {
         Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value $version -ErrorAction SilentlyContinue
         # 只统计岛仔自己的文件，软件管家不会把共享安装文件夹的大小算到岛仔头上。
-        $own = @('daozai.exe','daozai-halo.exe','hid-probe.exe','bridge\daozai_bridge.exe','Uninstall.exe','LICENSE','THIRD_PARTY_NOTICES.txt') | ForEach-Object { Join-Path $targetDir $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
+        $own = @('daozai.exe','daozai-codex-adapter.exe','daozai-halo.exe','hid-probe.exe','bridge\daozai_bridge.exe','Uninstall.exe','LICENSE','THIRD_PARTY_NOTICES.txt') | ForEach-Object { Join-Path $targetDir $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
         $sizeKb = [int][Math]::Ceiling((($own | ForEach-Object { (Get-Item -LiteralPath $_).Length }) | Measure-Object -Sum).Sum / 1KB)
         if ($sizeKb -gt 0) { Set-ItemProperty -LiteralPath $key -Name EstimatedSize -Value $sizeKb -Type DWord -ErrorAction SilentlyContinue }
         # 将旧版诊断快捷方式统一指向程序的诊断入口。失败不影响更新。
@@ -176,7 +179,7 @@ try {
         }
         exit 1
     }
-    if ($exited) { Start-Process -FilePath $target -WorkingDirectory $targetDir -WindowStyle Hidden }
+    if ($exited -and -not $NoRestart) { Start-Process -FilePath $target -WorkingDirectory $targetDir -WindowStyle Hidden }
     Add-Type -AssemblyName System.Windows.Forms
     [System.Windows.Forms.MessageBox]::Show("更新未完成：$message`r`n原版本已保留，可稍后重试或通过浏览器下载后安装。", '岛仔更新') | Out-Null
     exit 1
