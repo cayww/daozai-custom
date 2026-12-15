@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 18:53
+> **最后更新**：2026-12-15 19:05
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4249,3 +4249,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 删除皮肤配置弹窗（`liquid_glass_config_window` 与 legacy）里的「岛体投影」开关，只留外观页「岛体外观」卡那一个；大小提示文案改为「最大可调到 200%」（zh/en）。
 - 测试：dev-release 全量 lib `1857 passed / 0 failed / 145 ignored`；正式版 profile 全量 lib 同样 `1857 passed`。
 - 正式包（`-CargoProfile release`，需 PATH 前置 `C:\Users\cay\.dotnet` 提供 .NET 10.0.405 供 CPU 采集器还原，否则 publish.ps1 报「无法还原 CPU 采集器依赖」）：setup `Daozai-Setup-v1.5.2-x64.exe` 49,371,335 B sha256 `f755c3c82074846c0c4de5da13bf81a2aa14e7551dd93c1f80d6a7e6fdd3859d`；zip `Daozai-v1.5.2-windows-x64.zip` 53,727,934 B sha256 `e713abddb778e10103bed840dba5bc55752408e423ba7135ee2220a0263e2a7a`；`dist/SHA256SUMS.txt` 已更新。release exe sha256 `a2fb5718e650f0e241f61111a596d53ea174bcc145c90d49c32ebbffb3929101` 已部署到安装目录并重启（PID 32748）。未推送、未上传 Release；`updates/latest.json` 仍指 v1.5.1、未动。
+
+### 非抓屏皮肤隐藏「优先独立显卡」/系统兼容页（2026-12-15 19:05，提交 `6025cc4c`）
+
+- 用户问：不需要抓屏的外观在配置项里也有「优先独立显卡」，这个有作用吗？
+- 结论：技术上仍会选卡，但收益只属于抓屏皮肤。`liquid_prefer_dgpu` 启动时经 `main.rs` 的 `winit_runner::run(boot.liquid_prefer_dgpu)` → `D3d11Runtime::new_with_ctx → choose_adapter` 决定整个 D3D11 设备的适配器；定制版所有皮肤（包括 egui 界面）都走这套 D3D11 栈，所以经典皮肤下它仍会影响选卡（默认开会选独显）。但只有走 WGC 抓屏 + HLSL 折射的液态玻璃/玻璃透镜/材质皮肤有 GPU 负载收益；其它皮肤只画 2D 界面，强制独显反而可能让独显常亮更费电，且跨显卡合成多一次拷贝。
+- 改动：`liquid_glass_config_window` 用 `app.needs_glass_pass()` 判是否真需要抓屏；不需要时导航不出现「系统与兼容」分页（该页只有优先独立显卡 + 捕获鼠标指针两项，原捕获鼠标指针已按 glass_like 隐藏），需要的外观看两项照旧。旧版回退窗口（未调用）未动。
+- 测试：新增 `public_config_hides_discrete_gpu_preference_for_skins_that_need_no_capture`（Classic/Cream/GlassLight/GlassDark/StarRain 无「优先独立显卡」「系统与兼容」且自动落到动效页；Liquid/GlassLens 保留）；全量 lib `1858 passed / 0 failed / 145 ignored`。
+- dev-release exe sha256 前 16 `d85fe2c094a90eeb` 已部署重启（PID 15292）。18:52 打好的 v1.5.2 release 包未含此改动（未重打）。
