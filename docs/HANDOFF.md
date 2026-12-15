@@ -4353,3 +4353,15 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - docs：`docs/plugins/gpu-material.md` 清单字段表、`docs/plugins/sdk-v1.schema.json` material 属性增补可选 `layer`（纯文档；schema 运行时不读取，上游插件无该字段不受影响）。
 - 验证：local_tests 增 `material_manifest_validates_optional_layer`、`material_manifest_rejects_legacy_hlsl_and_dxbc_entries_with_hint`（__spike_tests_off__ 下启用）；dev-release 编译通过，部署重启 PID 22984（exe sha256 前 16 `4914404E183B6652`），日志 `probe coverage expanded=1.00 collapsed=1.00 -> covers-body` 正常。未跑全量测试。
 - 用户疑问「方块三界/虹彩光浪/岛仔小柴按钮看起来有两层」：正常，非宿主 bug。这些材质是 foreground=skin + controls:true，着色器自己按 `frame.ctl_*` 画一层按钮底板/棱镜玻璃，宿主按规范在材质之上再画基础皮肤样式按钮；材质皮肤调色板 GLASS_DARK 的 `dark_alpha=0.5` 让宿主深色按钮半透明，于是底下的材质按钮层透出来形成双层（液态流动 foreground=glass 宿主不画按钮底，所以只有一层）。水涟漪也声明 controls:true 但并不读 ctl_*，不能用 controls 开关一刀切隐藏宿主按钮。
+
+### 材质控件几何对齐宿主非玻璃前景（2026-12-15 21:25，提交 `9f6a88ab`）
+
+- 用户反馈定制版与上游不一致：有的控件材质层偏大、有些控件两层形状不同。
+- 原因：上游 controls.rs 从实际绘制登记控件几何（玻璃/非玻璃前景尺寸不同）；本站 `ctl_geom` 固定表按玻璃透镜尺寸发布，foreground:"skin" 材质（glassy=false）下与宿主普通皮肤控件对不上。
+- 修正 `app_ctl.rs::ctl_geom_for`：
+  - 媒体圆钮半径按 `glassy()` 选 11.5(玻璃)/12.5(普通)；
+  - 翻页箭头半径按 `glassy()` 选 12(玻璃)/9(普通实心圆)；
+  - 进度条圆钮非玻璃前景按 9×9 r4.5 小圆点发布（原固定 28×20 胶囊，材质多画一大片）；
+  - 邮件「全部账号」chip 与「全部/未读」指示器圆角 9.5→6，与宿主底片圆角一致；
+  - 玻璃风格几何保持不变。
+- 验证：dev-release 编译通过并部署重启（PID 19888，exe sha256 前 16 `55E578B2C729756A`）。
