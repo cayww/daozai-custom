@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 19:27
+> **最后更新**：2026-12-15 19:53
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4265,3 +4265,15 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 修法：`Card` 增 `snap_px: bool`（默认 true）与 `unsnapped()`；`rect/snapped_pos/stroke_rect/seg_points` 尊重该开关。跟随 `ctl_scale` 弹簧缩放的控件内容统一 `.unsnapped()`：content_focus（重置圆钮、专注/休息胶囊底色、设置/喝水/起身卡片）、content_media（媒体圆片、岛上歌词胶囊）、content_mail 4 处、quota 2 处、weather 返回胶囊、extras::setting_button_liquid、app_paint 齿轮预览圆片、paint::icons::chevron。
 - 测试：新增 `focus_pill_overlay_follows_gpu_lens_without_pixel_snap`（ppp=1.875，胶囊底色矩形须与 GPU 透镜逐点一致）；全量 lib `1859 passed / 0 failed / 145 ignored`。
 - 部署 dev-release exe sha256 前 16 `811cb29dfc78d27f`，已替换重启（PID 29736）。注意 18:52 的 v1.5.2 release 包（`f755c3c8…`/`e713abdd…`）之后又提交了 `6025cc4c`（独显项隐藏）与 `df5080a7`（本次），**尚未重打 release 包**。
+
+### 190%+ 胶囊上沿与图标仍抖：关闭 epaint 二次像素吸附（2026-12-15 19:53，提交 `821f1c8a`）
+
+- 用户反馈：上一版修复后超过 190% 岛体大小仍抖（125% 屏 × 195% → ppp 2.4375）。
+- 根因（上一版只修了一半）：`Card::unsnapped()` 只是让 Shape 坐标连续，但 epaint `Tessellator` 默认 `round_rects_to_pixels` / `round_line_segments_to_pixels` / `round_text_to_pixels` 都在三角化阶段把连续坐标**再次吸附**到物理像素网格：矩形四边、轴对齐线段（图标横竖笔画圆心/端点）、文字 galley 起点每帧 round → 尾振里 1 物理像素台阶来回跳；ppp 越大越容易跨边界，所以 190%+ 才现形。
+- 修法：
+  - `Card::fill` / `Card::stroke`：`!snap_px` 时直接构造 `RectShape` 并设 `round_to_pixels = Some(false)`（静态卡片仍走默认吸附保持清晰）。
+  - `Card::seg`：`!snap_px` 时改用 `Shape::line`（Path），绕开 LineSegment 的全局像素中心吸附（`tessellate_path` 不取整）。
+  - 新增 `Card::scaled_text_damped(cx, cy, k_shape)`：文字缩放用 `damped_text_scale`（死区 2% 尾振冻结、按压超死区完整跟随），替换 `content_focus.rs` 设置/喝水/起身按钮、`extras/mod.rs` setting_button_liquid、`weather.rs` 返回/日出卡里的 `scaled_text(k,k)` / `Follow`，避免 `round_text_to_pixels` 逐帧吸附。
+  - 上一版未覆盖的 `weather.rs` 日出卡补齐 `.unsnapped()`。
+- 测试：新增 `paint::unsnapped_card_bypasses_tessellator_pixel_rounding`、`scaled_text_damped_freezes_tail_and_follows_press`、`ui::...::spring_scaled_controls_bypass_epaint_pixel_rounding_at_195`；全量 lib `1862 passed / 0 failed / 145 ignored`（dev-release）。
+- 部署：dev-release exe sha256 `361079109a5c68e9…` 替换安装目录并重启（PID 31784）。19:52 的 v1.5.2 release 包（`f755c3c8…`）落后 3 个提交（`6025cc4c` / `df5080a7` / `821f1c8a`），待用户实机确认后再重打。
