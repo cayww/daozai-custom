@@ -737,3 +737,11 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - `Settings` 字段/默认值/序列化/解析移除（旧配置里的键走 `_ => {}` 自动忽略）；`App.render_compat_running`、`main.rs` 帧诊断「兼容」字段、通用设置页高级里的开关与重启提示卡片、`material_settings` 的 `_compatibility_enabled` 形参一并删除。
 - 清理相关测试赋值与无用文案键；材质转译浅绿提示改为「定制版已自动转译材质，在 D3D11 上直接生效」；更新 `docs/USAGE.md`、`README.md`。
 - 验证：`cargo check --locked --profile dev-release --lib --bins --tests` 通过；全量 lib **1848 passed / 0 failed / 145 ignored**；部署 exe sha256 前 16 `d0cf9246432d4390`（备份 `daozai.exe.bak-290941f8`）。
+
+
+## 36. 清理过期 D3D12 注释 + 屏蔽圣诞桌面插件（2026-12-15 13:25）
+
+- `spike/local.rs`：`material_plugin_blocked` → `plugin_blocked`，新增 `blocked_plugin_id` / `blocked_plugin_message` / `CHRISTMAS_DESKTOP_PLUGIN_ID = "daozai.christmas-desktop"`；液态玻璃与圣诞桌面统一在安装、加载、集市解码处拦截。
+- 过滤入口同步：`market.rs` 目录解析 `entries.retain(!blocked_plugin_id)`、`market_browse_ui.rs` 浏览列表、`local_ui.rs` 已安装列表。
+- 清理 `spike/material_d3d11.rs`、`src/core/app/app_frame.rs`、`src/settings/pages/appearance.rs`、`src/render/layered.rs`、`src/shell/native.rs`、`src/shell/wgsl_translate.rs`、`src/ui/resources.rs` 中过期 D3D12 表述。
+- 验证：全量 lib **1849 passed / 0 failed / 145 ignored**；部署 exe sha256 前 16 `a6f1a72eff8123eb`（备份 `daozai.exe.bak-d0cf9246`）。

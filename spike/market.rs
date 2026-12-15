@@ -274,10 +274,10 @@ impl Catalog {
                 return Err(fail("集市目录包含无效或重复的插件条目"));
             }
         }
-        // 液态玻璃是内置 D3D11 实现，不进入插件市场目录；
+        // 液态玻璃（已内置 D3D11 实现）与圣诞桌面（缺少底层子系统）不进入插件市场目录；
         // 在解析层过滤，浏览、详情、更新检查路径一并生效。
         let mut entries = file.plugins;
-        entries.retain(|entry| entry.id != super::LIQUID_GLASS_PLUGIN_ID);
+        entries.retain(|entry| !super::blocked_plugin_id(&entry.id));
         Ok(Self {
             path,
             entries,
@@ -655,9 +655,9 @@ fn decode_zip(raw: &[u8], allow_material: bool) -> Result<Package> {
         return Err(fail("插件 ZIP 包含重复或无效文件"));
     }
     let manifest = Manifest::decode(&zip_text(&mut zip, "plugin.json", MANIFEST_LIMIT)?)?;
-    // [daozai-custom] 材质包走上游 wgpu/D3D12 栈，定制版暂时一律不收。
-    if super::material_plugin_blocked(&manifest) {
-        return Err(fail("定制版暂时屏蔽材质插件（D3D12 渲染栈）"));
+    // [daozai-custom] 液态玻璃（已内置）与圣诞桌面（缺少底层）不再从集市接收。
+    if super::plugin_blocked(&manifest) {
+        return Err(fail(super::blocked_plugin_message(&manifest.id)));
     }
     supported(&manifest, allow_material)?;
     let canvas = manifest.has_capability("status.canvas");

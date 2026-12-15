@@ -586,9 +586,8 @@ impl LocalPlugins {
                 catalog
                     .entries
                     .iter()
-                    // 液态玻璃已内置于定制版 D3D11 栈，不作为可安装/可更新插件展示。
-                    // 这条过滤曾在融合上游时被覆盖丢失，恢复以免用户看到自己的插件被更新。
-                    .filter(|entry| entry.id != crate::local_plugins_root::local::LIQUID_GLASS_PLUGIN_ID)
+                    // 液态玻璃（已内置）与圣诞桌面（缺少底层）不作为可安装/可更新插件展示。
+                    .filter(|entry| !crate::local_plugins_root::local::blocked_plugin_id(&entry.id))
                     .filter_map(|entry| {
                         let category =
                             browse::category(&entry.id, self.entry_owner(entry).as_deref());

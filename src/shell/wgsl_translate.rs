@@ -1,4 +1,4 @@
-//! WGSL→HLSL→DXBC 通用转译：让市场 D3D12(WGSL) 材质包在 D3D11 栈编译。
+//! WGSL→HLSL→DXBC 通用转译：让市场 WGSL 材质包在 D3D11 栈编译。
 //!
 //! 流程：拼「上游 WGSL prelude + 插件 material.wgsl」→ naga parse/validate →
 //! naga hlsl-out → d3dcompiler_47 编译 vs_5_0 + ps_5_0 → DXBC。
@@ -14,7 +14,7 @@
 
 use std::sync::Mutex;
 
-/// WGSL 材质宿主 prelude（从上游材质栈迁移到本地，随 D3D12 栈退役保留）。
+/// WGSL 材质宿主 prelude（从上游材质栈迁移到本地，随旧材质栈退役保留）。
 /// naga 的 HLSL writer 不支持 `override`，这里把那一行改成 `const`。
 const WGSL_PRELUDE: &str = include_str!("../render/material_wgsl/prelude.wgsl");
 

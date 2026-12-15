@@ -934,7 +934,7 @@ impl Window {
 
     /// 是否需要每帧读回画面交给分层窗口（兼容后端，且分层窗口仍可用）。
     /// 本项目恢复合并前行为：兼容后端直接由 owner 窗口按轮廓裁剪显示，
-    /// 不使用上游的分层读回窗口。它在 D3D12 下会把 GPU 整块矩形画面搬到上层，
+    /// 不使用上游的分层读回窗口。旧兼容后端下它会把 GPU 整块矩形画面搬到上层，
     /// 导致棋盘诊断里出现直角矩形 + 外层圆角轮廓（用户实测）。
     pub fn wants_frames(&self) -> bool {
         let _ = &self.layering;
@@ -1112,13 +1112,11 @@ impl Window {
         self.passive.store(is_passive, Ordering::Relaxed);
         *self.strip.lock().unwrap_or_else(|e| e.into_inner()) =
             strip_rect.map(|(x, y, w, h)| (px(x), px(y), px(x + w), px(y + h)));
-        // 毛玻璃：合成引擎的模糊块贴合岛体轮廓。兼容后端（D3D12/Vulkan/AMD）即使叠了分层显示窗口，
-        // 岛仔窗口自身也必须按轮廓裁剪：D3D12 翻转模型交换链不遵守 owner 的 1/255 alpha，
-        // 矩形窗口区域会把透明画布的黑底露成四角黑块（用户实测：关掉 D3D12 立即消失）。
+        // 毛玻璃：合成引擎的模糊块贴合岛体轮廓。D3D11+DComp 路径有逐像素预乘 alpha，
+        // 不再需要按轮廓硬裁窗口（旧兼容后端才依赖 SetWindowRgn，已停用）。
         let _ = capture;
-        // 兼容后端（D3D12/Vulkan/AMD）不启用独立模糊底板：合并前这条路径一直是关掉的。
-        // 上游分层窗口虽然让系统模糊能透出来，但底板按 blur_pieces 比岛体大一圈，
-        // 用户实测会在胶囊外多出一层更大的圆角矩形（不是液态玻璃的白边）；
+        // 不启用独立模糊底板：上游分层窗口虽然让系统模糊能透出来，但底板按 blur_pieces
+        // 比岛体大一圈，用户实测会在胶囊外多出一层更大的圆角矩形（不是液态玻璃的白边）；
         // 液态玻璃自己采样壁纸，不需要这层，关掉也省一次合成器重建。
         match glass.filter(|g| {
             !g.is_empty()
@@ -1157,13 +1155,10 @@ impl Window {
                 self.outline.set_shapes(shapes, ppp);
             }
         }
-        // 不可靠的透明合成路径始终按真实轮廓裁剪，避免圆角外侧和透明画布留下黑底。
-        // 上游的「分层窗口 + owner alpha=1/255」在 D3D12 交换链上挡不住黑底：一旦这里退回矩形，
-        // 收起/展开态的圆角外就是两块黑角，展开过程中还会露出整块黑底（用户截图实证）。
-        // 上层另有一张带真实 alpha 的显示窗口负责抗锯齿，硬裁只作用于 owner 的交换链，不会吃掉柔边。
+        // 旧兼容后端下不可靠的透明合成路径曾按真实轮廓硬裁，避免圆角外侧留下黑底。
         // DirectComposition 已经有逐像素 alpha，不能再套 SetWindowRgn 硬裁：
         // 窗口区域是二值裁剪，会把非液态皮肤的圆角和文字边缘切出锯齿。
-        // D3D11+DComp 走逐像素 alpha；旧 wgpu 时代的 SetWindowRgn 二值硬裁已整体停用。
+        // 现在 D3D11+DComp 走逐像素 alpha，SetWindowRgn 二值硬裁已整体停用。
         let outline_clip = false;
         match glass.filter(|_| outline_clip) {
             Some(shapes) => {

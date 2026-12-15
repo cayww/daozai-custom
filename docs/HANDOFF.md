@@ -4156,3 +4156,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 改动：`Settings` 移除 `render_compat`/`render_compat_reason` 字段、默认值、读写与旧键解析（未知键自动忽略，旧 settings.txt 兼容）；`App.render_compat_running` 与 `main.rs` 帧诊断里的「兼容」字段移除；通用设置页「高级」里的兼容渲染开关与重启提示卡片移除；`material_settings` 去掉 `_compatibility_enabled` 形参（`appearance.rs` 与 spike 测试调用同步）；清理 `diagnostics_tool` 配置归档字段、misc/plugins/set_theme/pinned/local_management 测试里的相关赋值；删除已无引用的文案键（`extras.compatibility_rendering_direct3d_12`、`extras.enable_if_you_see_black_borders_flicker_or_crash`、`extras.restart_daozai_to_apply_compatibility_rendering`、`extras.restart_now`、`local_ui.materials_require_compatibility_rendering_di`）；材质浅绿提示改为「定制版已自动转译材质，在 D3D11 上直接生效」；同步 `docs/USAGE.md` 与 `README.md` 里的兼容渲染说明。
 - 验证：`cargo check --locked --profile dev-release --lib --bins --tests` 无警告通过；全量 lib **1848 passed / 0 failed / 145 ignored**；实机启动正常（旧 settings.txt 中的 `render_compat=0` 被忽略）。
 - 部署 exe sha256 前 16 `d0cf9246432d4390`（备份 `daozai.exe.bak-290941f8`）。
+
+
+### 7.0zzzzz-cl 清理过期 D3D12 注释 + 屏蔽圣诞桌面插件（2026-12-15 13:25）
+- 过期提示修正：`material_plugin_blocked` 实际只屏蔽内置液态玻璃，重命名为 `plugin_blocked` / `blocked_plugin_id`，错误文案从「定制版暂时屏蔽材质插件（D3D12 渲染栈）」改为「液态玻璃已内置于定制版，无需安装该插件」；`market.rs` 与 `local.rs` 的过期注释同步。
+- 圣诞桌面屏蔽：市场插件 `daozai.christmas-desktop`（依赖上游 .NET 桌面子系统，定制版无底层且不打算添加）加入 `blocked_plugin_id`；集市目录解析、市场浏览列表、已安装列表、安装与加载入口统一过滤，提示「圣诞桌面依赖定制版未内置的桌面子系统，暂不支持安装」；旧安装记录加载时跳过且不记入 invalid。
+- 注释清理：`app_frame.rs`、`appearance.rs`、`layered.rs`、`native.rs`、`wgsl_translate.rs`、`resources.rs`、`material_d3d11.rs` 中描述当前行为或已退役 D3D12 栈的表述改为现状（D3D11+DComp 逐像素 alpha / 旧兼容后端历史说明），源码与 spike 中不再出现 D3D12 字样（历史文档除外）。
+- 验证：`cargo check --locked --profile dev-release --lib --bins --tests` 通过；全量 lib **1849 passed / 0 failed / 145 ignored**（新增 `blocks_builtin_liquid_glass_and_unsupported_christmas_desktop`）；实机启动正常。
+- 部署 exe sha256 前 16 `a6f1a72eff8123eb`（备份 `daozai.exe.bak-d0cf9246`）。

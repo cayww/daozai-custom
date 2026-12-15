@@ -4,7 +4,7 @@ use std::{path::{Path,PathBuf},sync::{atomic::{AtomicUsize,Ordering},Mutex},time
 /// 深休眠时把本进程工作集页全部换出（`SetProcessWorkingSetSize(-1,-1)`）：
 /// 任务管理器「内存」列（私有工作集）立刻大幅下降；页被触碰时软缺页自动载回，
 /// 深休眠 1Hz 节拍下无感知。只影响工作集驻留，不改私有提交——
-/// D3D12 驱动/运行时该占多少提交还是多少，只是不再驻留物理内存。
+/// 图形驱动/运行时该占多少提交还是多少，只是不再驻留物理内存。
 pub(crate) fn trim_working_set() {
     #[cfg(windows)]
     unsafe {

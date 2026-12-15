@@ -727,7 +727,7 @@ impl App {
         let layer = painter.layer_id();
         let palette = self.skin_palette();
         // 时光岛风景需要在岛体几何上绘制：page_time_island 会 take() 这个 backdrop，
-        // 上游由 D3D12 材质管线在画 panel 时注入；定制版没有那条管线，在这里按当前
+        // 上游由材质管线在画 panel 时注入；定制版没有那条管线，在这里按当前
         // 岛体几何直接构造。缺了它 page_time_island 会提前 return，展开页空白。
         let pe = self.page_e();
         if pc > 0.45

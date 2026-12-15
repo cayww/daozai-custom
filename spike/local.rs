@@ -98,14 +98,30 @@ const API_VERSION: u32 = 2;
 const WIRELESS_PLUGIN_ID: &str = "daozai.wireless-receivers";
 /// 液态玻璃已内置在 D3D11 栈里，只屏蔽这个插件 ID，不影响其他材质包。
 pub(crate) const LIQUID_GLASS_PLUGIN_ID: &str = "cayww.liquid-glass";
-/// [daozai-custom] D3D12 栈已启用，插件材质包可以使用；
-/// 只屏蔽液态玻璃插件——它已内置于 D3D11 栈，避免用户重复安装/更新。
-/// 测试构建不屏蔽，保留原有材质包测试覆盖。
-pub(crate) fn material_plugin_blocked(manifest: &Manifest) -> bool {
-    !cfg!(test)
-        && (manifest.id == LIQUID_GLASS_PLUGIN_ID
-            || manifest.id == "cayww.liquid-glass"
-            || manifest.id == "cayww.liquid_glass")
+/// 圣诞桌面依赖上游的 .NET 桌面子系统，定制版没有对应底层，直接屏蔽。
+pub(crate) const CHRISTMAS_DESKTOP_PLUGIN_ID: &str = "daozai.christmas-desktop";
+
+/// 定制版不接收的插件 ID：液态玻璃（已内置 D3D11 实现）与圣诞桌面（缺少底层子系统）。
+pub(crate) fn blocked_plugin_id(id: &str) -> bool {
+    id == LIQUID_GLASS_PLUGIN_ID
+        || id == "cayww.liquid-glass"
+        || id == "cayww.liquid_glass"
+        || id == CHRISTMAS_DESKTOP_PLUGIN_ID
+}
+
+/// [daozai-custom] 安装与加载时跳过上述插件，避免用户重复安装/更新或装上无法运行的包；
+/// 其他材质包（含市场 WGSL 材质包）正常放行。测试构建不屏蔽，保留原有材质包测试覆盖。
+pub(crate) fn plugin_blocked(manifest: &Manifest) -> bool {
+    !cfg!(test) && blocked_plugin_id(&manifest.id)
+}
+
+/// 被屏蔽插件的安装提示。
+pub(crate) fn blocked_plugin_message(id: &str) -> &'static str {
+    if id == CHRISTMAS_DESKTOP_PLUGIN_ID {
+        "圣诞桌面依赖定制版未内置的桌面子系统，暂不支持安装"
+    } else {
+        "液态玻璃已内置于定制版，无需安装该插件"
+    }
 }
 #[cfg(windows)]
 const WIRELESS_FEEDBACK_URL: &str = "https://github.com/Renly1994/xiaotang-daozai/issues/267";
@@ -1557,9 +1573,10 @@ impl LocalPlugins {
                             package.manifest.has_capability("appearance.font")
                         })).then_some(record)
                     });
-                // [daozai-custom] 已装的材质包直接跳过（不记入 invalid，恢复开关后能原样加载）。
+                // [daozai-custom] 被屏蔽插件（内置液态玻璃、不支持的圣诞桌面）的旧安装记录
+                // 直接跳过（不记入 invalid）。
                 if parsed.as_ref().is_some_and(|r| r.package.as_ref()
-                    .is_some_and(|package| material_plugin_blocked(&package.manifest)))
+                    .is_some_and(|package| plugin_blocked(&package.manifest)))
                 {
                     continue;
                 }
@@ -1819,8 +1836,8 @@ impl LocalPlugins {
     pub(crate) fn install(&mut self, path: &Path) -> Result<()> {
         let path = path.canonicalize()?;
         let pkg = Package::read(&path)?;
-        if material_plugin_blocked(&pkg.manifest) {
-            return Err(fail("定制版暂时屏蔽材质插件（D3D12 渲染栈）"));
+        if plugin_blocked(&pkg.manifest) {
+            return Err(fail(blocked_plugin_message(&pkg.manifest.id)));
         }
         if pkg.manifest.is_wireless() {
             return Err(fail("请从插件集市安装无线设备兼容包"));

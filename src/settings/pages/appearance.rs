@@ -54,7 +54,7 @@ impl crate::app::App {
         #[cfg(all(windows, feature="sdk-js"))]
         {
             if !full_material { ui.separator(); }
-            // 材质包由 D3D11 转译直接生效，不再要求开启兼容渲染（D3D12）或重启。
+            // 材质包由 D3D11 转译直接生效，无需额外开关或重启。
             let active=self.plugins.selected_material_id().map(str::to_owned);
             let mode=material_selected.then_some(!material_overlay);
             let _ = self.plugins.material_settings(ui,active.as_deref(),mode);

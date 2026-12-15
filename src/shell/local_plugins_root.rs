@@ -10,3 +10,22 @@ pub mod codex_tasks;
 #[cfg(all(windows, feature="sdk-js"))]
 #[path="../../spike/codex_live.rs"]
 pub mod codex_live;
+
+#[cfg(test)]
+mod tests {
+    use super::local::{
+        blocked_plugin_id, blocked_plugin_message, CHRISTMAS_DESKTOP_PLUGIN_ID,
+        LIQUID_GLASS_PLUGIN_ID,
+    };
+
+    #[test]
+    fn blocks_builtin_liquid_glass_and_unsupported_christmas_desktop() {
+        // 液态玻璃已内置 D3D11 实现；圣诞桌面缺少定制版底层子系统，两者都不接收。
+        assert!(blocked_plugin_id(LIQUID_GLASS_PLUGIN_ID));
+        assert!(blocked_plugin_id(CHRISTMAS_DESKTOP_PLUGIN_ID));
+        assert!(blocked_plugin_id("cayww.liquid_glass"));
+        assert!(!blocked_plugin_id("hxv1999.liquid-flow"));
+        assert!(blocked_plugin_message(CHRISTMAS_DESKTOP_PLUGIN_ID).contains("圣诞桌面"));
+        assert!(blocked_plugin_message(LIQUID_GLASS_PLUGIN_ID).contains("液态玻璃"));
+    }
+}

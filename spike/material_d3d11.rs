@@ -254,7 +254,7 @@ pub fn compile_package_shaders(
     if entry.ends_with(".wgsl") {
         #[cfg(all(windows, feature = "wgsl-translate"))]
         {
-            // 市场 D3D12 材质包是 WGSL：用 naga 转译成 HLSL 再编 vs_5_0/ps_5_0 DXBC，
+            // 市场材质包是 WGSL：用 naga 转译成 HLSL 再编 vs_5_0/ps_5_0 DXBC，
             // 走 D3D11 栈。所有插件共用上游 prelude，宿主函数映射只在转译层做一次，
             // 市场新增/更新材质包无需逐款改代码。
             let shaders = crate::shell::wgsl_translate::translated_shaders(source)?;
