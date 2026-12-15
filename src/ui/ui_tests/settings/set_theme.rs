@@ -766,3 +766,49 @@ fn liquid_glass_expanded_idle_uses_idle_fps_setting(){
     let diff=if h.frame_repaint>expected {h.frame_repaint-expected}else{expected-h.frame_repaint};
     assert!(diff<Duration::from_millis(2),"展开静止应走静止帧率 {expected:#?}，实际 {:#?}",h.frame_repaint);
 }
+
+#[cfg(windows)]
+#[test]
+fn spring_scaled_controls_bypass_epaint_pixel_rounding_at_195(){
+    // 回归：195% 岛体（125% 屏 → ppp 2.4375）展开/翻页后胶囊上沿与图标仍抖。
+    // 根因是 epaint 的 Tessellator 默认 round_rects_to_pixels / round_line_segments_to_pixels /
+    // round_text_to_pixels 会把连续坐标再吸附回物理像素网格；Card::unsnapped() 必须
+    // 逐 shape 关掉矩形吸附、线段改用 Path，文字缩放改用带死区的版本。
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.ctx.set_zoom_factor(1.25*1.95);
+    h.app.settings.skin=crate::model::Skin::Liquid;
+    h.app.show_page(1);
+    h.hover(H::local(200.0,40.0),1.2);
+    for _ in 0..90 {h.frame(vec![]);}
+    assert!((h.ctx.pixels_per_point()-2.4375).abs()<1e-3,"测试必须跑在 195% 等效 ppp 下：{}",h.ctx.pixels_per_point());
+    let mut chips=0;
+    for s in &h.shapes {
+        if let egui::Shape::Rect(r)=&s.shape {
+            if (r.rect.width()-88.0).abs()<0.05 && (r.rect.height()-25.0).abs()<0.05 {
+                chips+=1;
+                assert_eq!(r.round_to_pixels,Some(false),"195% 胶囊底色必须逐 shape 关闭物理像素吸附");
+            }
+        }
+    }
+    assert_eq!(chips,2,"专注/休息两个胶囊底色都应画出");
+    // 健康提醒页：设置按钮的滑块图标不能再是会被全局吸附的 LineSegment（应为连续 Path）。
+    h.app.show_page(2);
+    for _ in 0..90 {h.frame(vec![]);}
+    let origin=h.app.content_origin(Rect::from_min_size(Pos2::ZERO,Vec2::new(WIN_W,WIN_H)));
+    let (tx,ty)=(origin.x+129.0, origin.y+110.5-2.4);
+    let mut icon_path=false;
+    for s in &h.shapes {
+        match &s.shape {
+            egui::Shape::Path(p) if p.points.len()==2
+                && (p.points[0].y-ty).abs()<0.05 && (p.points[1].y-ty).abs()<0.05
+                && (p.points[0].x-tx).abs()<6.0 && (p.points[1].x-tx).abs()<6.0 => { icon_path=true; }
+            egui::Shape::LineSegment{points,..} if (points[0].y-ty).abs()<0.05 && (points[1].y-ty).abs()<0.05
+                && (points[0].x-tx).abs()<6.0 && (points[1].x-tx).abs()<6.0 => {
+                panic!("设置按钮滑块图标仍是 LineSegment（会被 epaint 吸附物理像素）");
+            }
+            _=>{}
+        }
+    }
+    assert!(icon_path,"设置按钮滑块图标应改用不吸附的 Path 绘制");
+}

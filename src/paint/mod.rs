@@ -225,6 +225,15 @@ impl<'a> Card<'a> {
         c.text_k = Some(k_text);
         c
     }
+    /// 文字只跟明显缩放（如按压），弹簧尾振冻结在基准缩放。
+    ///
+    /// 与 `scaled_text(cx, cy, k, k)` 的区别：后者让文字逐帧跟随 k 的小幅尾振，
+    /// 而 epaint 的 round_text_to_pixels 会把 galley 起点吸附到物理像素网格——
+    /// 两者叠加时文字/图标在尾振里 1px 上下跳。这里对 k 套 [`damped_text_scale`]：
+    /// |k-1| 在死区内文字完全不动，超出死区（按压 5.5%）仍完整跟随。
+    pub fn scaled_text_damped(&self, cx: f32, cy: f32, k_shape: f32) -> Self {
+        self.scaled_text(cx, cy, k_shape, damped_text_scale(k_shape))
+    }
     /// 显式指定文字缩放策略（默认 `Auto`，见 [`TextScale`]）。
     pub fn text_scale(&self, mode: TextScale) -> Self {
         let mut c = self.clone();
@@ -449,17 +458,37 @@ impl<'a> Card<'a> {
 
     // ---------- 图形 ----------
     pub fn fill(&self, x: f32, y: f32, w: f32, h: f32, r: f32, color: Color32) {
-        self.painter
-            .rect_filled(self.rect(x, y, w, h), r * self.s, color);
+        if self.snap_px {
+            self.painter
+                .rect_filled(self.rect(x, y, w, h), r * self.s, color);
+            return;
+        }
+        // epaint 的 Tessellator 默认 round_rects_to_pixels=true，即使这里给出连续坐标，
+        // 三角化时仍会把矩形四边吸附到物理像素网格（弹簧缩放尾振就会 1px 台阶来回跳）。
+        // 逐 shape 显式关掉，才能真正和按连续坐标绘制的 GPU 透镜对齐。
+        let mut shape = egui::epaint::RectShape::filled(self.rect(x, y, w, h), r * self.s, color);
+        shape.round_to_pixels = Some(false);
+        self.painter.add(egui::Shape::Rect(shape));
     }
     pub fn stroke(&self, x: f32, y: f32, w: f32, h: f32, r: f32, width: f32, color: Color32) {
         let rc = self.stroke_rect(x, y, w, h, width);
-        self.painter.rect_stroke(
+        if self.snap_px {
+            self.painter.rect_stroke(
+                rc,
+                r * self.s,
+                Stroke::new(width * self.s, color),
+                egui::StrokeKind::Middle,
+            );
+            return;
+        }
+        let mut shape = egui::epaint::RectShape::stroke(
             rc,
             r * self.s,
             Stroke::new(width * self.s, color),
             egui::StrokeKind::Middle,
         );
+        shape.round_to_pixels = Some(false);
+        self.painter.add(egui::Shape::Rect(shape));
     }
     /// 描边路径矩形：1~2 物理像素的细线落到像素中心（线才正好盖满一整行/列像素），
     /// 更粗的线保持边界对齐，避免整条边凭空偏半像素。
@@ -509,8 +538,15 @@ impl<'a> Card<'a> {
     }
     pub fn seg(&self, a: (f32, f32), b: (f32, f32), width: f32, color: Color32) {
         let [p0, p1] = self.seg_points(a, b, width);
-        self.painter
-            .line_segment([p0, p1], Stroke::new(width * self.s, color));
+        let stroke = Stroke::new(width * self.s, color);
+        if self.snap_px {
+            self.painter.line_segment([p0, p1], stroke);
+        } else {
+            // 轴对齐的 LineSegment 在 epaint 里会被 round_line_segments_to_pixels
+            // 吸附到像素中心（图标横竖笔画随弹簧缩放时 1px 上下跳）；改用 Path 不吸附。
+            self.painter
+                .add(egui::Shape::line(vec![p0, p1], stroke));
+        }
     }
     /// 控件靠近形变边缘时整颗淡出，避免露出半个按钮或留下半块热区。
     pub fn edge_control(&self, x: f32, y: f32, w: f32, h: f32) -> Option<Self> {
@@ -989,6 +1025,88 @@ mod gradient_tests {
                 );
             });
         }
+    }
+
+    #[test]
+    fn unsnapped_card_bypasses_tessellator_pixel_rounding() {
+        // epaint 的 Tessellator 默认把矩形四边和轴对齐线段吸附到物理像素网格，
+        // 即使 Shape 坐标是连续的也会在三角化时被 round——弹簧缩放尾振就会 1px 跳。
+        // unsnapped 卡片必须逐 shape 关掉它，并避免 LineSegment 走全局吸附。
+        let ppp = 2.4375f32;
+        let ctx = egui::Context::default();
+        ctx.set_zoom_factor(ppp);
+        let raw = || egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::splat(200.0))),
+            ..Default::default()
+        };
+        let _ = ctx.run_ui(raw(), |_ui| {}); // 让 zoom_factor 在下一 pass 生效
+        let out = ctx.run_ui(raw(), |ui| {
+            let c = Card::new(ui, Pos2::new(0.0, 0.0), ui.max_rect()).unsnapped();
+            c.fill(1.13, 1.0, 8.0, 4.0, 0.0, Color32::WHITE);
+            c.seg((2.0, 3.0), (6.0, 3.0), 1.0, Color32::WHITE);
+        });
+        let mut saw_rect = false;
+        let mut saw_seg_path = false;
+        for s in &out.shapes {
+            match &s.shape {
+                Shape::Rect(r) => {
+                    saw_rect = true;
+                    assert_eq!(r.round_to_pixels, Some(false), "unsnapped 矩形必须逐 shape 关闭像素吸附");
+                }
+                Shape::LineSegment { .. } => panic!("unsnapped 线段不能是会被全局吸附的 LineSegment"),
+                Shape::Path(p) if p.points.len() == 2 && (p.points[0].y - 3.0).abs() < 1e-4 => {
+                    saw_seg_path = true;
+                }
+                _ => {}
+            }
+        }
+        assert!(saw_rect && saw_seg_path, "矩形与线段都应被记录");
+        let prims = ctx.tessellate(out.shapes, ppp);
+        let want_y = 1.0 * ppp; // 矩形上沿的物理 y = 2.4375（非整数）
+        // egui 的矩形 AA 是 1 物理像素宽的羽化带，顶点落在边缘 ±0.5px：
+        // 连续坐标时最外顶点 = 2.4375 - 0.5 = 1.9375；若被吸附到整像素 2.0 则为 1.5。
+        let outer_y = want_y - 0.5;
+        let hit = prims.iter().any(|p| match &p.primitive {
+            egui::epaint::Primitive::Mesh(m) => m
+                .vertices
+                .iter()
+                .any(|v| (v.pos.y * ppp - outer_y).abs() < 0.02),
+            _ => false,
+        });
+        assert!(hit, "三角化后上沿应保持连续坐标（羽化外沿 {outer_y}），不能吸附到整像素");
+    }
+
+    #[test]
+    fn scaled_text_damped_freezes_tail_and_follows_press() {
+        fn coords(shape: &Shape) -> Vec<[i64; 2]> {
+            let Shape::Text(t) = shape else { panic!("期望文字图元") };
+            let q = |v: f32| (v as f64 * 4096.0).round() as i64;
+            let mut out = Vec::new();
+            for row in &t.galley.rows {
+                for v in &row.visuals.mesh.vertices {
+                    out.push([q(v.pos.x), q(v.pos.y)]);
+                }
+            }
+            out
+        }
+        let ctx = egui::Context::default();
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::splat(200.0))),
+            ..Default::default()
+        };
+        let _ = ctx.run_ui(raw, |ui| {
+            let c = Card::new(ui, Pos2::ZERO, ui.max_rect());
+            let g = c.galley("设置", 12.0, W::Regular, Color32::WHITE);
+            let at = |k: f32| {
+                let cc = c.scaled_text_damped(40.0, 24.0, k);
+                coords(&cc.galley_shape(Pos2::new(4.0, 14.0), g.clone(), Color32::WHITE))
+            };
+            // 尾振（±2% 内）字形逐位不变
+            assert_eq!(at(1.0), at(1.004), "尾振内文字必须冻结");
+            assert_eq!(at(1.0), at(0.996), "负向尾振同样冻结");
+            // 按压超过死区仍完整跟随缩放
+            assert_ne!(at(1.0), at(1.055), "按压时文字应跟随弹簧");
+        });
     }
 
     #[test]

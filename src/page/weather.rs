@@ -429,7 +429,7 @@ fn paint_sun_times(c: &Card, snapshot: &weather::Snapshot, now: i64, t: f32, sli
     // 文字显式用 Follow —— 保证文字与玻璃共用同一个弹簧倍率，不依赖死区阈值。
     let back = crate::t!("weather_ui.back_to_weather");
     {
-        let back_c = c.scaled(72.0, 46.5, back_scale).text_scale(paint::TextScale::Follow).unsnapped();
+        let back_c = c.scaled_text_damped(72.0, 46.5, back_scale).unsnapped();
         let c = &back_c;
         let back_tw = c.text_w(&back, 10.0, W::Regular);
         let back_left = 34.0 + (76.0 - (8.5 + back_tw)).max(0.0) / 2.0;
@@ -603,7 +603,9 @@ fn paint_forecast(c: &Card, snapshot: &weather::Snapshot, t: f32, lift: f32, gpu
     {
         // 文字改成 Follow：显式跟随卡片 s，保证文字和透镜同一个倍率，
         // 不依赖 TEXT_SCALE_DEADZONE 的阈值；按压档是临界阻尼（ζ=1）没有尾振。
-        let entry = c.scaled(tx[1] + tw / 2.0, 94.0, scale).text_scale(paint::TextScale::Follow);
+        // 文字用带死区的显式缩放：按压（>2% 死区）与透镜同倍率，展开/翻页尾振冻结，
+        // 避免 epaint 的文字像素取整在尾振里 1px 上下跳（按压档 ζ=1 无尾振）。
+        let entry = c.scaled_text_damped(tx[1] + tw / 2.0, 94.0, scale).unsnapped();
         let c = &entry;
         if gpu {
             // GPU 透镜（Ctl::WeatherSolar）已经在着色器里做了真折射与白边，

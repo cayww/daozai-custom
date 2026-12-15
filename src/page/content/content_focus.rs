@@ -154,7 +154,7 @@ impl App {
         let (s, sc) = if glassy {
             let s = c.hit(111.0, 98.0, 66.0, 25.0, "w-set");
             let (hv, _) = c.hover_t(&s);
-            let sc = c.scaled_text(144.0, 110.5, set_s, set_s).unsnapped();
+            let sc = c.scaled_text_damped(144.0, 110.5, set_s).unsnapped();
             if !self.ctl_on_gpu(set_ctl) {
                 paint::gpu_preview_chip(&sc, 111.0, 98.0, 66.0, 25.0, 12.5,
                     Color32::from_white_alpha((12.0 + 16.0 * hv) as u8));
@@ -244,7 +244,7 @@ impl App {
         let (d, dc) = if glassy {
             let d = c.hit(43.0, 98.0, 62.0, 25.0, "w-drink");
             let (hv, _) = c.hover_t(&d);
-            let dc = c.scaled_text(74.0, 110.5, drink_s, drink_s).unsnapped();
+            let dc = c.scaled_text_damped(74.0, 110.5, drink_s).unsnapped();
             if !self.ctl_on_gpu(drink_ctl) {
                 paint::gpu_preview_chip(&dc, 43.0, 98.0, 62.0, 25.0, 12.5,
                     mix(paint::alpha(theme::BLUE, 0.28), Color32::from_white_alpha((10.0 + 12.0 * hv) as u8), hv));
@@ -346,7 +346,7 @@ impl App {
         let (b, bc) = if glassy {
             let b = c.hit(43.0, 98.0, 62.0, 25.0, "sit-stand");
             let (hv, _) = c.hover_t(&b);
-            let bc = c.scaled_text(74.0, 110.5, stand_s, stand_s).unsnapped();
+            let bc = c.scaled_text_damped(74.0, 110.5, stand_s).unsnapped();
             if !self.ctl_on_gpu(stand_ctl) {
                 paint::gpu_preview_chip(&bc, 43.0, 98.0, 62.0, 25.0, 12.5,
                     mix(paint::alpha(theme::SIT_GREEN, 0.28), Color32::from_white_alpha((10.0 + 12.0 * hv) as u8), hv));
