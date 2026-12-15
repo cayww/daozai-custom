@@ -1234,7 +1234,7 @@ impl Package {
             input["inputState"] = serde_json::to_value(mock.and_then(|input| input.input_state.as_ref()).or(input_state))?;
         }
         #[cfg(windows)]
-        let is_action = matches!(&call, Call::Action { .. });
+        let can_request_host_launch = call.can_request_host_launch();
         let now = match mock.and_then(|mock| mock.now) {
             Some(millis) => chrono::DateTime::from_timestamp_millis(millis)
                 .ok_or_else(|| fail("模拟输入 now 超出 Unix 毫秒时间戳的范围"))?,
@@ -1283,7 +1283,7 @@ impl Package {
         }
         #[cfg(windows)]
         if output.open_codex_task.as_ref().is_some_and(|task| {
-            !is_action || codex.is_none() || !self.manifest.has_capability("codex.tasks")
+            !can_request_host_launch || codex.is_none() || !self.manifest.has_capability("codex.tasks")
                 || !crate::plugin_status::valid_text(&task.id, 128)
         }) {
             return Err(fail("打开 Codex 会话需要用户点击已授权的 Codex 任务动作"));

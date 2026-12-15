@@ -9,6 +9,14 @@ local_ui.access_revoked:
   zh-CN: "已撤销授权"
   en: "Access revoked"
 
+local_ui.action_complete:
+  zh-CN: "操作已完成"
+  en: "Action complete"
+
+local_ui.action_failed:
+  zh-CN: "操作失败"
+  en: "Action failed"
+
 local_ui.ai_quota:
   zh-CN: "AI 额度"
   en: "AI Quota"

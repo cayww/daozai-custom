@@ -2036,6 +2036,10 @@ impl App {
             let todo_on=self.module_on(TODO_PAGE);
             let quota_on=self.quota_active();
             self.plugins.tick_features_with_visible_status(todo_on,calendar_on,quota_on,&env.today,|_| false);
+            if let Some(succeeded)=self.plugins.take_pinned_action_result() {
+                self.say(if succeeded { crate::t!("local_ui.action_complete") } else { crate::t!("local_ui.action_failed") });
+                self.toast_below=true;
+            }
             if let Some(minutes)=focus_finished {
                 self.plugins.focus_finished(chrono::Utc::now().timestamp(),minutes,todo_on,calendar_on,quota_on);
             }

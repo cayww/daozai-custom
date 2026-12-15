@@ -112,7 +112,9 @@ impl Call {
     }
 
     #[cfg(windows)]
-    
+    pub(super) fn can_request_host_launch(&self) -> bool {
+        matches!(self, Self::Action { .. })
+    }
 
     pub(super) fn host_event_id(&self, name: EventName) -> Option<&str> {
         match self {
@@ -464,7 +466,9 @@ impl LocalPlugins {
         result
     }
 
-    
+    pub(crate) fn take_pinned_action_result(&mut self) -> Option<bool> {
+        self.interactions.pinned_action_results.pop_front()
+    }
 
     #[cfg(windows)]
     pub(super) fn device_use_granted(&self, id: &str) -> bool {
@@ -976,3 +980,34 @@ impl LocalPlugins {
 #[cfg(all(test, feature="__spike_tests_off__"))]
 #[path = "plugin_interactions_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod pinned_result_tests {
+    use super::*;
+
+    /// 打开 Codex 会话只允许由用户点击的动作触发，刷新/事件调用一律拒绝。
+    #[cfg(windows)]
+    #[test]
+    fn only_action_calls_can_request_host_launch() {
+        assert!(Call::Action { id: "launch".into(), form: Values::new(), entry: None }.can_request_host_launch());
+        assert!(!Call::Refresh.can_request_host_launch());
+    }
+
+    /// 常驻插件动作执行完后写入的结果必须能被主循环取走一次，否则既没有完成提示，
+    /// 队列也会只增不减（上游由 app.rs 每帧消费）。
+    #[test]
+    fn pinned_action_result_is_consumed_once() {
+        let dir = std::env::temp_dir().join(format!(
+            "daozai-pinned-result-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let mut host = LocalPlugins::open(dir.clone());
+        host.interactions.pinned_actions.insert("example.test".to_owned());
+        host.interactions.finish_pinned_action("example.test", true);
+        assert_eq!(host.take_pinned_action_result(), Some(true));
+        assert_eq!(host.take_pinned_action_result(), None);
+        drop(host);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
