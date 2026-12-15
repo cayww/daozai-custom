@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 19:53
+> **最后更新**：2026-12-15 20:10
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4277,3 +4277,15 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   - 上一版未覆盖的 `weather.rs` 日出卡补齐 `.unsnapped()`。
 - 测试：新增 `paint::unsnapped_card_bypasses_tessellator_pixel_rounding`、`scaled_text_damped_freezes_tail_and_follows_press`、`ui::...::spring_scaled_controls_bypass_epaint_pixel_rounding_at_195`；全量 lib `1862 passed / 0 failed / 145 ignored`（dev-release）。
 - 部署：dev-release exe sha256 `361079109a5c68e9…` 替换安装目录并重启（PID 31784）。19:52 的 v1.5.2 release 包（`f755c3c8…`）落后 3 个提交（`6025cc4c` / `df5080a7` / `821f1c8a`），待用户实机确认后再重打。
+
+### 多彩描边（外圈叠加材质）在玻璃透镜/经典/奶油/深海无效或粗细不变（2026-12-15 20:10，提交 `fee1ece2`）
+
+- 用户反馈：外观「多彩描边」（市场插件 `kirsi.border-styles`，仅外圈叠加材质）在玻璃透镜、深海、经典、奶油上没效果/不明显；奶油有效果但调「粗细」无变化；深海有但很淡（底色本身暗）。星雨也有但很淡，用户表示不用管（本次一并覆盖）。
+- 根因：
+  1. 玻璃透镜 + 叠加材质：`app_frame` 设 `lens_hlsl=true`，runtime `draw_glass` 的 `wgsl_material = material_is_wgsl && material_ps.is_some() && !lens_hlsl()` 因此为 false → 材质 pass 完全不画，只画 `lens_ps`。
+  2. 经典/奶油/深海/星雨/悬浮云/毛玻璃的岛体由 egui 在玻璃 pass **之后**绘制；该材质 `rim_stroke` 描边主要在轮廓内侧 `d∈[-thickness, 0]`（粗细最大 8px×ppp），被 egui 岛体盖住，只剩不随粗细变化的 `1 - smoothstep(0,1.6,d)` 外沿 → 有效果但调粗细不变。
+- 修法（提交 `fee1ece2`）：
+  - `gpu_glass_stub` 新增 `material_after_ui` 原子标志；`sync_visual_env` 置 `material_overlay() && !effective_skin().is_gpu_glass()`。
+  - runtime `wgsl_material` 改为 `... && (!lens_hlsl || material_glass_under())`，玻璃透镜+叠加时先画 `lens_ps` 底座再画材质。
+  - 新增 `D3d11Runtime::draw_material_overlay_after_ui`，在 `render()` 的 egui 渲染之后重置 viewport/scissor/blend 再 `Draw(3,0)`；`draw_glass` 内主材质 Draw 在 `material_after_ui()` 时跳过，避免外沿双重叠加。
+- 验证：全量 lib `1862 passed / 0 failed / 145 ignored`；dev-release exe sha256 `bb6b7013331a6090…` 已部署重启（PID 17336）；当前设置 `skin=glass_lens`，重启后 `diagnostics/wgsl-mat.log` 出现材质帧日志，确认玻璃透镜的材质 pass 分支已激活。实机观感待确认。
