@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 20:27
+> **最后更新**：2026-12-15 20:42
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4315,3 +4315,13 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   - 非 GPU 皮肤的叠加材质动画走 glass_tick，静止时按 idle_fps 节流；
   - 单材质（不能叠加两个外观材质）；探测前 1~2 帧按整套材质渲染，切换瞬间可能有闪变。
 - 验证：dev-release 编译通过；dev-release exe sha256 前 16 `894ee02594e8e412` 已部署重启（PID 25744）。按用户要求未跑全量测试。
+
+### P0 原型：PaintCallback 让叠加材质插在 egui 底色与内容之间（2026-12-15 20:42，提交 `35af35df`）
+
+- 方案：不改造 Renderer 后端，只在 egui 形状流上做标记切分——`paint_body` 之后插入宿主私有的 `PaintCallback` 标记（`render::material_pass`），Runtime 在 tessellation 前用 `take_split` 把形状流切成「岛体底色及之前 / 内容及之后」，中间调用 `draw_material_pass_only` 画材质 pass，再画内容。材质严格落在「底色之上、内容之下」，符合材质规范。
+- 改动：
+  - 新增 `src/render/material_pass.rs`（标记、`is_marker_shape`、`take_split` + 2 个单测）。
+  - `app_frame`：外圈叠加/收起态覆盖材质 + egui 自绘皮肤时在 `paint_lift_halo` 后 `painter.add(callback(win))`；`gpu_glass` 标志 `material_after_ui` 改为 `material_via_callback`；`paint_body` 撤掉收起态淡出补偿；删除 `App::material_collapsed_cover`。
+  - `runtime`：`draw_glass` 在 `material_via_callback` 时跳过主材质 Draw（保留投影 pass、探测与 GPU 玻璃底座路径）；`render()` 在标记处两段 `Renderer::render`，中间 `draw_material_pass_only()`；首次切分写日志 `[wgsl-mat] PaintCallback split: before=.. after=.. gen=..`。
+  - 玻璃透镜/液态玻璃的材质仍在玻璃 pass 内紧跟底座（不经 callback）。
+- 验证：两个单测通过（egui 保持 Callback 顺序、take_split 去标记保序）；dev-release 编译通过并按用户要求未跑全量测试；exe sha256 前 16 `9aa116890981baec` 已部署重启（PID 5068）。当前激活材质是 prism-wave（整套，不走 callback），待用户切到多彩描边/透明标 + 经典/奶油/深海等实机验证，日志可见 split 行。
