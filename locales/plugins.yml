@@ -5,6 +5,10 @@ local_ui.access_granted:
   zh-CN: "授权成功"
   en: "Access granted"
 
+local_ui.access_revoked:
+  zh-CN: "已撤销授权"
+  en: "Access revoked"
+
 local_ui.ai_quota:
   zh-CN: "AI 额度"
   en: "AI Quota"
@@ -109,6 +113,10 @@ local_ui.cities:
   zh-CN: "城市"
   en: "Cities"
 
+local_ui.clear_this_credential:
+  zh-CN: "清除此凭据"
+  en: "Clear this credential"
+
 local_ui.click_to_see_new_plugins:
   zh-CN: "点击查看上新"
   en: "Click to see new plugins"
@@ -132,6 +140,10 @@ local_ui.create_from_template:
 local_ui.create_validate_and_test_plugins:
   zh-CN: "创建、校验与试装插件"
   en: "Create, validate, and test plugins"
+
+local_ui.credential_header:
+  zh-CN: "凭据请求头 · %{arg0}"
+  en: "Credential header · %{arg0}"
 
 local_ui.data_access_granted:
   zh-CN: "数据源已授权 ›"
@@ -212,6 +224,10 @@ local_ui.enter_0_to_leave_monthly_pay_unset:
 local_ui.enter_0_to_turn_off_the_alert:
   zh-CN: "提醒价填 0 时关闭该提醒"
   en: "Enter 0 to turn off the alert"
+
+local_ui.enter_key:
+  zh-CN: "输入密钥"
+  en: "Enter key"
 
 local_ui.export_data:
   zh-CN: "导出数据"
@@ -357,6 +373,10 @@ local_ui.none:
   zh-CN: "无"
   en: "None"
 
+local_ui.not_configured_you_can_add_it_later:
+  zh-CN: "未配置，可稍后填写"
+  en: "Not configured. You can add it later"
+
 local_ui.open:
   zh-CN: "打开"
   en: "Open"
@@ -500,6 +520,10 @@ local_ui.revoke_access:
 local_ui.save_settings:
   zh-CN: "保存设置"
   en: "Save settings"
+
+local_ui.saved_enter_a_new_value_to_replace_it:
+  zh-CN: "已保存，填入新值可更换"
+  en: "Saved. Enter a new value to replace it"
 
 local_ui.sec:
   zh-CN: " 秒"

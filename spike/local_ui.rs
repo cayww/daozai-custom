@@ -47,9 +47,90 @@ type CoverCache = std::collections::VecDeque<(egui::Id, Option<egui::TextureHand
 struct SourceDialog {
     plugin: String,
     url: String,
-    secret: String,
+    network: Option<source_https::Network>,
+    secrets: BTreeMap<String, SecretInput>,
     error: String,
     result: Option<&'static str>,
+}
+
+#[cfg(windows)]
+#[derive(Clone, Default)]
+struct SecretInput {
+    value: String,
+    stored: bool,
+    clear: bool,
+}
+
+#[cfg(windows)]
+impl SourceDialog {
+    fn load_secrets(&mut self, authorized: bool) {
+        self.secrets.clear();
+        for (slot, _) in self.network.iter().flat_map(source_https::Network::credential_slots) {
+            let mut input = SecretInput::default();
+            if authorized {
+                match source_https::load_secret(&source_https::secret_key(&self.plugin, slot)) {
+                    Ok(value) => input.stored = value.is_some(),
+                    Err(error) => self.error = error.to_string(),
+                }
+            }
+            self.secrets.insert(slot.to_owned(), input);
+        }
+    }
+
+    fn changes(&self) -> source_secrets::Changes {
+        self.secrets.iter().filter_map(|(slot, input)| {
+            if input.clear {
+                Some((slot.clone(), None))
+            } else if !input.value.is_empty() {
+                Some((slot.clone(), Some(input.value.clone())))
+            } else {
+                None
+            }
+        }).collect()
+    }
+}
+
+#[cfg(windows)]
+fn source_destination(ui: &mut egui::Ui, source: &source_https::NetworkSource) {
+    let host = url::Url::parse(&source.url).ok().and_then(|url| url.host_str().map(str::to_owned));
+    let target = format!("{} · {}", host.as_deref().unwrap_or(&source.url), source.key);
+    ui.add(egui::Label::new(target).truncate()).on_hover_text(&source.url);
+    for (header, value) in &source.headers {
+        let text = format!("{header}: {value}");
+        ui.add(egui::Label::new(&text).truncate()).on_hover_text(&text);
+    }
+}
+
+#[cfg(windows)]
+fn source_credentials_ui(ui: &mut egui::Ui, network: &source_https::Network, dialog: &mut SourceDialog) {
+    let sources = network.sources.as_deref().unwrap_or_default();
+    if network.credential.is_none() {
+        for source in sources.iter().filter(|source| source.credential.is_none()) {
+            source_destination(ui, source);
+        }
+    }
+    for (slot, credential) in network.credential_slots() {
+        let input = dialog.secrets.entry(slot.to_owned()).or_default();
+        ui.separator();
+        ui.label(egui::RichText::new(&credential.label).strong());
+        for source in sources.iter().filter(|source| slot.is_empty() || source.credential.as_deref() == Some(slot)) {
+            source_destination(ui, source);
+        }
+        settings_hint(ui, &crate::t!("local_ui.credential_header", arg0 = &credential.header));
+        if let Some(url) = credential.exchange_url() {
+            settings_hint(ui, crate::t!("local_ui.the_api_key_is_exchanged_for_an_access_token"));
+            ui.add(egui::Label::new(url).truncate()).on_hover_text(url);
+        }
+        let hint = if input.stored && !slot.is_empty() { crate::t!("local_ui.saved_enter_a_new_value_to_replace_it") }
+            else if !slot.is_empty() { crate::t!("local_ui.not_configured_you_can_add_it_later") }
+            else { crate::t!("local_ui.enter_key") };
+        ui.add_enabled(!input.clear, egui::TextEdit::singleline(&mut input.value)
+            .id(egui::Id::unique(("source-credential", &dialog.plugin, slot)))
+            .password(true).char_limit(2048).desired_width(365.0).hint_text(hint));
+        if input.stored && !slot.is_empty() {
+            ui.checkbox(&mut input.clear, crate::t!("local_ui.clear_this_credential"));
+        }
+    }
 }
 
 #[cfg(windows)]
@@ -1626,14 +1707,13 @@ impl LocalPlugins {
             Some(SourceGrant::Loopback(url) | SourceGrant::Https { url }) => url.clone(),
             _ => self.records[id].network().and_then(|network| network.url.clone()).unwrap_or_default(),
         };
+        let mut dialog = SourceDialog {
+            plugin: id.to_owned(), url, network: self.records[id].network().cloned(),
+            secrets: BTreeMap::new(), error: String::new(), result: None,
+        };
+        dialog.load_secrets(self.source_grant(id).is_some());
         ui.data_mut(|data| {
-            data.insert_temp(egui::Id::unique(SOURCE_DIALOG), SourceDialog {
-                plugin: id.to_owned(),
-                url,
-                secret: String::new(),
-                error: String::new(),
-                result: None,
-            });
+            data.insert_temp(egui::Id::unique(SOURCE_DIALOG), dialog);
         });
     }
 
@@ -1642,7 +1722,8 @@ impl LocalPlugins {
         use crate::extras::{settings_modal_frame, settings_modal_title};
         let key = egui::Id::unique(SOURCE_DIALOG);
         let Some(mut dialog) = ui.data(|data| data.get_temp::<SourceDialog>(key)) else { return; };
-        let id = &dialog.plugin;
+        let plugin = dialog.plugin.clone();
+        let id = &plugin;
         let Some(kind) = self.source_kind(id) else {
             ui.data_mut(|data| data.remove::<SourceDialog>(key));
             return;
@@ -1650,6 +1731,15 @@ impl LocalPlugins {
         let name = &self.records[id].package.as_ref().unwrap().manifest.name;
         let grant = self.source_grant(id);
         let network = self.records[id].network().cloned();
+        let same_scope = match (dialog.network.as_ref(), network.as_ref()) {
+            (Some(before), Some(after)) => before.same_authorization(after),
+            (None, None) => true,
+            _ => false,
+        };
+        if !same_scope {
+            self.open_source_dialog(ui, id);
+            return;
+        }
         let ctx = ui.ctx().clone();
         let mut pick = false;
         let mut approve = false;
@@ -1695,21 +1785,16 @@ impl LocalPlugins {
                                 .char_limit(2048).desired_width(385.0).hint_text("https://"));
                         }
                         settings_hint(ui, &crate::t!("local_ui.allowed_domains", arg0 = network.hosts.join("、")));
-                        if let Some(credential) = &network.credential {
-                            ui.label(&credential.label);
-                            ui.add(egui::TextEdit::singleline(&mut dialog.secret)
-                                .password(true).char_limit(2048).desired_width(385.0));
-                            if let Some(url) = credential.exchange_url() {
-                                settings_hint(ui, crate::t!("local_ui.the_api_key_is_exchanged_for_an_access_token"));
-                                ui.add(egui::Label::new(url).truncate()).on_hover_text(url);
-                            }
-                        }
-                        if grant.is_none() || !multiple || network.credential.is_some() {
+                        egui::ScrollArea::vertical().max_height((ctx.content_rect().height() - 245.0).clamp(100.0, 440.0))
+                            .show(ui, |ui| source_credentials_ui(ui, network, &mut dialog));
+                        let has_credentials = !dialog.secrets.is_empty();
+                        if grant.is_none() || !multiple || has_credentials {
                             let label = if grant.is_some() { crate::t!("local_ui.update_access") }
                                 else if multiple { crate::t!("local_ui.grant_access_to_these_sources") }
                                 else { crate::t!("local_ui.grant_access_to_this_address") };
                             approve = ui.add_enabled((multiple || !dialog.url.trim().is_empty())
-                                && (network.credential.is_none() || !dialog.secret.is_empty()),
+                                && (network.credential.is_none() || dialog.secrets.get("").is_some_and(|input| !input.value.is_empty()))
+                                && (network.credentials.is_none() || grant.is_none() || dialog.secrets.values().any(|input| input.clear || !input.value.is_empty())),
                                 egui::Button::new(egui::RichText::new(label).color(Color32::WHITE))
                                     .fill(plugin_accent(ui))).clicked();
                         }
@@ -1747,7 +1832,7 @@ impl LocalPlugins {
             dialog.result = None;
             dialog.error = changed.and_then(|grant| {
                 if approve && kind == SourceKind::Https {
-                    self.set_source_grant_with_secret(id, grant, Some(&dialog.secret))
+                    self.set_source_secrets(id, grant, dialog.changes())
                 } else {
                     self.set_source_grant(id, grant)
                 }.map_err(|err| err.to_string())
@@ -1756,8 +1841,8 @@ impl LocalPlugins {
                 if let Some(draft) = draft {
                     self.drafts.insert(id.clone(), draft);
                 }
-                dialog.secret.clear();
-                dialog.result = Some(if revoke { "已撤销授权" } else { crate::t!("local_ui.access_granted") });
+                dialog.load_secrets(!revoke);
+                dialog.result = Some(if revoke { crate::t!("local_ui.access_revoked") } else { crate::t!("local_ui.access_granted") });
                 if revoke {
                     dialog.url = network.and_then(|network| network.url).unwrap_or_default();
                 }
@@ -2563,5 +2648,69 @@ impl LocalPlugins {
             if let Err(error) = self.set_pinned(id, !enabled) { self.notice = error.to_string(); }
             ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
         }
+    }
+}
+
+#[cfg(all(test, windows))]
+mod source_dialog_tests {
+    use super::*;
+
+    fn frame(ctx: &egui::Context, events: Vec<egui::Event>, mut draw: impl FnMut(&mut egui::Ui)) -> egui::FullOutput {
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(500.0, 550.0))),
+                events,
+                ..Default::default()
+            },
+            |ctx| { egui::CentralPanel::default().show(ctx, &mut draw); },
+        );
+        // egui 0.37 debug-assert：FullOutput 丢弃前必须清空纹理增量。
+        output.textures_delta.clear();
+        output
+    }
+
+    fn click(ctx: &egui::Context, label: &str, mut draw: impl FnMut(&mut egui::Ui)) {
+        let _ = frame(ctx, vec![], &mut draw);
+        let out = frame(ctx, vec![], &mut draw);
+        let pos = out.shapes.iter().find_map(|shape| match &shape.shape {
+            egui::Shape::Text(text) if text.galley.text() == label => Some(text.visual_bounding_rect().center()),
+            _ => None,
+        }).unwrap_or_else(|| panic!("找不到按钮 {label}"));
+        for pressed in [true, false] {
+            let _ = frame(ctx, vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() },
+            ], &mut draw);
+        }
+    }
+
+    fn has_text(output: &egui::FullOutput, label: &str) -> bool {
+        output.shapes.iter().any(|shape| matches!(&shape.shape, egui::Shape::Text(text) if text.galley.text() == label))
+    }
+
+    /// 多来源且未声明凭据的插件（GitHub 热榜同款）：点「授权读取这些来源」应成功，
+    /// 不能再把空槽位当凭据提交给 `set_source_secrets`（上游契约只提交用户改动过的槽位）。
+    #[test]
+    fn https_sources_without_credentials_can_be_authorized() -> Result<()> {
+        let dir = std::env::temp_dir().join(format!(
+            "daozai-source-dialog-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos()
+        ));
+        let id = "example.gold-price";
+        let mut host = LocalPlugins::open(dir.clone());
+        host.install(&Path::new(env!("CARGO_MANIFEST_DIR")).join("spike/examples/gold-price/plugin.json"))?;
+        host.enable(id, true)?;
+        let ctx = egui::Context::default();
+        crate::theme::load_fonts(&ctx);
+        click(&ctx, "授权数据源", |ui| host.standalone_settings(ui, id));
+        click(&ctx, "授权读取这些来源", |ui| host.standalone_settings(ui, id));
+        let confirmed = frame(&ctx, vec![], |ui| host.standalone_settings(ui, id));
+        assert!(host.source_grant(id).is_some(), "多来源无凭据插件应授权成功");
+        assert!(has_text(&confirmed, "授权成功"));
+        assert!(!has_text(&confirmed, "此插件未声明该数据源凭据"));
+        drop(host);
+        let _ = std::fs::remove_dir_all(dir);
+        Ok(())
     }
 }
