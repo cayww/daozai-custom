@@ -1389,10 +1389,8 @@ mod tests {
         let height = app.expanded_height();
         app.h.snap(height);
 
-        app.render_compat_running = false;
         frame(&mut app, 0.00, WIN_W);
         assert_eq!(app.requested_horizontal_width(), WIN_W);
-        app.render_compat_running = true;
         app.settings.island_offset = 60;
         frame(&mut app, 0.01, WIN_W);
         assert_eq!(app.requested_horizontal_width(), WIN_W);

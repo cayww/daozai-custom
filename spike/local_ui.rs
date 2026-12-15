@@ -702,7 +702,7 @@ fn row_separator(ui: &mut egui::Ui) {
 #[cfg(windows)]
 const CAPTURE_PERMISSION: &str = "读取岛体背后一小块屏幕画面，只在本机用于绘制材质，不保存、不上传；插件本身没有网络和文件权限。";
 #[cfg(windows)]
-/// 材质选择处的浅绿说明：定制版已内置 WGSL→D3D11 转译，不需要开启 D3D12 兼容渲染。
+/// 材质选择处的浅绿说明：定制版已内置 WGSL→D3D11 转译，无需任何额外开关。
 fn material_translation_hint(ui: &mut egui::Ui) {
     let ctx = ui.ctx();
     let ink = color(
@@ -2046,7 +2046,6 @@ impl LocalPlugins {
         &mut self,
         ui: &mut egui::Ui,
         active: Option<&str>,
-        _compatibility_enabled: bool,
         // `Some(true)` 当前材质接管整套外观（皮肤选择隐藏）；`Some(false)` 仅外圈叠加；
         // `None` 未选材质。用于在材质行下方给出对应的说明。
         takes_over: Option<bool>,
@@ -2096,7 +2095,7 @@ impl LocalPlugins {
         }
         self.confirm_material_permission(ui);
         material_error(ui);
-        // 定制版把市场 WGSL 材质自动转译为 D3D11，无需开启兼容渲染（D3D12）。
+        // 定制版把市场 WGSL 材质自动转译为 D3D11，直接在 D3D11 栈上渲染。
         material_translation_hint(ui);
         if let Some(takes_over) = takes_over {
             settings_hint(ui, if takes_over {

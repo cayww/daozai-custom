@@ -2,7 +2,6 @@
 //! 从 extras.rs::settings_ui 机械搬运，行为不变。插件 UI 调用点随本页一起搬入。
 
 use eframe::egui;
-use egui::Color32;
 use crate::app::Cmd;
 use crate::extras::*;
 #[allow(unused_imports)]
@@ -252,23 +251,6 @@ impl crate::app::App {
     self.avoidance.settings(ui,&mut self.settings);
     #[cfg(windows)]
     self.mcp_settings_ui(ui);
-    ui.add_space(8.0);
-    settings_card(ui,|ui|{
-        settings_advanced(ui,"settings-general-advanced",|ui|{
-            let before=self.settings.render_compat;
-            setting_row(ui,crate::t!("extras.compatibility_rendering_direct3d_12"),crate::t!("extras.enable_if_you_see_black_borders_flicker_or_crash"),&mut self.settings.render_compat);
-            // 手动关闭后不再显示自动切换的原因；再次开启视为手动开启。
-            if before!=self.settings.render_compat {self.settings.render_compat_reason.clear();}
-            if !self.settings.render_compat_reason.is_empty() {settings_hint(ui,&self.settings.render_compat_reason);}
-        });
-        // 待重启的提示不折叠，收起「高级」也能看到。
-        if self.settings.render_compat!=self.render_compat_running {
-            ui.horizontal(|ui|{
-                ui.label(egui::RichText::new(crate::t!("extras.restart_daozai_to_apply_compatibility_rendering")).size(12.0).color(Color32::from_rgb(230,150,40)));
-                if ui.button(crate::t!("extras.restart_now")).clicked(){self.pending.push(Cmd::RestartApp);}
-            });
-        }
-    });
     }
 }
 

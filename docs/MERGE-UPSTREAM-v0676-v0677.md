@@ -729,3 +729,11 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - 玻璃透镜前景：`glassy()` 返回前景玻璃开关（Liquid true / GlassLens false / PluginMaterial 取清单 foreground）；`ctl_glass_ready_for_controls` 在非玻璃前景或材质 controls=false 时不发布 GPU 控件 → 翻页箭头画 `ARROW_BG` 深色圆底，设置齿轮画 hover 圆底并把图标从灰提亮到白。
 - 测试：更新待办相关 UI 测试到上游交互（添加坐标 348,43；原位编辑；滚轮；删除图标像素吸附容差）。
 - 验证：全量 lib **1837 passed / 0 failed / 145 ignored**；部署 exe sha256 前 16 `c1796d82dc80e76f`（备份 `daozai.exe.bak-d17085a3`）。
+
+
+## 35. 删除兼容渲染（render_compat）空开关（2026-12-15 13:10）
+
+- D3D12/wgpu 栈退役后 `render_compat` / `render_compat_reason` 已不控制任何渲染路径；按用户要求彻底删除。
+- `Settings` 字段/默认值/序列化/解析移除（旧配置里的键走 `_ => {}` 自动忽略）；`App.render_compat_running`、`main.rs` 帧诊断「兼容」字段、通用设置页高级里的开关与重启提示卡片、`material_settings` 的 `_compatibility_enabled` 形参一并删除。
+- 清理相关测试赋值与无用文案键；材质转译浅绿提示改为「定制版已自动转译材质，在 D3D11 上直接生效」；更新 `docs/USAGE.md`、`README.md`。
+- 验证：`cargo check --locked --profile dev-release --lib --bins --tests` 通过；全量 lib **1848 passed / 0 failed / 145 ignored**；部署 exe sha256 前 16 `d0cf9246432d4390`（备份 `daozai.exe.bak-290941f8`）。

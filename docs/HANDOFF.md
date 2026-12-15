@@ -4149,3 +4149,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 用户确认上一批宠物动作补齐独立计为 v1.5.1，不再算入 v1.5.0；版本号 1.5.0 → 1.5.1（Cargo.toml/Cargo.lock），CHANGELOG 新增 v1.5.1 节。
 - dev-release sha256 前 16 `290941f8cc20ffc4`，已部署本机（备份 `daozai.exe.bak-894a5c1a`）。
 - 内存回收条件复核：工作集裁剪 `WORKSET_IDLE=20s`（收起 + 鼠标远离 + 非过渡 + 无歌词滚动 + 无吐司/通知），每 5 分钟最多一次；深休眠 `liquid_deep_sleep` + 完全静止 120s 后才降到 1Hz；`SetProcessWorkingSetSize(-1,-1)` 只降工作集不降提交。
+
+
+### 7.0zzzzz-ck 删除已无作用的兼容渲染（render_compat）开关（2026-12-15 13:10）
+- 背景：D3D12/wgpu 材质栈退役后，`render_compat` / `render_compat_reason` 只是空设置项（不控制任何渲染路径，仅保留「需重启」提示）；用户确认删除。
+- 改动：`Settings` 移除 `render_compat`/`render_compat_reason` 字段、默认值、读写与旧键解析（未知键自动忽略，旧 settings.txt 兼容）；`App.render_compat_running` 与 `main.rs` 帧诊断里的「兼容」字段移除；通用设置页「高级」里的兼容渲染开关与重启提示卡片移除；`material_settings` 去掉 `_compatibility_enabled` 形参（`appearance.rs` 与 spike 测试调用同步）；清理 `diagnostics_tool` 配置归档字段、misc/plugins/set_theme/pinned/local_management 测试里的相关赋值；删除已无引用的文案键（`extras.compatibility_rendering_direct3d_12`、`extras.enable_if_you_see_black_borders_flicker_or_crash`、`extras.restart_daozai_to_apply_compatibility_rendering`、`extras.restart_now`、`local_ui.materials_require_compatibility_rendering_di`）；材质浅绿提示改为「定制版已自动转译材质，在 D3D11 上直接生效」；同步 `docs/USAGE.md` 与 `README.md` 里的兼容渲染说明。
+- 验证：`cargo check --locked --profile dev-release --lib --bins --tests` 无警告通过；全量 lib **1848 passed / 0 failed / 145 ignored**；实机启动正常（旧 settings.txt 中的 `render_compat=0` 被忽略）。
+- 部署 exe sha256 前 16 `d0cf9246432d4390`（备份 `daozai.exe.bak-290941f8`）。

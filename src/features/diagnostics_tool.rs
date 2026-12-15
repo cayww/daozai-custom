@@ -251,7 +251,6 @@ mod archive {
                 | "qq_only"
                 | "lyrics_enabled"
                 | "island_lyrics"
-                | "render_compat"
                 | "calendar_auto_sync"
                 | "mail_enabled" => flag,
                 "visible_pages" => {

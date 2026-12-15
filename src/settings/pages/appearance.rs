@@ -57,7 +57,7 @@ impl crate::app::App {
             // 材质包由 D3D11 转译直接生效，不再要求开启兼容渲染（D3D12）或重启。
             let active=self.plugins.selected_material_id().map(str::to_owned);
             let mode=material_selected.then_some(!material_overlay);
-            let _ = self.plugins.material_settings(ui,active.as_deref(),self.settings.render_compat,mode);
+            let _ = self.plugins.material_settings(ui,active.as_deref(),mode);
         }
         #[cfg(feature="sdk-js")]
         self.plugins.appearance_picker(ui,crate::local_plugins::appearance_assets::Kind::Icon,None);

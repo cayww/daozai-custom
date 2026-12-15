@@ -783,8 +783,6 @@ pub struct App {
     pinned_was_animating: bool,
     pub opts: Options,
     pub settings: model::Settings,
-    /// 本次运行实际使用兼容渲染（Direct3D 12）；设置里的开关与它不同时提示重启。
-    pub render_compat_running: bool,
     pub(crate) todos: model::TodoList,
     pub(crate) water: model::Water,
     pub(crate) shelf: model::Shelf,
@@ -1283,7 +1281,6 @@ impl App {
             #[cfg(feature="sdk-js")]
             pinned_was_animating: false,
             opts,
-            render_compat_running: settings.render_compat,
             settings,
             hold_slot: 0.0,
             hold_open: false,

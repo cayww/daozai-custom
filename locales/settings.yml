@@ -237,10 +237,6 @@ extras.collect_diagnostics:
   zh-CN: "收集诊断"
   en: "Collect Diagnostics"
 
-extras.compatibility_rendering_direct3d_12:
-  zh-CN: "兼容渲染（Direct3D 12）"
-  en: "Compatibility Rendering (Direct3D 12)"
-
 extras.computer_battery:
   zh-CN: "电脑电量"
   en: "Computer Battery"
@@ -444,10 +440,6 @@ extras.enable_alerts:
 extras.enable_cdp:
   zh-CN: "启用 CDP"
   en: "Enable CDP"
-
-extras.enable_if_you_see_black_borders_flicker_or_crash:
-  zh-CN: "出现黑框、闪烁或打开设置后崩溃时开启；切换后重启岛仔生效"
-  en: "Enable if you see black borders, flicker, or crashes when opening settings. Restart Daozai to apply."
 
 extras.enable_taskbar_flashing_in_wecom_feishu_or_dingt:
   zh-CN: "企业微信、飞书、钉钉需在客户端开启任务栏闪动；点击提醒打开对应窗口。"
@@ -980,14 +972,6 @@ extras.reset:
 extras.resize_the_island_while_keeping_its_text_and_ico:
   zh-CN: "只影响岛体，放大后文字和图标依旧清晰。"
   en: "Resize the island while keeping its text and icons sharp."
-
-extras.restart_daozai_to_apply_compatibility_rendering:
-  zh-CN: "兼容渲染重启岛仔后生效"
-  en: "Restart Daozai to apply compatibility rendering."
-
-extras.restart_now:
-  zh-CN: "立即重启"
-  en: "Restart Now"
 
 extras.right:
   zh-CN: "偏右"

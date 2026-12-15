@@ -376,7 +376,6 @@ fn frame_control_cream_startup_notice_keeps_view_action_whole() {
     h.app.settings.skin=crate::model::Skin::Cream;
     h.app.settings.island_shape=crate::model::IslandShape::Notch;
     h.app.settings.island_size=80;
-    h.app.settings.render_compat=true;
     h.app.settings.pet=false;
     h.app.todos.items.push(crate::model::TodoItem{text:"窗口边界逐帧验证".into(),due:Some("2026-10-28 09:40".into()),..Default::default()});
     let action=egui::Id::unique(("card",true,"notice-action"));

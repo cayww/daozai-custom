@@ -718,7 +718,6 @@ fn frame_control_fluid_left_keeps_gear_and_next_arrow_whole() {
     h.app.settings.dock=crate::model::Dock::Left;
     h.app.settings.island_shape=crate::model::IslandShape::Pill;
     h.app.settings.island_size=105;
-    h.app.settings.render_compat=true;
     h.app.settings.pet=false;
     h.media=crate::smtc::NowPlaying{title:"测试曲目".into(),artist:"测试歌手".into(),duration:120.0,..Default::default()};
     let check=|h:&H|{

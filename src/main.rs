@@ -167,10 +167,6 @@ impl Shell {
     fn new(egui_ctx: egui::Context, hwnd: windows::Win32::Foundation::HWND, opts: Options) -> Self {
         diagnostics::startup("加载本地配置");
         let mut app = App::new(&egui_ctx, opts);
-        // D3D11 自绘栈无 wgpu 渲染状态兼容模式；保留字段仅为设置页「需重启」提示。
-        // 定制版 D3D11 自绘栈无 wgpu 兼容模式：与设置值同步，
-        // 避免「兼容性渲染」开关永远提示需重启（它本就不控制任何渲染路径）。
-        app.render_compat_running=app.settings.render_compat;
         #[cfg(feature="record")] let quota_demo=std::env::var("DAOZAI_QUOTA_DEMO").is_ok();
         #[cfg(not(feature="record"))] let quota_demo=false;
         diagnostics::startup("初始化额度配置");
@@ -1133,12 +1129,12 @@ impl Shell {
                 let interval=frame_start.saturating_duration_since(start);
                 let (page,open)=self.app.debug_state();
                 daozai::resources::append_log(&daozai::model::config_dir().join("diagnostics"),"frames",
-                    &format!("间隔 {:.0} ms｜页面 {}｜展开 {}｜上帧逻辑 {:.1}（前置 {:.1}、设置窗口 {:.1}、其余 {:.1}、材质与提醒 {:.1}）｜逻辑之外 {:.1}｜本帧岛体 {:.1}（插件 {:.1}）｜本帧前置：{}｜过渡 {} 交互起点 {} 兼容 {}",
+                    &format!("间隔 {:.0} ms｜页面 {}｜展开 {}｜上帧逻辑 {:.1}（前置 {:.1}、设置窗口 {:.1}、其余 {:.1}、材质与提醒 {:.1}）｜逻辑之外 {:.1}｜本帧岛体 {:.1}（插件 {:.1}）｜本帧前置：{}｜过渡 {} 交互起点 {}",
                         interval.as_secs_f64()*1000.0,page,open,logic.as_secs_f64()*1000.0,
                         parts[0].as_secs_f64()*1000.0,parts[1].as_secs_f64()*1000.0,parts[2].as_secs_f64()*1000.0,parts[3].as_secs_f64()*1000.0,
                         interval.saturating_sub(logic).as_secs_f64()*1000.0,
                         island_cost.as_secs_f64()*1000.0,plugin_cost.as_secs_f64()*1000.0,pre_parts,
-                        out.animating,ctx.requested_repaint_last_pass(),self.app.render_compat_running));
+                        out.animating,ctx.requested_repaint_last_pass()));
             }
         }
         PREVIOUS_FRAME.set(Some((frame_start,elapsed)));
