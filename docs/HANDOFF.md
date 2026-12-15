@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 17:50
+> **最后更新**：2026-12-15 17:59
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4220,3 +4220,12 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 旧 HLSL（`glass.hlsl` / `glass_lens.hlsl` 各自一份）是单层高斯 `0.28*exp(-(d-1)²/(2*25))`：轮廓处 0.28 相同，但 6px 处 0.17、10px 处 0.055，拖尾长且 σ 按设备像素写死不乘 ppp → 观感偏黑、外围不透明。
 - 修法：两个 HLSL 各加 `layered_shadow(d, ppp, strength)` + `shadow_strength(enable, open)`（强度系数 1.2814、`smoothstep(0.1,0.9,saturate(open))`），`glass.hlsl` 的 DComp 分支与 shadowOnly 分支、`glass_lens.hlsl` 的岛外分支统一换用；`winit_runner::build_glass_params` 的 `lightcfg.w` 补传 `u.expansion`（此前硬编码 0，虽会被 runtime 的 `refresh_glass_uniforms` 覆盖）。
 - 验证：fxc `/T ps_5_0 /E fs` 重编 `glass_ps.bin` sha256 `7510074dc23c00343883e508cfd6bd7f83611c25fbe384a4b6d0ea85c904dfb9`、`glass_lens_ps.bin` sha256 `b517a3cb5a23020113d7cc0a2f81fc73ec68a47f9b4e43057eecc51e17450b16`（无告警）；dev-release 全量 lib `1854 passed / 0 failed / 145 ignored`；dev-release exe sha256 前 16 `533cfa04012c5ad1` 已停进程替换并重启（PID 6276）。未推送、未打包。实机观感待用户确认。
+
+### 胶囊投影对齐 pill_shadow（2026-12-15 17:59，提交 `51367dd5`）
+
+- 用户二次反馈：仍比其他皮肤「黑一点」。查用户设置：`skin=liquid_glass island_shape=pill island_size=140`（ppp=1.75，画布 960×402×1.75=1680×704）。
+- 根因：`app_frame.rs` 的 `island_shadow` 闭包按形状分流——`pill` 优先走 `core/app/mod.rs::pill_shadow`（4 层**实心**圆角矩形 `rect_filled` 直接叠，无羽化，最外层只到 `grow*0.6=6` 逻辑点）；只有刘海/侧边才走 `shape::shadow_mapped` 的羽化 4 层（拖到 15 逻辑点）。上一版 `79260e26` 只做了羽化版，胶囊下多出 6~15 逻辑点的拖尾、中段也更重 → 偏黑。
+- 另：egui 每层 alpha 是 `(255*a*strength) as u8` 截断（满强 29/22/16/11 → 边缘 0.2737），上一版用浮点 0.280，系统性高约 2%。
+- 修法：`layered_shadow(d, ppp, strength, feather)` 按 `notch.z > 0.5` 分支：刘海=羽化 4 层；胶囊=4 层实心（层边界跨 1 设备像素 AA：`saturate((D-t)*ppp+0.5)`，D=6.0/3.9/2.1/0.9 逻辑点）；层 alpha 用 `floor(255*a*strength+0.001)/255`。`glass.hlsl` 与 `glass_lens.hlsl` 同步。
+- 数值核对（ppp=1）：胶囊轮廓 0..0.9 逻辑点 0.2737，0.9~2.1 → 0.1805，2.1~3.9 → 0.1032，3.9~6.0 → 0.0431，>6.0 → 0，与 `pill_shadow` 逐段一致；上一版 6px 处 0.084、10px 处 0.025、15px 才归零。
+- 验证：fxc 重编 `glass_ps.bin` sha256 `106cb2f5ca893b4a4869ccb8139d29ae8455bcf260e794f24d56b0c11830081d`、`glass_lens_ps.bin` sha256 `8fd86577e6fb2d72cb3098323fc4d7ac4664793a4586fbb0bf5ee6b498c9f7dd`；dev-release 全量 lib `1854 passed / 0 failed / 145 ignored`；dev-release exe sha256 前 16 `86187670ebc7147d` 已替换并重启（PID 11484）。未推送、未打包。实机观感待用户确认。
