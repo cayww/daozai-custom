@@ -4333,3 +4333,15 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 顺带修正 `effective_skin()` 绕过 `usable()` 的问题。
 - 未兑现：`material.spring.stiffness/damping` 仍用宿主全局动效设置；`ctl_spring` 位移 x/y 暂恒 0（无跟手压缩）。
 - 验证：单测 `control_roles_follow_material_protocol_appendix`、`material_shadow_scale_defaults_to_one_and_clamps` 通过（未跑全量）；dev-release exe sha256 前 16 `3b0ffae19949f1a4` 已部署重启（PID 16192）。
+### 外观材质 P2：小离屏覆盖率探测 + 同步探测（2026-12-15 21:00）
+
+- 目标：替换旧的「在交换链后备缓冲上画探测帧 + 中心 5 点 alpha」方案，并消除材质切换/改参数后 1~2 帧按错类型绘制的闪变。
+- 小离屏覆盖率探测：
+  - runtime 懒创建 128×64 RGBA8 离屏 RT + 读回 staging（`ProbeTargets`）；用材质自身 VS/PS 与全屏三角形渲染，`px = uv * capture.zw` 使小 RT 即整画布降采样，展开态与收起态各画一帧读回逐像素 alpha，完全不触碰交换链画面。
+  - `probe_coverage()` 统计岛体矩形内缩 20% 区域的不透明像素占比（alpha≥64），替代原中心 4×4 五点最大 alpha；`classify_material_coverage()` 按覆盖率 ≥0.5 分为 covers-body / overlay-covers-collapsed(透明标) / overlay-only(描边型)。
+  - 探测日志改为 `[wgsl-mat] probe coverage expanded=.. collapsed=.. -> ...`。
+- 同步探测：
+  - `App::sync_active_material()` 从 `App::frame` 抽出（`pub`），winit_runner `draw_main` 在算 `liquid/params` 与 `rt.render` 之前先调用（编译/同步材质），`rt.render` 在 `run_ui` 之前调 `D3d11Runtime::probe_material_pre_ui(&u, win_size)`：新材质/参数变化当帧就把分类写入 gpu_glass 标志，随后 UI 里的 `effective_skin` / `material_overlay` / PaintCallback 判断立即正确，不再闪 1~2 帧。
+  - pre-UI 阶段若上一帧还没有玻璃几何（如从经典皮肤首次切到材质），用窗口尺寸构造画布中心 85%×50% 的典型岛体矩形兜底探测；首帧仍无效时 draw_glass 用真实刷新后的帧在主 pass 前同步补探一次。
+  - 删除旧 `readback_alpha_avg` 与交换链上的探测分支；`draw_glass` 的 `probe_frame/probe_collapsed_frame/probe_epoch` 及后端探测块移除。
+- 验证：新增 `probe_tests::probe_coverage_counts_inner_body_pixels`、`classify_material_coverage_splits_three_kinds` 及既有 PaintCallback 2 测通过（按要求未跑全量）；dev-release 编译通过并部署重启（exe sha256 前 16 `C50815966BCF527B`，PID 26132），实机日志出现 `set_active → sync_material_shader → probe coverage expanded=1.00 collapsed=1.00 -> covers-body`（当前 prism-wave）。
