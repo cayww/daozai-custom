@@ -4143,3 +4143,9 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - `App::update_pet` 接入 `current_hour`、CPU/GPU 温度（性能模块开启且温度监测开启时）与 `drag_glide` 速度，调用 `environment/follow_drag`；低电沿用 `battery_rings()`，联网断开不误抱电池。
 - 测试：新增 `pointer_gaze`、道具状态优先级、拖动回弹三项定向测试；`pet::tests` 9 passed / 1 ignored / 0 failed。未跑全量（沿用用户要求）。
 - dev-release exe sha256 前 16 `894a5c1a512a8f6a`，已部署本机（备份 `daozai.exe.bak-78c14567`）。本改动尚未推送/发版。
+
+### v1.5.1（2026-12-15 11:45）
+
+- 用户确认上一批宠物动作补齐独立计为 v1.5.1，不再算入 v1.5.0；版本号 1.5.0 → 1.5.1（Cargo.toml/Cargo.lock），CHANGELOG 新增 v1.5.1 节。
+- dev-release sha256 前 16 `290941f8cc20ffc4`，已部署本机（备份 `daozai.exe.bak-894a5c1a`）。
+- 内存回收条件复核：工作集裁剪 `WORKSET_IDLE=20s`（收起 + 鼠标远离 + 非过渡 + 无歌词滚动 + 无吐司/通知），每 5 分钟最多一次；深休眠 `liquid_deep_sleep` + 完全静止 120s 后才降到 1Hz；`SetProcessWorkingSetSize(-1,-1)` 只降工作集不降提交。
