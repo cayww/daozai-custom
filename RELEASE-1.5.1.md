@@ -20,10 +20,10 @@
 | `Daozai-v1.5.1-windows-x64.zip` | `989a96ca0f0ec5bb9eb072bc80d7455501061e26d0624c5c07f5ec466b6ad9a4` |
 | `Daozai-BrowserExtension.zip` | `2f81f20a075fbd29eb41d8bfd3341b5549c744fdc568a07a9760533074a6dd52` |
 
-完整清单见 `SHA256SUMS.txt`。下载 EXE 后双击覆盖安装即可，设置与数据保留在 `%APPDATA%\DaozaiCustom`。
+完整清单见 `SHA256SUMS.txt`。下载 EXE 后双击覆盖安装即可，设置与数据保留在 `%APPDATA%\DaozaiCustom`。GitHub 发布页上便携包资产名为 `Daozai-v1.5.1-windows-x64-browser.zip`（内容与表中 zip 相同）；Gitee 保持原名。
 
 ## 发布注意（GitHub / Gitee）
 
-- **GitHub Release**：上传上面三个文件；`Daozai-v1.5.1-windows-x64.zip` 这个 asset **不要填写 `sha256:` digest**（GitHub CLI 的 `--digest` 不要传），让旧客户端解析为「需浏览器下载」。
+- **GitHub Release**：GitHub 会自动给 asset 计算 `sha256:` digest，无法留空；因此把便携包资产改名为 `Daozai-v1.5.1-windows-x64-browser.zip`，让旧客户端按文件名匹配不到安装包，从而显示「此版本需通过浏览器下载」。安装包与浏览器扩展保持原文件名。
 - **Gitee Release**：上传同样的文件；`updates/latest.json` 中 **不要提供有效的 `size` / `sha256`**（建议直接省略这两个字段），避免旧客户端在 GitHub 不可用时回退走旧脚本做应用内更新。
 - 这样旧客户端检查更新时会显示「此版本需通过浏览器下载」并打开发布页；v1.5.1 客户端检查未来版本不受影响。
