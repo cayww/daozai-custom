@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 17:59
+> **最后更新**：2026-12-15 18:18
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4229,3 +4229,14 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 修法：`layered_shadow(d, ppp, strength, feather)` 按 `notch.z > 0.5` 分支：刘海=羽化 4 层；胶囊=4 层实心（层边界跨 1 设备像素 AA：`saturate((D-t)*ppp+0.5)`，D=6.0/3.9/2.1/0.9 逻辑点）；层 alpha 用 `floor(255*a*strength+0.001)/255`。`glass.hlsl` 与 `glass_lens.hlsl` 同步。
 - 数值核对（ppp=1）：胶囊轮廓 0..0.9 逻辑点 0.2737，0.9~2.1 → 0.1805，2.1~3.9 → 0.1032，3.9~6.0 → 0.0431，>6.0 → 0，与 `pill_shadow` 逐段一致；上一版 6px 处 0.084、10px 处 0.025、15px 才归零。
 - 验证：fxc 重编 `glass_ps.bin` sha256 `106cb2f5ca893b4a4869ccb8139d29ae8455bcf260e794f24d56b0c11830081d`、`glass_lens_ps.bin` sha256 `8fd86577e6fb2d72cb3098323fc4d7ac4664793a4586fbb0bf5ee6b498c9f7dd`；dev-release 全量 lib `1854 passed / 0 failed / 145 ignored`；dev-release exe sha256 前 16 `86187670ebc7147d` 已替换并重启（PID 11484）。未推送、未打包。实机观感待用户确认。
+
+### 投影开关全皮肤开放 + 岛体大小上限 200% / 默认跟随屏幕缩放（2026-12-15 18:18，提交 `ff5c0450`）
+
+- **投影开关**：外观页「岛体外观」卡新增「岛体投影」开关（`extras.island_shadow` / `extras.layered_shadows_around_the_capsule_desc` / `liquid_cfg.shadow_hint`），所有皮肤共用 `settings.liquid_shadow`；非玻璃皮肤在 `island_shadow` 调用处传 0 强度跳过 `pill_shadow` / `shadow_mapped`（`shadow_k` 本身不归零，预告详情卡片投影不受影响）；玻璃皮肤仍走 `set_shadow → lightcfg.z`。液态玻璃配置弹窗里原有开关保留，两边同一字段。
+- **岛体大小**：
+  - `ISLAND_SIZE_MAX` 140 → 200；语义改为**绝对缩放**（`island_scale = island_size/100` 就是像素比，不再乘系统 DPI）。默认 / 恢复默认 = `default_island_size(screen_scale())` = 屏幕缩放百分比按 5 取整（125% 屏 → 125），超过 200 封顶。
+  - 新增 `model::screen_scale()/set_screen_scale()`（原子全局，主窗口 `resumed`/`draw_main` 写入 winit `scale_factor`；测试未知时 1.0）。
+  - 旧配置迁移：`Settings::load` 无 `island_size_abs=1` 标记时，把旧相对值折算为 `旧值 × screen_scale`（125% 屏旧 140 → 175），保存时写 `island_size_abs=1`；无 `island_size` 键的首次启动取屏幕缩放默认值。
+  - 配套：`winit_runner::draw_main` 中 `ppp = scale`、输入缩放比 `ratio = scale / native`（`scale_root_input` 与 `rt.render root_scale` 用 ratio）；`main.rs` 跨屏定位统一用 `ctx.pixels_per_point()`；`app_focus` 拖动几何与 `display_layout::drag_target` 改为接收绝对像素比；星雨/深海特效相对倍率 = `island_scale / screen_scale`；`native.rs` 注释同步；大小提示文案更新（zh/en）。
+- 验证：新增 `island_shadow_toggle_is_shown_on_appearance_page_for_every_skin`、`island_size_default_follows_screen_scale_and_caps_at_200`、`settings_load_resolves_island_size_absolute_and_migrates_legacy_values`；dev-release 全量 lib **1857 passed / 0 failed / 145 ignored**。
+- 部署：dev-release exe sha256 前 16 `8d6aafc2397c2677`，已替换并重启（PID 15648）。实机核对：用户旧配置 `island_size=125`（旧相对值，125% 屏）被折算为 155%，窗口 1488×623 = 960×402×1.55，观感与升级前 156.25% 一致；未推送、未打包。
