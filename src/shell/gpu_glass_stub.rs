@@ -184,9 +184,21 @@ static MATERIAL_GLASS_UNDER: std::sync::atomic::AtomicBool = std::sync::atomic::
 pub fn set_material_glass_under(on: bool) {
     MATERIAL_GLASS_UNDER.store(on, std::sync::atomic::Ordering::Relaxed);
 }
-/// runtime 读取：材质 pass 之前先画内置 HLSL 玻璃 pass。
+/// runtime 读取：材质 pass 之前先画内置 HLSL 玻璃 pass（或玻璃透镜底座）。
 pub fn material_glass_under() -> bool {
     MATERIAL_GLASS_UNDER.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+static MATERIAL_AFTER_UI: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// App 每帧同步：仅外圈叠加材质 + 岛体由 egui 自绘的皮肤（经典/奶油/深海/
+/// 悬浮云/毛玻璃等）。这类描边绝大部分在轮廓内侧，若在 egui 之前画会被随后
+/// 绘制的岛体底色盖住（只剩 1.6px 外沿，连粗细滑杆都看不出变化），必须改到
+/// egui 之后补画。
+pub fn set_material_after_ui(on: bool) {
+    MATERIAL_AFTER_UI.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+pub fn material_after_ui() -> bool {
+    MATERIAL_AFTER_UI.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 pub fn seed_theme_luma(v: f32) {

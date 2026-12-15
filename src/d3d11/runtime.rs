@@ -1165,6 +1165,9 @@ impl D3d11Runtime {
             }
             self.draw_glass(size.width, size.height, &u);
             let _ = self.egui_renderer.borrow_mut().render(&self.ctx, &rt, &self.egui_ctx, platform.0);
+            // 外圈叠加材质 + egui 自绘岛体皮肤：描边叠在岛体之后（见函数注释）。
+            #[cfg(feature="sdk-js")]
+            self.draw_material_overlay_after_ui(size.width, size.height);
             // Present 之前消费截图/剪贴板动作：FLIP_DISCARD 后缓冲内容失效。
             drain_actions(self.egui_winit.as_mut().unwrap(), &mut self.actions,
                 &self.device, &self.ctx, Some(&rt), egui::ViewportId::ROOT);
@@ -1459,7 +1462,8 @@ impl D3d11Runtime {
                 }
             }
             #[cfg(feature="sdk-js")]
-            let wgsl_material = self.material_is_wgsl && self.material_ps.is_some() && !crate::gpu_glass::lens_hlsl();
+            let wgsl_material = self.material_is_wgsl && self.material_ps.is_some()
+                && (!crate::gpu_glass::lens_hlsl() || crate::gpu_glass::material_glass_under());
             #[cfg(feature="sdk-js")]
             if wgsl_material {
                 // WGSL 转译 shader 用上游 Frame 布局：b0=Frame, b1=plugin,
@@ -1735,11 +1739,45 @@ impl D3d11Runtime {
                 let samplers = [None, None, Some(self.glass.sampler.clone())];
                 ctx.PSSetSamplers(0, Some(&samplers));
             }
-            ctx.Draw(3, 0);
+            // 外圈叠加材质 + egui 自绘岛体的皮肤：材质 pass 延后到 egui 之后画（见
+            // draw_material_overlay_after_ui），否则内侧描边会被 egui 岛体底色盖住。
+            if !crate::gpu_glass::material_after_ui() {
+                ctx.Draw(3, 0);
+            }
         }
         #[cfg(feature="sdk-js")]
         if self.material_ps.is_some() {
             self.sample_material_theme(u, win_w, win_h);
+        }
+    }
+
+    /// 外圈叠加材质 + egui 自绘岛体皮肤：在 egui pass 之后补画材质描边。
+    /// 必须在 egui 渲染之后调用（绘制顺序决定内侧描边能否盖在岛体底色上）。
+    #[cfg(feature="sdk-js")]
+    fn draw_material_overlay_after_ui(&mut self, win_w: u32, win_h: u32) {
+        if !crate::gpu_glass::material_after_ui() || !self.material_is_wgsl { return; }
+        let Some(ps) = self.material_ps.as_ref() else { return; };
+        unsafe {
+            let ctx = &self.ctx;
+            let vs = self.material_vs.as_ref().unwrap_or(&self.glass.vs);
+            ctx.VSSetShader(vs, None);
+            ctx.PSSetShader(ps, None);
+            ctx.PSSetConstantBuffers(0, Some(&[Some(self.glass.wgsl_frame_cbuf.clone())]));
+            ctx.PSSetConstantBuffers(1, Some(&[Some(self.glass.plugin_cbuf.clone())]));
+            ctx.PSSetShaderResources(1, Some(&[Some(self.glass.bg_srv.clone())]));
+            let samplers = [None, None, Some(self.glass.sampler.clone())];
+            ctx.PSSetSamplers(0, Some(&samplers));
+            ctx.RSSetViewports(Some(&[D3D11_VIEWPORT {
+                TopLeftX: 0.0, TopLeftY: 0.0, Width: win_w as f32, Height: win_h as f32,
+                MinDepth: 0.0, MaxDepth: 1.0,
+            }]));
+            // egui 逐个 mesh 设置过 scissor，必须重置为整窗，否则只画到最后一个小 clip 里。
+            ctx.RSSetScissorRects(Some(&[RECT {
+                left: 0, top: 0, right: win_w as i32, bottom: win_h as i32,
+            }]));
+            ctx.OMSetBlendState(&self.glass.blend, Some(&[0.0; 4]), u32::MAX);
+            ctx.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            ctx.Draw(3, 0);
         }
     }
 }

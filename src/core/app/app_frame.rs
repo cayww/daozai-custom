@@ -222,6 +222,11 @@ impl App {
         let lens_hlsl = self.effective_skin() == crate::model::Skin::GlassLens
             || (self.settings.skin == crate::model::Skin::GlassLens && self.material_overlay());
         crate::gpu_glass::set_lens_hlsl(lens_hlsl);
+        // 外圈叠加材质 + egui 自绘岛体的皮肤：描边在内侧，egui 岛体随后绘制会盖住它，
+        // 材质 pass 改到 egui 之后补画（GPU 底座的液态玻璃/玻璃透镜仍在玻璃 pass 内紧跟底座）。
+        crate::gpu_glass::set_material_after_ui(
+            self.material_overlay() && !self.effective_skin().is_gpu_glass(),
+        );
         crate::gpu_glass::set_time(self.t as f32);
         // 液态玻璃深/浅主题：自动模式按 OKLab 感知亮度判断（0.61/0.73 滞回避免闪），
         // 手动模式直接固定深或浅；WCAG luma 只做极端值兜底：过亮必须深墨字、过暗必须白字。
