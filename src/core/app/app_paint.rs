@@ -214,8 +214,10 @@ impl App {
         if crate::wgc::settling() {return false;}
         if !self.open || self.reveal<0.6 {return false;}
         if self.task_dialog.is_some() {return false;}
-        // 通知页 / 审批页接管面板时，底层页面的翻页、设置和其它控件透镜不能透出来。
-        if self.notifications_open || self.approval_open {return false;}
+        // 通知页 / 审批页 / 通知详情页接管面板时，底层页面的翻页、设置和其它控件
+        // 透镜不能透出来（否则关掉详情后会残留一层翻页/设置的液态玻璃）。
+        if self.notifications_open || self.approval_open
+            || self.plugin_notice_detail_open() || self.notice_details {return false;}
         // 展开动画一揭开内容（reveal>=0.6）就放行 GPU 透镜，整段展开都有真玻璃；
         // 不再等 progress>=0.985，否则展开期只能画矢量淡底，接管帧质感会跳。
         true
@@ -365,7 +367,8 @@ impl App {
         // 岛内控件玻璃透镜：把本帧控件几何发布给 D3D11 渲染循环（crect/cprm）。
         // glass_controls 已含展开入场弹簧 ctl_scale —— 白边会随展开连续变细，
         // 而不是像旧迁移版那样透镜整层缺失、只剩 egui 边框突然消失。
-        if self.notifications_open || self.approval_open {
+        if self.notifications_open || self.approval_open
+            || self.plugin_notice_detail_open() || self.notice_details {
             crate::gpu_glass::set_controls(&[]);
         } else {
             if self.ctl_glass_ready_for_controls() {

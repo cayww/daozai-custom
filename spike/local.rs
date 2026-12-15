@@ -102,27 +102,42 @@ const WIRELESS_PLUGIN_ID: &str = "daozai.wireless-receivers";
 pub(crate) const LIQUID_GLASS_PLUGIN_ID: &str = "cayww.liquid-glass";
 /// 圣诞桌面依赖上游的 .NET 桌面子系统，定制版没有对应底层，直接屏蔽。
 pub(crate) const CHRISTMAS_DESKTOP_PLUGIN_ID: &str = "daozai.christmas-desktop";
+/// 定制版已内置增强邮箱页，上游的邮箱视图插件会与内置实现冲突，直接屏蔽。
+pub(crate) const MAIL_ENHANCED_PLUGIN_ID: &str = "holo.mail-enhanced";
 
-/// 定制版不接收的插件 ID：液态玻璃（已内置 D3D11 实现）与圣诞桌面（缺少底层子系统）。
+/// 定制版不接收的插件 ID：液态玻璃（已内置 D3D11 实现）、圣诞桌面（缺少底层子系统）、
+/// 以及邮箱增强（定制版已内置增强邮箱页）。
 pub(crate) fn blocked_plugin_id(id: &str) -> bool {
     id == LIQUID_GLASS_PLUGIN_ID
         || id == "cayww.liquid-glass"
         || id == "cayww.liquid_glass"
         || id == CHRISTMAS_DESKTOP_PLUGIN_ID
+        || id == MAIL_ENHANCED_PLUGIN_ID
 }
 
 /// [daozai-custom] 安装与加载时跳过上述插件，避免用户重复安装/更新或装上无法运行的包；
 /// 其他材质包（含市场 WGSL 材质包）正常放行。测试构建不屏蔽，保留原有材质包测试覆盖。
 pub(crate) fn plugin_blocked(manifest: &Manifest) -> bool {
-    !cfg!(test) && blocked_plugin_id(&manifest.id)
+    !cfg!(test) && (blocked_plugin_id(&manifest.id) || manifest.is_mail_view())
 }
 
 /// 被屏蔽插件的安装提示。
 pub(crate) fn blocked_plugin_message(id: &str) -> &'static str {
     if id == CHRISTMAS_DESKTOP_PLUGIN_ID {
         "圣诞桌面依赖定制版未内置的桌面子系统，暂不支持安装"
+    } else if id == MAIL_ENHANCED_PLUGIN_ID {
+        "定制版已内置增强邮箱页，无需安装邮箱视图插件"
     } else {
         "液态玻璃已内置于定制版，无需安装该插件"
+    }
+}
+
+/// 安装/加载拦截时用清单判断，覆盖所有邮箱视图插件（不止已知的 holo ID）。
+pub(crate) fn blocked_manifest_message(manifest: &Manifest) -> &'static str {
+    if manifest.is_mail_view() {
+        "定制版已内置增强邮箱页，无需安装邮箱视图插件"
+    } else {
+        blocked_plugin_message(&manifest.id)
     }
 }
 #[cfg(windows)]
@@ -1956,7 +1971,7 @@ impl LocalPlugins {
         let path = path.canonicalize()?;
         let pkg = Package::read(&path)?;
         if plugin_blocked(&pkg.manifest) {
-            return Err(fail(blocked_plugin_message(&pkg.manifest.id)));
+            return Err(fail(blocked_manifest_message(&pkg.manifest)));
         }
         if pkg.manifest.is_wireless() {
             return Err(fail("请从插件集市安装无线设备兼容包"));

@@ -27,5 +27,8 @@ mod tests {
         assert!(!blocked_plugin_id("hxv1999.liquid-flow"));
         assert!(blocked_plugin_message(CHRISTMAS_DESKTOP_PLUGIN_ID).contains("圣诞桌面"));
         assert!(blocked_plugin_message(LIQUID_GLASS_PLUGIN_ID).contains("液态玻璃"));
+        // 邮箱增强已内置，holo.mail-enhanced 及所有 mail.view 插件都屏蔽。
+        assert!(blocked_plugin_id("holo.mail-enhanced"));
+        assert!(blocked_plugin_message("holo.mail-enhanced").contains("邮箱"));
     }
 }

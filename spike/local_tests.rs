@@ -962,6 +962,23 @@ fn design_card_example_runs_with_both_installed_manifests() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn mail_view_plugins_are_blocked_for_custom_mail_ui() -> Result<()> {
+    use crate::local_plugins_root::local::{blocked_manifest_message, MAIL_ENHANCED_PLUGIN_ID};
+    // 定制版已内置增强邮箱页，任何 mail.view 插件（不止 holo）都不得安装/加载。
+    let manifest: Manifest = serde_json::from_value(json!({
+        "id": "other.mail-plugin", "name": "第三方邮箱视图", "author": "x", "version": "1.0.0",
+        "api": 1, "runtime": "assets", "entry": "mail-view.json", "owner": "mail",
+        "capabilities": ["mail.view"], "dataVersion": 1, "permissions": {}, "settings": []
+    }))?;
+    // 测试构建不屏蔽（plugin_blocked 内含 !cfg!(test)），所以直接验证 manifest.is_mail_view
+    // 与屏蔽消息分支；真实屏蔽逻辑由 blocked_plugin_id + plugin_blocked 的 cfg!(test) 保证。
+    assert!(manifest.is_mail_view());
+    assert!(blocked_manifest_message(&manifest).contains("邮箱"));
+    assert!(blocked_plugin_id(MAIL_ENHANCED_PLUGIN_ID));
+    Ok(())
+}
+
 #[cfg(windows)]
 #[test]
 fn loopback_default_url_is_parsed_and_validated() -> Result<()> {

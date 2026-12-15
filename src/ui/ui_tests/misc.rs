@@ -17,6 +17,22 @@ fn glass_lens_foreground_keeps_egui_controls() {
 }
 
 #[test]
+fn notice_detail_takes_over_gpu_glass_controls() {
+    // 右侧圆形通知点开详情后，底层页面的翻页/设置控件透镜不得残留：
+    // 通知详情页接管面板时 ctl_glass_ready 必须为 false，关闭后恢复。
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.app.settings.skin=crate::model::Skin::Liquid;
+    h.app.open=true;
+    h.app.reveal=1.0;
+    assert!(h.app.ctl_glass_ready_for_controls(), "液态展开态应有 GPU 控件透镜");
+    h.app.notice_details=true;
+    assert!(!h.app.ctl_glass_ready_for_controls(), "通知详情页应清掉底层翻页/设置玻璃");
+    h.app.notice_details=false;
+    assert!(h.app.ctl_glass_ready_for_controls(), "关掉详情后恢复控件玻璃");
+}
+
+#[test]
 fn glass_pill_rim_stays_on_outline_while_collapsing() {
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     for ppp in [1.0,1.25,1.5,2.0] {

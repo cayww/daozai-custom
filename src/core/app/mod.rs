@@ -1111,7 +1111,7 @@ pub struct App {
     pub(crate) hud_notice: Option<Alert>,
     hud_alpha: f32,
     notice_width: Spring,
-    notice_details: bool,
+    pub(crate) notice_details: bool,
     pub pending_messengers:Vec<Unread>,
     messenger_scroll: f32,
     pub(crate) alerts: std::collections::VecDeque<Alert>,
