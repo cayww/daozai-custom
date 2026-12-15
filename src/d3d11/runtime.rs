@@ -203,7 +203,9 @@ fn refresh_glass_uniforms(u: &mut GlassParams) {
     // 用户反馈偏粗，收窄到 0.7 px；AA 覆盖带同步收窄见 glass.hlsl 的 rim_aa。
     // 不再读 snap.edge_w；设置项保留只为兼容旧 settings.txt，不再影响渲染。
     u.look = [snap.blur * ppp, snap.band * ppp, 0.7 * ppp, snap.edge_op];
-    u.lightcfg = [snap.light_follow, 0.0, snap.shadow, 0.0];
+    // lightcfg: x=高光模式, y=shadowOnly(材质路径临时置1), z=投影开关, w=展开进度。
+    // 投影在 shader 里乘 w：收起态(0)无投影，展开态(1)完整投影（所有皮肤一致）。
+    u.lightcfg = [snap.light_follow, 0.0, snap.shadow, snap.expansion];
     u.tint = if snap.material > 0.5 { [0.96, 0.97, 1.0, 0.10] } else { [0.55, 0.72, 0.90, 0.10] };
     let shape = crate::gpu_glass::shape_params();
     u.notch = [shape[0] * ppp, shape[1] * ppp, shape[2], 1.0];
@@ -1523,6 +1525,48 @@ impl D3d11Runtime {
                 let _ = self.ensure_theme_staging();
             }
             let ctx = &self.ctx;
+            #[cfg(feature="sdk-js")]
+            {
+                // 材质路径（WGSL 材质 pass）没有 HLSL 玻璃 pass 的外圈投影。
+                // 这里借内置 glass.ps 的 shadow-only 模式（lightcfg.y=1：岛内 discard、
+                // 只画岛体外高斯阴影）补画投影，然后再画材质本体（岛体外透明，不覆盖阴影）。
+                // 完整 HLSL 底座路径（叠加材质+液态玻璃，lightcfg.y=0）已含投影，跳过。
+                let full_hlsl_under = crate::gpu_glass::material_glass_under() && self.base_ps.is_none();
+                if wgsl_material && !full_hlsl_under && u.lightcfg[2] > 0.5 {
+                    // 临时把 glass.cbuf 的 lightcfg.y 改成 1（shadow-only）；画完恢复为 0。
+                    let mut shadow_u = *u;
+                    shadow_u.lightcfg[1] = 1.0;
+                    let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
+                    if self.ctx.Map(&self.glass.cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
+                        ptr::copy_nonoverlapping(&shadow_u as *const GlassParams as *const u8,
+                            mapped.pData as *mut u8, std::mem::size_of::<GlassParams>());
+                        self.ctx.Unmap(&self.glass.cbuf, 0);
+                    }
+                    ctx.VSSetShader(&self.glass.vs, None);
+                    ctx.PSSetShader(&self.glass.ps, None);
+                    ctx.PSSetConstantBuffers(0, Some(&[Some(self.glass.cbuf.clone())]));
+                    ctx.PSSetShaderResources(0, Some(&[Some(self.glass.bg_srv.clone())]));
+                    ctx.PSSetSamplers(0, Some(&[Some(self.glass.sampler.clone())]));
+                    // 本 pass 自包含渲染状态（后续材质 pass 会重设，互不依赖）。
+                    ctx.RSSetViewports(Some(&[D3D11_VIEWPORT {
+                        TopLeftX: 0.0, TopLeftY: 0.0, Width: win_w as f32, Height: win_h as f32,
+                        MinDepth: 0.0, MaxDepth: 1.0,
+                    }]));
+                    ctx.RSSetScissorRects(Some(&[RECT {
+                        left: 0, top: 0, right: win_w as i32, bottom: win_h as i32,
+                    }]));
+                    ctx.OMSetBlendState(&self.glass.blend, Some(&[0.0; 4]), u32::MAX);
+                    ctx.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+                    ctx.Draw(3, 0);
+                    // 恢复 lightcfg.y=0，避免影响本帧后续可能的 HLSL 底座绘制。
+                    let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
+                    if self.ctx.Map(&self.glass.cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
+                        ptr::copy_nonoverlapping(u as *const GlassParams as *const u8,
+                            mapped.pData as *mut u8, std::mem::size_of::<GlassParams>());
+                        self.ctx.Unmap(&self.glass.cbuf, 0);
+                    }
+                }
+            }
             #[cfg(feature="sdk-js")]
             let vs = if wgsl_material { self.material_vs.as_ref().unwrap_or(&self.glass.vs) } else { &self.glass.vs };
             #[cfg(not(feature="sdk-js"))]

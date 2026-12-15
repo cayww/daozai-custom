@@ -18,7 +18,7 @@ cbuffer U : register(b0) {
     float4 cstyle[MAX_CTL]; // (style, alpha, -, -) per control: 0=普通 1=分栏容器(磨砂) 2=分栏指示器(亮)
     float4 look;            // x=blur, y=band, z=edge width, w=edge opacity
     float4 notch;           // x=flare, y=fh, z=isNotch, w=isDComp
-    float4 lightcfg;        // x=高光模式(0=左上角定向,1=整个边框均匀), z=投影开关
+    float4 lightcfg;        // x=高光模式(0=定向,1=整圈), y=shadowOnly(1=只画外圈投影,岛内discard), z=投影开关, w=展开进度(0收起..1展开)
     float4 meta;            // 融球水滴: xy=中心(capture px, 顶原点), zw=半宽半高
     float4 meta2;           // x=smooth-min 半径 k, y=锚点 y(capture px), z=开关(0=关), w=保留
 };
@@ -335,12 +335,16 @@ float4 fs(VSOut i) : SV_TARGET {
     // 形状/位置/方向自动跟随刘海或胶囊、任意停靠方向都对，且只画在 d>0 的外围。
     //  8 件套同款：shadow = 0.5*exp(-sd²/2σ²)，再用 SDF 把内部裁掉。
     float thresh = (notch.w > 0.5) ? 1.0 : (inset - 0.25);
+    // shadowOnly 模式（玻璃透镜/材质皮肤走 WGSL 材质 pass 时，借 HLSL 只画外圈投影）：
+    // 岛体内直接 discard，避免 HLSL 液态玻璃盖住半透明的 WGSL 材质。
+    if (lightcfg.y > 0.5 && d <= thresh) { discard; }
     if (d > thresh) {
         if (notch.w > 0.5) {
             // DComp 逐像素 alpha：输出预乘的黑色阴影，越靠近岛体越浓、向外衰减到透明。
             float sigma = 5.0;
             float shadow = exp(-pow(max(d - 1.0, 0.0), 2.0) / (2.0 * sigma * sigma));
             shadow *= lightcfg.z;   // 岛体投影开关（0=关，1=开）
+            shadow *= saturate(lightcfg.w); // 展开进度：收起态(0)无投影，展开态(1)完整投影
             // 内边界抗锯齿：这里原本 d 刚过 thresh 就把 alpha 从岛体侧的 ~0.05
             // 硬跳到 0.28，沿轮廓一圈无过渡 → 展开态四边锯齿，开投影尤其明显。
             // 用屏幕导数 fwidth(d) 做 1~2 像素的平滑淡入，和岛体边缘 aa_w 同宽，
