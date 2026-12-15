@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 20:53
+> **最后更新**：2026-12-15 21:40
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4365,3 +4365,46 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   - 邮件「全部账号」chip 与「全部/未读」指示器圆角 9.5→6，与宿主底片圆角一致；
   - 玻璃风格几何保持不变。
 - 验证：dev-release 编译通过并部署重启（PID 19888，exe sha256 前 16 `55E578B2C729756A`）。
+### 其他材质控件几何全量核对 + 静态 ctl_rect 契约修复（2026-12-15 21:40，提交 `56ded6ba`）
+
+- 承接上一节用户「其他控件也查一遍，看还有没有对不上的」：把 `Ctl::ALL`（39 个槽位）在
+  `ctl_geom_for` 里发布的 (矩形, 圆角) 与**宿主实际绘制**逐项比对（上游 `src/material/controls.rs`
+  从实际绘制登记 `material_control`/`material_circle_with_role`/`material_capsule`，本站是固定表）；
+  对照文件：`src/page/content/content_{media,focus,mail,todo}.rs`、`src/page/quota.rs`、
+  `src/page/calendar.rs`、`src/page/weather.rs`、`src/calendar/calendar_editor.rs`、
+  `src/core/extras/{mod,extra_settings}.rs`、`src/core/app/app_paint.rs`、`src/paint/{mod,icons}.rs`。
+- 结论：**固定几何已全部对得上**（上一节 `9f6a88ab` 修的媒体半径 11.5/12.5、箭头 12/9、
+  Seek 非玻璃 9x9 r4.5、MailTab/MailAccount 圆角 6 之后）：
+  - `capsule` 类按钮圆角一律 = h/2，与 ctl_geom 一致：CalAdd(101,9,46,18,r9)、
+    编辑器 7 项（294,72,76,21 / x,136,w,21 / 43|224|298,188,*,22，r=10.5 或 11）、
+    Focus/Rest(148|292,94,88,25,r12.5)、QuotaAdd(43,92,94,24,r12)、
+    HealthSettings(111,98,66,25,r12.5)、WaterDrink/SitStand(43,98,62,25,r12.5)、
+    TodoAdd(326,34,45,18,r9)、MailSetup(42,88,84,26,r13)、WeatherBack(34,37,76,19,r9.5)、
+    FocusMinus/Plus(131|255,53|76,27,19,r9.5)、IslandLyrics(279,108,68,20,r10)；
+  - 天气日照入口 (300,77,84,34,r9) 与 `stat_tile` 一致；Gear(394,18,r13) 与 `c.circle` 一致；
+    NavL/NavR 非玻璃 r9 与 `icons::chevron` 的 `c.circle(x,y,9)` 一致；
+    FocusReset(329,50,r11) 与 `rc.circle` 一致；
+  - 显示条件也与宿主替换关系一致（编辑器/任务弹窗/通知页/审批页、邮件回收站与验证码分栏、
+    视频页、翻页过渡）；`paint_gpu_glass` 已在通知/审批打开时 `set_controls(&[])`，不会多发底板。
+  - 回收站分支的 MailAccount 固定 (182,33,100,19)：`visible_mail_code()` 过滤 trash_open，
+    故 `mail_filter_layout()` 在回收站必返回常规态 (182,100)，与宿主一致，不是漏改。
+- 查出的**系统性不一致**（影响所有控件，不只上次点名的几个）：`controls_inner` 的 `push` 把
+  `ctl_scale(ctl)`（入场 0.94→1.0、按压最多 +5.5%）预先乘进 `rect`/`radius`，同时又把同一个值
+  塞进 `Ctl.scale`（→ `WgslFrame.ctl_spring.z`）。材质 WGSL 的 `pick_control` 里
+  `half_size = rect.zw * 0.5 * spring.z`、`radius = ctrl.x * spring.z` **还会再乘一次**，
+  即缩放两次（入场 0.94^2≈0.88、按压 1.055^2≈1.11）；而宿主普通皮肤前景按钮走 `capsule`，
+  静止不缩放、按压只 `1-0.05·press` 缩小 → foreground:skin 材质（方块三界/虹彩光浪/岛仔小柴）
+  下控件底板普遍与宿主按钮错开一圈，入场/按压时尤其明显。上游 `controls.rs` 的 `ctl_rect` 是
+  **未缩放静态几何**，缩放只放 `ctl_spring.z`（≈`1+0.14·press`），前景图标经 `control_scale` 跟随。
+- 修法（`src/core/app/app_paint.rs`）：`for_material` 时 `geom_scale=1.0`（rect/radius 用静态几何），
+  `for_material=false` 的 HLSL 玻璃透镜仍预乘 `ctl_scale` 保持透镜与图标同一弹簧；
+  `Ctl.scale`（ctl_spring.z）保留 `ctl_scale` 供着色器乘一次；Seek 特殊处理为
+  `1+0.9·seek_drag.pos`（上游 `drag_scale` 语义），静止仍是 9x9 小圆点、拖动才放大成放大镜。
+- 验证：dev-release 双 bin 编译通过；新增单测
+  `ui::ui_tests::material_controls_publish_static_geometry_and_spring_scale`（断言材质发布的
+  rect/radius 与 `ctl_geom(Ctl::Focus)` 逐点一致、缩放只在 `scale` 字段）通过；
+  未跑全量测试。dev-release exe sha256 前 16 `b02806145c14d5e9` 已替换安装目录并重启
+  （PID 16368），日志 `probe coverage expanded=1.00 collapsed=1.00 -> covers-body` 正常，
+  当前激活材质 `vitohuang.shiba-pet`（岛仔小柴，正是用户点名的两层按钮材质），实机观感待确认。
+- 仍与上游一致的设计差异（非 bug）：静止态两层完全重合；按压瞬间宿主皮肤按钮缩小 5%，
+  材质底板按 `ctl_spring.z` 放大 5.5%（上游是 14%），这是上游材质契约本身的按压表现。
