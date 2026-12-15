@@ -1540,6 +1540,9 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
     let is_liquid = skin == crate::model::Skin::Liquid;
     let glass_like = matches!(skin,
         crate::model::Skin::Liquid | crate::model::Skin::GlassLens | crate::model::Skin::PluginMaterial);
+    // 是否真的有 WGC 抓屏 / HLSL 折射 pass（含外圈叠加型插件材质）：只有这类外观才用得上
+    // 「优先独立显卡」与「捕获鼠标指针」，其它皮肤不显示「系统兼容」页。
+    let needs_capture = app.needs_glass_pass();
     let window_title = if is_liquid {
         crate::t!("extras.liquid_glass_settings")
     } else {
@@ -1565,7 +1568,11 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                         sections.push((0, crate::t!("liquid_cfg.appearance_theme")));
                     }
                     sections.push((3, crate::t!("liquid_cfg.animation")));
-                    sections.push((4, crate::t!("liquid_cfg.system")));
+                    // 「系统兼容」里只有优先独立显卡与捕获鼠标指针两项，都只对走 WGC 抓屏 +
+                    // HLSL 折射的外观有意义；不需要抓屏的皮肤不显示该页，避免出现无作用的设置项。
+                    if needs_capture {
+                        sections.push((4, crate::t!("liquid_cfg.system")));
+                    }
                     if !sections.iter().any(|(tab, _)| *tab == app.liquid_cfg_tab) {
                         app.liquid_cfg_tab = sections[0].0;
                     }
@@ -1672,6 +1679,7 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                             settings_hint(ui, crate::t!("liquid_cfg.system_intro"));
                             ui.add_space(4.0);
                             settings_card(ui, |ui| {
+                                // 本页只在 needs_capture（液态玻璃/玻璃透镜/材质皮肤）时出现在导航里。
                                 let before = app.settings.liquid_prefer_dgpu;
                                 setting_row(ui, crate::t!("extras.prefer_discrete_gpu"), crate::t!("extras.prefer_the_discrete_gpu_for_liquid_glass_tak_desc"), &mut app.settings.liquid_prefer_dgpu);
                                 if before != app.settings.liquid_prefer_dgpu { app.settings.save(); }
@@ -1683,14 +1691,11 @@ fn liquid_glass_config_window(app: &mut crate::app::App, ctx: &egui::Context) {
                                         if ui.button(crate::t!("liquid_cfg.restart_now")).clicked() { app.pending.push(crate::app::Cmd::RestartApp); }
                                     });
                                 }
-                                // 捕获鼠标指针只对走 WGC 抓屏的玻璃类皮肤/材质有意义。
-                                if glass_like {
-                                    ui.add_space(6.0);
-                                    let before = app.settings.liquid_cursor_capture;
-                                    setting_row(ui, crate::t!("extras.capture_mouse_cursor"), crate::t!("extras.let_wgc_draw_the_desktop_cursor_into_the_gla_desc"), &mut app.settings.liquid_cursor_capture);
-                                    if before != app.settings.liquid_cursor_capture { app.settings.save(); }
-                                    settings_hint(ui, crate::t!("liquid_cfg.cursor_hint"));
-                                }
+                                ui.add_space(6.0);
+                                let before = app.settings.liquid_cursor_capture;
+                                setting_row(ui, crate::t!("extras.capture_mouse_cursor"), crate::t!("extras.let_wgc_draw_the_desktop_cursor_into_the_gla_desc"), &mut app.settings.liquid_cursor_capture);
+                                if before != app.settings.liquid_cursor_capture { app.settings.save(); }
+                                settings_hint(ui, crate::t!("liquid_cfg.cursor_hint"));
                             });
                         }
                     }

@@ -652,6 +652,39 @@ fn island_shadow_toggle_is_shown_on_appearance_page_for_every_skin(){
     }
 }
 
+#[cfg(windows)]
+#[test]
+fn public_config_hides_discrete_gpu_preference_for_skins_that_need_no_capture(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.app.settings_open=true;
+    h.app.settings_tab=crate::extras::SETTINGS_TAB_APPEARANCE;
+    h.app.liquid_cfg_open=true;
+    // 不需要抓屏的皮肤（经典/奶油/毛玻璃浅深/星雨）：公用配置弹窗里不该出现「优先独立显卡」。
+    for skin in [
+        crate::model::Skin::Classic,
+        crate::model::Skin::Cream,
+        crate::model::Skin::GlassLight,
+        crate::model::Skin::GlassDark,
+        crate::model::Skin::StarRain,
+    ] {
+        h.app.settings.skin=skin;
+        h.app.liquid_cfg_tab=4;
+        let shapes=render_settings(&mut h);
+        assert!(!has_text(&shapes,"优先独立显卡"),"{skin:?} 皮肤不需要抓屏，不应显示优先独立显卡");
+        assert!(!has_text(&shapes,"系统与兼容"),"{skin:?} 皮肤不应显示只有抓屏相关项的系统兼容页");
+        assert_eq!(h.app.liquid_cfg_tab,3,"{skin:?} 皮肤应自动落到动效与性能页");
+    }
+    // 需要 WGC 抓屏 / HLSL 折射的皮肤：系统兼容页与优先独立显卡保留。
+    for skin in [crate::model::Skin::Liquid, crate::model::Skin::GlassLens] {
+        h.app.settings.skin=skin;
+        h.app.liquid_cfg_tab=4;
+        let shapes=render_settings(&mut h);
+        assert!(has_text(&shapes,"系统与兼容"),"{skin:?} 应显示系统兼容页");
+        assert!(has_text(&shapes,"优先独立显卡"),"{skin:?} 应显示优先独立显卡");
+    }
+}
+
 #[test]
 fn liquid_theme_auto_or_manual_decides_the_light_dark_target(){
     use crate::model::LiquidTheme as T;
