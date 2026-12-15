@@ -328,6 +328,39 @@ impl App {
     // ---------------------------------------------------------------
     // 每帧入口
     // ---------------------------------------------------------------
+    /// 把当前激活的插件材质同步到 D3D11 运行时（源码未变时只更新参数，不会重复编译）。
+    /// 外壳在每帧 render 之前会先调一次：运行时随即在 App 跑 UI 之前完成材质类型探测，
+    /// 这样切换材质当帧的 effective_skin / PaintCallback 判断就是正确分类，不闪帧。
+    /// 不再把 settings.skin 改写为「插件材质」：整套外观型材质由 effective_skin()
+    /// 临时接管渲染；仅外圈叠加型材质（跑马灯等）保留用户选择的皮肤作为基础外观。
+    /// 内置玻璃透镜已改为 HLSL 预编译 PS（glass_lens_ps.bin），由 gpu_glass::lens_hlsl
+    /// 标志在 runtime 里直接选 PS，不再需要 WGSL 转译或 set_base_lens 底座。
+    #[cfg(all(windows, feature="sdk-js"))]
+    pub fn sync_active_material(&mut self) {
+        let builtin_lens = self.settings.skin == crate::model::Skin::GlassLens;
+        let applied = if let Some(spec) = self.plugins.active_material() {
+            // 选中的插件材质优先于皮肤（含玻璃透镜）：整套外观型接管岛体；
+            // 仅外圈叠加型叠在皮肤上，底座由 set_base_lens / HLSL 玻璃 pass 提供。
+            crate::local_plugins::material_d3d11::set_active(
+                Some(spec.id), spec.entry, spec.source, spec.params,
+            )
+        } else if builtin_lens {
+            // 内置玻璃透镜已改为 HLSL 预编译 PS（glass_lens_ps.bin），不再走 WGSL 转译。
+            // 清掉可能残留的转译材质，避免 runtime 误用 material_ps。
+            crate::local_plugins::material_d3d11::clear();
+            Ok(())
+        } else {
+            crate::local_plugins::material_d3d11::clear();
+            Ok(())
+        };
+        // 安装时已经校验过；这里失败就回退内置玻璃，不逐帧弹提示打扰用户。
+        if let Err(error) = applied {
+            crate::wgc::log(&format!("材质包加载失败：{error}"));
+        }
+    }
+    #[cfg(not(all(windows, feature="sdk-js")))]
+    pub fn sync_active_material(&mut self) {}
+
     pub fn frame(&mut self, ui: &mut egui::Ui, win: Rect, env: &Env) -> FrameOut {
         let ctx = ui.ctx().clone();
         #[cfg(feature="sdk-js")]
@@ -336,34 +369,7 @@ impl App {
             self.plugins.sync_canvas_fonts(&ctx);
             self.pet.expressions.set_sheets(self.plugins.appearance_pet());
         }
-        #[cfg(all(windows, feature="sdk-js"))]
-        {
-            // 每帧同步激活材质到 D3D11 运行时。源码未变时只更新参数，不会重复编译。
-            // 不再把 settings.skin 改写为「插件材质」：整套外观型材质由 effective_skin()
-            // 临时接管渲染；仅外圈叠加型材质（跑马灯等）保留用户选择的皮肤作为基础外观。
-            // 内置玻璃透镜已改为 HLSL 预编译 PS（glass_lens_ps.bin），由 gpu_glass::lens_hlsl
-            // 标志在 runtime 里直接选 PS，不再需要 WGSL 转译或 set_base_lens 底座。
-            let builtin_lens = self.settings.skin == crate::model::Skin::GlassLens;
-            let applied = if let Some(spec) = self.plugins.active_material() {
-                // 选中的插件材质优先于皮肤（含玻璃透镜）：整套外观型接管岛体；
-                // 仅外圈叠加型叠在皮肤上，底座由 set_base_lens / HLSL 玻璃 pass 提供。
-                crate::local_plugins::material_d3d11::set_active(
-                    Some(spec.id), spec.entry, spec.source, spec.params,
-                )
-            } else if builtin_lens {
-                // 内置玻璃透镜已改为 HLSL 预编译 PS（glass_lens_ps.bin），不再走 WGSL 转译。
-                // 清掉可能残留的转译材质，避免 runtime 误用 material_ps。
-                crate::local_plugins::material_d3d11::clear();
-                Ok(())
-            } else {
-                crate::local_plugins::material_d3d11::clear();
-                Ok(())
-            };
-            // 安装时已经校验过；这里失败就回退内置玻璃，不逐帧弹提示打扰用户。
-            if let Err(error) = applied {
-                crate::wgc::log(&format!("材质包加载失败：{error}"));
-            }
-        }
+        self.sync_active_material();
         let (dt, elapsed) = crate::core::frame::frame_timing(self.last_t, env.t);
         // 控件弹簧要先于页面绘制更新，读不到 egui 的 response，只能问指针状态。
         self.ctl_down = ctx.input(|i| i.pointer.primary_down());

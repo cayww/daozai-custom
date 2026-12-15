@@ -205,6 +205,11 @@ impl DaozaiApp {
     /// 避免在 RedrawRequested handler 内创建子窗口造成重入死锁。
     fn draw_main(&mut self) {
         let Some(w) = self.window.as_ref() else { return };
+        // 在跑 App UI（build_glass_params / render 内的 run_ui）之前先把当前激活材质同步给
+        // D3D11 运行时，随后运行时会在 run_ui 之前同步探测材质类型：否则切换材质当帧
+        // UI 仍按旧分类（None=整套）绘制，会闪 1~2 帧。
+        #[cfg(all(windows, feature="sdk-js"))]
+        if let Some(shell) = self.shell.as_mut() { shell.app.sync_active_material(); }
         let origin = w.inner_position().map(|p| (p.x as f32, p.y as f32)).unwrap_or((0.0, 0.0));
         // 「岛体大小」旧语义：只缩放主 viewport 输入，不能动全局 zoom（会把设置页一起放大）。
         let scale = self.shell.as_ref()
@@ -268,6 +273,8 @@ impl DaozaiApp {
         let stats: FrameStats = {
             let rt = self.runtime.as_mut().unwrap();
             let sh = self.shell.as_mut().unwrap();
+            #[cfg(feature="sdk-js")]
+            rt.probe_material_pre_ui(&params, (window.inner_size().width, window.inner_size().height));
             rt.render(window, origin, &params, input, scale, |_ctx, ui| sh.draw(ui), upload_child_textures)
         };
         if stats.device_lost {

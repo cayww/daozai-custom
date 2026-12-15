@@ -470,6 +470,66 @@ impl WgcRetry {
     }
 }
 
+/// 材质类型探测用的小离屏渲染目标（整画布降采样，不触碰交换链后备缓冲）。
+#[cfg(feature="sdk-js")]
+struct ProbeTargets {
+    tex: ID3D11Texture2D,
+    rtv: ID3D11RenderTargetView,
+    staging: ID3D11Texture2D,
+}
+
+/// 离屏探测渲染目标尺寸：整画布降采样到 128×64 足以区分「整套自绘 / 外圈描边 /
+/// 收起态覆盖」，读回仅 32KB，也不会像在交换链上探测那样污染当前帧画面。
+#[cfg(feature="sdk-js")]
+const PROBE_W: u32 = 128;
+#[cfg(feature="sdk-js")]
+const PROBE_H: u32 = 64;
+/// 统计岛体内部覆盖率时四边内缩的比例（避开轮廓 AA 与外圈描边带）。
+#[cfg(feature="sdk-js")]
+const PROBE_INSET: f32 = 0.20;
+/// 覆盖率（岛体内部不透明像素占比）阈值：达到即认为材质盖住岛体。
+#[cfg(feature="sdk-js")]
+const PROBE_COVERAGE_THRESHOLD: f32 = 0.50;
+
+/// 在离屏探测结果上统计「岛体内部覆盖率」：
+/// - `alphas`：探测 RT 逐像素 alpha（行优先，行 0 为画布顶部，长度 rt_w*rt_h）；
+/// - `body`：岛体矩形 [x, y, w, h]（画布顶原点物理像素）；`canvas`：画布物理宽高。
+///
+/// RT 的每个像素中心按 uv 映射回画布坐标；只有落在 body 内缩 `PROBE_INSET`
+/// 区域的像素计入分母，alpha ≥ 64 的计入分子。比只测中心 5 个点更稳：
+/// 局部镂空、边缘描边都不会让整块材质被误判。
+#[cfg(feature="sdk-js")]
+fn probe_coverage(alphas: &[u8], rt_w: u32, rt_h: u32, body: [f32; 4], canvas: (f32, f32)) -> f32 {
+    if rt_w == 0 || rt_h == 0 || canvas.0 <= 0.0 || canvas.1 <= 0.0 { return 0.0; }
+    let inset = (body[2].min(body[3]) * PROBE_INSET).min(body[2] * 0.45).min(body[3] * 0.45);
+    let (bx0, by0) = (body[0] + inset, body[1] + inset);
+    let (bx1, by1) = (body[0] + body[2] - inset, body[1] + body[3] - inset);
+    if bx1 <= bx0 || by1 <= by0 { return 0.0; }
+    let (mut covered, mut total) = (0u32, 0u32);
+    for y in 0..rt_h {
+        let fy = (y as f32 + 0.5) / rt_h as f32 * canvas.1;
+        if fy < by0 || fy >= by1 { continue; }
+        for x in 0..rt_w {
+            let fx = (x as f32 + 0.5) / rt_w as f32 * canvas.0;
+            if fx < bx0 || fx >= bx1 { continue; }
+            total += 1;
+            let idx = (y * rt_w + x) as usize;
+            if alphas.get(idx).copied().unwrap_or(0) >= 64 { covered += 1; }
+        }
+    }
+    if total == 0 { 0.0 } else { covered as f32 / total as f32 }
+}
+
+/// 覆盖率 → (是否整套自绘岛体 covers-body, 是否收起态覆盖岛体 overlay-covers-collapsed)。
+/// 展开态盖住 → covers-body；展开态透明但收起态盖住 → overlay-covers-collapsed（透明标）；
+/// 两态都透明 → overlay-only（描边型，保留基础皮肤）。
+#[cfg(feature="sdk-js")]
+fn classify_material_coverage(expanded: f32, collapsed: f32) -> (bool, bool) {
+    let covers = expanded >= PROBE_COVERAGE_THRESHOLD;
+    let covers_collapsed = !covers && collapsed >= PROBE_COVERAGE_THRESHOLD;
+    (covers, covers_collapsed)
+}
+
 /// 渲染运行时。持有窗口生命周期内不能重建的 D3D/DComp 状态。
 pub struct D3d11Runtime {
     device: ID3D11Device,
@@ -492,6 +552,9 @@ pub struct D3d11Runtime {
     /// 已探测过的材质参数版本：参数改变可能改变覆盖语义（如是否覆盖岛体），需要重探。
     #[cfg(feature="sdk-js")]
     material_probe_epoch: u64,
+    /// 离屏探测资源（彩色 RT + 可读回暂存纹理），懒创建。
+    #[cfg(feature="sdk-js")]
+    probe_targets: Option<ProbeTargets>,
     /// 已记录过 PaintCallback 切分日志的材质 generation（诊断用）。
     #[cfg(feature="sdk-js")]
     material_split_gen: u64,
@@ -609,6 +672,8 @@ impl D3d11Runtime {
             material_probe_gen: 0,
             #[cfg(feature="sdk-js")]
             material_probe_epoch: 0,
+            #[cfg(feature="sdk-js")]
+            probe_targets: None,
             #[cfg(feature="sdk-js")]
             material_split_gen: 0,
             #[cfg(feature="sdk-js")]
@@ -1132,6 +1197,13 @@ impl D3d11Runtime {
         // 抓屏纹理左上角的屏幕物理坐标（窗口客户区原点减夹边残差），
         // 对齐上游 Frame.capture.xy；不能直接用 winit 的 origin（跨屏/缩放时可能是旧值）。
         self.wgsl_origin = (screen_x as f32 - residual_x, screen_y as f32 - residual_y);
+        // 同步探测：App 跑 UI 之前先把新激活/改参数的材质类型探好（离屏小 RT 覆盖率），
+        // 这样当帧 UI 里的 effective_skin / PaintCallback 判断立即用上正确分类，不闪帧。
+        #[cfg(feature="sdk-js")]
+        {
+            let ws = window.inner_size();
+            self.probe_material_pre_ui(&u, (ws.width, ws.height));
+        }
         let egui_output = ctx.run_ui(input, |ui| run_ui(&ctx, ui));
         // 自研渲染循环不执行 PlatformOutput::commands；把 hyperlink_to / ctx.open_url
         // 产生的网址攒起来交给外壳，否则设置页的反馈链接点了没反应。
@@ -1359,33 +1431,163 @@ impl D3d11Runtime {
         self.material_theme_staging.is_some()
     }
 
-    /// 读回 backbuffer 指定小块的像素并返回平均 alpha（0..255）。
+    /// 懒创建离屏探测目标（彩色 RT + 回读暂存纹理），只在启用材质且需要探测时用。
     #[cfg(feature="sdk-js")]
-    fn readback_alpha_avg(&self, x: u32, y: u32, w: u32, h: u32) -> Option<u8> {
-        if w == 0 || h == 0 || w > 1024 || h > 1024 { return None; }
-        let staging = self.material_theme_staging.clone()?;
-        let backbuffer = unsafe { self.swap.GetBuffer::<ID3D11Texture2D>(0) }.ok()?;
-        let region = D3D11_BOX {
-            left: x, top: y, right: x + w, bottom: y + h,
-            front: 0, back: 1,
+    fn ensure_probe_targets(&mut self) -> bool {
+        if self.probe_targets.is_some() { return true; }
+        let desc = D3D11_TEXTURE2D_DESC {
+            Width: PROBE_W, Height: PROBE_H, MipLevels: 1, ArraySize: 1,
+            Format: DXGI_FORMAT_R8G8B8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            Usage: D3D11_USAGE_DEFAULT,
+            BindFlags: D3D11_BIND_RENDER_TARGET.0 as u32,
+            CPUAccessFlags: 0, MiscFlags: 0,
         };
+        let mut tex = None;
+        if unsafe { self.device.CreateTexture2D(&desc, None, Some(&mut tex)) }.is_err() { return false; }
+        let Some(tex) = tex else { return false; };
+        let mut rtv = None;
+        if unsafe { self.device.CreateRenderTargetView(&tex, None, Some(&mut rtv)) }.is_err() { return false; }
+        let Some(rtv) = rtv else { return false; };
+        let staging_desc = D3D11_TEXTURE2D_DESC {
+            Width: PROBE_W, Height: PROBE_H, MipLevels: 1, ArraySize: 1,
+            Format: DXGI_FORMAT_R8G8B8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            Usage: D3D11_USAGE_STAGING, BindFlags: 0,
+            CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32, MiscFlags: 0,
+        };
+        let mut staging = None;
+        if unsafe { self.device.CreateTexture2D(&staging_desc, None, Some(&mut staging)) }.is_err() { return false; }
+        let Some(staging) = staging else { return false; };
+        self.probe_targets = Some(ProbeTargets { tex, rtv, staging });
+        true
+    }
+
+    /// 把一帧材质渲染到离屏小 RT 并读回逐像素 alpha（行优先、行 0 为顶部）。
+    /// 全屏三角形按完整画布 uv 采样（`px = uv * capture.zw`），所以小 RT 就是整画布的
+    /// 降采样；方法内自绑全套状态，结束后把渲染目标切回主后备缓冲（后续 pass 会重设
+    /// 视口/scissor/着色器）。
+    #[cfg(feature="sdk-js")]
+    fn render_probe_alpha(&mut self, frame: &WgslFrame) -> Option<Vec<u8>> {
+        if !self.ensure_probe_targets() { return None; }
+        let (tex, rtv, staging) = {
+            let t = self.probe_targets.as_ref()?;
+            (t.tex.clone(), t.rtv.clone(), t.staging.clone())
+        };
+        let ps = self.material_ps.clone()?;
+        let vs = self.material_vs.as_ref().unwrap_or(&self.glass.vs);
         unsafe {
-            self.ctx.CopySubresourceRegion(&staging, 0, 0, 0, 0, &backbuffer, 0, Some(&region));
+            let ctx = &self.ctx;
             let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
-            if self.ctx.Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).is_err() { return None; }
+            if ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
+                ptr::copy_nonoverlapping(frame as *const WgslFrame as *const u8,
+                    mapped.pData as *mut u8, std::mem::size_of::<WgslFrame>());
+                ctx.Unmap(&self.glass.wgsl_frame_cbuf, 0);
+            }
+            ctx.ClearRenderTargetView(&rtv, &[0.0, 0.0, 0.0, 0.0]);
+            ctx.OMSetRenderTargets(Some(&[Some(rtv.clone())]), None);
+            ctx.VSSetShader(vs, None);
+            ctx.PSSetShader(&ps, None);
+            ctx.PSSetConstantBuffers(0, Some(&[Some(self.glass.wgsl_frame_cbuf.clone())]));
+            ctx.PSSetConstantBuffers(1, Some(&[Some(self.glass.plugin_cbuf.clone())]));
+            ctx.PSSetShaderResources(1, Some(&[Some(self.glass.bg_srv.clone())]));
+            let samplers = [None, None, Some(self.glass.sampler.clone())];
+            ctx.PSSetSamplers(0, Some(&samplers));
+            ctx.RSSetViewports(Some(&[D3D11_VIEWPORT {
+                TopLeftX: 0.0, TopLeftY: 0.0, Width: PROBE_W as f32, Height: PROBE_H as f32,
+                MinDepth: 0.0, MaxDepth: 1.0,
+            }]));
+            ctx.RSSetScissorRects(Some(&[RECT {
+                left: 0, top: 0, right: PROBE_W as i32, bottom: PROBE_H as i32,
+            }]));
+            ctx.OMSetBlendState(&self.glass.blend, Some(&[0.0; 4]), u32::MAX);
+            ctx.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            ctx.Draw(3, 0);
+            ctx.CopyResource(&staging, &tex);
+            let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
+            if ctx.Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).is_err() {
+                if let Some(rt) = self.rt.clone() { ctx.OMSetRenderTargets(Some(&[Some(rt)]), None); }
+                return None;
+            }
             let pitch = mapped.RowPitch as usize;
-            let bytes = std::slice::from_raw_parts(mapped.pData.cast::<u8>(), pitch * h as usize);
-            let (mut sum, mut n) = (0u32, 0u32);
-            for row in 0..h as usize {
-                let line = &bytes[row * pitch..row * pitch + w as usize * 4];
-                for px in line.chunks_exact(4) {
-                    sum += px[3] as u32;
-                    n += 1;
+            let bytes = std::slice::from_raw_parts(mapped.pData.cast::<u8>(), pitch * PROBE_H as usize);
+            let mut alphas = vec![0u8; (PROBE_W * PROBE_H) as usize];
+            for y in 0..PROBE_H as usize {
+                let line = &bytes[y * pitch..];
+                for x in 0..PROBE_W as usize {
+                    alphas[y * PROBE_W as usize + x] = line[x * 4 + 3];
                 }
             }
-            self.ctx.Unmap(&staging, 0);
-            (n > 0).then_some((sum / n) as u8)
+            ctx.Unmap(&staging, 0);
+            if let Some(rt) = self.rt.clone() { ctx.OMSetRenderTargets(Some(&[Some(rt)]), None); }
+            Some(alphas)
         }
+    }
+
+    /// 用展开态/收起态两帧离屏探测材质类型并写回宿主标志；结束后恢复真实帧参数。
+    /// 离屏探测不画到交换链，不污染当前帧画面，也不依赖每帧绘制流程。
+    #[cfg(feature="sdk-js")]
+    fn probe_and_classify(&mut self, expanded: &WgslFrame, collapsed: &WgslFrame,
+                          body: [f32; 4], canvas: (f32, f32), epoch: u64,
+                          restore: &WgslFrame) -> bool {
+        let Some(a_exp) = self.render_probe_alpha(expanded) else { return false; };
+        let Some(a_col) = self.render_probe_alpha(collapsed) else { return false; };
+        // 恢复真实帧参数供本帧主 pass 使用。
+        unsafe {
+            let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
+            if self.ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
+                ptr::copy_nonoverlapping(restore as *const WgslFrame as *const u8,
+                    mapped.pData as *mut u8, std::mem::size_of::<WgslFrame>());
+                self.ctx.Unmap(&self.glass.wgsl_frame_cbuf, 0);
+            }
+        }
+        let cov_exp = probe_coverage(&a_exp, PROBE_W, PROBE_H, body, canvas);
+        let cov_col = probe_coverage(&a_col, PROBE_W, PROBE_H, body, canvas);
+        let (covers, covers_collapsed) = classify_material_coverage(cov_exp, cov_col);
+        crate::gpu_glass::set_material_covers_body(covers);
+        crate::gpu_glass::set_material_covers_collapsed(covers_collapsed);
+        self.material_probe_gen = self.material_gen;
+        self.material_probe_epoch = epoch;
+        crate::wgc::log(&format!(
+            "[wgsl-mat] probe coverage expanded={cov_exp:.2} collapsed={cov_col:.2} -> {}",
+            if covers { "covers-body" } else if covers_collapsed { "overlay-covers-collapsed" } else { "overlay-only" }
+        ));
+        true
+    }
+
+    /// 同步探测：在 App 跑 UI 之前（或首帧玻璃 pass 之前）立即给新激活/改参数的材质分类。
+    /// 之前分类要等一帧绘制完才生效，宿主那帧仍按旧类型画岛体 → 切换材质闪 1~2 帧。
+    /// `win_size` 用于上一帧还没有玻璃几何快照时（比如从经典皮肤首次切到材质）构造
+    /// 一个画布中心的典型岛体矩形，仅用于统计覆盖率，不参与真实绘制。
+    #[cfg(feature="sdk-js")]
+    pub fn probe_material_pre_ui(&mut self, params: &GlassParams, win_size: (u32, u32)) {
+        self.sync_material_shader();
+        if self.material_ps.is_none() || !self.material_is_wgsl { return; }
+        if crate::gpu_glass::lens_hlsl() && !crate::gpu_glass::material_glass_under() { return; }
+        let epoch = crate::local_plugins::material_d3d11::probe_epoch();
+        if self.material_probe_gen == self.material_gen && self.material_probe_epoch == epoch { return; }
+        let mut probe_u = *params;
+        let invalid = probe_u.bounds[0] <= -9000.0 || probe_u.extra[1] <= 1.0 || probe_u.extra[2] <= 1.0
+            || probe_u.bounds[2] <= 4.0 || probe_u.bounds[3] <= 4.0;
+        if invalid {
+            let cw = win_size.0.max(64) as f32;
+            let ch = win_size.1.max(48) as f32;
+            let bw = (cw * 0.85).max(32.0).min(cw);
+            let bh = (ch * 0.50).max(24.0).min(ch);
+            probe_u.bounds = [(cw - bw) * 0.5, (ch - bh) * 0.5, bw, bh];
+            probe_u.extra = [bh.min(bw) * 0.5, cw, ch, 0.0];
+            probe_u.params[1] = probe_u.params[1].max(0.1);
+        }
+        let plugin = crate::local_plugins::material_d3d11::active_params();
+        let brightness = crate::gpu_glass::background_luma().clamp(0.0, 1.0);
+        let frame = WgslFrame::from_glass(&probe_u, plugin, self.glass.bg_w, self.glass.bg_h,
+            self.wgsl_time, self.wgsl_origin, 1.0, 0.0, 0.0, brightness);
+        let mut expanded = frame;
+        expanded.shape[1] = 1.0;
+        let mut collapsed = frame;
+        collapsed.shape[1] = 0.0;
+        let canvas = (probe_u.extra[1], probe_u.extra[2]);
+        let _ = self.probe_and_classify(&expanded, &collapsed, frame.body, canvas, epoch, &frame);
     }
 
     /// 材质渲染出的岛体明暗 → 主题色判定（文字/控件用白字还是深墨字）。
@@ -1514,12 +1716,6 @@ impl D3d11Runtime {
             self.sync_base_shader();
         }
         #[cfg(feature="sdk-js")]
-        let mut probe_frame: Option<WgslFrame> = None;
-        #[cfg(feature="sdk-js")]
-        let mut probe_collapsed_frame: Option<WgslFrame> = None;
-        #[cfg(feature="sdk-js")]
-        let mut probe_epoch: u64 = 0;
-        #[cfg(feature="sdk-js")]
         let mut real_frame: Option<WgslFrame> = None;
         #[cfg(feature="sdk-js")]
         let mut base_frame: Option<WgslFrame> = None;
@@ -1567,17 +1763,16 @@ impl D3d11Runtime {
                         self.wgsl_time, self.wgsl_origin, expansion, speed, self.wgsl_morph, brightness));
                 }
                 // 参数改变可能切换覆盖语义（例如某个设置决定是否盖住岛体），也要重探。
+                // 同步探测：若 pre-UI 阶段没探成（例如首帧没有有效几何快照），这里用真实帧
+                // 在主 pass 之前补一次离屏探测（不画交换链）。
                 let epoch = crate::local_plugins::material_d3d11::probe_epoch();
                 if self.material_probe_gen != self.material_gen || self.material_probe_epoch != epoch {
-                    probe_epoch = epoch;
-                    // 展开态探测它是否整套自绘岛体（见下方 probe）；
-                    // 再用收起态探测「收起态盖住岛体」的叠加材质（透明标）。
-                    let mut probe = frame;
-                    probe.shape[1] = 1.0;
-                    probe_frame = Some(probe);
-                    let mut collapsed = frame;
-                    collapsed.shape[1] = 0.0;
-                    probe_collapsed_frame = Some(collapsed);
+                    let mut probe_expanded = frame;
+                    probe_expanded.shape[1] = 1.0;
+                    let mut probe_collapsed = frame;
+                    probe_collapsed.shape[1] = 0.0;
+                    let canvas = (u.extra[1], u.extra[2]);
+                    let _ = self.probe_and_classify(&probe_expanded, &probe_collapsed, frame.body, canvas, epoch, &frame);
                 }
                 real_frame = Some(frame);
                 // 诊断：前 10 秒每秒打一帧（首帧参数未就绪，需看稳定态）。
@@ -1617,11 +1812,6 @@ impl D3d11Runtime {
                         mapped.pData as *mut u8, std::mem::size_of::<WgslFrame>());
                     self.ctx.Unmap(&self.glass.wgsl_frame_cbuf, 0);
                 }
-            }
-            #[cfg(feature="sdk-js")]
-            if probe_frame.is_some() {
-                // 探测要读回中心像素：先准备好 staging 纹理，避免与下面的 ctx 借用冲突。
-                let _ = self.ensure_theme_staging();
             }
             let ctx = &self.ctx;
             #[cfg(feature="sdk-js")]
@@ -1719,68 +1909,6 @@ impl D3d11Runtime {
             }]));
             ctx.OMSetBlendState(&self.glass.blend, Some(&[0.0; 4]), u32::MAX);
             ctx.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-            #[cfg(feature="sdk-js")]
-            if let (Some(probe), Some(collapsed_probe), Some(real)) = (probe_frame, probe_collapsed_frame, real_frame) {
-                // 探测材质类型：展开态岛体中心 alpha 高 → 整套自绘（covers-body）；
-                // 展开态透明但收起态中心 alpha 高 → 收起态盖住岛体（透明标等）；
-                // 两者都透明 → 仅外圈叠加（跑马灯/多彩描边），保留基础皮肤。
-                let canvas_h = u.extra[2];
-                let x0 = u.bounds[0].max(0.0).floor() as i32;
-                let y0 = (canvas_h - u.bounds[1] - u.bounds[3]).max(0.0).floor() as i32;
-                let x1 = (u.bounds[0] + u.bounds[2]).min(win_w as f32).ceil() as i32;
-                let y1 = (canvas_h - u.bounds[1]).min(win_h as f32).ceil() as i32;
-                if x1 - x0 >= 6 && y1 - y0 >= 6 {
-                    // 采样岛体内部 5 个点（中心 + 上下左右 1/4 处）取最大 alpha：
-                    // 比只测中心更不容易被局部镂空/局部覆盖的材质误判。
-                    let (cx, cy) = ((x0 + x1) / 2, (y0 + y1) / 2);
-                    let (dx, dy) = ((x1 - x0) / 4, (y1 - y0) / 4);
-                    let clamp_x = |x: i32| (x - 2).clamp(x0.max(0), (x1 - 4).max(x0.max(0))) as u32;
-                    let clamp_y = |y: i32| (y - 2).clamp(y0.max(0), (y1 - 4).max(y0.max(0))) as u32;
-                    let points: Vec<(u32, u32)> = [(cx, cy), (cx - dx, cy), (cx + dx, cy), (cx, cy - dy), (cx, cy + dy)]
-                        .into_iter().map(|(x, y)| (clamp_x(x), clamp_y(y))).collect();
-                    let run_probe = |frame: &WgslFrame| -> Option<u8> {
-                        let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
-                        if self.ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
-                            ptr::copy_nonoverlapping(frame as *const WgslFrame as *const u8,
-                                mapped.pData as *mut u8, std::mem::size_of::<WgslFrame>());
-                            self.ctx.Unmap(&self.glass.wgsl_frame_cbuf, 0);
-                        }
-                        ctx.Draw(3, 0);
-                        let mut best: Option<u8> = None;
-                        for &(bx, by) in &points {
-                            if let Some(a) = self.readback_alpha_avg(bx, by, 4, 4) {
-                                best = Some(best.map_or(a, |b: u8| b.max(a)));
-                            }
-                        }
-                        if let Some(rt) = self.rt.clone() {
-                            ctx.ClearRenderTargetView(&rt, &[0.0, 0.0, 0.0, 0.0]);
-                        }
-                        best
-                    };
-                    let expanded = run_probe(&probe);
-                    let collapsed = run_probe(&collapsed_probe);
-                    if let Some(alpha) = expanded {
-                        let covers = alpha >= 64;
-                        let covers_collapsed = !covers && collapsed.unwrap_or(0) >= 64;
-                        crate::gpu_glass::set_material_covers_body(covers);
-                        crate::gpu_glass::set_material_covers_collapsed(covers_collapsed);
-                        self.material_probe_gen = self.material_gen;
-                        self.material_probe_epoch = probe_epoch;
-                        crate::wgc::log(&format!(
-                            "[wgsl-mat] probe body alpha={alpha} collapsed={:?} -> {}",
-                            collapsed,
-                            if covers { "covers-body" } else if covers_collapsed { "overlay-covers-collapsed" } else { "overlay-only" }
-                        ));
-                    }
-                    // 恢复真实帧参数。
-                    let mut mapped = std::mem::zeroed::<D3D11_MAPPED_SUBRESOURCE>();
-                    if self.ctx.Map(&self.glass.wgsl_frame_cbuf, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped)).is_ok() {
-                        ptr::copy_nonoverlapping(&real as *const WgslFrame as *const u8,
-                            mapped.pData as *mut u8, std::mem::size_of::<WgslFrame>());
-                        self.ctx.Unmap(&self.glass.wgsl_frame_cbuf, 0);
-                    }
-                }
-            }
             #[cfg(feature="sdk-js")]
             if wgsl_material && crate::gpu_glass::material_glass_under() {
                 if let (Some(base_ps), Some(base)) = (self.base_ps.as_ref(), base_frame.as_ref()) {
@@ -2120,5 +2248,50 @@ mod wgc_retry_tests {
         assert!(!retry.due(t + Duration::from_millis(199)));
         if !retry.pending() { retry.schedule(t); }
         assert_eq!(retry.backoff_ms, first * 2, "重复排期不得再推进退避");
+    }
+}
+
+#[cfg(all(test, feature="sdk-js"))]
+mod probe_tests {
+    use super::*;
+
+    #[test]
+    fn probe_coverage_counts_inner_body_pixels() {
+        // 64x32 RT（整画布 640x320 降采样），body 居中 320x160；内缩 20% 后有效区域 192x96。
+        let (w, h) = (64u32, 32u32);
+        let body = [160.0, 80.0, 320.0, 160.0];
+        let mut alphas = vec![0u8; (w * h) as usize];
+        // 只在 body 内部靠边一圈涂不透明：外圈描边型材质的典型形态。
+        for y in 0..h {
+            for x in 0..w {
+                let fx = (x as f32 + 0.5) / w as f32 * 640.0;
+                let fy = (y as f32 + 0.5) / h as f32 * 320.0;
+                let inside_body = fx >= 160.0 && fx < 480.0 && fy >= 80.0 && fy < 240.0;
+                let inset = fx >= 192.0 && fx < 448.0 && fy >= 112.0 && fy < 208.0;
+                if inside_body && !inset { alphas[(y * w + x) as usize] = 255; }
+            }
+        }
+        let cov = probe_coverage(&alphas, w, h, body, (640.0, 320.0));
+        assert_eq!(cov, 0.0, "只有外圈描边时内部覆盖率应为 0：{cov}");
+        for a in alphas.iter_mut() { *a = 255; }
+        let cov_full = probe_coverage(&alphas, w, h, body, (640.0, 320.0));
+        assert!((cov_full - 1.0).abs() < 1e-6, "整体不透明覆盖率应为 1：{cov_full}");
+        // body 外的不透明像素不计入（半侧透明）。
+        for y in 0..h {
+            for x in 0..w {
+                let fx = (x as f32 + 0.5) / w as f32 * 640.0;
+                alphas[(y * w + x) as usize] = if fx >= 320.0 { 255 } else { 0 };
+            }
+        }
+        let cov_half = probe_coverage(&alphas, w, h, body, (640.0, 320.0));
+        assert!((cov_half - 0.5).abs() < 0.12, "右半不透明覆盖率应约 0.5：{cov_half}");
+    }
+
+    #[test]
+    fn classify_material_coverage_splits_three_kinds() {
+        assert_eq!(classify_material_coverage(0.8, 0.0), (true, false));   // 整套外观
+        assert_eq!(classify_material_coverage(0.0, 0.9), (false, true));   // 透明标
+        assert_eq!(classify_material_coverage(0.1, 0.2), (false, false));  // 外圈描边
+        assert_eq!(classify_material_coverage(0.6, 0.9), (true, false));   // 展开态已盖住不看收起态
     }
 }
