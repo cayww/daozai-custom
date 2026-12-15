@@ -19,9 +19,10 @@ const STARTUP_WINDOW: Duration = Duration::from_secs(10);
 const CHECK_INTERVAL: Duration = Duration::from_secs(3600);
 const RETRY_INTERVAL: Duration = Duration::from_secs(3600);
 const MANUAL_INTERVAL: Duration = Duration::from_secs(30);
-/// 这些版本只引导用户去浏览器下载安装包覆盖安装：
+/// 这些历史版本只引导用户去浏览器下载安装包覆盖安装：
 /// 应用内更新脚本是「旧版本自带的」，当更新程序本身有改动时旧脚本无法处理新文件，
-/// 因此 v1.5.1（更新脚本加入 -NoRestart、新增 Codex 适配器替换）必须走完整安装包。
+/// v1.5.1 是唯一一次这类例外（更新脚本加入 -NoRestart、新增 Codex 适配器替换）。
+/// 从 v1.5.2 起更新脚本未再变动，一律可用应用内更新；不要把新版本加进这里。
 const BROWSER_ONLY_VERSIONS: &[&str] = &["v1.5.1"];
 
 fn browser_only(tag: &str) -> bool { BROWSER_ONLY_VERSIONS.contains(&tag) }
@@ -1054,6 +1055,20 @@ mod auto_update_tests {
         let next = serde_json::json!({"schema": 1, "version": "v1.5.2", "size": 1024,
             "sha256": "a".repeat(64), "notes": ""});
         assert!(mirror_release(&next, "1.5.1").unwrap().unwrap().package.is_some());
+    }
+
+    /// 仓库里的 Gitee 清单必须能被解析成应用内更新包：size/sha256 缺失会让旧版用户
+    /// 更新时报「数据无效」或只能去浏览器下载。v1.5.2 起更新脚本未变，必须支持应用内更新。
+    #[test]
+    fn shipped_gitee_manifest_supports_in_app_update() {
+        let manifest: serde_json::Value = serde_json::from_str(include_str!("../../updates/latest.json")).unwrap();
+        let tag = manifest["version"].as_str().unwrap();
+        assert_ne!(tag, "v1.5.1", "v1.5.1 是浏览器下载的历史例外，不应作为当前清单");
+        let release = mirror_release(&manifest, "1.5.1").unwrap().unwrap();
+        assert_eq!(release.version, tag);
+        let package = release.package.expect("当前清单必须提供应用内更新包");
+        assert!(package.url.contains(tag));
+        assert_eq!(package.hash.len(), 64);
     }
 
     #[test]

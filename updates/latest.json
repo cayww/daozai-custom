@@ -1,1 +1,1 @@
-{"schema":1,"version":"v1.5.2","notes":"v1.5.2 插件契约全量对齐上游、修复常用网站打开、邮箱增强冲突与通知详情玻璃残留，请到发布页下载完整安装包覆盖安装：https://gitee.com/ireinasuki/daozai-custom/releases/tag/v1.5.2"}
+{"schema":1,"version":"v1.5.2","size":53711282,"sha256":"d69f65cfa7a0256371c62f90db59cc4faf54fadac109b8fc4587dd5bdcabb248","notes":"对齐上游插件契约，修复常用网站打开、邮箱冲突与液态玻璃残留，改进外观材质与渲染稳定性。"}
