@@ -250,6 +250,9 @@ pub(crate) struct Manifest {
     permissions: BTreeMap<String, Value>,
     #[cfg(windows)]
     #[serde(default, deserialize_with = "present_value", skip_serializing_if = "Option::is_none")]
+    loopback_default_url: Option<String>,
+    #[cfg(windows)]
+    #[serde(default, deserialize_with = "present_value", skip_serializing_if = "Option::is_none")]
     network: Option<source_https::Network>,
     #[cfg(windows)]
     #[serde(default, deserialize_with = "present_value", skip_serializing_if = "Option::is_none")]
@@ -683,6 +686,12 @@ impl Manifest {
         let min_refresh = m.min_refresh_seconds();
         if !(min_refresh..=86400).contains(&m.refresh_seconds) {
             return Err(fail(&format!("refreshSeconds 须为 {min_refresh}～86400 秒")));
+        }
+        #[cfg(windows)]
+        if m.loopback_default_url.as_deref().is_some_and(|url| {
+            m.source_kind() != Some(SourceKind::Loopback) || source_read::grant_url(url).is_err()
+        }) {
+            return Err(fail("loopbackDefaultUrl 需要本机回环读取权限和有效的完整回环地址"));
         }
         capabilities::check(&m.runtime, &m.owner, &m.capabilities).map_err(|e| fail(&e))?;
         if m.navigation_icon.is_some() && (m.owner != "status" || !m.has_capability("status.page")) {

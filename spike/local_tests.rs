@@ -962,6 +962,36 @@ fn design_card_example_runs_with_both_installed_manifests() -> Result<()> {
     Ok(())
 }
 
+#[cfg(windows)]
+#[test]
+fn loopback_default_url_is_parsed_and_validated() -> Result<()> {
+    let base = json!({
+        "id": "example.codex-monitor", "name": "任务监控", "author": "示例", "version": "2.0.0",
+        "api": 1, "runtime": "js", "entry": "main.js", "owner": "status",
+        "capabilities": ["status.page", "timer", "action"], "dataVersion": 1,
+        "permissions": {"source.read": "loopback"}, "settings": [],
+        "refreshSeconds": 5,
+        "loopbackDefaultUrl": "http://127.0.0.1:17863/codex"
+    });
+    let manifest: Manifest = serde_json::from_value(base.clone())?;
+    manifest.validate()?;
+    assert_eq!(
+        manifest.loopback_default_url.as_deref(),
+        Some("http://127.0.0.1:17863/codex")
+    );
+
+    // 非回环数据源不得携带该字段。
+    let mut wrong_permission = base.clone();
+    wrong_permission["permissions"] = json!({"source.read": "https"});
+    assert!(serde_json::from_value::<Manifest>(wrong_permission)?.validate().is_err());
+
+    // 非回环地址（如公网 HTTPS）不得作为默认值。
+    let mut wrong_url = base.clone();
+    wrong_url["loopbackDefaultUrl"] = json!("https://example.com/codex");
+    assert!(serde_json::from_value::<Manifest>(wrong_url)?.validate().is_err());
+    Ok(())
+}
+
 #[cfg(feature = "sdk-material")]
 mod material_tests {
     use super::*;

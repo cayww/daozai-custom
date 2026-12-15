@@ -1705,7 +1705,12 @@ impl LocalPlugins {
     fn open_source_dialog(&self, ui: &egui::Ui, id: &str) {
         let url = match self.source_grant(id) {
             Some(SourceGrant::Loopback(url) | SourceGrant::Https { url }) => url.clone(),
-            _ => self.records[id].network().and_then(|network| network.url.clone()).unwrap_or_default(),
+            _ => self.records[id]
+                .package
+                .as_ref()
+                .and_then(|package| package.manifest.loopback_default_url.clone())
+                .or_else(|| self.records[id].network().and_then(|network| network.url.clone()))
+                .unwrap_or_default(),
         };
         let mut dialog = SourceDialog {
             plugin: id.to_owned(), url, network: self.records[id].network().cloned(),
@@ -2711,6 +2716,49 @@ mod source_dialog_tests {
         assert!(!has_text(&confirmed, "此插件未声明该数据源凭据"));
         drop(host);
         let _ = std::fs::remove_dir_all(dir);
+        Ok(())
+    }
+
+    /// 清单声明 loopbackDefaultUrl 时，授权弹窗应预填该地址，用户可直接确认
+    /// （Codex 任务监控 v2 同款）。
+    #[cfg(windows)]
+    #[test]
+    fn loopback_default_url_prefills_the_authorization_dialog() -> Result<()> {
+        const ID: &str = "example.codex-monitor";
+        const URL: &str = "http://127.0.0.1:17863/codex";
+        let dir = std::env::temp_dir().join(format!(
+            "daozai-loopback-default-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos()
+        ));
+        let package = dir.join("package");
+        fs::create_dir_all(&package)?;
+        fs::write(package.join("main.js"), "function refresh(){return {card:'ok'}}")?;
+        fs::write(package.join("cover.png"), include_bytes!("examples/gold-price/cover.png"))?;
+        let manifest = json!({
+            "id": ID, "name": "任务监控", "author": "示例", "version": "2.0.0",
+            "api": 1, "runtime": "js", "entry": "main.js", "cover": "cover.png",
+            "owner": "status", "capabilities": ["status.page", "timer", "action"],
+            "dataVersion": 1, "permissions": {"source.read": "loopback"},
+            "settings": [], "refreshSeconds": 5, "loopbackDefaultUrl": URL
+        });
+        let path = package.join("plugin.json");
+        fs::write(&path, serde_json::to_vec(&manifest)?)?;
+        let mut host = LocalPlugins::open(dir.clone());
+        host.install(&path)?;
+        host.enable(ID, true)?;
+
+        let ctx = egui::Context::default();
+        crate::theme::load_fonts(&ctx);
+        click(&ctx, "授权数据源", |ui| host.standalone_settings(ui, ID));
+        // 预填值应直接进入授权输入框；点授权后保存的 grant 就是该地址。
+        click(&ctx, "授权读取此地址", |ui| host.standalone_settings(ui, ID));
+        match host.source_grant(ID) {
+            Some(SourceGrant::Loopback(url)) => assert_eq!(url, URL),
+            other => panic!("应授权清单预填的回环地址，实际 {other:?}"),
+        }
+        drop(host);
+        let _ = fs::remove_dir_all(dir);
         Ok(())
     }
 }
