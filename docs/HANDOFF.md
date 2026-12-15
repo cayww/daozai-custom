@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-05 12:48
+> **最后更新**：2026-12-15 17:50
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4212,3 +4212,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 修复：`glassy()` 恢复为只认 Liquid/PluginMaterial（GlassLens 走普通前景样式）；`hlsl_glass_pass()` 的 GlassLens 恢复 false。岛体透镜由独立的 `gpu_glass::lens_hlsl` 标志控制，不受影响 → 方案 A 的棚灯外观保持不变，控件前景回到 egui 矢量兜底（翻页黑色圆底、齿轮 hover 提亮、专注/邮件/媒体/配额/天气/待办按钮实心胶囊+hover 一并恢复）。
 - 验证：新增回归测试 `glass_lens_foreground_keeps_egui_controls`（锁定 glassy/hlsl_glass_pass/ctl_glass_ready 三判定 + 液态玻璃对照）；全量 lib **1854 passed / 0 failed / 145 ignored**；实机启动正常。
 - 产物：正式包 `Daozai-Setup-v1.5.2-x64.exe` sha256 `53a053a17ec500a1...`，zip `d882201159a73d9e...`；部署 exe sha256 前 16 `c87be95bd7cfe8a5`（备份 `daozai.exe.bak-d28c0ed3`）。
+
+### 液态玻璃/玻璃透镜投影对齐 4 层落影（2026-12-15 17:50，提交 `79260e26`）
+
+- 用户反馈：液态玻璃与玻璃透镜的岛体投影偏黑，其他皮肤的多层落影很浅、外围接近透明；怀疑早期转 HLSL 写错。
+- 根因：egui 侧非玻璃皮肤走 `shape::shadow_mapped`（`pill_shadow` 同款）4 层落影：`(grow, alpha) = (10,.035)(6.5,.05)(3.5,.07)(1.5,.09)`，每层外扩 `grow*0.6`、羽化宽 `grow*0.9` 线性衰减；`shadow_k = shadow_alpha(0.0, thickness(PH=140))/0.12 ≈ 1.2814`，展开强度 `smoothstep(0.1,0.9,pc)`。叠加后在轮廓处 alpha≈0.28，2.5px 处 0.20，6px 处 0.084，10px 处 0.025，15px 归零。
+- 旧 HLSL（`glass.hlsl` / `glass_lens.hlsl` 各自一份）是单层高斯 `0.28*exp(-(d-1)²/(2*25))`：轮廓处 0.28 相同，但 6px 处 0.17、10px 处 0.055，拖尾长且 σ 按设备像素写死不乘 ppp → 观感偏黑、外围不透明。
+- 修法：两个 HLSL 各加 `layered_shadow(d, ppp, strength)` + `shadow_strength(enable, open)`（强度系数 1.2814、`smoothstep(0.1,0.9,saturate(open))`），`glass.hlsl` 的 DComp 分支与 shadowOnly 分支、`glass_lens.hlsl` 的岛外分支统一换用；`winit_runner::build_glass_params` 的 `lightcfg.w` 补传 `u.expansion`（此前硬编码 0，虽会被 runtime 的 `refresh_glass_uniforms` 覆盖）。
+- 验证：fxc `/T ps_5_0 /E fs` 重编 `glass_ps.bin` sha256 `7510074dc23c00343883e508cfd6bd7f83611c25fbe384a4b6d0ea85c904dfb9`、`glass_lens_ps.bin` sha256 `b517a3cb5a23020113d7cc0a2f81fc73ec68a47f9b4e43057eecc51e17450b16`（无告警）；dev-release 全量 lib `1854 passed / 0 failed / 145 ignored`；dev-release exe sha256 前 16 `533cfa04012c5ad1` 已停进程替换并重启（PID 6276）。未推送、未打包。实机观感待用户确认。
