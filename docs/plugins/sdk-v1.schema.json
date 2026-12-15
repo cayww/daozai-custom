@@ -364,7 +364,11 @@
           "additionalProperties": false
         },
         "shadow": {"type": "number", "minimum": 0, "maximum": 1.5},
-        "foreground": {"enum": ["skin", "glass"], "default": "skin"}
+        "foreground": {"enum": ["skin", "glass"], "default": "skin"},
+        "layer": {
+          "enum": ["body", "overlay", "collapsed"],
+          "description": "可选。声明材质覆盖方式：body 整套接管岛体，overlay 仅外圈叠加保留基础皮肤，collapsed 展开态透明/收起态盖住岛体（透明标）。省略时宿主按展开与收起态离屏覆盖率探测。"
+        }
       },
       "required": ["controls", "spring"],
       "additionalProperties": false

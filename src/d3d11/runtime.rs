@@ -1555,6 +1555,25 @@ impl D3d11Runtime {
         true
     }
 
+    /// 清单声明了 `material.layer` 时直接采用声明分类（跳过离屏覆盖率探测）。
+    /// 返回 true 表示已按声明分类并标记本 generation/epoch 已探测。
+    #[cfg(feature="sdk-js")]
+    fn apply_declared_layer(&mut self, epoch: u64) -> bool {
+        let Some(code) = crate::local_plugins::material_d3d11::layer_hint() else { return false; };
+        let (covers, covers_collapsed, name) = match code {
+            1 => (true, false, "body"),
+            2 => (false, false, "overlay"),
+            3 => (false, true, "collapsed"),
+            _ => return false,
+        };
+        crate::gpu_glass::set_material_covers_body(covers);
+        crate::gpu_glass::set_material_covers_collapsed(covers_collapsed);
+        self.material_probe_gen = self.material_gen;
+        self.material_probe_epoch = epoch;
+        crate::wgc::log(&format!("[wgsl-mat] layer declared={name}"));
+        true
+    }
+
     /// 同步探测：在 App 跑 UI 之前（或首帧玻璃 pass 之前）立即给新激活/改参数的材质分类。
     /// 之前分类要等一帧绘制完才生效，宿主那帧仍按旧类型画岛体 → 切换材质闪 1~2 帧。
     /// `win_size` 用于上一帧还没有玻璃几何快照时（比如从经典皮肤首次切到材质）构造
@@ -1566,6 +1585,7 @@ impl D3d11Runtime {
         if crate::gpu_glass::lens_hlsl() && !crate::gpu_glass::material_glass_under() { return; }
         let epoch = crate::local_plugins::material_d3d11::probe_epoch();
         if self.material_probe_gen == self.material_gen && self.material_probe_epoch == epoch { return; }
+        if self.apply_declared_layer(epoch) { return; }
         let mut probe_u = *params;
         let invalid = probe_u.bounds[0] <= -9000.0 || probe_u.extra[1] <= 1.0 || probe_u.extra[2] <= 1.0
             || probe_u.bounds[2] <= 4.0 || probe_u.bounds[3] <= 4.0;
@@ -1767,12 +1787,14 @@ impl D3d11Runtime {
                 // 在主 pass 之前补一次离屏探测（不画交换链）。
                 let epoch = crate::local_plugins::material_d3d11::probe_epoch();
                 if self.material_probe_gen != self.material_gen || self.material_probe_epoch != epoch {
-                    let mut probe_expanded = frame;
-                    probe_expanded.shape[1] = 1.0;
-                    let mut probe_collapsed = frame;
-                    probe_collapsed.shape[1] = 0.0;
-                    let canvas = (u.extra[1], u.extra[2]);
-                    let _ = self.probe_and_classify(&probe_expanded, &probe_collapsed, frame.body, canvas, epoch, &frame);
+                    if !self.apply_declared_layer(epoch) {
+                        let mut probe_expanded = frame;
+                        probe_expanded.shape[1] = 1.0;
+                        let mut probe_collapsed = frame;
+                        probe_collapsed.shape[1] = 0.0;
+                        let canvas = (u.extra[1], u.extra[2]);
+                        let _ = self.probe_and_classify(&probe_expanded, &probe_collapsed, frame.body, canvas, epoch, &frame);
+                    }
                 }
                 real_frame = Some(frame);
                 // 诊断：前 10 秒每秒打一帧（首帧参数未就绪，需看稳定态）。

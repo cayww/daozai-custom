@@ -1050,6 +1050,8 @@ mod material_tests {
             ("/settings/0/default", json!("NaN")),
             ("/entry", json!("../material.wgsl")),
             ("/entry", json!("material.js")),
+            ("/entry", json!("material.hlsl")),
+            ("/entry", json!("material.dxbc")),
         ] {
             let mut invalid = valid.clone();
             *invalid.pointer_mut(pointer).unwrap() = replacement;
@@ -1163,6 +1165,45 @@ mod material_tests {
     }
 
     #[test]
+    fn material_manifest_validates_optional_layer() -> Result<()> {
+        let mut value = manifest("example.material");
+        let old = serde_json::from_value::<Manifest>(value.clone())?
+            .material
+            .unwrap();
+        assert_eq!(old.layer, None);
+        for (layer, code) in [("body", 1), ("overlay", 2), ("collapsed", 3)] {
+            value["material"]["layer"] = json!(layer);
+            let parsed = serde_json::from_value::<Manifest>(value.clone())?;
+            parsed.validate()?;
+            assert_eq!(parsed.material.unwrap().layer.map(MaterialLayer::code), Some(code));
+        }
+        for invalid in [json!("full"), json!(true), json!(1), Value::Null] {
+            let mut invalid_manifest = value.clone();
+            invalid_manifest["material"]["layer"] = invalid;
+            assert!(
+                serde_json::from_value::<Manifest>(invalid_manifest)
+                    .ok()
+                    .is_none_or(|manifest| manifest.validate().is_err()),
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn material_manifest_rejects_legacy_hlsl_and_dxbc_entries_with_hint() -> Result<()> {
+        for entry in ["material.hlsl", "shaders/material.hlsl", "material.dxbc"] {
+            let mut value = manifest("example.material");
+            value["entry"] = json!(entry);
+            let error = serde_json::from_value::<Manifest>(value)?
+                .validate()
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(".wgsl"), "{entry}: {error}");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn material_package_allows_only_the_manifest_shader_and_documentation() -> Result<()> {
         let root = root();
         let path = package(&root, "example.material")?;
@@ -1211,6 +1252,7 @@ mod material_tests {
         let active = host.active_material().unwrap();
         assert!(active.controls);
         assert!(active.glass_foreground);
+        assert_eq!(active.layer, None);
         assert_eq!(active.shadow, Some(1.0));
         assert_eq!((active.stiffness, active.damping), (1.0, 0.5));
         let mut expected = [48.0, 8.0, 1.5, 87.0, 1.5, 0.9, 1.0];

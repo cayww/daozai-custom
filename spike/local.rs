@@ -174,6 +174,37 @@ struct Material {
     shadow: Option<f32>,
     #[serde(default)]
     foreground: MaterialForeground,
+    /// 可选覆盖方式声明（`material.layer`）：声明后宿主直接按它分类，跳过离屏探测。
+    #[serde(
+        default,
+        deserialize_with = "present_value",
+        skip_serializing_if = "Option::is_none"
+    )]
+    layer: Option<MaterialLayer>,
+}
+
+/// 外观材质覆盖方式（可选清单声明 `material.layer`）。
+/// 声明后宿主不再用展开/收起态离屏覆盖率探测，直接按声明决定绘制顺序与基础皮肤取舍。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MaterialLayer {
+    /// 整套外观接管岛体（展开态盖住岛体）。
+    Body,
+    /// 仅外圈叠加，保留基础皮肤。
+    Overlay,
+    /// 展开态透明、收起态盖住岛体（如透明标）。
+    Collapsed,
+}
+
+impl MaterialLayer {
+    /// runtime 协议码：1=body，2=overlay，3=collapsed；0 表示未声明（走探测）。
+    pub fn code(self) -> u8 {
+        match self {
+            Self::Body => 1,
+            Self::Overlay => 2,
+            Self::Collapsed => 3,
+        }
+    }
 }
 
 fn present_value<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
@@ -425,6 +456,7 @@ pub struct MaterialSpec<'a> {
     pub damping: f32,
     pub shadow: Option<f32>,
     pub glass_foreground: bool,
+    pub layer: Option<MaterialLayer>,
     pub params: [f32; 32],
 }
 #[derive(Deserialize)]
@@ -799,6 +831,13 @@ impl Manifest {
                     "请核对材质归属、屏幕底片权限、能力、弹簧参数和投影强度",
                 ));
             }
+            // 定制版只支持 WGSL 材质（自动转译为 D3D11）；旧式 HLSL/DXBC 材质没有
+            // Frame 布局与控件数据，运行时画不出来，安装时直接明确拒绝而不是静默回退。
+            if !m.entry.ends_with(".wgsl") {
+                return Err(fail(
+                    "材质入口仅支持 .wgsl（定制版自动转译为 D3D11，不再支持 .hlsl/.dxbc）",
+                ));
+            }
         } else if m.material.is_some()
             || (!m.permissions.is_empty() && m.source_kind().is_none())
         {
@@ -816,12 +855,9 @@ impl Manifest {
                 && s.bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
         };
-        // 方案 B：材质包入口为 HLSL 源码或 base64 编码的 DXBC；保留 .wgsl 后缀
-        // 让旧包给出明确的"请改 D3D11 格式"提示，而不是清单层的泛化错误。
+        // 材质包入口只接受 .wgsl（定制版转译为 D3D11）；.hlsl/.dxbc 已在上面明确拒绝。
         let stem = if material {
-            [".hlsl", ".dxbc", ".wgsl"]
-                .iter()
-                .find_map(|suffix| m.entry.strip_suffix(suffix))
+            m.entry.strip_suffix(".wgsl")
         } else {
             let suffix = if m.runtime == "assets" { ".json" } else { ".js" };
             m.entry.strip_suffix(suffix)
@@ -843,7 +879,7 @@ impl Manifest {
 fn validate_code_free_files(
     dir: &Path, manifest: &Path, entry: &Path, material: bool, extra_file: impl Fn(&Path) -> bool,
 ) -> Result<()> {
-    let (package_type, entry_type) = if material { ("材质包", "HLSL/DXBC") } else { ("外观资源包", "JSON") };
+    let (package_type, entry_type) = if material { ("材质包", "WGSL") } else { ("外观资源包", "JSON") };
     let mut folders = vec![dir.to_path_buf()];
     while let Some(folder) = folders.pop() {
         for item in fs::read_dir(folder)? {
@@ -1786,6 +1822,7 @@ impl LocalPlugins {
             damping: material.spring.damping,
             shadow: material.shadow,
             glass_foreground: matches!(material.foreground, MaterialForeground::Glass),
+            layer: material.layer,
             params,
         })
     }

@@ -123,6 +123,8 @@ struct ActiveMaterial {
     params: [f32; 32],
     /// 当前材质是否由 WGSL 转译而来（决定 runtime 用 Frame 布局而非 GlassParams 布局）。
     is_wgsl: bool,
+    /// 清单 `material.layer` 声明覆盖方式：0=未声明（runtime 探测），1=body，2=overlay，3=collapsed。
+    layer: u8,
     /// 编译失败的报错，同源码不重复编译、直接复用该错误。
     error: Option<String>,
 }
@@ -137,6 +139,7 @@ fn active() -> &'static Mutex<ActiveMaterial> {
         vs_dxbc: None,
         params: [0.0; 32],
         is_wgsl: false,
+        layer: 0,
         error: None,
     });
     &ACTIVE
@@ -168,8 +171,15 @@ pub fn probe_epoch() -> u64 {
     lock().probe_epoch
 }
 
+/// 清单 `material.layer` 声明码（1=body，2=overlay，3=collapsed）；未声明返回 None，
+/// 由 runtime 用展开/收起态离屏覆盖率探测判断。
+pub fn layer_hint() -> Option<u8> {
+    let layer = lock().layer;
+    (layer != 0).then_some(layer)
+}
+
 /// App 每帧同步当前激活的材质。只有源码/入口变化时才重新编译，参数变化只更新 uniform。
-pub fn set_active(id: Option<&str>, entry: &str, source: &str, params: [f32; 32]) -> Result<()> {
+pub fn set_active(id: Option<&str>, entry: &str, source: &str, params: [f32; 32], layer: u8) -> Result<()> {
     if id.is_none() || source.is_empty() {
         clear();
         return Ok(());
@@ -180,8 +190,9 @@ pub fn set_active(id: Option<&str>, entry: &str, source: &str, params: [f32; 32]
         let mut state = lock();
         if state.key == key {
             // 同源码：不再重复编译（失败时也不重试，复用上次错误）。
-            if state.params != params {
+            if state.params != params || state.layer != layer {
                 state.params = params;
+                state.layer = layer;
                 state.probe_epoch += 1;
             }
             return Ok(());
@@ -206,6 +217,7 @@ pub fn set_active(id: Option<&str>, entry: &str, source: &str, params: [f32; 32]
     state.id = Some(id.to_owned());
     state.params = params;
     state.is_wgsl = entry.ends_with(".wgsl");
+    state.layer = layer;
     match compiled {
         Ok((dxbc, vs_dxbc)) => {
             state.dxbc = Some(dxbc);
@@ -317,6 +329,7 @@ pub fn clear() {
     state.vs_dxbc = None;
     state.params = [0.0; 32];
     state.is_wgsl = false;
+    state.layer = 0;
     state.error = None;
 }
 

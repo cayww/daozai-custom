@@ -203,10 +203,20 @@ impl App {
             // 液态玻璃的背景来自实时抓屏，有动画/悬停/拖动时要保持高节拍。
             // 外圈叠加型材质（如跑马灯）同样需要持续刷新材质 pass。
             let cursor_in_window = env.cursor.is_some_and(|p| win.contains(p));
+            // 激活的插件外观材质通常自带持续动画（虹彩光浪/方块三界/小柴/液态流动等）：
+            // 静止空闲时也从 idle_fps 提到 30fps，否则 15fps 下动效明显发顿；交互/形变时
+            // 仍满帧 60fps，深休眠仍按 deep_sleep 降到 1Hz。内置玻璃皮肤保持原档位。
+            #[cfg(all(windows, feature="sdk-js"))]
+            let plugin_material = self.active_plugin_material().is_some();
+            #[cfg(not(all(windows, feature="sdk-js")))]
+            let plugin_material = false;
             self.glass_tick = if render_skin.is_gpu_glass() {
-                crate::core::frame::glass_tick(render_skin, self.glass_morph, self.ctl_down, cursor_in_window)
+                let tick = crate::core::frame::glass_tick(render_skin, self.glass_morph, self.ctl_down, cursor_in_window);
+                if tick == 3 && plugin_material { 2 } else { tick }
             } else if self.glass_morph > 0.01 || self.ctl_down || cursor_in_window {
                 1
+            } else if plugin_material {
+                2
             } else {
                 3
             };
@@ -343,6 +353,7 @@ impl App {
             // 仅外圈叠加型叠在皮肤上，底座由 set_base_lens / HLSL 玻璃 pass 提供。
             crate::local_plugins::material_d3d11::set_active(
                 Some(spec.id), spec.entry, spec.source, spec.params,
+                spec.layer.map_or(0, |layer| layer.code()),
             )
         } else if builtin_lens {
             // 内置玻璃透镜已改为 HLSL 预编译 PS（glass_lens_ps.bin），不再走 WGSL 转译。

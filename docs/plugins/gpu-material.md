@@ -74,6 +74,7 @@
 | `material.spring` | 必填。`stiffness` 0.2 至 3.0，`damping` 0.1 至 1.0，由宿主计算弹簧后传入着色器 |
 | `material.shadow` | 可选，0 至 1.5。岛体外围投影强度，由宿主按岛体轮廓绘制。不写时沿用基础皮肤 |
 | `material.foreground` | 可选，`"skin"`（默认）或 `"glass"`，见「前景样式」 |
+| `material.layer` | 可选，`"body"`（整套接管岛体）/ `"overlay"`（仅外圈叠加、保留基础皮肤）/ `"collapsed"`（展开态透明、收起态盖住岛体，如透明标）。声明后宿主跳过覆盖率探测直接采用；不写时宿主用展开与收起态离屏覆盖率自动判断 |
 | `settings` | 最多 32 项，只允许 `number` 类型，按声明顺序放进着色器的 `params` |
 | `settings[].min/max/step` | 必填，`step` 大于 0 且不超过 `max - min`，`default` 在范围内 |
 | `settings[].unit` | 可选，滑块数值后显示的单位，最多 4 个字符，例如 `"px"`、`"%"`。只用于显示，宿主不做换算 |
