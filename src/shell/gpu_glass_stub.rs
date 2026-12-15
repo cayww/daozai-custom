@@ -165,6 +165,20 @@ pub fn material_covers_body() -> Option<bool> {
     }
 }
 // 叠加型材质 + GPU 玻璃基础皮肤（液态玻璃）时，材质 pass 之前还要画一遍 HLSL 玻璃 pass。
+/// 内置玻璃透镜走 HLSL 预编译 PS（而非 WGSL 转译材质）的标志。
+/// app 每帧按皮肤设置；runtime 在 draw_glass 里读它选择 lens_ps。
+static LENS_HLSL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// 是否用 HLSL 预编译的玻璃透镜 PS。
+pub fn lens_hlsl() -> bool {
+    LENS_HLSL.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// 由 app 每帧同步：皮肤为玻璃透镜且无整体接管材质时置 true。
+pub fn set_lens_hlsl(on: bool) {
+    LENS_HLSL.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 static MATERIAL_GLASS_UNDER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// App 每帧同步：材质 pass 之前是否需要先跑内置 HLSL 玻璃 pass。
 pub fn set_material_glass_under(on: bool) {
@@ -245,6 +259,8 @@ pub struct GlassUniforms {
     pub light_follow: f32,
     /// 岛体投影开关（设置「岛体投影」）→ shader lightcfg.z。投影由 HLSL 画在玻璃 pass。
     pub shadow: f32,
+    /// 动画时间（app.frame.env.t），供 glass_lens.hlsl 的棚灯相位使用。
+    pub time: f32,
     pub active: bool,
 }
 
@@ -252,7 +268,7 @@ static UNIFORMS: std::sync::Mutex<GlassUniforms> = std::sync::Mutex::new(GlassUn
     body_rect: [0.0; 4], radius: 0.0, chroma: 0.0, refract: 0.0, morph: 0.0, material: 0.0,
     blur: 0.0, band: 0.0, edge_w: 0.0, edge_op: 0.0, pointer: [0.0; 2],
     pointer_active: false, expansion: 0.0,
-    light_follow: 0.0, shadow: 1.0, active: false,
+    light_follow: 0.0, shadow: 1.0, time: 0.0, active: false,
 });
 
 pub fn uniforms() -> GlassUniforms {
@@ -268,6 +284,11 @@ pub fn set_body(rect: Rect, radius: f32, pointer: (f32, f32), material: f32) {
         u.material = material;
         u.active = true;
     }
+}
+
+/// 动画时间 → glass_lens.hlsl 的棚灯相位。
+pub fn set_time(v: f32) {
+    if let Ok(mut u) = UNIFORMS.lock() { u.time = v; }
 }
 
 /// 展开进度（0=药丸，1=完整面板）→ WGSL 材质 Frame.shape.y。

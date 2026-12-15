@@ -1,9 +1,8 @@
 //! App 的 frame 相关方法。
 use super::*;
 
-/// 上游内置玻璃透镜材质（暗色棚灯光学，glass_lens.wgsl）。
 /// 选中「玻璃透镜」皮肤时作为内置 WGSL 材质走 D3D11 转译路径，与液态玻璃区分。
-const GLASS_LENS_SHADER: &str = include_str!("../../render/material_wgsl/glass_lens.wgsl");
+/// 内置玻璃透镜已改为 HLSL 预编译 PS（glass_lens_ps.bin），由 runtime 直接加载。
 impl App {
     /// v0.5.4：把系统音量与蓝牙设备状态同步进界面；只在连接/断开时提示一次。
     pub(super) fn sync_device(&mut self, env: &Env) {
@@ -218,6 +217,12 @@ impl App {
         // 液态玻璃走内置 HLSL 玻璃 pass；玻璃透镜走内置 glass_lens.wgsl 材质（保持原有效果）。
         let lens_under = self.settings.skin == crate::model::Skin::GlassLens && self.material_overlay();
         crate::gpu_glass::set_material_glass_under(self.hlsl_glass_pass() || lens_under);
+        // 内置玻璃透镜改走 HLSL 预编译 PS：仅当皮肤=玻璃透镜且无整体接管材质时。
+        // 叠加型材质（多彩描边等）叠在玻璃透镜上时保留底座，lens_hlsl 仍有效（HLSL 底座带投影）。
+        let lens_hlsl = self.effective_skin() == crate::model::Skin::GlassLens
+            || (self.settings.skin == crate::model::Skin::GlassLens && self.material_overlay());
+        crate::gpu_glass::set_lens_hlsl(lens_hlsl);
+        crate::gpu_glass::set_time(self.t as f32);
         // 液态玻璃深/浅主题：自动模式按 OKLab 感知亮度判断（0.61/0.73 滞回避免闪），
         // 手动模式直接固定深或浅；WCAG luma 只做极端值兜底：过亮必须深墨字、过暗必须白字。
         // GPU 透镜已在展开期提前放行，矢量预览与 GPU 读同一个 liquid_k，
@@ -328,22 +333,9 @@ impl App {
             // 每帧同步激活材质到 D3D11 运行时。源码未变时只更新参数，不会重复编译。
             // 不再把 settings.skin 改写为「插件材质」：整套外观型材质由 effective_skin()
             // 临时接管渲染；仅外圈叠加型材质（跑马灯等）保留用户选择的皮肤作为基础外观。
-            // 玻璃透镜是上游内置的 WGSL 材质（暗色棚灯反光），优先级高于插件材质。
+            // 内置玻璃透镜已改为 HLSL 预编译 PS（glass_lens_ps.bin），由 gpu_glass::lens_hlsl
+            // 标志在 runtime 里直接选 PS，不再需要 WGSL 转译或 set_base_lens 底座。
             let builtin_lens = self.settings.skin == crate::model::Skin::GlassLens;
-            let lens_params = {
-                let mut params = [0.0_f32; 32];
-                params[0] = if crate::bar_layout::animations_enabled() { 1.0 } else { 0.0 };
-                params
-            };
-            // 叠加型材质（只画外圈，如多彩描边）叠在玻璃透镜上时：材质 pass 被插件占用，
-            // 但底座必须仍是内置玻璃透镜材质（glass_lens.wgsl），不能换成液态玻璃 HLSL pass。
-            if builtin_lens && self.material_overlay() {
-                let _ = crate::local_plugins::material_d3d11::set_base_lens(
-                    "material.wgsl", GLASS_LENS_SHADER, lens_params,
-                );
-            } else {
-                crate::local_plugins::material_d3d11::clear_base_lens();
-            }
             let applied = if let Some(spec) = self.plugins.active_material() {
                 // 选中的插件材质优先于皮肤（含玻璃透镜）：整套外观型接管岛体；
                 // 仅外圈叠加型叠在皮肤上，底座由 set_base_lens / HLSL 玻璃 pass 提供。
@@ -351,11 +343,10 @@ impl App {
                     Some(spec.id), spec.entry, spec.source, spec.params,
                 )
             } else if builtin_lens {
-                // 内置玻璃透镜：上游 glass_lens.wgsl 原样转译，
-                // param(0) 控制棚灯反光是否随动画推进（0=静止）。
-                crate::local_plugins::material_d3d11::set_active(
-                    Some("@daozai/glass-lens"), "material.wgsl", GLASS_LENS_SHADER, lens_params,
-                )
+                // 内置玻璃透镜已改为 HLSL 预编译 PS（glass_lens_ps.bin），不再走 WGSL 转译。
+                // 清掉可能残留的转译材质，避免 runtime 误用 material_ps。
+                crate::local_plugins::material_d3d11::clear();
+                Ok(())
             } else {
                 crate::local_plugins::material_d3d11::clear();
                 Ok(())

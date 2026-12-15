@@ -206,6 +206,10 @@ fn refresh_glass_uniforms(u: &mut GlassParams) {
     // lightcfg: x=高光模式, y=shadowOnly(材质路径临时置1), z=投影开关, w=展开进度。
     // 投影在 shader 里乘 w：收起态(0)无投影，展开态(1)完整投影（所有皮肤一致）。
     u.lightcfg = [snap.light_follow, 0.0, snap.shadow, snap.expansion];
+    // glass_lens.hlsl 的参数通道（内置液态玻璃不使用 meta2）：
+    // x=棚灯动画开关, y=透明反光模式, z=水滴开关(透镜时为0), w=时间。
+    // 动画开关跟随动效设置；时间用 uniform 里的 env 时间（与 app 的 frame.env.x 同源）。
+    u.meta2 = [if crate::bar_layout::animations_enabled() { 1.0 } else { 0.0 }, 0.0, 0.0, snap.time];
     u.tint = if snap.material > 0.5 { [0.96, 0.97, 1.0, 0.10] } else { [0.55, 0.72, 0.90, 0.10] };
     let shape = crate::gpu_glass::shape_params();
     u.notch = [shape[0] * ppp, shape[1] * ppp, shape[2], 1.0];
@@ -365,6 +369,8 @@ fn drain_actions(
 struct GlassPipeline {
     vs: ID3D11VertexShader,
     ps: ID3D11PixelShader,
+    /// 内置玻璃透镜的 HLSL 预编译 PS（glass_lens_ps.bin）。
+    lens_ps: ID3D11PixelShader,
     cbuf: ID3D11Buffer,
     sampler: ID3D11SamplerState,
     blend: ID3D11BlendState,
@@ -733,11 +739,14 @@ impl D3d11Runtime {
     fn create_glass_pipeline(device: &ID3D11Device, bg_w: u32, bg_h: u32) -> windows::core::Result<GlassPipeline> {
         let vs_blob = include_bytes!("../../shaders/glass_vs.bin");
         let ps_blob = include_bytes!("../../shaders/glass_ps.bin");
+        let lens_ps_blob = include_bytes!("../../shaders/glass_lens_ps.bin");
         unsafe {
             let mut vs = None;
             device.CreateVertexShader(vs_blob, None, Some(&mut vs))?;
             let mut ps = None;
             device.CreatePixelShader(ps_blob, None, Some(&mut ps))?;
+            let mut lens_ps = None;
+            device.CreatePixelShader(lens_ps_blob, None, Some(&mut lens_ps))?;
             let mut cbuf = None;
             device.CreateBuffer(
                 &D3D11_BUFFER_DESC {
@@ -810,7 +819,7 @@ impl D3d11Runtime {
                 }, None, Some(&mut wgsl_frame_cbuf))?;
 
             Ok(GlassPipeline {
-                vs: vs.unwrap(), ps: ps.unwrap(), cbuf: cbuf.unwrap(),
+                vs: vs.unwrap(), ps: ps.unwrap(), lens_ps: lens_ps.unwrap(), cbuf: cbuf.unwrap(),
                 plugin_cbuf: plugin_cbuf.unwrap(),
                 sampler: sampler.unwrap(), blend: blend.unwrap(),
                 bg_srv: bg_srv.unwrap(), bg_tex, bg_w, bg_h,
@@ -1450,7 +1459,7 @@ impl D3d11Runtime {
                 }
             }
             #[cfg(feature="sdk-js")]
-            let wgsl_material = self.material_is_wgsl && self.material_ps.is_some();
+            let wgsl_material = self.material_is_wgsl && self.material_ps.is_some() && !crate::gpu_glass::lens_hlsl();
             #[cfg(feature="sdk-js")]
             if wgsl_material {
                 // WGSL 转译 shader 用上游 Frame 布局：b0=Frame, b1=plugin,
@@ -1572,10 +1581,14 @@ impl D3d11Runtime {
             #[cfg(not(feature="sdk-js"))]
             let vs = &self.glass.vs;
             ctx.VSSetShader(vs, None);
+            // 玻璃透镜走 HLSL 预编译 PS（与液态玻璃同路径，统一 cbuffer/采样/投影）。
+            // 有 WGSL 材质（叠加材质）时主 pass 画材质，底座 pass 画 lens_ps（见下方 under 分支）。
+            let lens_hlsl = crate::gpu_glass::lens_hlsl();
             #[cfg(feature="sdk-js")]
-            let ps = self.material_ps.as_ref().unwrap_or(&self.glass.ps);
+            let ps = if wgsl_material { self.material_ps.as_ref().unwrap() }
+                     else if lens_hlsl { &self.glass.lens_ps } else { &self.glass.ps };
             #[cfg(not(feature="sdk-js"))]
-            let ps = &self.glass.ps;
+            let ps = if lens_hlsl { &self.glass.lens_ps } else { &self.glass.ps };
             ctx.PSSetShader(ps, None);
             #[cfg(feature="sdk-js")]
             if wgsl_material {
@@ -1702,10 +1715,11 @@ impl D3d11Runtime {
                         self.ctx.Unmap(&self.glass.plugin_cbuf, 0);
                     }
                 } else {
-                    // 叠加型材质 + 液态玻璃皮肤：先画内置 HLSL 玻璃 pass（岛体/阴影/控件透镜），
-                    // 再让材质 pass 以预乘 alpha 叠在外圈上。
+                    // 叠加型材质 + 玻璃底座：先画内置 HLSL 玻璃 pass（岛体/阴影/控件透镜），
+                    // 再让材质 pass 以预乘 alpha 叠在外圈上。玻璃透镜底座用 lens_ps。
                     ctx.VSSetShader(&self.glass.vs, None);
-                    ctx.PSSetShader(&self.glass.ps, None);
+                    let base_ps = if lens_hlsl { &self.glass.lens_ps } else { &self.glass.ps };
+                    ctx.PSSetShader(base_ps, None);
                     ctx.PSSetConstantBuffers(0, Some(&[Some(self.glass.cbuf.clone())]));
                     ctx.PSSetConstantBuffers(1, Some(&[Some(self.glass.plugin_cbuf.clone())]));
                     ctx.PSSetShaderResources(0, Some(&[Some(self.glass.bg_srv.clone())]));
