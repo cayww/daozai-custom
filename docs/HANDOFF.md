@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-16 00:11
+> **最后更新**：2026-12-16 00:20
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4554,3 +4554,23 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   默认 features 与 sdk-js,sdk-material 两种配置均编译通过（提交 `9c98cb1d`）。
 - 验证：全量 lib `2020 passed / 0 failed / 156 ignored`（`--test-threads=1`）；双 bin 编译通过；
   exe sha256 前 16 `0FE40826C1596A8C` 已替换并重启（PID 33476）。
+
+### 排查自研渲染循环与 eframe 原生架构差异（2026-12-16 00:20，提交 `98458630`）
+
+- 用户问：因为架构不同（自研 winit+D3D11 循环 vs 上游 eframe 原生），还有没有其他类似
+  「常用网站点链接不拉起浏览器」的隐患。做了系统排查。
+- egui 0.38 `PlatformOutput.commands` 有 4 类：CopyText / TextSelectionSettled / CopyImage / OpenUrl。
+  `egui-winit::handle_platform_output` 本身会处理全部（含 OpenUrl），但定制版用
+  `default-features = false` 且未启用 `webbrowser` / accesskit，`open_url_in_browser()`
+  内部走 warn 分支什么都不做；CopyText 走 egui-winit 进程内 clipboard 回退，不写系统剪贴板。
+  因此必须自研 drain。上游用 vendored eframe 0.31（启用 direct-composition），无此问题。
+- 全量复查渲染路径 drain 覆盖：主视口 runtime.rs（split_output 后）、独立子视口 render()、
+  immediate 子视口 paint_output()（本轮发现遗漏并补齐）、winit_runner.rs 子窗口同步 UI（本来就有）。
+  现在 4 条路径全部在 handle_platform_output 前 drain OpenUrl + CopyText。
+- 架构守卫：every_platform_output_handler_drains_commands_first 静态扫描两个渲染文件，
+  确保每个 handle_platform_output 前 30 行内有 drain，新增渲染路径忘 drain 会测试失败。
+- 未处理项（低风险，不动）：TextSelectionSettled / CopyImage（PRIMARY 选择 / 图片剪贴板，
+  插件不用、用户无感）；accesskit 屏幕阅读器（上游 vendored 也未显式启用）；IME direct-composition
+  （定制版有自己的 src/ui/input.rs 体系，改动风险大，属另一类问题非命令丢弃）。
+- 验证：全量 lib `2021 passed / 0 failed / 156 ignored`；双 bin 编译通过；
+  exe sha256 前 16 `C0D6F43902E09D78` 已替换并重启（PID 13168）。
