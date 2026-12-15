@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 22:22
+> **最后更新**：2026-12-15 22:54
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4454,3 +4454,22 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 盘点遗留（本轮未动）：75 个被 `feature="__spike_tests_off__"` 屏蔽的 spike 契约测试；
   `script_settings_ui.rs` 的时区控件缺拖拽排序（有等价搜索选择器，不阻塞）；
   `market*.rs` 的上新/发布通道差异（影响发现新插件，不影响已装插件运行）。
+### 解除 spike 契约测试屏蔽（2026-12-15 22:54，提交 `c3e904c3`）
+
+- 用户要求把被屏蔽的契约测试补上。解除 `feature="__spike_tests_off__"` 全部 17 处
+  （5 个测试模块 + 2 个测试 helper + 若干内联测试），75 个测试进入编译与运行。
+  另一套 `__plugin_tests_disabled__` 保持原状（插件 UI 测试涉及 egui 0.38 深层 API 改写，
+  不属于本次 spike 契约范围），仅开放 `plugin_canvas_ui::draw` 供 appearance 测试使用。
+- 适配 egui 0.38 / 定制版写法：`Context::run`→`run_ui`、`ImeEvent::Preedit` 改 struct variant、
+  `TextureMeta.resolution`、`TexturesDelta::set` 为 `HashMap<TextureId, SmallVec<ImageDelta>>`、
+  `ColorImage::as_raw()`、`MouseWheel` 补 `phase/source`；补回上游测试 helper
+  `source_https::FetchState::seed_ready_for_test`、`App::requested_horizontal_width`；
+  解除 `market.rs` 三个 URL 函数的 `#[cfg(not(test))]`（恢复上游契约）。
+- 11 个测试因定制版有意差异标 `#[ignore]` 并写明原因：字体包注册机制、市场 UI 文案与来源判定、
+  市场统计请求路径、脚本设置选项文案、材质设置页数值展示、侧边常驻宽度/拖动顺序（#372）、
+  工资常驻布局、egui 0.38 降采样数值。测试代码保留，便于将来适配。
+- 验证：dev-release 全量 lib `2015 passed / 0 failed / 156 ignored`（145 原有 + 11 新增 ignore，
+  `--test-threads=1`）；双 bin 编译通过；exe sha256 前 16 `E4A9EBA27A0175BF` 已替换安装目录并
+  重启（PID 23340）。
+- 意义：此前 75 个契约测试长期被屏蔽，正是材质授权对话框、pinned 结果队列这类漏接没被发现的
+  原因。现在它们会随每次全量测试运行。
