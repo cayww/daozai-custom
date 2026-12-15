@@ -250,6 +250,16 @@ impl App {
         let push=|out:&mut Vec<crate::gpu_glass::Ctl>,ctl:Ctl,rect:Rect,radius:f32,alpha:f32,shift:f32|{
             if alpha<=0.001 {return;}
             let s=self.ctl_scale(ctl);
+            // 材质 Frame 的 ctl_rect / ctl_shape.radius 是**未缩放的静态几何**，
+            // 缩放系数单独放在 ctl_spring.z（着色器 pick_control 里自己乘一次：
+            // half_size = rect.zw * 0.5 * spring.z、radius = ctrl.x * spring.z）。
+            // 上游 material/controls.rs 也是这个契约。以前这里把 ctl_scale 预先乘进
+            // rect/radius 又同时塞进 ctl_spring.z，等于缩放了两次（入场 0.94²、
+            // 按压 1.055²），而宿主普通皮肤按钮只按 1-0.05·press 缩小 →
+            // foreground:skin 材质下所有控件底板都比宿主按钮大/小一圈，出现两层。
+            // HLSL 玻璃透镜（for_material=false）仍由宿主预先乘 ctl_scale，
+            // 保证透镜与前景图标共用同一根弹簧。
+            let geom_scale=if for_material {1.0}else{s};
             let short=rect.width().min(rect.height());
             let mag=if ctl==Ctl::Seek {1.0+0.9*self.seek_drag.pos.clamp(0.0,1.0)}else{ctl.mag()};
             let rect=if shift!=0.0 && !matches!(ctl,Ctl::Gear|Ctl::NavL|Ctl::NavR|Ctl::CalAdd) {
@@ -263,10 +273,14 @@ impl App {
             };
             let idx=ctl.idx();
             let press=if ctl==Ctl::Seek {self.seek_drag.pos.clamp(0.0,1.0)} else {self.ctl_press[idx].pos.clamp(0.0,1.0)};
+            // 上游 Seek 拖动放大镜：drag_scale = 1+0.9·drag 乘在静态登记几何上，
+            // 而普通皮肤前景登记的是半径 4.5 的小圆点。材质层同理把拖动倍率交给
+            // ctl_spring.z，静止时仍是 9×9 小圆点，拖动时才放大，不预烘进 ctl_rect。
+            let spring_scale=if for_material && ctl==Ctl::Seek {1.0+0.9*press}else{s};
             let hover=self.ctl_hover[idx].pos.clamp(0.0,1.0);
             out.push(crate::gpu_glass::Ctl {
-                rect:Rect::from_center_size(rect.center(),rect.size()*s).translate(origin.to_vec2()),
-                radius:radius*s,
+                rect:Rect::from_center_size(rect.center(),rect.size()*geom_scale).translate(origin.to_vec2()),
+                radius:radius*geom_scale,
                 mag,
                 // 短边相对原歌词卡（78px）缩放：27px 圆片 → 0.39，20px 胶囊 → 0.30。
                 refract:(short/70.0).clamp(0.30,1.0),
@@ -275,7 +289,7 @@ impl App {
                 role:ctl.role(),
                 hover,
                 press,
-                scale:s,
+                scale:spring_scale,
             });
         };
         let material_visible=for_material && self.open && self.reveal>=0.6;

@@ -615,6 +615,29 @@ fn has_text(shapes:&[egui::epaint::ClippedShape],phrase:&str)->bool{
 
 
 
+/// 外观材质 Frame 的 ctl_rect / ctl_shape.radius 必须是**未缩放的静态几何**：
+/// 与宿主实际绘制的按钮逐像素一致，缩放单独放 ctl_spring.z 由着色器乘一次
+/// （上游 material/controls.rs 同契约）。若宿主预先把 ctl_scale 乘进 rect/radius，
+/// foreground:skin 材质下所有控件底板会缩放两次，与宿主普通皮肤按钮错开一层。
+#[test]
+fn material_controls_publish_static_geometry_and_spring_scale() {
+    let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut h = H::new();
+    h.app.page = crate::app::FOCUS_PAGE;
+    h.app.open = true;
+    h.app.reveal = 1.0;
+    let ctl = crate::core::ctl::Ctl::Focus;
+    let (rect, radius) = h.app.ctl_geom(ctl).expect("专注按钮几何应存在");
+    let ctls = h.app.material_controls(Pos2::ZERO);
+    let c = ctls.iter().find(|c| {
+        (c.rect.min.x - rect.min.x).abs() < 0.001 && (c.rect.min.y - rect.min.y).abs() < 0.001
+    }).expect("材质应发布专注按钮控件");
+    assert!((c.radius - radius).abs() < 1e-4, "材质圆角应与宿主按钮一致: {} vs {}", c.radius, radius);
+    assert!((c.rect.width() - rect.width()).abs() < 1e-4 && (c.rect.height() - rect.height()).abs() < 1e-4,
+        "材质底板尺寸应与宿主按钮一致（不再预乘 ctl_scale）: {:?} vs {:?}", c.rect.size(), rect.size());
+    assert!((c.scale - h.app.ctl_scale(ctl)).abs() < 1e-4, "缩放应只放在 ctl_spring.z");
+}
+
 /// 时光岛展开页不能空白：回归 backdrop 从未注入导致 page_time_island 提前 return 的 bug。
 #[test]
 fn time_island_expanded_page_is_not_blank() {
