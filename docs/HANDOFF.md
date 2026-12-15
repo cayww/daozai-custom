@@ -4135,3 +4135,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 
 - 定制版自身编译告警清零：过时 egui API（`Id::new`/`Ui::id`/`TextEdit::vertical_align`）替换为 `Id::unique`/`Ui::scope_id`/`TextEdit::align(Align2)`；可见性不匹配收紧；死代码直接删除（不再用 allow）。vendor/ 按用户要求保持不动，第三方告警原样保留。
 - 重新打包 release 并对齐发布说明/更新清单哈希：安装器 462ddd13...，zip 5c6b3ba5...（size 53273178）。未跑全量测试（用户要求）。
+
+### v1.5.0 后补：上游宠物动作合并复核（2026-12-15 11:40）
+
+- 用户对照上游 v0.6.77 更新说明（跟随视线 / 听歌戴耳机 / 夜里盖被子）复核合并结果：视线跟随已有旧版内联算法，耳机与被子确实漏合；同批漏掉的还有低电电池、发热风扇与拖动回弹。
+- 从 upstream/main `src/pet.rs` 补移植：`pointer_gaze` 距离归一化算法、`Prop{Battery,Fan,Blanket}` 与 `battery/fan/blanket/headphones` 矢量绘制、`Pet::environment/prop/follow_drag`、`lean` 弹簧及姿态/绘制联动；`draw_music` 现在先画耳机。
+- `App::update_pet` 接入 `current_hour`、CPU/GPU 温度（性能模块开启且温度监测开启时）与 `drag_glide` 速度，调用 `environment/follow_drag`；低电沿用 `battery_rings()`，联网断开不误抱电池。
+- 测试：新增 `pointer_gaze`、道具状态优先级、拖动回弹三项定向测试；`pet::tests` 9 passed / 1 ignored / 0 failed。未跑全量（沿用用户要求）。
+- dev-release exe sha256 前 16 `894a5c1a512a8f6a`，已部署本机（备份 `daozai.exe.bak-78c14567`）。本改动尚未推送/发版。

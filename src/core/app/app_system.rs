@@ -255,7 +255,15 @@ impl App {
         let visible = available && self.pet_a > 0.7 && self.progress() < 0.1;
         self.pet.advance(self.dt, visible);
         let state = self.pet_state();
-        let gaze = env.cursor.map(|p| [((p.x-cx)/28.0).clamp(-3.0,3.0), ((p.y-15.0)/40.0).clamp(-1.0,1.5)])
+        // 上游 v0.6.76/77：环境道具（低电电池 / 发热风扇 / 夜间被子）与拖动回弹。
+        let temperatures = if allowed && self.settings.performance_temperature && self.module_on(PERFORMANCE_PAGE) {
+            [self.performance.latest.cpu_temp, self.performance.latest.gpu_temp]
+        } else { [None, None] };
+        self.pet.environment(low_battery, temperatures, self.current_hour);
+        let speed = self.drag_glide.filter(|_| available && crate::bar_layout::animations_enabled())
+            .map_or(0.0, |glide| glide.vel / crate::model::ISLAND_OFFSET_MAX as f32);
+        self.pet.follow_drag(speed, self.dt);
+        let gaze = env.cursor.map(|p| crate::pet::pointer_gaze(p.x - cx, p.y - 15.0))
             .unwrap_or([(self.t as f32 * 0.35).sin()*0.8, 0.0]);
         if !self.deep_sleep {self.pet.step(state, self.t, self.dt, gaze, visible);}
     }
