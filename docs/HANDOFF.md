@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 18:18
+> **最后更新**：2026-12-15 18:53
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4240,3 +4240,12 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   - 配套：`winit_runner::draw_main` 中 `ppp = scale`、输入缩放比 `ratio = scale / native`（`scale_root_input` 与 `rt.render root_scale` 用 ratio）；`main.rs` 跨屏定位统一用 `ctx.pixels_per_point()`；`app_focus` 拖动几何与 `display_layout::drag_target` 改为接收绝对像素比；星雨/深海特效相对倍率 = `island_scale / screen_scale`；`native.rs` 注释同步；大小提示文案更新（zh/en）。
 - 验证：新增 `island_shadow_toggle_is_shown_on_appearance_page_for_every_skin`、`island_size_default_follows_screen_scale_and_caps_at_200`、`settings_load_resolves_island_size_absolute_and_migrates_legacy_values`；dev-release 全量 lib **1857 passed / 0 failed / 145 ignored**。
 - 部署：dev-release exe sha256 前 16 `8d6aafc2397c2677`，已替换并重启（PID 15648）。实机核对：用户旧配置 `island_size=125`（旧相对值，125% 屏）被折算为 155%，窗口 1488×623 = 960×402×1.55，观感与升级前 156.25% 一致；未推送、未打包。
+
+### 岛体大小语义回退 + 配置页投影开关移除 + v1.5.2 release 重打包（2026-12-15 18:53，提交 `4fa76257`）
+
+- 用户确认「岛体大小」只需把上限 140→200，其余保持旧语义：百分比仍是「相对系统缩放的倍率」，默认/恢复默认 100，140% 仍与旧版一样大（125% 屏上 140% → ppp 1.75，画布 1680×704；18:16 那版绝对语义下 140% 只有 1.40 倍所以变小了）。
+- 回退上一提交 `ff5c0450` 的绝对缩放：删 `screen_scale/set_screen_scale/default_island_size`，恢复 `winit_runner::draw_main` 的 `ppp = native × island_scale` 与 `scale_root_input(scale)`、`main.rs` 跨屏 `d.scale(...)`、`app_focus` 的 `zoom/target.scale(zoom)` 与 `drag_target(zoom)`、`app_paint` 特效倍率、`native.rs` 注释、外观页恢复默认=100。
+- 过渡自测版（18:16）曾把绝对值写进用户配置（`island_size=165` + `island_size_abs=1`）：`Settings::load` 见该标记用 `fold_absolute_island_size(abs, native_display_scale(display_id))` 折回倍率（165/1.25=132→130），新保存不再写标记；无标记旧配置原样读。实机：165+标记 → 130 → ppp 1.625 → 窗口 1560×653。
+- 删除皮肤配置弹窗（`liquid_glass_config_window` 与 legacy）里的「岛体投影」开关，只留外观页「岛体外观」卡那一个；大小提示文案改为「最大可调到 200%」（zh/en）。
+- 测试：dev-release 全量 lib `1857 passed / 0 failed / 145 ignored`；正式版 profile 全量 lib 同样 `1857 passed`。
+- 正式包（`-CargoProfile release`，需 PATH 前置 `C:\Users\cay\.dotnet` 提供 .NET 10.0.405 供 CPU 采集器还原，否则 publish.ps1 报「无法还原 CPU 采集器依赖」）：setup `Daozai-Setup-v1.5.2-x64.exe` 49,371,335 B sha256 `f755c3c82074846c0c4de5da13bf81a2aa14e7551dd93c1f80d6a7e6fdd3859d`；zip `Daozai-v1.5.2-windows-x64.zip` 53,727,934 B sha256 `e713abddb778e10103bed840dba5bc55752408e423ba7135ee2220a0263e2a7a`；`dist/SHA256SUMS.txt` 已更新。release exe sha256 `a2fb5718e650f0e241f61111a596d53ea174bcc145c90d49c32ebbffb3929101` 已部署到安装目录并重启（PID 32748）。未推送、未上传 Release；`updates/latest.json` 仍指 v1.5.1、未动。
