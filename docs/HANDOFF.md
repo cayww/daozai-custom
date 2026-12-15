@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 20:10
+> **最后更新**：2026-12-15 20:18
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4289,3 +4289,14 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   - runtime `wgsl_material` 改为 `... && (!lens_hlsl || material_glass_under())`，玻璃透镜+叠加时先画 `lens_ps` 底座再画材质。
   - 新增 `D3d11Runtime::draw_material_overlay_after_ui`，在 `render()` 的 egui 渲染之后重置 viewport/scissor/blend 再 `Draw(3,0)`；`draw_glass` 内主材质 Draw 在 `material_after_ui()` 时跳过，避免外沿双重叠加。
 - 验证：全量 lib `1862 passed / 0 failed / 145 ignored`；dev-release exe sha256 `bb6b7013331a6090…` 已部署重启（PID 17336）；当前设置 `skin=glass_lens`，重启后 `diagnostics/wgsl-mat.log` 出现材质帧日志，确认玻璃透镜的材质 pass 分支已激活。实机观感待确认。
+
+### 透明标（收起态盖住岛体的叠加材质）在 egui 自绘皮肤上把内容一起盖没（2026-12-15 20:18，提交 `f78c6ec8`）
+
+- 用户反馈：插件「透明标」（`cijianke.transparent-island`，收起态背景变透明）只在液态玻璃/玻璃透镜有效，其它外观整个收起态岛仔看不见。
+- 材质源码：`cover_opacity = 1 - smoothstep(0.02, 0.35, shape.y)`，`edge_coverage = 1 - smoothstep(0,1,body_sdf_exact)`，返回 `backdrop*alpha, alpha` —— 展开态中心 alpha=0，收起态整块岛体 alpha=1（背景采样）。
+- 根因：展开态探测中心透明 → 被判 overlay-only；`fee1ece2` 把所有 overlay 材质改到 egui 之后画，结果收起态用背景采样把 egui 的文字/图标也盖住。液态/玻璃透镜内容在 egui 层、材质在玻璃 pass 内，故正常。
+- 修法（提交 `f78c6ec8`）：
+  - runtime 探测增加收起态帧（`shape.y=0`）：展开态中心 alpha≥64 → covers-body；否则收起态≥64 → `overlay-covers-collapsed`；都低 → `overlay-only`。`gpu_glass::set_material_covers_collapsed` 记录，清材质时一并复位。
+  - `material_after_ui` 仅对 `overlay-only`（描边型）为真；`overlay-covers-collapsed` 仍在 egui 之前画（内容之下）。
+  - `App::material_collapsed_cover()`（overlay + covers_collapsed + 非 GPU 玻璃皮肤）；`paint_body` 用 `smoothstep(0.02,0.35,progress)` multiply_opacity 淡出 egui 皮肤底色，收起态只留材质背景采样，内容仍可见。
+- 验证：编译通过；按用户要求未跑全量测试。运行中 `active-material=cijianke.transparent-island`、`skin=glass_lens`，`diagnostics/liquid-glass.log` 出现 `probe body alpha=0 collapsed=Some(255) -> overlay-covers-collapsed`，分类正确。dev-release exe sha256 前 16 `ee8096e0ac87c7d8` 已部署重启（PID 26440）。其余皮肤实机待确认。
