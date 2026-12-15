@@ -2110,7 +2110,14 @@ impl PlainWindow {
     pub fn paint_output(&mut self, window: &winit::window::Window, egui_ctx: &egui::Context,
                         viewport_id: egui::ViewportId, output: egui::FullOutput) {
         egui_winit::update_viewport_info(&mut self.viewport_info, egui_ctx, window, false);
-        let (ro, po, viewports) = super::renderer::split_output(output);
+        let (ro, mut po, viewports) = super::renderer::split_output(output);
+        // egui-winit 未启用 webbrowser feature，OpenUrl 会被它静默吞掉；先摘出来排队。
+        for url in crate::app::drain_open_url_commands(&mut po.commands) {
+            crate::app::queue_open_url(url);
+        }
+        for text in crate::app::drain_copy_text_commands(&mut po.commands) {
+            crate::clipboard::copy_text(&text);
+        }
         if let Some(vo) = viewports.get(&viewport_id) {
             egui_winit::process_viewport_commands(egui_ctx, &mut self.viewport_info,
                 vo.commands.clone(), window, &mut self.actions);

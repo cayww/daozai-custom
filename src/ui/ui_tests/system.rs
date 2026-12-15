@@ -36,6 +36,29 @@ fn open_url_commands_are_drained_for_native_shell(){
     assert!(matches!(&commands[0],egui::OutputCommand::CopyText(text) if text=="keep"));
 }
 
+/// 架构守卫：自研渲染循环不执行 egui 的 OpenUrl/CopyText 命令（egui-winit 未启用
+/// webbrowser/arboard），每个 handle_platform_output 之前都必须先把命令摘出来排队，
+/// 否则插件里点链接、复制内容会静默失效。新增渲染路径时若忘了 drain，此测试会失败。
+#[test]
+fn every_platform_output_handler_drains_commands_first(){
+    for path in [
+        concat!(env!("CARGO_MANIFEST_DIR"), "/src/d3d11/runtime.rs"),
+        concat!(env!("CARGO_MANIFEST_DIR"), "/src/shell/winit_runner.rs"),
+    ] {
+        let src=std::fs::read_to_string(path).unwrap();
+        let lines:Vec<&str>=src.lines().collect();
+        for (i,line) in lines.iter().enumerate() {
+            if line.contains("handle_platform_output") && !line.contains("fn ") && !line.contains("//") {
+                let before=lines[i.saturating_sub(30)..=i].join("\n");
+                assert!(before.contains("drain_open_url_commands"),
+                    "{path}:{} 的 handle_platform_output 前缺少 OpenUrl drain",i+1);
+                assert!(before.contains("drain_copy_text_commands"),
+                    "{path}:{} 的 handle_platform_output 前缺少 CopyText drain",i+1);
+            }
+        }
+    }
+}
+
 /// 自研渲染循环必须从 run_ui 返回的 FullOutput 里摘 OpenUrl，不能从 ctx.output_mut() 读：
 /// 后者在 pass 结束后已被取走，插件画布 hit.open（常用网站）会因此静默丢链接。
 #[test]
