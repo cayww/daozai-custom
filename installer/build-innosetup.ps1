@@ -40,6 +40,7 @@ $iss = Join-Path $installerDir 'daozai.iss'
 $targetDir = Join-Path $projectRoot ('target\' + $CargoProfile)
 $exe = Join-Path $targetDir 'daozai.exe'
 $bridge = Join-Path $targetDir 'daozai-bridge.exe'
+$codexAdapter = Join-Path $targetDir 'daozai-codex-adapter.exe'
 $haloExe = Join-Path $projectRoot ('vendor\halo-rust\target\' + $CargoProfile + '\daozai-halo.exe')
 $hidProbe = Join-Path $projectRoot ('vendor\halo-rust\target\' + $CargoProfile + '\hid-probe.exe')
 $cpuProbeExe = Join-Path $targetDir 'cpu-temperature-probe\CpuTemperatureProbe.exe'
@@ -71,7 +72,7 @@ if (-not $SkipBuild) {
         & (Join-Path $projectRoot 'tools\cpu-temperature-probe\publish.ps1') -OutputDirectory $cpuProbeOut | Out-Host
         if ($LASTEXITCODE -ne 0) { throw 'CPU 采集器构建失败' }
         $env:DAOZAI_BUNDLED_CPU_PROBE = (Get-Item -LiteralPath $cpuProbeExe).FullName
-        & cargo build --locked --profile $CargoProfile --features sdk-js,sdk-material --bin daozai --bin daozai-bridge
+        & cargo build --locked --profile $CargoProfile --features sdk-js,sdk-material --bin daozai --bin daozai-bridge --bin daozai-codex-adapter
         if ($LASTEXITCODE -ne 0) { throw '主程序构建失败' }
         & cargo build --locked --profile $CargoProfile --manifest-path (Join-Path $projectRoot 'vendor\halo-rust\Cargo.toml')
         if ($LASTEXITCODE -ne 0) { throw '内置电量组件构建失败' }
@@ -115,7 +116,7 @@ if (-not $iscc) {
 }
 
 # ---------- 前置检查 ----------
-foreach ($f in @($iss, $exe, $bridge, $haloExe, $hidProbe)) {
+foreach ($f in @($iss, $exe, $bridge, $codexAdapter, $haloExe, $hidProbe)) {
     if (-not (Test-Path -LiteralPath $f)) {
         throw "缺少文件：$f（去掉 -SkipBuild 重新运行，或先手动构建对应 profile）"
     }
@@ -198,6 +199,7 @@ Copy-Item -LiteralPath (Join-Path $projectRoot 'resources\media-plugins') -Desti
 Copy-Item -LiteralPath $haloExe -Destination (Join-Path $staging 'daozai-halo.exe')
 Copy-Item -LiteralPath $hidProbe -Destination (Join-Path $staging 'hid-probe.exe')
 Copy-Item -LiteralPath $bridge -Destination (Join-Path $staging 'daozai-bridge.exe')
+Copy-Item -LiteralPath $codexAdapter -Destination $staging
 Copy-Item -LiteralPath (Join-Path $projectRoot 'browser-bridge\extension\sw.js') -Destination (Join-Path $staging 'sw.js')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'browser-bridge\extension\manifest.json') -Destination (Join-Path $staging 'manifest.json')
 @('LICENSE', 'THIRD_PARTY_NOTICES.txt') | ForEach-Object {

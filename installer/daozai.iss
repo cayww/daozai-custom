@@ -58,6 +58,8 @@ Source: "..\target\{#TargetProfile}\daozai.exe"; DestDir: "{app}"; Flags: ignore
 Source: "..\assets\daozai.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; 浏览器扩展桥宿主：独立精简版二进制（不链接 GUI 栈，约 460KB），复制为 daozai_bridge.exe。
 Source: "..\target\{#TargetProfile}\daozai-bridge.exe"; DestDir: "{app}\bridge"; DestName: "daozai_bridge.exe"; Flags: ignoreversion
+; Codex 桌面共享会话适配器：桌面端通过 CODEX_CLI_PATH 指向它，把 stdio 请求转发到本机共享 App Server。
+Source: "..\target\{#TargetProfile}\daozai-codex-adapter.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; 无线设备电量组件：Rust 实现（约 514KB），随应用分发，主程序直接启动。
 Source: "..\vendor\halo-rust\target\{#TargetProfile}\daozai-halo.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; HID 身份探针：关于页「收集诊断」生成 hid-dump.txt 时用（product string / VID PID / usage）。

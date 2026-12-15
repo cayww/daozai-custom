@@ -760,3 +760,9 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - 本机未安装 PawnIO 驱动（采集器返回 `driver_not_detected`），Windows 热区计数器也不可用，因此正式包仍需装 PawnIO 或运行 Core Temp 才能读 CPU 封装温度。
 - 重打正式包：`dist/Daozai-Setup-v1.5.1-x64.exe`（sha256 `267c9a4f5700e7fd69406a505d408ca2bc2dec6fc3162237aecfbcb512b88f2c`）。
 - 验证：全量 lib **1850 passed / 0 failed / 145 ignored**。
+
+
+## 39. Codex 适配器加入打包链（2026-12-15 14:04）
+
+- `installer/build-innosetup.ps1` 增加 `--bin daozai-codex-adapter` 构建、文件检查与便携 zip 复制；`installer/daozai.iss` `[Files]` 增加 `{app}\daozai-codex-adapter.exe`；`Cargo.toml` 注释同步。
+- 重打正式包：安装包 sha256 `818ac25e1616d481bb1410b26c8790daef3959779ff577a9ee2e4ad64421ae3b`；zip sha256 `585542436dd11c83f5aa43b2c76c2654f43f5a33b5a97054f5506ef7582c8a62`。

@@ -26,7 +26,7 @@ path = "src/main.rs"
 name = "daozai-bridge"
 path = "src/bin/daozai-bridge/main.rs"
 
-# 上游 v0.6.72：Codex 共享会话适配器（独立 bin，仅供联调）。
+# 上游 v0.6.72：Codex 共享会话适配器（独立 bin，随安装包与便携包分发）。
 [[bin]]
 name = "daozai-codex-adapter"
 path = "src/bin/daozai-codex-adapter.rs"

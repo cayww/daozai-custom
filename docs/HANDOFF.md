@@ -4177,3 +4177,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 修复：`cpu_native.rs` 对齐上游——`runas` 提权启动、保留校验句柄到启动后、已采样时直接返回。
 - 说明：CPU 封装温度仍需单独安装 PawnIO 驱动（或运行 Core Temp）；Windows 热区兜底在本机无计数器。已重打 v1.5.1 正式包：`dist/Daozai-Setup-v1.5.1-x64.exe`（sha256 `267c9a4f...`）、`Daozai-v1.5.1-windows-x64.zip`。
 - 验证：全量 lib **1850 passed / 0 failed / 145 ignored**；`CpuTemperatureProbe --self-test` 通过；实机采集器运行返回 `driver_not_detected`（驱动未装）。
+
+
+### 7.0zzzzz-co Codex 适配器加入打包链（2026-12-15 14:04）
+- 需求：上游 `daozai-codex-adapter.exe`（Codex 桌面共享会话 stdio↔WebSocket 适配器）加入定制版正式包。
+- 改动：`installer/build-innosetup.ps1` 构建 `--bin daozai-codex-adapter`、前置检查 `target/<profile>/daozai-codex-adapter.exe`、便携 zip 根目录随包复制；`installer/daozai.iss` 的 `[Files]` 加入 `{app}\daozai-codex-adapter.exe`；`Cargo.toml` 注释更新为随安装包与便携包分发。
+- 产物：`dist/Daozai-Setup-v1.5.1-x64.exe`（sha256 `818ac25e...`）、`Daozai-v1.5.1-windows-x64.zip`（sha256 `58554243...`，根目录含 `daozai-codex-adapter.exe` 803,328 字节）。
+- 说明：CPU 自采集需先安装 PawnIO 驱动是正常设计（LibreHardwareMonitor 通过 PawnIO 读 CPU 传感器）；无驱动时也可用已运行的 Core Temp 或 Windows 热区兜底。
