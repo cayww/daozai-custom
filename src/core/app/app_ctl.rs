@@ -39,6 +39,14 @@ impl App {
         let has=!self.player.now.title.is_empty();
         let disc=|x:f32,y:f32,r:f32|(Rect::from_center_size(Pos2::new(x,y),Vec2::splat(r*2.0)),r);
         let arrow_y=self.nav_arrow_y();
+        // 前景样式会影响宿主实际画出来的控件形状，材质拿到的 ctl_rect/radius 必须
+        // 与宿主这一帧画的那一份一致（上游 controls.rs 从实际绘制登记，同理）：
+        // - 媒体圆钮：玻璃风格半径 11.5，普通皮肤前景半径 12.5（且只在 hover 画圈）；
+        // - 翻页箭头：玻璃风格半径 12，普通皮肤前景是半径 9 的实心圆；
+        // - 进度条圆钮：玻璃风格是 28×20 胶囊，普通皮肤前景是半径 4.5 的小圆点。
+        // 不一致时材质会在宿主按钮外多画一层更大/形状不同的控件底板（两层观感）。
+        let media_r = if self.glassy() { MEDIA_CTL_R } else { 12.5 };
+        let nav_r = if self.glassy() { 12.0 } else { 9.0 };
         // 日程编辑器/任务弹窗整页替换 panel_body，齿轮与翻页箭头都不画 ——
         // 几何也要跟着消失，否则 GPU 会画出一颗没有图标的空透镜。
         let chrome_gone=self.calendar.draft.is_some() || self.task_dialog.is_some();
@@ -47,17 +55,17 @@ impl App {
         let editor=self.calendar.draft.as_ref().filter(|d|d.picker.is_none());
         Some(match ctl {
             Ctl::Gear=>{if chrome_gone {return None;} disc(394.0,18.0,13.0)}
-            Ctl::Lyric=>{if !media||!has {return None;} disc(74.0,118.0,MEDIA_CTL_R)}
-            Ctl::Prev=>{if !media||!has {return None;} disc(162.0,118.0,MEDIA_CTL_R)}
-            Ctl::Play=>{if !media||!has {return None;} disc(210.5,118.0,MEDIA_CTL_R)}
-            Ctl::Next=>{if !media||!has {return None;} disc(258.0,118.0,MEDIA_CTL_R)}
-            Ctl::Volume=>{if !music||!has {return None;} disc(367.0,118.0,MEDIA_CTL_R)}
+            Ctl::Lyric=>{if !media||!has {return None;} disc(74.0,118.0,media_r)}
+            Ctl::Prev=>{if !media||!has {return None;} disc(162.0,118.0,media_r)}
+            Ctl::Play=>{if !media||!has {return None;} disc(210.5,118.0,media_r)}
+            Ctl::Next=>{if !media||!has {return None;} disc(258.0,118.0,media_r)}
+            Ctl::Volume=>{if !music||!has {return None;} disc(367.0,118.0,media_r)}
             Ctl::IslandLyrics=>{
                 if !music||!has||self.side() {return None;}
                 (Rect::from_min_size(Pos2::new(279.0,108.0),Vec2::new(68.0,20.0)),10.0)
             }
-            Ctl::NavL=>{if !self.nav_arrows_visible() || chrome_gone || self.subpage.is_some() {return None;} disc(21.0,arrow_y,12.0)}
-            Ctl::NavR=>{if !self.nav_arrows_visible() || chrome_gone || self.subpage.is_some() {return None;} disc(398.0,arrow_y,12.0)}
+            Ctl::NavL=>{if !self.nav_arrows_visible() || chrome_gone || self.subpage.is_some() {return None;} disc(21.0,arrow_y,nav_r)}
+            Ctl::NavR=>{if !self.nav_arrows_visible() || chrome_gone || self.subpage.is_some() {return None;} disc(398.0,arrow_y,nav_r)}
             // 进度条圆钮：位置随播放进度移动，和 pages.rs 共用 seek_geom() 保证对齐。
             // 形状按 LiquidGlass-Pack-v2 的滑块圆钮标准：未拖是横向小胶囊（50×36 的
             // 比例 → 本坐标 28×20）、不着重放大（mag=1，就是一块浅玻璃）；拖动时整体
@@ -66,6 +74,11 @@ impl App {
             Ctl::Seek=>{
                 if !media||!has {return None;}
                 let (x,y,_r)=self.seek_geom();
+                if !self.glassy() {
+                    // 普通皮肤前景的进度条圆钮是半径 4.5 的小圆点（拖动也不放大），
+                    // 几何与它逐像素对齐；否则材质会按 28×20 胶囊画一层大玻璃片。
+                    return Some((Rect::from_center_size(Pos2::new(x,y),Vec2::splat(9.0)),4.5));
+                }
                 let sp=self.seek_drag.pos.clamp(0.0,1.0);
                 let k=1.0+0.9*sp;
                 (Rect::from_center_size(Pos2::new(x,y),Vec2::new(28.0*k,20.0*k)),10.0*k)
@@ -130,7 +143,8 @@ impl App {
                 let w=tab_w*(1.0+st)*sc;
                 let h=(19.0*(1.0-st*0.35)*sc).min(19.0);
                 // 透镜中心 = 当前段中心，逐像素对齐 pages.rs 的文字（滑动位置随 s）。
-                (Rect::from_center_size(Pos2::new(list_x+tab_w/2.0+(tab_w+tab_gap)*s,42.5),Vec2::new(w,h)),(h*0.5).min(9.5))
+                // 圆角跟宿主选中的静态底片一致（半径 6），否则材质画成 9.5 胶囊会叠出两层不同形状。
+                (Rect::from_center_size(Pos2::new(list_x+tab_w/2.0+(tab_w+tab_gap)*s,42.5),Vec2::new(w,h)),(h*0.5).min(6.0))
             }
             // 「全部账号」筛选 chip：收件箱与回收站同一坐标（pages.rs 两个分支共用）。
             // 邮件详情页整页换正文，工具栏不在，几何随之消失。
@@ -138,7 +152,8 @@ impl App {
                 if page!=5 || self.subpage.is_some() || self.mail.open_uid.is_some()
                     || self.mail.accounts.is_empty() {return None;}
                 let (_,_,_,acct_x,acct_w)=self.mail_filter_layout();
-                (Rect::from_min_size(Pos2::new(acct_x,33.0),Vec2::new(acct_w,19.0)),9.5)
+                // 宿主账号筛选底片是圆角 6 的圆角块（不是胶囊），材质底板沿用同一圆角。
+                (Rect::from_min_size(Pos2::new(acct_x,33.0),Vec2::new(acct_w,19.0)),6.0)
             }
             // 邮件页空态「去添加」：只在无账号的引导态出现（pages.rs page_mail 同一条件）。
             Ctl::MailSetup=>{
