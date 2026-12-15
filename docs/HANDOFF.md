@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-16 00:52
+> **最后更新**：2026-12-16 01:45
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4613,3 +4613,27 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   当前运行版本也是 1.5.2，parse_release 返回 None（不提示自更新到同版本，符合预期）；release 相关 18 测试通过。
 - 未做：未 git push、未上传 Gitee/GitHub Release、未部署 release exe 到本机运行目录（本机继续用 dev-release）。
   上传时需用上面 sha256 核对。
+
+### v1.5.2 双平台上传 + 取消浏览器下载限制（2026-12-16 01:45，提交 `163d730a`）
+
+- 用户要求：两边都上传；v1.5.2 不需要浏览器下载，代码里改掉限制。
+- 代码改动 `src/shell/updates.rs`：`BROWSER_ONLY_VERSIONS` 保持只有历史例外 v1.5.1，
+  注释明确「从 v1.5.2 起更新脚本未再变动，一律可应用内更新，不要把新版本加进这里」；
+  新增测试 `shipped_gitee_manifest_supports_in_app_update`：直接读仓库 updates/latest.json，
+  用 mirror_release 从 1.5.1 升级解析，断言有 package、url 含 tag、hash 64 位。
+- `updates/latest.json` 补齐 Gitee 镜像所需字段（原来只有 schema/version/notes，缺 size/sha256
+  会导致应用内更新报「数据无效」或被迫浏览器下载）：
+  `size=53711282`、`sha256=d69f65cf…`（最终 zip）；notes 精简为一句，去掉浏览器下载提示。
+- 因代码改动，重新打包（`release-build-v152-final.log`，前台 + 600000ms 超时）：最终产物
+  安装包 `ada7fa04aaaf4edde389904c6b4a6ddc56f6567cd63584cade07fe21e50e0ba8` (49,367,979 B)，
+  zip `d69f65cfa7a0256371c62f90db59cc4faf54fadac109b8fc4587dd5bdcabb248` (53,711,282 B)，
+  BrowserExtension `2f81f20a…`；文案与 latest.json 的 hash 已同步为这组最终值。
+- 上传：先把代码 push 到 gitee/main（Gitee 建 tag 要求 commit 在远端），再建 release。
+  - GitHub：`cayww/daozai-custom` release id `483633873`，tag v1.5.2，3 assets，digest 与本地一致。
+  - Gitee：`ireinasuki/daozai-custom` release id `1459350`，tag v1.5.2，3 assets（另有建 tag 自动生成的源码 zip/tar.gz）。
+  - Gitee 附件上传端点为 `POST /releases/（release id）/attach_files?access_token=...`（不是 attachments/upload_file，
+    那两个 404），multipart 只带 file 字段，token 走 query；PowerShell 5.1 发中文 body 必须用
+    `[System.IO.File]::ReadAllText(path, UTF8)` 读正文，Get-Content 会按 ANSI 读成问号导致 422。
+- 凭据：git credential manager 里有 github.com(gho_) 与 gitee.com(oauth2) 的 token，用
+  `git credential fill` 取；gh CLI 未安装。
+- 验证：全量 lib `2024 passed / 0 failed / 156 ignored`；两边 release 均已核验 assets 齐全。
