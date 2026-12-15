@@ -4205,3 +4205,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - `d3d11/runtime.rs::create_device_swap` 拆成硬件路径与 `create_device_swap_with`；硬件适配器选择/设备创建/交换链/DComp 任一步失败都会记日志并改用 `D3D_DRIVER_TYPE_WARP`（无适配器）重建，驱动异常时岛体与控件仍可显示（软件渲染，性能较低）。
 - 发布说明保留用户精简后的条目，补上「渲染兜底」一条；重打正式包并更新 SHA-256：安装包 `2fd45ec262f57c4...`、zip `989a96ca0f0ec5bb...`；部署 exe sha256 前 16 `a53b4bf52f1d4784`（备份 `daozai.exe.bak-10daf4c5`）。
 - 验证：全量 lib **1852 passed / 0 failed / 145 ignored**；实机已重启。
+
+
+### 7.0zzzzz-cs 修复玻璃透镜前景控件 hover/圆底丢失（2026-12-15 17:20）
+- 根因：方案 A（214487b5）把 `hlsl_glass_pass()` 的 `GlassLens => false` 改成 `true`，使 `ctl_on_gpu` 全放行；但新移植的 `glass_lens.hlsl` 的 fs() 只画岛体棚灯，`crect/cprm/cstyle` 仅 cbuffer 声明从未使用——不画控件透镜。egui 侧见到 gpu=true 就不画黑色圆底/hover，效果"又没了"。更早 2300288b 还把 `glassy()` 的 GlassLens 从 false 改成 true，让控件连普通皮肤分支都不走。
+- 修复：`glassy()` 恢复为只认 Liquid/PluginMaterial（GlassLens 走普通前景样式）；`hlsl_glass_pass()` 的 GlassLens 恢复 false。岛体透镜由独立的 `gpu_glass::lens_hlsl` 标志控制，不受影响 → 方案 A 的棚灯外观保持不变，控件前景回到 egui 矢量兜底（翻页黑色圆底、齿轮 hover 提亮、专注/邮件/媒体/配额/天气/待办按钮实心胶囊+hover 一并恢复）。
+- 验证：新增回归测试 `glass_lens_foreground_keeps_egui_controls`（锁定 glassy/hlsl_glass_pass/ctl_glass_ready 三判定 + 液态玻璃对照）；全量 lib **1854 passed / 0 failed / 145 ignored**；实机启动正常。
+- 产物：正式包 `Daozai-Setup-v1.5.2-x64.exe` sha256 `53a053a17ec500a1...`，zip `d882201159a73d9e...`；部署 exe sha256 前 16 `c87be95bd7cfe8a5`（备份 `daozai.exe.bak-d28c0ed3`）。

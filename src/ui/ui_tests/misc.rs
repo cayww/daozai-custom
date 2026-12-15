@@ -2,6 +2,21 @@
 use super::*;
 
 #[test]
+fn glass_lens_foreground_keeps_egui_controls() {
+    // 玻璃透镜的 HLSL PS（glass_lens_ps.bin）只画岛体棚灯光学，fs 里从未使用
+    // crect/cprm/cstyle 控件数组 → 不画控件透镜。若把它误判成"GPU 已画控件"，
+    // 翻页箭头的黑色圆底、设置齿轮的 hover 提亮都会一起消失。锁定这两个语义。
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.app.settings.skin=crate::model::Skin::GlassLens;
+    assert!(!h.app.glassy(), "玻璃透镜前景走普通皮肤样式，egui 才画圆底与 hover");
+    assert!(!h.app.hlsl_glass_pass(), "lens_ps 不画控件透镜，前景控件必须回退矢量");
+    assert!(!h.app.ctl_glass_ready_for_controls(), "玻璃透镜下不得发布 GPU 控件透镜");
+    h.app.settings.skin=crate::model::Skin::Liquid;
+    assert!(h.app.glassy() && h.app.hlsl_glass_pass(), "液态玻璃仍由 HLSL 画控件透镜");
+}
+
+#[test]
 fn glass_pill_rim_stays_on_outline_while_collapsing() {
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     for ppp in [1.0,1.25,1.5,2.0] {

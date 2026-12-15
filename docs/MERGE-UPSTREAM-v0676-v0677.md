@@ -789,3 +789,10 @@ dev-release 为自测包，未正式发布；版本号仍为 v1.4.14。未合 ma
 - `create_device_swap` 硬件路径失败（适配器选择/设备/交换链/DComp 任一步）时记录诊断并改用 `D3D_DRIVER_TYPE_WARP` 重建，避免显卡驱动异常导致黑屏退出。
 - 发布说明补「渲染兜底」条目并重打正式包：安装包 sha256 `2fd45ec262f57c4aa4104fd1418ae9932e53cc5d6c93c6e6c176f0592ff6ebcf`。
 - 验证：lib 1852 passed；实机部署后正常启动。
+
+
+## 43. 修复玻璃透镜前景控件 hover/圆底丢失（2026-12-15 17:20）
+
+- 方案 A（214487b5）把 `hlsl_glass_pass()` 的 `GlassLens => false` 改成 `true`，导致 `ctl_on_gpu` 全放行；但 `glass_lens.hlsl` 的 fs() 只画岛体棚灯，控件数组 crect/cprm/cstyle 从未使用 → 不画控件透镜。egui 见 gpu=true 便不再画翻页黑圆底与齿轮 hover。2300288b 还把 `glassy()` 的 GlassLens 改成了 true。
+- 修复：`src/core/app/mod.rs` 中 `glassy()` 恢复只认 Liquid/PluginMaterial；`hlsl_glass_pass()` 的 GlassLens 恢复 false。岛体透镜仍由独立的 `gpu_glass::lens_hlsl` 控制，方案 A 外观不变；所有前景控件回到 egui 矢量兜底（黑圆底 + hover）。
+- 验证：新增 `glass_lens_foreground_keeps_egui_controls` 回归测试；全量 lib 1854 passed / 0 failed / 145 ignored。正式包 sha256 `53a053a17ec500a17...`；部署 exe `c87be95bd7cfe8a5`。

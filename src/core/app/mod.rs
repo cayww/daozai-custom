@@ -1661,9 +1661,11 @@ impl App {
         { false }
     }
 
-    /// 前景是否走「玻璃/半透明控件」风格：液态玻璃、玻璃透镜都用玻璃片样式
-    /// （半透明胶囊/圆片，而不是实心深灰按钮）；整套外观型插件材质按清单
-    /// `material.foreground`（skin 默认 / glass），未启用材质时回退内置液态玻璃 pass → true。
+    /// 前景是否走「玻璃/半透明控件」风格：只有液态玻璃会由 HLSL 玻璃 pass
+    /// 真正绘制控件透镜，此时 egui 侧只画图标、交给 GPU 出玻璃底与 hover。
+    /// 玻璃透镜（内置棚灯 HLSL，只画岛体不画控件）前景走普通皮肤样式——
+    /// egui 画黑色圆底 + hover 提亮，否则 hover 与底层圆会「消失」。
+    /// 整套外观型插件材质按清单 `material.foreground`（skin 默认 / glass）判定；
     /// 仅外圈叠加型材质不接管前景，沿用基础皮肤自己的样式。
     pub(crate) fn glassy(&self)->bool{
         #[cfg(all(windows, feature="sdk-js"))]
@@ -1672,18 +1674,19 @@ impl App {
                 return spec.glass_foreground;
             }
         }
-        matches!(self.effective_skin(), model::Skin::Liquid | model::Skin::GlassLens | model::Skin::PluginMaterial)
+        matches!(self.effective_skin(), model::Skin::Liquid | model::Skin::PluginMaterial)
     }
 
-    /// 自定义 D3D11 HLSL 玻璃 pass 是否在画岛体——只有它负责绘制控件透镜与融球水滴。
-    /// 玻璃透镜与整套外观型插件材质走 WGSL 材质单 pass，不画控件透镜；这种时候
-    /// `ctl_glass_ready_for_controls` 必须为 false，控件改由 egui 画矢量玻璃片。
+    /// D3D11 HLSL 玻璃 pass 是否绘制「控件透镜与融球水滴」——只有液态玻璃的内置
+    /// glass.hlsl 会处理 crect/cprm/cstyle 控件数组。玻璃透镜虽也走 HLSL（glass_lens_ps.bin），
+    /// 但那个 PS 只画岛体棚灯光学（数组只是共享布局的声明，fs 里从未使用），不画控件透镜；
+    /// 因此这里必须为 false，`ctl_glass_ready_for_controls` 才能让 egui 画回圆底与 hover。
+    /// 岛体本身的透镜渲染由独立的 `gpu_glass::lens_hlsl` 标志控制，不受此处影响。
     pub(crate) fn hlsl_glass_pass(&self)->bool{
         match self.effective_skin() {
             model::Skin::Liquid => true,
-            // 玻璃透镜已改为内置 HLSL 预编译 PS（glass_lens_ps.bin），与液态玻璃同走 HLSL
-            // glass pass：投影、控件透镜、采样路径统一，不再需要 WGSL 材质的额外补画。
-            model::Skin::GlassLens => true,
+            // 玻璃透镜 HLSL PS 只画岛体，不画控件透镜 → 前景控件走 egui 矢量兜底。
+            model::Skin::GlassLens => false,
             model::Skin::PluginMaterial => {
                 #[cfg(all(windows, feature="sdk-js"))]
                 { self.plugins.active_material().is_none() || self.material_overlay() }
