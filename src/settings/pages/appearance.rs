@@ -78,15 +78,25 @@ impl crate::app::App {
         settings_control_row_right(ui,crate::t!("extras.shape"),|ui|{settings_segmented(ui,&mut self.settings.island_shape,&shapes,64.0);});
         settings_hint(ui,self.settings.island_shape.description());
         ui.separator();
+        // 默认 / 恢复默认 = 当前屏幕缩放百分比（如 125% 屏 → 125%），不是固定 100%。
+        let default_size=crate::model::default_island_size(crate::model::screen_scale());
         settings_control_row(ui,crate::t!("extras.size"),56.0,|ui|{
             ui.horizontal_wrapped(|ui|{
                 // 给百分比和恢复按钮留出空间，宽窗口仍使用原来的轨道长度。
                 ui.spacing_mut().slider_width=(ui.available_width()-150.0).clamp(64.0,180.0);
                 island_size_slider(ui,&mut self.settings.island_size);
-                if ui.add_enabled(self.settings.island_size!=100,egui::Button::new(crate::t!("extras.reset"))).clicked(){self.settings.island_size=100;}
+                if ui.add_enabled(self.settings.island_size!=default_size,egui::Button::new(crate::t!("extras.reset"))).clicked(){self.settings.island_size=default_size;}
             }).response
         });
         settings_hint(ui,crate::t!("extras.resize_the_island_while_keeping_its_text_and_ico"));
+        ui.separator();
+        // 岛体投影（多层落影）对所有皮肤开放：液态玻璃/玻璃透镜/材质皮肤走 HLSL 投影
+        // （lightcfg.z），其余皮肤由 egui 侧 pill_shadow / shadow_mapped 绘制，
+        // 关掉时 island_shadow 传 0 强度直接不画。
+        let shadow_before=self.settings.liquid_shadow;
+        setting_row(ui,crate::t!("extras.island_shadow"),crate::t!("extras.layered_shadows_around_the_capsule_desc"),&mut self.settings.liquid_shadow);
+        if shadow_before!=self.settings.liquid_shadow {self.settings.save();}
+        settings_hint(ui,crate::t!("liquid_cfg.shadow_hint"));
     });
     settings_label(ui,crate::t!("extras.island_display_2"));
     settings_card(ui,|ui|{

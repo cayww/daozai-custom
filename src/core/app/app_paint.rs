@@ -147,7 +147,9 @@ impl App {
                 shape::fill(painter,rect,flare,flare_h,radius,self.glass_fill(),feather);
             }
             // 特效只画在岛体矩形内；圆角/刘海外的点由圆形裁剪近似（点很小，越界极少）。
-            let scale=self.settings.island_scale();
+            // 特效绘制在岛体逻辑点坐标里：按「相对系统缩放的倍率」缩放粒子尺寸，
+            // 这样默认（岛体大小 = 屏幕缩放）时与基准一致，放大岛体时才跟着变大。
+            let scale=self.settings.island_scale()/crate::model::screen_scale().max(0.1);
             if skin==model::Skin::StarRain {
                 crate::render::themed_skins::star_rain(painter,rect,self.t,scale);
             } else {

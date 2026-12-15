@@ -759,6 +759,8 @@ impl App {
         // 阴影强度：非液态皮肤走 egui 的 pill_shadow / shadow_docked（strength<=0.01 早退）；
         // 液态皮肤的投影已移到 HLSL 玻璃 pass，开关通过 set_shadow → lightcfg.z 传递，
         // 这里的 shadow_k 对液态皮肤不再使用（island_shadow 闭包里直接跳过）。
+        // 「岛体投影」开关（外观页，所有皮肤共用）：非液态皮肤在下面传 0 强度即可关掉；
+        // shadow_k 本身不归零，保持预告详情卡片（0.5*shadow_k）的投影不受影响。
         let shadow_k = glass::shadow_alpha(0.0, thick) / 0.12 * skin_shadow;
         // 液态玻璃的投影由 HLSL 在玻璃 pass 里画（见 glass.hlsl 的 outside 分支）：
         // D3D11 栈是「先画玻璃、后画 egui」，egui 侧任何阴影都会盖在折射玻璃上——
@@ -778,9 +780,14 @@ impl App {
                 shape::shadow(&painter,r,flare,flare_h,radius,strength);
             }
         };
-        // 拿起时投影加深，像被从屏幕边缘提起来。
+        // 拿起时投影加深，像被从屏幕边缘提起来。岛体投影开关关闭时非玻璃皮肤不画影子。
         let lifted = self.drag_lift.pos.clamp(0.0, 1.2);
-        island_shadow(body, flare, flare_h, radius, (smoothstep(0.1, 0.9, pc) + lifted * 0.9) * shadow_k);
+        let shadow_strength = if self.settings.liquid_shadow {
+            (smoothstep(0.1, 0.9, pc) + lifted * 0.9) * shadow_k
+        } else {
+            0.0
+        };
+        island_shadow(body, flare, flare_h, radius, shadow_strength);
         // 跨屏拖动：靠近屏幕接缝 / 刚落到新屏时，在停靠边画一条短暂提示线。
         let arrival=1.0-smoothstep(0.0,0.12,(self.t-self.crossed_at) as f32);
         if self.seam_guide>0.01 || arrival>0.0 {

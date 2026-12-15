@@ -978,8 +978,8 @@ extras.reset:
   en: "Reset"
 
 extras.resize_the_island_while_keeping_its_text_and_ico:
-  zh-CN: "只影响岛体，放大后文字和图标依旧清晰。"
-  en: "Resize the island while keeping its text and icons sharp."
+  zh-CN: "只影响岛体，放大后文字和图标依旧清晰；默认跟随系统屏幕缩放（如 125% 屏默认 125%），最大 200%。"
+  en: "Resize the island while keeping its text and icons sharp. Defaults to the Windows display scaling (125% display → 125%), up to 200%."
 
 extras.right:
   zh-CN: "偏右"

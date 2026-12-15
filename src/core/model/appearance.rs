@@ -127,14 +127,32 @@ impl Dock {
     pub fn is_side(self) -> bool { matches!(self, Self::Left | Self::Right) }
 }
 /// 岛体大小（百分比）的范围与步进。
+/// 百分比是相对 100% 基准画布的**绝对**缩放（125 = 1.25 倍像素比，不再叠乘系统 DPI）；
+/// 默认 = 当前屏幕缩放百分比（见 [`default_island_size`]）。
 pub const ISLAND_SIZE_MIN: u32 = 80;
-pub const ISLAND_SIZE_MAX: u32 = 140;
+pub const ISLAND_SIZE_MAX: u32 = 200;
 pub const ISLAND_SIZE_STEP: u32 = 5;
 /// 水平位置：-100 = 最左，0 = 居中，100 = 最右（按可移动范围的百分比）。
 pub const ISLAND_OFFSET_MAX: i32 = 100;
 pub fn island_size_value(value: u32) -> u32 {
     let value = value.clamp(ISLAND_SIZE_MIN, ISLAND_SIZE_MAX);
     (value + ISLAND_SIZE_STEP / 2) / ISLAND_SIZE_STEP * ISLAND_SIZE_STEP
+}
+/// 当前屏幕的系统缩放比例（125% 屏 = 1.25）。由主窗口每帧写入（winit `scale_factor`），
+/// 供「岛体大小」默认值/恢复默认跟随屏幕缩放、以及需要相对系统缩放的效果使用；未知时按 1.0。
+static SCREEN_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+pub fn set_screen_scale(scale: f32) {
+    if scale.is_finite() && scale > 0.0 {
+        SCREEN_SCALE.store(scale.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    }
+}
+pub fn screen_scale() -> f32 {
+    let bits = SCREEN_SCALE.load(std::sync::atomic::Ordering::Relaxed);
+    if bits == 0 { 1.0 } else { f32::from_bits(bits) }
+}
+/// 岛体大小的默认值 = 屏幕缩放百分比（125% 屏 → 125%），按步进取整并夹到 [MIN, MAX]。
+pub fn default_island_size(screen_scale: f32) -> u32 {
+    island_size_value((screen_scale * 100.0).round() as u32)
 }
 /// 收起时与时钟并排显示的日期（上游 v0.6.70 常驻日期）。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

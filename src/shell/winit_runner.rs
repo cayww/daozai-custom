@@ -206,11 +206,16 @@ impl DaozaiApp {
     fn draw_main(&mut self) {
         let Some(w) = self.window.as_ref() else { return };
         let origin = w.inner_position().map(|p| (p.x as f32, p.y as f32)).unwrap_or((0.0, 0.0));
-        // 「岛体大小」旧语义：只缩放主 viewport 输入，不能动全局 zoom（会把设置页一起放大）。
+        // 「岛体大小」现在是绝对缩放（百分比如 125% = 1.25 倍像素比，默认 = 屏幕缩放百分比），
+        // 已经包含系统 DPI，不能再乘 window.scale_factor。
+        let native = w.scale_factor() as f32;
+        daozai::model::set_screen_scale(native);
         let scale = self.shell.as_ref()
             .map(|s| s.app.settings.island_scale())
             .unwrap_or(1.0);
-        let ppp = w.scale_factor() as f32 * scale;
+        // 主窗口原生逻辑点（物理像素 / native）→ 岛体 UI 点（物理像素 / scale）的换算比。
+        let ratio = scale / native.max(0.1);
+        let ppp = scale;
         let liquid = self.shell.as_ref()
             .is_some_and(|s| s.app.needs_glass_pass());
         // 液态 WGC 需要排除自身；非液态不抓屏，必须允许截图/录屏。
@@ -227,7 +232,7 @@ impl DaozaiApp {
             .unwrap_or(daozai::model::Dock::Top);
         let params = build_glass_params(ppp, liquid, dock);
         let mut input = { let w = self.window.as_ref().unwrap(); self.runtime.as_mut().unwrap().take_input(w) };
-        scale_root_input(&mut input, scale, w.scale_factor() as f32);
+        scale_root_input(&mut input, ratio, native);
         // 按上游 raw_input_hook：把 ROOT 的 screen_rect 固定成完整画布尺寸。
         // scale_root_input 把 egui-winit 算出的 screen_rect 又除以 island_scale，
         // 逻辑画布高度会不足（如 321 < WIN_H 402）；底部停靠时岛体画在 win 底部
@@ -268,7 +273,7 @@ impl DaozaiApp {
         let stats: FrameStats = {
             let rt = self.runtime.as_mut().unwrap();
             let sh = self.shell.as_mut().unwrap();
-            rt.render(window, origin, &params, input, scale, |_ctx, ui| sh.draw(ui), upload_child_textures)
+            rt.render(window, origin, &params, input, ratio, |_ctx, ui| sh.draw(ui), upload_child_textures)
         };
         if stats.device_lost {
             // 设备已重置：这一帧的 viewport output 全部作废，交给事件方法末尾重建。
@@ -355,6 +360,9 @@ impl ApplicationHandler<Wakeup> for DaozaiApp {
             Ok(w) => w,
             Err(e) => { eprintln!("[winit] create_window failed: {e}"); el.exit(); return; }
         };
+        // 先记录系统屏幕缩放：随后 Shell::new → Settings::load 要据此决定岛体大小默认值
+        // （默认 = 屏幕缩放百分比）并折算旧配置里相对系统 DPI 的 island_size。
+        daozai::model::set_screen_scale(window.scale_factor() as f32);
         let Some(hwnd) = Self::hwnd(&window) else {
             eprintln!("[winit] not a win32 window"); el.exit(); return;
         };

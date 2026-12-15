@@ -629,6 +629,29 @@ fn liquid_config_button_lives_in_appearance_tab_and_only_for_liquid_skin(){
     assert!(!has_text(&shapes,"配置液态玻璃"),"自定义与集成页不应再有配置按钮");
 }
 
+#[cfg(windows)]
+#[test]
+fn island_shadow_toggle_is_shown_on_appearance_page_for_every_skin(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.app.settings_open=true;
+    h.app.settings_tab=crate::extras::SETTINGS_TAB_APPEARANCE;
+    h.app.liquid_cfg_open=false;
+    // 岛体投影开关不再只藏在液态玻璃配置弹窗里：外观页对所有皮肤都显示。
+    for skin in [
+        crate::model::Skin::Classic,
+        crate::model::Skin::Cream,
+        crate::model::Skin::GlassLight,
+        crate::model::Skin::Liquid,
+        crate::model::Skin::GlassLens,
+    ] {
+        h.app.settings.skin=skin;
+        let shapes=render_settings(&mut h);
+        assert!(has_text(&shapes,"岛体投影"),"{skin:?} 皮肤的外观页应显示「岛体投影」开关");
+        assert!(has_text(&shapes,"胶囊外围的多层落影"),"{skin:?} 皮肤应显示多层落影说明");
+    }
+}
+
 #[test]
 fn liquid_theme_auto_or_manual_decides_the_light_dark_target(){
     use crate::model::LiquidTheme as T;
