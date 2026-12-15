@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 23:06
+> **最后更新**：2026-12-15 23:27
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4492,3 +4492,26 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   双 bin 编译通过；exe sha256 前 16 `B874F4C16395AF45` 已替换安装目录并重启（PID 1948）。
 - 遗留提醒：上游本轮新增的 `source.write` / `writeSources` / `loopbackBearer` /
   `network.userPost|userUrl|allowPrivate` 尚未接入。目前市场里没有插件用到，遇到时仍需按本次方式补。
+### 补回 quota.read / apps.launch 能力，修复 Codex 任务监控安装（2026-12-15 23:27，提交 `dd2d0a09`）
+
+- 承接上一节 loopbackDefaultUrl：用户重新安装又报「当前版本不支持能力「quota.read」」。
+  Codex 任务监控 v2.0.0 的能力组合含 `quota.read` 与 `apps.launch`，两项都是上游 0.6.77 新增，
+  本地上游快照 0.6.73 与定制版能力表都没有。
+- 语义核对（上游能力表 + 插件 README）：`quota.read` = 把岛仔已连接的 Codex 额度账户快照
+  以 `quotaAccounts` 注入脚本（只读、不含凭据）；`apps.launch` = 读已授权本机应用列表 `localApps`
+  并允许输出 `launchApp` 启动应用（插件用它一键启动 CodexBridge）。
+- 修法：
+  - `spike/capabilities.rs` 加两项 Role::Helper 能力，并带上上游约束（quota.read 仅 status 归属；
+    apps.launch 需 Windows + status + action）。
+  - `spike/local.rs` 加 `quota_accounts_from(config, cache)`：从 `ai-quota.json` + `ai-quota-cache.json`
+    提取已启用账户的 provider/name/slot/snapshot，**不含任何 API key/cookie**；`LocalPlugins` 每帧
+    tick 刷新，worker 按 manifest 是否声明 quota.read 克隆注入 `input.quotaAccounts`。
+  - 定制版没有本机应用授权模块：`input.localApps` 注入空数组（插件据此禁用「开启桥接」按钮），
+    `output.launchApp` 明确拒绝并提示「当前版本不支持启动本机应用」，不静默忽略。
+- 回归：`codex_task_monitor_manifest_is_accepted`（用户同款清单走 validate + source_kind）通过；
+  能力表新增该组合用例。dev-release 全量 lib `2018 passed / 0 failed / 156 ignored`
+  （`--test-threads=1`）；双 bin 编译通过；exe sha256 前 16 `5D9F9A366A4513B9` 已替换并重启
+  （PID 26284）。
+- 功能边界：安装与核心任务监控（loopback 数据源 + Hooks）可用；「共享岛仔额度账号」可用；
+  「一键启动桥接」因缺本机应用授权模块不可用，需手动运行 CodexBridge.exe。上游同期还有
+  `selection.read` / `appearance.christmas` 等新能力未接，市场目前无插件用到。
