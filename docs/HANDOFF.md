@@ -1,6 +1,6 @@
 # 岛仔（Daozai）交接文档
 
-> **最后更新**：2026-12-15 22:54
+> **最后更新**：2026-12-15 23:06
 > **本文档是唯一权威交接入口**（`C:\Users\cay\Desktop\HANDOFF.md`）。
 > 仓库内同步副本：`E:\code\daozai-custom\docs\HANDOFF.md`。
 > **项目已迁移到 E 盘**：源码库为 `E:\code\daozai-custom`（单 crate，git main）；旧路径 `D:\code\daozai-custom` 已不存在，历史章节中的 D 盘路径只作史料。
@@ -4473,3 +4473,22 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   重启（PID 23340）。
 - 意义：此前 75 个契约测试长期被屏蔽，正是材质授权对话框、pinned 结果队列这类漏接没被发现的
   原因。现在它们会随每次全量测试运行。
+### 补回 loopbackDefaultUrl，修复 Codex 任务监控安装失败（2026-12-15 23:06，提交 `0ca7c59e`）
+
+- 用户反馈：上游市场「Codex 任务监控」v2.0.0（yzq.codextask）安装失败，
+  报 `unknown field 'loopbackDefaultUrl'`。这是又一个上游新清单字段漏接：
+  `Manifest` 用 `deny_unknown_fields`，上游最新 schema 已加入该字段，本地上游快照（12-05）和定制版都没有。
+- 字段语义（上游文档 + 插件清单）：`loopbackDefaultUrl` 是回环读取授权弹窗的预填地址，
+  要求插件 `permissions.source.read = loopback`、URL 为有效本机回环地址；插件本体声明
+  `http://127.0.0.1:17863/codex`。注意上游同期还有 `source.write`/`writeSources`/`loopbackBearer`/
+  `network.userPost/userUrl/allowPrivate` 等一整套本机读写能力，但该插件只用到 `loopbackDefaultUrl`，
+  本次仅补这一项（完整实现，不是忽略字段）。
+- 修法：`spike/local.rs` 的 `Manifest` 加 `loopback_default_url: Option<String>`（windows），
+  `validate()` 校验「必须是 loopback 数据源 + `source_read::grant_url` 能解析」；
+  `spike/local_ui.rs::open_source_dialog` 在未授权时用它预填 loopback 输入框。
+- 回归测试：`loopback_default_url_is_parsed_and_validated`（合法清单通过、非回环权限/公网 URL 被拒）、
+  `loopback_default_url_prefills_the_authorization_dialog`（构造同款插件包，点授权后 grant 就是预填地址），
+  均通过。dev-release 全量 lib `2017 passed / 0 failed / 156 ignored`（`--test-threads=1`）；
+  双 bin 编译通过；exe sha256 前 16 `B874F4C16395AF45` 已替换安装目录并重启（PID 1948）。
+- 遗留提醒：上游本轮新增的 `source.write` / `writeSources` / `loopbackBearer` /
+  `network.userPost|userUrl|allowPrivate` 尚未接入。目前市场里没有插件用到，遇到时仍需按本次方式补。
