@@ -475,6 +475,9 @@ pub struct D3d11Runtime {
     /// 已探测过的材质参数版本：参数改变可能改变覆盖语义（如是否覆盖岛体），需要重探。
     #[cfg(feature="sdk-js")]
     material_probe_epoch: u64,
+    /// 已记录过 PaintCallback 切分日志的材质 generation（诊断用）。
+    #[cfg(feature="sdk-js")]
+    material_split_gen: u64,
     /// 当前材质是否 WGSL 转译而来（Frame cbuffer 布局 vs GlassParams 布局）。
     #[cfg(feature="sdk-js")]
     material_is_wgsl: bool,
@@ -589,6 +592,8 @@ impl D3d11Runtime {
             material_probe_gen: 0,
             #[cfg(feature="sdk-js")]
             material_probe_epoch: 0,
+            #[cfg(feature="sdk-js")]
+            material_split_gen: 0,
             #[cfg(feature="sdk-js")]
             material_is_wgsl: false,
             #[cfg(feature="sdk-js")]
@@ -1162,6 +1167,7 @@ impl D3d11Runtime {
         }
         let size = window.inner_size();
         let mut device_lost = false;
+        let (mut ro, viewport_commands, active_viewports) = platform;
 
         if let Some(rt) = self.rt.clone() {
             unsafe {
@@ -1169,10 +1175,46 @@ impl D3d11Runtime {
                 self.ctx.OMSetRenderTargets(Some(&[Some(rt.clone())]), None);
             }
             self.draw_glass(size.width, size.height, &u);
-            let _ = self.egui_renderer.borrow_mut().render(&self.ctx, &rt, &self.egui_ctx, platform.0);
-            // 外圈叠加材质 + egui 自绘岛体皮肤：描边叠在岛体之后（见函数注释）。
+            // P0 原型：材质 pass 的 PaintCallback 标记把 egui 形状流切成两段——
+            // 先画「岛体底色及之前」，中间执行材质 pass，再画「内容及之后」，
+            // 材质正好落在底色之上、文字/图标之下（符合材质规范绘制顺序）。
             #[cfg(feature="sdk-js")]
-            self.draw_material_overlay_after_ui(size.width, size.height);
+            let after = if crate::gpu_glass::material_via_callback() {
+                crate::render::material_pass::take_split(&mut ro.shapes)
+            } else {
+                None
+            };
+            #[cfg(not(feature="sdk-js"))]
+            let after: Option<Vec<egui::epaint::ClippedShape>> = None;
+            match after {
+                Some(after) => {
+                    let ppp = ro.pixels_per_point;
+                    let (before_len, after_len) = (ro.shapes.len(), after.len());
+                    let second = super::renderer::RendererOutput {
+                        textures_delta: Default::default(),
+                        shapes: after,
+                        pixels_per_point: ppp,
+                    };
+                    let _ = self.egui_renderer.borrow_mut().render(&self.ctx, &rt, &self.egui_ctx, ro);
+                    #[cfg(feature="sdk-js")]
+                    {
+                        if self.material_split_gen != self.material_gen {
+                            self.material_split_gen = self.material_gen;
+                            dlog(&format!(
+                                "[wgsl-mat] PaintCallback split: before={before_len} after={after_len} gen={}",
+                                self.material_gen
+                            ));
+                        }
+                        self.draw_material_pass_only(size.width, size.height);
+                    }
+                    if !second.shapes.is_empty() {
+                        let _ = self.egui_renderer.borrow_mut().render(&self.ctx, &rt, &self.egui_ctx, second);
+                    }
+                }
+                None => {
+                    let _ = self.egui_renderer.borrow_mut().render(&self.ctx, &rt, &self.egui_ctx, ro);
+                }
+            }
             // Present 之前消费截图/剪贴板动作：FLIP_DISCARD 后缓冲内容失效。
             drain_actions(self.egui_winit.as_mut().unwrap(), &mut self.actions,
                 &self.device, &self.ctx, Some(&rt), egui::ViewportId::ROOT);
@@ -1184,7 +1226,7 @@ impl D3d11Runtime {
             unsafe { let _ = self.dcomp._device.Commit(); }
         }
         FrameStats { fps: self.fps, wgc_live: self.wgc_ever_frame,
-                     viewport_commands: platform.1, active_viewports: platform.2, device_lost }
+                     viewport_commands, active_viewports, device_lost }
     }
 
     /// 材质包 DXBC 变化时重建像素着色器；编译失败回退内置玻璃 pass。
@@ -1785,9 +1827,10 @@ impl D3d11Runtime {
                 let samplers = [None, None, Some(self.glass.sampler.clone())];
                 ctx.PSSetSamplers(0, Some(&samplers));
             }
-            // 外圈叠加材质 + egui 自绘岛体的皮肤：材质 pass 延后到 egui 之后画（见
-            // draw_material_overlay_after_ui），否则内侧描边会被 egui 岛体底色盖住。
-            if !crate::gpu_glass::material_after_ui() {
+            // 外圈叠加材质 + egui 自绘岛体的皮肤：材质 pass 由 PaintCallback 标记在
+            // 两段 egui 绘制之间执行（见 render() 与 draw_material_pass_only），
+            // draw_glass 内不再画，避免重复叠加/层级错误。
+            if !crate::gpu_glass::material_via_callback() {
                 ctx.Draw(3, 0);
             }
         }
@@ -1797,11 +1840,11 @@ impl D3d11Runtime {
         }
     }
 
-    /// 外圈叠加材质 + egui 自绘岛体皮肤：在 egui pass 之后补画材质描边。
-    /// 必须在 egui 渲染之后调用（绘制顺序决定内侧描边能否盖在岛体底色上）。
+    /// 只画材质 pass（不画底座、不画投影）。在 egui 响应的 PaintCallback 切分点/
+    /// GPU 底座之后调用；调用方保证 viewport/scissor 状态可被本函数覆盖。
     #[cfg(feature="sdk-js")]
-    fn draw_material_overlay_after_ui(&mut self, win_w: u32, win_h: u32) {
-        if !crate::gpu_glass::material_after_ui() || !self.material_is_wgsl { return; }
+    fn draw_material_pass_only(&mut self, win_w: u32, win_h: u32) {
+        if !self.material_is_wgsl { return; }
         let Some(ps) = self.material_ps.as_ref() else { return; };
         unsafe {
             let ctx = &self.ctx;

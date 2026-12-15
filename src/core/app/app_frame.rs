@@ -222,12 +222,10 @@ impl App {
         let lens_hlsl = self.effective_skin() == crate::model::Skin::GlassLens
             || (self.settings.skin == crate::model::Skin::GlassLens && self.material_overlay());
         crate::gpu_glass::set_lens_hlsl(lens_hlsl);
-        // 外圈叠加材质 + egui 自绘岛体的皮肤：描边在内侧，egui 岛体随后绘制会盖住它，
-        // 材质 pass 改到 egui 之后补画（GPU 底座的液态玻璃/玻璃透镜仍在玻璃 pass 内紧跟底座）。
-        crate::gpu_glass::set_material_after_ui(
-            self.material_overlay()
-                && !crate::gpu_glass::material_covers_collapsed()
-                && !self.effective_skin().is_gpu_glass(),
+        // 外圈叠加/收起态覆盖材质 + egui 自绘岛体的皮肤：材质 pass 以 PaintCallback
+        // 标记插在「岛体底色之后、内容之前」，运行时在 egui 形状流此处切成两段绘制。
+        crate::gpu_glass::set_material_via_callback(
+            self.material_overlay() && !self.effective_skin().is_gpu_glass(),
         );
         crate::gpu_glass::set_time(self.t as f32);
         // 液态玻璃深/浅主题：自动模式按 OKLab 感知亮度判断（0.61/0.73 滞回避免闪），
@@ -841,6 +839,12 @@ impl App {
         self.update_liquid_search();
         self.paint_body(&painter, body, flare, flare_h, radius, feather, origin);
         if lifted > 0.01 {self.paint_lift_halo(&painter, body, flare, flare_h, radius, lifted.min(1.0));}
+        // P0 原型：叠加型材质（多彩描边/透明标等）画在「岛体底色之后、内容之前」。
+        // 运行时会在 egui 形状流的这个标记处切两段：先画底色，再执行材质 pass，
+        // 最后画内容——不再需要「egui 后补画」或按插件曲线猜淡出。
+        if self.material_overlay() && !self.effective_skin().is_gpu_glass() {
+            painter.add(crate::render::material_pass::callback(win));
+        }
         let content_from=crate::skin_paint::shape_count(&ctx,layer);
         let clip = panel.intersect(win);
         let base = Card::new(ui, origin, clip);

@@ -11,5 +11,6 @@ pub mod composition;
 #[cfg(windows)]
 pub mod layered;
 pub mod shape;
+pub mod material_pass;
 pub(crate) mod fluid;
 pub(crate) mod themed_skins;

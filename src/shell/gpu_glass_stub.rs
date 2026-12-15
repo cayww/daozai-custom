@@ -199,16 +199,16 @@ pub fn material_glass_under() -> bool {
     MATERIAL_GLASS_UNDER.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-static MATERIAL_AFTER_UI: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// App 每帧同步：仅外圈叠加材质 + 岛体由 egui 自绘的皮肤（经典/奶油/深海/
-/// 悬浮云/毛玻璃等）。这类描边绝大部分在轮廓内侧，若在 egui 之前画会被随后
-/// 绘制的岛体底色盖住（只剩 1.6px 外沿，连粗细滑杆都看不出变化），必须改到
-/// egui 之后补画。
-pub fn set_material_after_ui(on: bool) {
-    MATERIAL_AFTER_UI.store(on, std::sync::atomic::Ordering::Relaxed);
+static MATERIAL_VIA_CALLBACK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// App 每帧同步：外圈叠加 / 收起态覆盖型材质 + 岛体由 egui 自绘的皮肤
+/// （经典/奶油/深海/星雨/悬浮云/毛玻璃等）。这类材质的 pass 不在 draw_glass 里画，
+/// 而是由 PaintCallback 标记插在「岛体底色之后、内容之前」，运行时在两段 egui
+/// 绘制之间执行材质 pass（见 render::material_pass 与 D3d11Runtime::render）。
+pub fn set_material_via_callback(on: bool) {
+    MATERIAL_VIA_CALLBACK.store(on, std::sync::atomic::Ordering::Relaxed);
 }
-pub fn material_after_ui() -> bool {
-    MATERIAL_AFTER_UI.load(std::sync::atomic::Ordering::Relaxed)
+pub fn material_via_callback() -> bool {
+    MATERIAL_VIA_CALLBACK.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 pub fn seed_theme_luma(v: f32) {

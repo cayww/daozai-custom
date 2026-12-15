@@ -81,18 +81,6 @@ impl App {
     /// 绘制岛体（或通知胶囊）的本体：经典皮肤为纯黑；毛玻璃为着色底 + 顶部柔光 + 边缘高光。
     pub(super) fn paint_body(&mut self,painter:&egui::Painter,rect:Rect,flare:f32,flare_h:f32,radius:f32,feather:f32,origin:Pos2){
         let skin=self.effective_skin();
-        // 透明标一类（收起态用背景采样盖住岛体的叠加材质）：egui 岛体底色按同一进度淡出
-        // （对应材质 cover_opacity = 1 - smoothstep(0.02, 0.35, shape.y)），收起态只剩材质
-        // 画的背景采样，展开后恢复皮肤本体；内容仍由 egui 在材质 pass 之后绘制，保持可见。
-        let cover_fade = if self.material_collapsed_cover() {
-            smoothstep(0.02, 0.35, self.progress().clamp(0.0, 1.0))
-        } else { 1.0 };
-        let mut faded_body;
-        let painter = if cover_fade < 0.999 {
-            faded_body = painter.clone();
-            faded_body.multiply_opacity(cover_fade);
-            &faded_body
-        } else { painter };
         // 非液态皮肤不画 HLSL 玻璃：必须显式关掉，否则会沿用上一次液态皮肤
         // 发布的 body_rect（通常是收起态），在悬浮云/毛玻璃背景里留下不会随展开
         // 变大的折射残影。渲染循环的玻璃参数在 UI 之前构建，双保险见 winit_runner。
