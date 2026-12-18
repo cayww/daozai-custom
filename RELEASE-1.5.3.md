@@ -24,15 +24,16 @@
 
 ### 其他
 
+- 修复检查更新在 GitHub 请求失败、或被代理/门户页返回 HTML 时误报「更新信息格式异常」的问题；GitHub 快速失败时现在会立即回退 Gitee 清单（不再只在请求超过 1.2 秒时回退）。
 - 新增 `DAOZAI_LAKE_DEBUG=1|2` 调试通道（湖面有效坡度灰度 / 白沫 mask，开发排查用）。
-- 全量 lib 测试：2051 通过 / 0 失败 / 155 忽略。
+- 全量 lib 测试：2053 通过 / 0 失败 / 155 忽略。
 
 ## 下载与校验
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `Daozai-Setup-v1.5.3-x64.exe` | `e99b2077f42fe7188bb465fc5def5e17254052abf4eda7fb1ded0458f781e546` |
-| `Daozai-v1.5.3-windows-x64.zip` | `46f0dd59f8e66eb0930867a15dd572da657b89928b56e61cb0c5c780521ae1a4` |
+| `Daozai-Setup-v1.5.3-x64.exe` | `1cf389d46cf6614452b6963d96640801c6cc2867109de79e7431fd2272784cbc` |
+| `Daozai-v1.5.3-windows-x64.zip` | `9b16056a4536d950ef244b88bd18e9a1ab2e5ca93d4586a0e7cd449af440c649` |
 | `Daozai-BrowserExtension.zip` | `2f81f20a075fbd29eb41d8bfd3341b5549c744fdc568a07a9760533074a6dd52` |
 
 完整清单见 `SHA256SUMS.txt`。下载 EXE 后双击覆盖安装即可，设置与数据保留在 `%APPDATA%\DaozaiCustom`。
