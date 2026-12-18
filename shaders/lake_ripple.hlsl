@@ -1,11 +1,12 @@
-// lake_ripple.hlsl — 湖面水波（夏季限定）：深青湖水 + 缓慢起伏的波纹与粼粼反光。
-// 3 条方向涌浪（振幅缓慢渐强渐弱）+ 2 组扩散波包（周期性鼓起→扩散→消散）+
-// 鼠标点击空白处落水的涟漪（最多 4 滴，从点击点扩散并衰减）。高度场与解析梯度驱动
-// 抓屏采样偏移（水面倒影随波扭动），再叠水体深青渐变、镜面高光与波峰微光。
+// lake_ripple.hlsl — 湖面水波（夏季限定）：深青湖水 + 被风成片吹起的波纹与粼粼反光。
+// 风向涌浪（多组不同波长/方向/相速的解析波，叠加成不规则起伏）+ fbm 阵风包络（阵风扫过处
+// 涟漪成片增强、间歇变弱，像风吹水面）+ 鼠标点击空白处落水的涟漪（最多 4 滴，从点击点扩散并衰减）。
+// 高度场与解析梯度驱动抓屏采样偏移（水面倒影随波扭动），再叠水体深青渐变、镜面高光与波峰微光。
+// 注意：环境里不再放圆形扩散波包——圆形涟漪只来自点击落水，避免没点的地方也出现涟漪。
 
 #include "skin_common.hlsl"
 
-// 单个环形波包对高度/梯度的贡献（解析导数）。
+// 单个环形波包对高度/梯度的贡献（解析导数），仅用于点击落水。
 // rv：像素→波源的方向向量；rr：距离；u = rr - front；k：波数；amp：整体强度。
 void ring_wave(float2 rv, float rr, float u, float sigma, float k, float amp,
                inout float h, inout float2 g) {
@@ -15,6 +16,23 @@ void ring_wave(float2 rv, float rr, float u, float sigma, float k, float amp,
     h += cs * packet * amp;
     // d/dr [cos(u k) * exp(-u²/σ²)] = -k sin(u k) * packet - 2u/σ² * cos(u k) * packet
     g += (rv / max(rr, 1e-4)) * amp * packet * (-sn * k - cs * (2.0 * u / (sigma * sigma)));
+}
+
+// 沿风向旋转一个小角度，得到相邻/交叉的波向（角度单位弧度）。
+float2 wind_rot(float2 wind, float ang) {
+    float s = sin(ang);
+    float c = cos(ang);
+    return normalize(float2(wind.x * c - wind.y * s, wind.x * s + wind.y * c));
+}
+
+// 方向波：amp * sin(dot(w,dir)*k - c*k*t + phase0)，解析梯度 = dir * amp * k * cos(...)。
+void dir_wave(float2 w, float2 dir, float k, float c, float amp, float phase0, float t,
+              inout float h, inout float2 g) {
+    float ph = dot(w, dir) * k - t * c * k + phase0;
+    float s = sin(ph);
+    float co = cos(ph);
+    h += amp * s;
+    g += dir * (amp * k * co);
 }
 
 float4 fs(VSOut i) : SV_TARGET {
@@ -39,52 +57,25 @@ float4 fs(VSOut i) : SV_TARGET {
     float h = 0.0;
     float2 g = float2(0.0, 0.0);
 
-    // 三条方向涌浪：各自带慢速包络，有起有伏（渐强渐弱），不再恒定等幅。
-    float2 d1 = normalize(float2(1.00, 0.22));
-    float k1 = 13.0;
-    float a1 = 0.42 * (0.60 + 0.40 * sin(t * 0.47 + 0.3));
-    float ph1 = dot(w, d1) * k1 + t * 1.15;
-    h += a1 * sin(ph1);
-    g += d1 * (a1 * k1 * cos(ph1));
+    // 风：主风向（略向右上），阵风（gale）是沿风向成片移动的 fbm 团块，扫过处局部涟漪增强。
+    float2 wind = normalize(float2(0.94, 0.34));
+    float2 gp = float2(w.x * 1.55 - t * 0.17, w.y * 2.45 - t * 0.07);
+    float gust = fbm3(gp * 1.25 + 2.6);                       // 成片阵风，范围约 0.2..0.8
+    float gust2 = fbm3(gp * 2.85 + 11.3);                     // 细碎风纹
+    float gale = smoothstep(0.30, 0.72, gust);                // 0..1 阵风强度
+    float gain = 0.42 + 0.95 * gale;                          // 阵风区波幅约 3 倍于平静区
+    float chop = 0.55 + 0.45 * gust2;
 
-    float2 d2 = normalize(float2(-0.35, 1.00));
-    float k2 = 19.0;
-    float a2 = 0.22 * (0.55 + 0.45 * sin(t * 0.33 + 2.1));
-    float ph2 = dot(w, d2) * k2 - t * 1.55;
-    h += a2 * sin(ph2);
-    g += d2 * (a2 * k2 * cos(ph2));
-
-    float2 d3 = normalize(float2(0.80, -0.60));
-    float k3 = 31.0;
-    float a3 = 0.10 * (0.50 + 0.50 * sin(t * 0.61 + 4.4));
-    float ph3 = dot(w, d3) * k3 + t * 2.10;
-    h += a3 * sin(ph3);
-    g += d3 * (a3 * k3 * cos(ph3));
-
-    // 环境涟漪：漂移波源周期性释放一圈波包——落水后快速渐强 → 扩散拉开 → 指数渐弱消散，
-    // 不再是永远存在的等幅圆环。两组源周期/相位错开。
-    {
-        float cyc = 4.6;
-        float age = frac(t / cyc + 0.17) * cyc;
-        float2 c = float2(0.50 * sin(t * 0.12), 0.26 * sin(t * 0.17 + 1.0));
-        float2 rv = w - c;
-        float rr = length(rv);
-        float front = age * 0.42;
-        float sigma = 0.050 + 0.052 * age;
-        float env = (1.0 - exp(-age * 4.6)) * exp(-age * 0.82);
-        ring_wave(rv, rr, rr - front, sigma, 74.0, 0.24 * env, h, g);
-    }
-    {
-        float cyc = 5.8;
-        float age = frac(t / cyc + 0.63) * cyc;
-        float2 c = float2(-0.55 * sin(t * 0.09 + 0.7), -0.22 + 0.16 * cos(t * 0.13));
-        float2 rv = w - c;
-        float rr = length(rv);
-        float front = age * 0.38;
-        float sigma = 0.048 + 0.048 * age;
-        float env = (1.0 - exp(-age * 4.2)) * exp(-age * 0.78);
-        ring_wave(rv, rr, rr - front, sigma, 82.0, 0.19 * env, h, g);
-    }
+    // 多组不同波长/方向的波叠加成不规则水面（不再是三条整齐正弦）：
+    // 主涌浪保持一点底噪，短波主要在阵风区被吹起（猫爪风，cat's paw）。
+    dir_wave(w, wind_rot(wind, 0.00), 10.5, 0.30, 0.34 * (0.62 + 0.38 * gust), 0.0, t, h, g);
+    dir_wave(w, wind_rot(wind, 0.22), 14.0, 0.38, 0.23 * gain, 1.7, t, h, g);
+    dir_wave(w, wind_rot(wind, -0.20), 19.0, 0.48, 0.14 * gain, 4.1, t, h, g);
+    dir_wave(w, wind_rot(wind, 0.48), 27.0, 0.66, 0.085 * gain * chop, 2.9, t, h, g);
+    dir_wave(w, wind_rot(wind, 0.06), 37.0, 0.86, 0.052 * gain * chop, 5.3, t, h, g);
+    dir_wave(w, wind_rot(wind, -0.42), 51.0, 1.08, 0.032 * gain * (0.5 + 0.5 * gust2), 0.8, t, h, g);
+    // 一条横风交叉浪，打破纯单向的平行感。
+    dir_wave(w, wind_rot(wind, 1.35), 16.0, 0.40, 0.055 * (0.55 + 0.45 * gust), 2.2, t, h, g);
 
     // 鼠标点击空白处落水：最多 4 个槽位（runtime 把 misc/meta/look/tint 复用成
     // [点击点x, 点击点y(局部逻辑点, y 向上), 落下时刻, 强度]）。每个槽位独立扩散与衰减，
@@ -101,7 +92,7 @@ float4 fs(VSOut i) : SV_TARGET {
             float sigma = 0.030 + 0.042 * age;
             // 落水瞬间快速渐强，之后能量耗散渐弱（1/(1+age) 让尾波拖得自然）。
             float env = (1.0 - exp(-age * 16.0)) * exp(-age * 1.55) / (1.0 + age * 0.9);
-            ring_wave(rv, rr, rr - front, sigma, 92.0, dp.w * 0.85 * env, h, g);
+            ring_wave(rv, rr, rr - front, sigma, 92.0, dp.w * 0.95 * env, h, g);
             // 落水中心的小水花：短暂鼓起再回落。
             float splash = exp(-rr * 16.0) * (1.0 - exp(-age * 26.0)) * exp(-age * 5.2);
             h += sin(age * 17.0) * splash * 0.34 * dp.w;
@@ -112,13 +103,13 @@ float4 fs(VSOut i) : SV_TARGET {
     // 倒影：沿波面梯度偏移抓屏采样，再轻度 3x3 柔化（水面不是镜面）。
     float3 desk = sample_soft(p + g * (1.15 * ppp), 2.0 * ppp);
 
-    // 水体：深青 → 青 → 亮青，按波高分层；倒影带一点青蓝色偏。
+    // 水体：深青 → 青 → 亮青，按波高分层；倒影带一点青蓝色偏；阵风区略提亮。
     float depthT = saturate(0.5 + 0.5 * h);
     float3 deep = float3(0.012, 0.072, 0.125);
     float3 mid = float3(0.028, 0.200, 0.290);
     float3 high = float3(0.170, 0.520, 0.640);
     float3 water = lerp(deep, mid, depthT);
-    water = lerp(water, high, smoothstep(0.55, 0.95, depthT) * 0.35);
+    water = lerp(water, high, smoothstep(0.55, 0.95, depthT) * 0.35 + gale * 0.08);
     float3 refl = desk * float3(0.60, 0.78, 0.90);
     float fres = 0.30 + 0.14 * saturate(1.0 - depthT);
     float3 col = lerp(water, refl, fres);

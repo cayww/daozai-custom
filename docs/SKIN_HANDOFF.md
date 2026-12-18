@@ -143,6 +143,7 @@ sha256sum target/dev-release/daozai.exe
 
 - 冰晶霜花动态化 + 湖面水波点击涟漪（**2026-12-18 13:42 落地**）：
   - 冰晶霜花「很多小正方形」根因是旧闪点 `floor(local/(4*ppp))` 按 4 逻辑点整格判定 → 亮格是 4x4 实心方块；改为每 7.5 逻辑点晶格内随机中心的小圆点 + 随机相位闪烁，旧方块消失。同时加动态：fbm 霜雾缓慢漂移、裂纹冷光斜向游走、细霜花/闪点呼吸；`skin_spec::TABLE` 的 `IceFrost.animates` 改为 true（空闲 30fps，动效关闭时 `t=0` 自然静止）。
-  - 湖面水波：3 条方向涌浪改为慢速包络渐强渐弱；2 组环境涟漪由恒定等幅圆环改成周期性扩散波包（快速渐强 → 扩散变宽 → 指数渐弱消散，`ring_wave` 解析梯度）。
+  - 湖面水波（13:55 再调）：取消所有圆形环境涟漪（之前会让没点的地方也出现涟漪/圆圈）；改为「风向涌浪 + 阵风」：7 组不同波长/方向/相速的 `dir_wave`（主涌浪沿风向略偏右上，短波在阵风区被吹起，另有横风交叉浪打破平行感），乘 `fbm3` 阵风包络 `gale/gain/chop`（阵风团块顺风扫过，局部波幅约 3 倍于平静区，像风吹水面 / 猫爪风）；全部解析梯度驱动倒影扭曲与高光。圆形波包 `ring_wave` 只保留给点击落水。
   - 点击落水：`app_frame` 在页面绘制后用 `ctx.input(primary_clicked) + interaction_snapshot(clicked==None) + panel.contains` 判定「点空白且未被控件消费」，写入 `gpu_glass::push_ripple_drop`（最多 4 滴，局部逻辑点相对中心、y 向上，`t0` 为落水时刻）；收起/切走皮肤/关闭动效时 `clear_ripple_drops`。`runtime::refresh_glass_uniforms` 仅在 `skin_hlsl()==6 && !material_glass_under()` 时把 4 个 vec4 槽位 `misc/meta/look/tint` 复用为 `[x, y, t0, amp]`（湖面 shader 不读这几路常规含义）；shader 内主波前 0.52 岛高/秒扩散、波包宽度随时间变宽、落水瞬间快速渐强后指数渐弱，并叠一个中心小水花。
+  - 冰晶霜花动态增强（13:55）：霜雾/冷色流漂移加快（`t*0.14/-0.09`、`cloud2` 反向流动并染蓝）、边缘霜带厚度呼吸 ±5.5 逻辑点、Voronoi 晶脉/细霜宽窄起伏 + 冷光带强弱从 16% 提到约 ±48%、每 ~9.5 秒一道柔光斜扫过冰面、主闪点加亮并新增随风平移的「飘雪冰尘」层。
   - 社区常见做法：水面用「高度场 + 解析梯度」或 2D 波动方程（heightfield simulation）/ Gerstner / FFT；单次点击涟漪常用解析阻尼波包 `A*exp(-d*t)*sin(k*r - w*t)` 或沿波前的高斯包络；多滴用 uniform ring buffer 存点击。冰晶类用 Voronoi/Worley 裂纹 + 格点随机亮点的闪烁（不要用整格 hash 阈值，否则就是方块）。
