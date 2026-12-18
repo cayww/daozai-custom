@@ -184,7 +184,12 @@ impl App {
                 if ui.button(crate::t!("page_content.remove_from_shelf")).clicked(){delete=true;}                self.shelf_menu_rect=Some(egui::Frame::menu(ui.style()).widget_rect(ui.min_rect()));
             });
             if delete { self.shelf.remove(p); self.icons.remove(p); self.shelf_x.remove(p); self.shelf_born.remove(p); self.shelf_first=self.shelf_first.min(self.shelf.items.len().saturating_sub(5)); }
-            else if r.clicked() { if p.exists(){cmds.push(Cmd::Open(p.clone()));} else {self.say(crate::t!("pages.file_moved_or_deleted_you_can_remove_it_from_the"));} }
+            else if r.clicked() {
+                // 与下载完成横幅一致：单击在资源管理器中定位（不执行文件本体），
+                // 需要直接打开时用右键菜单的「打开」。系统 ShellExecute 有时静默成功却不显示窗口，
+                // 定位至少给用户可见反馈。
+                if p.exists(){cmds.push(Cmd::Reveal(p.clone()));} else {self.say(crate::t!("pages.file_moved_or_deleted_you_can_remove_it_from_the"));}
+            }
         }
     }
     pub(super) fn file_icon_at(&mut self, c: &Card, p: &std::path::Path, cx: f32, cy: f32, sz: f32) {

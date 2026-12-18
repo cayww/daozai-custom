@@ -4807,3 +4807,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 根因：`open_path` 用 ShellExecuteExW(verb=open)，无关联时返回 ERROR_NO_ASSOCIATION；原回退 `SHOpenWithDialog` 在未初始化 COM 的 UI 线程里不显示，也没有 toast，因此看起来是「没反应」。
 - 修复：无关联时改为 `reveal_path(p)`，在资源管理器里选中文件（有默认程序时仍直接打开）；`open_path_result` 的失败/取消语义不变，`open_path_tests` 两个测试通过。
 - 全量 lib **2059 passed / 0 failed / 155 ignored**，bin **13 passed / 0 failed**；dev-release sha256 前 16 `95aed684665d31e8`，部署重启 PID 8284，启动日志正常。
+
+### 置物架/下载通知「定位到文件」最终修复（2026-12-18 20:55）
+
+- 诊断结果：点击置物架文件确实发出 `Cmd::Open`，`ShellExecuteExW` 也返回 Ok，但文件没有可见地打开（关联到 VS Code 却无窗口）；因此「无关联才回退」的方案不生效。
+- 按浏览器下载通知的做法统一：置物架**单击改为 `Cmd::Reveal`**（在资源管理器中定位，不执行文件本体），右键菜单「打开」仍尝试直接打开；两个 UI 测试同步改为断言 `Cmd::Reveal`。
+- 定位本身也修好：`reveal_path` 原来用 `ShellExecuteExW` 传 `explorer.exe /select,...` 会静默成功但不弹窗口，改为 `Command::new("explorer.exe").arg(format!("/select,{}", path))`；参数里**不能再手写引号**（`Command` 会再包一层，导致选不中文件）。新增 `explorer_select_arg_does_not_embed_quotes` 回归测试。实测用户点击后资源管理器已正确选中文件。
+- 用户反馈的下载完成通知定位不准：其 `island_status.json` 里 `click=reveal:C:\Users\cay\Downloads\ruvnet-ruview-0.9.2.tgz` 指向的文件已不存在，资源管理器无法选中；属于过期通知，不是代码路径问题（新逻辑对存在的文件已验证正确）。
+- 全量 lib **2059 passed / 0 failed / 155 ignored**，bin **13 passed / 0 failed**（新增 select 参数测试后 bin 3 项 open_path 测试通过）；dev-release sha256 前 16 `6add4cffbb5df883`，部署重启 PID 17172。

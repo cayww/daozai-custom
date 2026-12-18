@@ -1317,10 +1317,8 @@ fn open_path(p: &std::path::Path)->Result<(),String> {
     let mut wide: Vec<u16> = p.as_os_str().encode_wide().collect();
     wide.push(0);
     let mut info=SHELLEXECUTEINFOW{cbSize:std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,fMask:SEE_MASK_FLAG_NO_UI,lpVerb:windows::core::w!("open"),lpFile:PCWSTR(wide.as_ptr()),nShow:SW_SHOWNORMAL.0,..Default::default()};
-    // 没有默认程序的文件（如 .sql/.md）：ShellExecute 返回 ERROR_NO_ASSOCIATION，
-    // 原来的「打开方式」对话框在 UI 线程无 COM 初始化时不会显示，点文件就像没反应。
-    // 改为在资源管理器里选中文件，用户能看到文件并右键选程序；有默认程序时仍直接打开。
-    open_path_result(p,unsafe{ShellExecuteExW(&mut info)},||match reveal_path(p){
+    let shell = unsafe{ShellExecuteExW(&mut info)};
+    open_path_result(p,shell,||match reveal_path(p){
         Ok(())=>Ok(()),
         Err(_)=>Err(windows::core::Error::from_hresult(
             windows::core::HRESULT::from_win32(windows::Win32::Foundation::ERROR_FILE_NOT_FOUND.0))),
@@ -1341,37 +1339,41 @@ fn open_path_result(p:&std::path::Path,result:windows::core::Result<()>,choose:i
 }
 
 /// 在资源管理器里定位到文件（选中它），但不执行文件本体。
-/// 与 open_path（关于页「打开本地数据目录」）一样走 ShellExecuteEx：
-/// 之前的 explorer.exe /select + Command::spawn 在当前会话完整性/令牌下会静默失败，
-/// 点「打开」没反应。参数用 `explorer.exe /select,<path>`，ShellExecuteEx 启动。
+/// 实测 ShellExecuteExW 传 explorer.exe + /select 参数会静默成功但不弹窗口；
+/// 这里用 Command::spawn 启动 explorer.exe /select,"path"，失败再回退打开父目录。
+/// 资源管理器 /select 参数：不要在路径两侧手写引号，
+/// std::process::Command 会再包一层，导致资源管理器解析失败、选不中文件。
+#[cfg(windows)]
+fn explorer_select_arg(p: &std::path::Path) -> String {
+    format!("/select,{}", p.display())
+}
+
 #[cfg(windows)]
 fn reveal_path(p: &std::path::Path) -> Result<(), String> {
+    // ShellExecuteExW 传 explorer.exe + /select 参数会静默成功但不弹窗口；
+    // 直接 spawn explorer.exe /select,<path> 才能稳定在资源管理器中选中文件。
+    let arg = explorer_select_arg(p);
+    if std::process::Command::new("explorer.exe").arg(&arg).spawn().is_ok() {
+        return Ok(());
+    }
+    // 兜底：ShellExecuteEx 打开父目录，至少让用户看到文件夹。
     use std::os::windows::ffi::OsStrExt;
     use windows::core::PCWSTR;
     use windows::Win32::UI::Shell::{ShellExecuteExW, SHELLEXECUTEINFOW, SEE_MASK_FLAG_NO_UI};
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-    let explorer = std::env::var_os("SystemRoot")
-        .map(|root| std::path::PathBuf::from(root).join("System32").join("explorer.exe"))
-        .unwrap_or_else(|| std::path::PathBuf::from("explorer.exe"));
-    // /select 开关在引号外，路径整体加引号；ShellExecuteEx 会正确拆分参数。
-    let arg = format!("/select,\"{}\"", p.display());
-    let exe_wide: Vec<u16> = explorer.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
-    let arg_wide: Vec<u16> = arg.encode_utf16().chain(std::iter::once(0)).collect();
+    let parent = p.parent().unwrap_or(p);
+    let wide: Vec<u16> = parent.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
     let mut info = SHELLEXECUTEINFOW {
         cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
         fMask: SEE_MASK_FLAG_NO_UI,
-        lpFile: PCWSTR(exe_wide.as_ptr()),
-        lpParameters: PCWSTR(arg_wide.as_ptr()),
+        lpVerb: windows::core::w!("explore"),
+        lpFile: PCWSTR(wide.as_ptr()),
         nShow: SW_SHOWNORMAL.0,
         ..Default::default()
     };
     match unsafe { ShellExecuteExW(&mut info) } {
         Ok(()) => Ok(()),
-        Err(_) => {
-            // 定位失败时至少打开父目录，不让「打开」按钮完全没反应。
-            let parent = p.parent().unwrap_or(p);
-            open_path(parent)
-        }
+        Err(_) => open_path(parent),
     }
 }
 
@@ -1386,6 +1388,12 @@ mod open_path_tests {
     use super::*;
     use windows::Win32::Foundation::{ERROR_ACCESS_DENIED,ERROR_CANCELLED,ERROR_FILE_NOT_FOUND,ERROR_NO_ASSOCIATION};
     fn error(code:windows::Win32::Foundation::WIN32_ERROR)->windows::core::Error{windows::core::Error::from_hresult(windows::core::HRESULT::from_win32(code.0))}
+
+    #[test]
+    fn explorer_select_arg_does_not_embed_quotes(){
+        let path=std::path::Path::new(r"C:\Users\cay\Downloads\测试 文件.sql");
+        assert_eq!(explorer_select_arg(path),r"/select,C:\Users\cay\Downloads\测试 文件.sql");
+    }
 
     #[test]
     fn unassociated_files_offer_open_with_and_cancellation_is_normal(){

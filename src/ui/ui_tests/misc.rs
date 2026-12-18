@@ -1780,7 +1780,7 @@ fn shelf_click_opens_the_file(){
     h.app.show_page(3);
     h.hover(H::local(209.5,66.0),1.0);
     h.click(H::local(209.5,66.0));
-    assert!(h.cmds.contains(&crate::app::Cmd::Open(file.clone())),"点击置物架文件应发出打开命令：{:?}",h.cmds);
+    assert!(h.cmds.contains(&crate::app::Cmd::Reveal(file.clone())),"点击置物架文件应在资源管理器中定位：{:?}",h.cmds);
     let _=std::fs::remove_file(&file);
 }
 
@@ -1799,6 +1799,6 @@ fn shelf_click_with_small_pointer_movement_still_opens_the_file(){
     let release=press+egui::vec2(2.0,1.0);
     h.cursor=Some(release);h.frame(vec![egui::Event::PointerMoved(release)]);
     h.frame(vec![egui::Event::PointerButton{pos:release,button:egui::PointerButton::Primary,pressed:false,modifiers:Default::default()}]);
-    assert!(h.cmds.contains(&crate::app::Cmd::Open(file.clone())),"轻微移动后点击也应打开文件：{:?}",h.cmds);
+    assert!(h.cmds.contains(&crate::app::Cmd::Reveal(file.clone())),"轻微移动后点击也应定位文件：{:?}",h.cmds);
     let _=std::fs::remove_file(&file);
 }
