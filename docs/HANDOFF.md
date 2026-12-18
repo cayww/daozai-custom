@@ -4757,3 +4757,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
   - `dist/Daozai-BrowserExtension.zip` 4,693 B sha256 `2f81f20a075fbd29eb41d8bfd3341b5549c744fdc568a07a9760533074a6dd52`
   - `target/release/daozai.exe` 70,746,624 B sha256 前 16 `1eaf4c255e0296b6`；`dist/SHA256SUMS.txt` 已更新。
 - 未做：未 git push、未上传 GitHub/Gitee Release、未建 tag、未部署 release exe 到本机运行目录（本机进程已停，继续用 dev-release）。上传时用上面 sha256 核对。
+
+### v1.5.3 双平台上传（2026-12-18 15:22，提交 tag `v1.5.3` → `34f7683c`）
+
+- 推送：main `5cc478f5` 与 annotated tag `v1.5.3`（`34f7683c`）已推 GitHub `cayww/daozai-custom` 与 Gitee `ireinasuki/daozai-custom`，两端 refs 一致。
+- GitHub Release：id `487525582`，`https://github.com/cayww/daozai-custom/releases/tag/v1.5.3`；3 资产（setup `e99b2077…` 49,390,074 B / zip `46f0dd59…` 53,757,266 B / 扩展 `2f81f20a…` 4,693 B），API digest 与本地逐字节一致。
+- Gitee Release：id `1472859`，`https://gitee.com/ireinasuki/daozai-custom/releases/tag/v1.5.3`；3 资产上传 HTTP 201（另有 Gitee 自动生成源码 `v1.5.3.zip`/`v1.5.3.tar.gz`）；匿名下载 zip 校验 sha256 `46f0dd59f8e66eb0930867a15dd572da657b89928b56e61cb0c5c780521ae1a4`、size 53,757,266 B 与本地一致；raw/main `updates/latest.json` 已是 v1.5.3。
+- 上传方式：GitHub API `POST /repos/cayww/daozai-custom/releases` + `uploads.github.com/.../assets`；Gitee API `POST /repos/ireinasuki/daozai-custom/releases` + `/releases/{id}/attach_files?access_token=…`（multipart 只带 file）；token 用 `git credential fill` 读取，未写入仓库。
+- 临时凭证/响应文件已清理；本机运行目录未部署 release exe（仍停着，用户可自行安装或启动）。
