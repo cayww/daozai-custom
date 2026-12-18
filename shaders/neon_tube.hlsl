@@ -1,5 +1,5 @@
 // neon_tube.hlsl — 霓虹灯管：黑玻璃底 + 沿岛体轮廓的发光霓虹描边（青→品红→紫渐变）+ 泛光。
-// 泛光全部在像素着色器里做：细亮的管芯 + 近场辉光 + 宽幅 bloom，外加岛体外一圈预乘辉光。
+// 泛光全部在像素着色器里做：细亮的管芯 + 近场辉光 + 宽幅 bloom；岛体外只保留落影、不外溢。
 
 #include "skin_common.hlsl"
 
@@ -26,11 +26,8 @@ float4 fs(VSOut i) : SV_TARGET {
     neon = lerp(neon, NEON_VIOLET, m2 * 0.45);
 
     if (d > 0.65) {
-        // 岛体外：落影 + 一圈向外扩散的霓虹辉光（预乘 alpha，叠在桌面上）。
-        float4 sh = island_outside(d, ppp);
-        float ga = exp(-d / (12.0 * ppp)) * 0.34;
-        float oa = saturate(sh.a + ga);
-        return float4(neon * ga, oa);
+        // 岛体外只画落影，不做外溢霓虹辉光（光全部收在岛体轮廓内）。
+        return island_outside(d, ppp);
     }
 
     // 黑玻璃底：近黑深蓝 + 轻微上亮下沉 + 轮廓内侧的环境泛光。

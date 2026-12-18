@@ -4780,3 +4780,9 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - GitHub Release：id 仍 `487525582`，PATCH 正文 → 删除旧 3 asset（899886909/899885651/899886447）→ 同名重传 3 个新 asset，API digest 与本地一致（setup `1cf389d4…`、zip `9b16056a…`、扩展 `2f81f20a…`）。
 - Gitee Release：删除旧 id `1472859` → 重建 **id `1472984`**（tag v1.5.3、正文同步）→ 上传 3 个新 asset HTTP 201；匿名下载 zip 复核 sha256 `9b16056a…`、size 53,752,448 B 与本地一致；raw/main `updates/latest.json` 已是新 size/sha。
 - 注意：仍为 v1.5.3 覆盖发布，未新增版本号；已发布过旧 v1.5.3 的用户需手动下载新包（同版本不会触发应用内更新提示）。未部署 release exe 到本机运行目录。
+
+### 霓虹灯管皮肤去掉岛体外溢辉光（2026-12-18 19:20）
+
+- 用户反馈霓虹灯管皮肤在岛体四周也有霓虹光超出岛体；根因是 `shaders/neon_tube.hlsl` 的 `d > 0.65` 岛外分支有意加了 `ga = exp(-d/(12*ppp))*0.34` 的预乘外溢霓虹（12 逻辑点衰减）。
+- 按用户要求在 `neon_tube.hlsl` 两侧改动：`d > 0.65` 改为直接 `return island_outside(d, ppp)`（只保留落影），顶部注释同步；岛内灯管/近场辉光/bloom 不变。fxc 重编译 `neon_tube_ps.bin` 8028 字节。
+- dev-release 构建 sha256 前 16 `77c573432dfa6511`（32344064 字节，19:20），已部署重启 PID 10744，当前 skin=neon_tube，启动日志正常。Rust 未改（无新测试）。
