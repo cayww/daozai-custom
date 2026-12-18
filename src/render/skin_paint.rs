@@ -50,6 +50,14 @@ pub const GLASS_DARK: Palette = Palette { paper: [0, 0, 0], ink: [255, 255, 255]
 pub const CRT_TERMINAL: Palette = Palette { paper: [4, 16, 10], ink: [196, 255, 212], accent: Some([18, 120, 66]), dark_alpha: 0.88, lift: 1.0, darken: 1.0, chip: 1.0, glass_chrome: false };
 /// 长虹玻璃：乳白半透底、深墨字、钢蓝强调——与浅色毛玻璃同一路数，配细密竖向棱纹底色。
 pub const FLUTED_GLASS: Palette = Palette { paper: [240, 243, 248], ink: [0, 0, 0], accent: Some([40, 112, 205]), dark_alpha: 0.82, lift: 1.0, darken: 0.78, chip: 0.62, glass_chrome: false };
+/// 熔岩灯：暗红底、暖白字、橙色强调——把蜡团的暖色调延伸到整块界面。
+pub const LAVA_LAMP: Palette = Palette { paper: [34, 10, 16], ink: [255, 235, 212], accent: Some([255, 96, 48]), dark_alpha: 0.86, lift: 1.0, darken: 1.0, chip: 1.0, glass_chrome: false };
+/// 霓虹灯管：近黑底、冷白字、品红强调——黑底上保持霓虹高对比。
+pub const NEON_TUBE: Palette = Palette { paper: [5, 5, 12], ink: [238, 242, 255], accent: Some([255, 62, 190]), dark_alpha: 0.72, lift: 1.05, darken: 1.0, chip: 1.0, glass_chrome: false };
+/// 冰晶霜花（冬季浅色）：冰蓝乳白底、深蓝墨字、冰蓝强调——lift 压到 0.50 让辅助灰字也够深。
+pub const ICE_FROST: Palette = Palette { paper: [236, 245, 255], ink: [16, 42, 70], accent: Some([30, 112, 196]), dark_alpha: 0.82, lift: 0.50, darken: 0.78, chip: 0.62, glass_chrome: false };
+/// 湖面水波（夏季深色）：深青底、水光白字、青蓝强调。
+pub const LAKE_RIPPLE: Palette = Palette { paper: [5, 24, 38], ink: [226, 246, 255], accent: Some([0, 168, 224]), dark_alpha: 0.80, lift: 1.0, darken: 1.0, chip: 1.0, glass_chrome: false };
 
 /// 单色图标纹理（白色图形 + 透明度，如 AI 厂商标识）：和文字一样参与换色。
 /// 其余纹理（专辑封面、应用图标、文件预览）保持原样。

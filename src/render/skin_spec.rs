@@ -11,7 +11,7 @@
 
 use crate::model::Skin;
 use eframe::egui;
-use crate::skin_paint::{Palette, CREAM, CRT_TERMINAL, FLUTED_GLASS, GLASS_DARK, GLASS_LIGHT};
+use crate::skin_paint::{Palette, CREAM, CRT_TERMINAL, FLUTED_GLASS, GLASS_DARK, GLASS_LIGHT, ICE_FROST, LAKE_RIPPLE, LAVA_LAMP, NEON_TUBE};
 
 /// 换色调色板策略。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,8 +44,36 @@ pub enum ShaderKind {
     Lens,
     /// 长虹玻璃：`fluted_glass.hlsl`（棱纹折射，不画控件）。
     Fluted,
+    /// 熔岩灯：`lava_lamp.hlsl`（`sdf_union3` 暖色蜡团缓慢融合/分离）。
+    Lava,
+    /// 霓虹灯管：`neon_tube.hlsl`（黑底 + 霓虹描边 + 泛光）。
+    Neon,
+    /// 冰晶霜花：`ice_frost.hlsl`（冰蓝磨砂玻璃 + 冰晶裂纹，冬季限定）。
+    Frost,
+    /// 湖面水波：`lake_ripple.hlsl`（深青湖水 + 波纹倒影，夏季限定）。
+    Ripple,
     /// 插件材质：由启用的材质包接管岛体外观。
     Material,
+}
+
+impl ShaderKind {
+    /// 是否是自带独立 HLSL 预编译 PS 的岛体着色器（lens 家族：投影/材质底座语义）。
+    pub fn is_hlsl_body(self) -> bool {
+        matches!(self, Self::Lens | Self::Fluted | Self::Lava | Self::Neon | Self::Frost | Self::Ripple)
+    }
+    /// `gpu_glass::set_skin_hlsl` 的编码：0 = 默认/液态/材质，1 = Lens，2 = Fluted，
+    /// 3 = Lava，4 = Neon，5 = Frost，6 = Ripple。
+    pub fn hlsl_code(self) -> u8 {
+        match self {
+            Self::Lens => 1,
+            Self::Fluted => 2,
+            Self::Lava => 3,
+            Self::Neon => 4,
+            Self::Frost => 5,
+            Self::Ripple => 6,
+            _ => 0,
+        }
+    }
 }
 
 /// 岛体兜底填充方式（通知胶囊、设置页预览、拓扑 settling 期回退）。
@@ -101,10 +129,10 @@ const fn spec(
 use BodyFill::{Fluid, Ground, LiquidAdaptive, Rgba};
 use ControlKind::{Flat, Glass};
 use PaletteKind::{Fixed, LiquidAdaptive as PaletteAdaptive, None as NoRecolor};
-use ShaderKind::{Fluted, Lens, Liquid as LiquidShader, Material, None as NoShader};
+use ShaderKind::{Fluted, Frost, Lava, Lens, Liquid as LiquidShader, Material, Neon, None as NoShader, Ripple};
 
 /// 规格表：顺序与 `Skin::ALL` 的展示顺序一致（有单测保证覆盖完备且不重复）。
-const TABLE: [(Skin, SkinSpec); 13] = [
+const TABLE: [(Skin, SkinSpec); 17] = [
     (Skin::Classic, spec(NoRecolor, Flat, false, NoShader, false, false, Rgba(0, 0, 0, 255), None, ("#e9edff", "#cfd7ff"))),
     (Skin::Cream, spec(Fixed(CREAM), Flat, false, NoShader, false, false, Rgba(255, 243, 228, 255), None, ("#e9edff", "#dce2fc"))),
     (Skin::GlassLight, spec(Fixed(GLASS_LIGHT), Flat, false, NoShader, true, false, Ground { rgb: (248, 248, 250), preview_alpha: 225 }, Some(0.55), ("#f5f7ff", "#dfe5fa"))),
@@ -117,6 +145,10 @@ const TABLE: [(Skin, SkinSpec); 13] = [
     (Skin::Aurora, spec(NoRecolor, Flat, false, NoShader, false, true, Rgba(8, 18, 32, 232), None, ("#d2ecff", "#a9d2f0"))),
     (Skin::CrtTerminal, spec(Fixed(CRT_TERMINAL), Flat, false, NoShader, false, true, Rgba(4, 16, 10, 240), None, ("#d8ffe4", "#a8f0c0"))),
     (Skin::FlutedGlass, spec(Fixed(FLUTED_GLASS), Flat, false, Fluted, false, false, Rgba(236, 240, 246, 225), None, ("#f5f7ff", "#dfe5fa"))),
+    (Skin::LavaLamp, spec(Fixed(LAVA_LAMP), Flat, false, Lava, false, true, Rgba(34, 10, 16, 235), None, ("#ffe6d0", "#ffb48a"))),
+    (Skin::NeonTube, spec(Fixed(NEON_TUBE), Flat, false, Neon, false, true, Rgba(6, 6, 14, 242), None, ("#e8e2ff", "#c6b4ff"))),
+    (Skin::IceFrost, spec(Fixed(ICE_FROST), Flat, false, Frost, false, false, Rgba(236, 244, 253, 230), None, ("#f2f9ff", "#cfe4fb"))),
+    (Skin::LakeRipple, spec(Fixed(LAKE_RIPPLE), Flat, false, Ripple, false, true, Rgba(6, 26, 40, 232), None, ("#d6f3ff", "#9cdcf5"))),
     (Skin::PluginMaterial, spec(PaletteAdaptive, Glass, true, Material, false, false, LiquidAdaptive, None, ("#f5f7ff", "#dfe5fa"))),
 ];
 
@@ -135,7 +167,7 @@ pub fn spec_of(skin: Skin) -> &'static SkinSpec {
 /// 深色表面用中性深底 + 白字。液态玻璃与插件材质的深浅是运行时的
 /// （`liquid_k` / 材质覆盖），由 `App::light_surface()` 再结合调色板判定。
 pub fn light_surface(skin: Skin) -> bool {
-    matches!(skin, Skin::Cream | Skin::GlassLight | Skin::FlutedGlass)
+    matches!(skin, Skin::Cream | Skin::GlassLight | Skin::FlutedGlass | Skin::IceFrost)
 }
 
 /// 语义强调按钮（专注=红 / 休息=绿，或其它状态色）在给定表面亮度下的配色。
@@ -204,6 +236,10 @@ mod tests {
         assert_eq!(fixed(Skin::GlassDark), Some(GLASS_DARK));
         assert_eq!(fixed(Skin::CrtTerminal), Some(CRT));
         assert_eq!(fixed(Skin::FlutedGlass), Some(FLUTED));
+        assert_eq!(fixed(Skin::LavaLamp), Some(LAVA_LAMP));
+        assert_eq!(fixed(Skin::NeonTube), Some(NEON_TUBE));
+        assert_eq!(fixed(Skin::IceFrost), Some(ICE_FROST));
+        assert_eq!(fixed(Skin::LakeRipple), Some(LAKE_RIPPLE));
         for skin in [Skin::Classic, Skin::Fluid, Skin::StarRain, Skin::DeepSea, Skin::Aurora] {
             assert_eq!(spec_of(skin).palette, NoRecolor, "{} 不换色", skin.key());
         }
@@ -249,12 +285,22 @@ mod tests {
 
     #[test]
     fn light_surface_matches_the_light_skins() {
-        for skin in [Skin::Cream, Skin::GlassLight, Skin::FlutedGlass] {
+        for skin in [Skin::Cream, Skin::GlassLight, Skin::FlutedGlass, Skin::IceFrost] {
             assert!(light_surface(skin), "{} 是浅色表面", skin.key());
         }
-        for skin in [Skin::Classic, Skin::GlassDark, Skin::Fluid, Skin::StarRain, Skin::DeepSea, Skin::Aurora, Skin::CrtTerminal, Skin::Liquid, Skin::GlassLens, Skin::PluginMaterial] {
+        for skin in [Skin::Classic, Skin::GlassDark, Skin::Fluid, Skin::StarRain, Skin::DeepSea, Skin::Aurora, Skin::CrtTerminal, Skin::Liquid, Skin::GlassLens, Skin::LavaLamp, Skin::NeonTube, Skin::LakeRipple, Skin::PluginMaterial] {
             assert!(!light_surface(skin), "{} 不是静态浅色表面（液态/材质由运行时调色板判定）", skin.key());
         }
+        // 新 HLSL 皮肤：独立预编译 PS 编码 + 是否需要持续动画。
+        assert_eq!((spec_of(Skin::LavaLamp).shader, spec_of(Skin::LavaLamp).animates), (Lava, true));
+        assert_eq!((spec_of(Skin::NeonTube).shader, spec_of(Skin::NeonTube).animates), (Neon, true));
+        assert_eq!((spec_of(Skin::IceFrost).shader, spec_of(Skin::IceFrost).animates), (Frost, false));
+        assert_eq!((spec_of(Skin::LakeRipple).shader, spec_of(Skin::LakeRipple).animates), (Ripple, true));
+        assert_eq!(Lava.hlsl_code(), 3);
+        assert_eq!(Neon.hlsl_code(), 4);
+        assert_eq!(Frost.hlsl_code(), 5);
+        assert_eq!(Ripple.hlsl_code(), 6);
+        assert!(Lava.is_hlsl_body() && !NoShader.is_hlsl_body() && !Material.is_hlsl_body());
     }
 
     #[test]

@@ -225,15 +225,20 @@ impl App {
         }
         // 叠加型材质 + GPU 玻璃基础皮肤时，材质 pass 之前还要先画一遍底座玻璃 pass：
         // 液态玻璃走内置 HLSL 玻璃 pass；玻璃透镜 / 长虹玻璃走 lens 家族 HLSL PS（带投影）。
-        let lens_skin = matches!(self.settings.skin.spec().shader, crate::skin_spec::ShaderKind::Lens | crate::skin_spec::ShaderKind::Fluted);
+        let lens_skin = self.settings.skin.spec().shader.is_hlsl_body();
         let lens_under = lens_skin && self.material_overlay();
         crate::gpu_glass::set_material_glass_under(self.hlsl_glass_pass() || lens_under);
         // 内置玻璃透镜 / 长虹玻璃走 HLSL 预编译 PS；fluted_hlsl 决定 runtime 选 lens_ps 还是 fluted_ps。
         // 叠加型材质（多彩描边等）叠在其上时保留底座，lens_hlsl 仍有效（HLSL 底座带投影）。
-        let lens_hlsl = matches!(self.effective_skin().spec().shader, crate::skin_spec::ShaderKind::Lens | crate::skin_spec::ShaderKind::Fluted)
-            || (lens_skin && self.material_overlay());
+        let effective_shader = self.effective_skin().spec().shader;
+        let lens_hlsl = effective_shader.is_hlsl_body() || (lens_skin && self.material_overlay());
         crate::gpu_glass::set_lens_hlsl(lens_hlsl);
-        crate::gpu_glass::set_fluted_hlsl(self.effective_skin().spec().shader == crate::skin_spec::ShaderKind::Fluted);
+        crate::gpu_glass::set_fluted_hlsl(effective_shader == crate::skin_spec::ShaderKind::Fluted);
+        // 选哪份预编译 PS（1=Lens,2=Fluted,3=Lava,4=Neon,5=Frost,6=Ripple）：本帧有效皮肤或叠加材质下的基础皮肤。
+        let hlsl_code = if effective_shader.is_hlsl_body() { effective_shader.hlsl_code() }
+            else if lens_skin && self.material_overlay() { self.settings.skin.spec().shader.hlsl_code() }
+            else { 0 };
+        crate::gpu_glass::set_skin_hlsl(hlsl_code);
         // 外圈叠加/收起态覆盖材质 + egui 自绘岛体的皮肤：材质 pass 以 PaintCallback
         // 标记插在「岛体底色之后、内容之前」，运行时在 egui 形状流此处切成两段绘制。
         crate::gpu_glass::set_material_via_callback(
@@ -349,7 +354,7 @@ impl App {
     /// 标志在 runtime 里直接选 PS，不再需要 WGSL 转译或 set_base_lens 底座。
     #[cfg(all(windows, feature="sdk-js"))]
     pub fn sync_active_material(&mut self) {
-        let builtin_lens = matches!(self.settings.skin.spec().shader, crate::skin_spec::ShaderKind::Lens | crate::skin_spec::ShaderKind::Fluted);
+        let builtin_lens = self.settings.skin.spec().shader.is_hlsl_body();
         let applied = if let Some(spec) = self.plugins.active_material() {
             // 选中的插件材质优先于皮肤（含玻璃透镜）：整套外观型接管岛体；
             // 仅外圈叠加型叠在皮肤上，底座由 set_base_lens / HLSL 玻璃 pass 提供。

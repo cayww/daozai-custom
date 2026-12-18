@@ -17,6 +17,33 @@ fn glass_lens_foreground_keeps_egui_controls() {
 }
 
 #[test]
+fn new_hlsl_skins_select_their_own_shader_and_keep_egui_controls() {
+    // 熔岩灯 / 霓虹灯管 / 冰晶霜花 / 湖面水波：独立预编译 PS（lens 家族投影语义），
+    // 需要抓屏、不画控件透镜、前景走 egui；只有带持续动画的三款置 animates。
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    for (skin, code, animates) in [
+        (crate::model::Skin::LavaLamp, 3u8, true),
+        (crate::model::Skin::NeonTube, 4, true),
+        (crate::model::Skin::IceFrost, 5, false),
+        (crate::model::Skin::LakeRipple, 6, true),
+    ] {
+        h.app.settings.skin=skin;
+        assert!(h.app.needs_glass_pass(),"{skin:?} 需要 WGC 抓屏做 HLSL pass");
+        assert!(!h.app.glassy() && !h.app.hlsl_glass_pass(),"{skin:?} 的 PS 不画控件透镜，前景走 egui");
+        h.frame(vec![]);
+        assert!(crate::gpu_glass::lens_hlsl(),"{skin:?} 复用 lens 家族投影语义");
+        assert!(!crate::gpu_glass::fluted_hlsl(),"{skin:?} 不是长虹玻璃");
+        assert_eq!(crate::gpu_glass::skin_hlsl(),code,"{skin:?} 应选中自己的预编译 PS");
+        assert_eq!(skin.animates(),animates,"{skin:?} 动画标记");
+    }
+    h.app.settings.skin=crate::model::Skin::Classic;
+    h.frame(vec![]);
+    assert_eq!(crate::gpu_glass::skin_hlsl(),0,"切回普通皮肤要清掉 PS 编码");
+    assert!(!crate::gpu_glass::lens_hlsl());
+}
+
+#[test]
 fn fluted_glass_uses_hlsl_refraction_pass() {
     // 长虹玻璃是真折射皮肤：需要 WGC 抓屏，runtime 选 fluted_glass_ps.bin（lens 家族语义），
     // 但 PS 不处理控件透镜，前景仍走 egui 普通样式（与玻璃透镜一致）。

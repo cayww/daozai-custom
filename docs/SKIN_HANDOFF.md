@@ -10,7 +10,7 @@
 - 最后全量测试：`cargo test --locked --profile dev-release --lib --features record -- --test-threads=1` → **2031 passed / 0 failed / 155 ignored**。
 - 用户偏好：不主动生成预览图（除非明确要求截图）；改完按惯例构建 dev-release 并替换安装目录 exe；汇报时给 sha256 前 16 与 PID。
 
-## 2. 皮肤清单（`src/core/model/appearance.rs::Skin::ALL`，13 项 = 12 个可选 + 材质占位）
+## 2. 皮肤清单（`src/core/model/appearance.rs::Skin::ALL`，17 项 = 16 个可选 + 材质占位）
 
 | Skin                   | key                 | 渲染路径                                   | 调色板                      | animates  | is_gpu_glass |
 | ---------------------- | ------------------- | -------------------------------------- | ------------------------ | --------- | ------------ |
@@ -25,6 +25,10 @@
 | Aurora（极光）             | aurora              | egui 顶点网格                              | 无                        | 是         | 否            |
 | CrtTerminal（CRT 终端）    | crt_terminal        | egui 顶点网格 + 扫描线                        | CRT_TERMINAL             | 是         | 否            |
 | FlutedGlass（长虹玻璃）      | fluted_glass        | **HLSL `fluted_glass.hlsl`** + egui 回退 | FLUTED_GLASS             | 否         | 是            |
+| LavaLamp（熔岩灯）         | lava_lamp           | **HLSL `lava_lamp.hlsl`**（`sdf_union3` 暖色蜡团） | LAVA_LAMP                | 是         | 是            |
+| NeonTube（霓虹灯管）        | neon_tube           | **HLSL `neon_tube.hlsl`**（黑底霓虹描边+泛光） | NEON_TUBE                | 是         | 是            |
+| IceFrost（冰晶霜花·冬季限定）  | ice_frost           | **HLSL `ice_frost.hlsl`**（磨砂玻璃+冰晶裂纹） | ICE_FROST                | 否         | 是            |
+| LakeRipple（湖面水波·夏季限定） | lake_ripple         | **HLSL `lake_ripple.hlsl`**（湖水+波纹倒影） | LAKE_RIPPLE              | 是         | 是            |
 | PluginMaterial         | plugin_material     | 插件材质                                   | 动态                       | 否         | 是            |
 
 ### 2.1 最初候选清单与落地状态
@@ -134,4 +138,5 @@ sha256sum target/dev-release/daozai.exe
 - 几何单一来源（**阶段 4 已落地，2026-12-18 12:52**）：新增 `src/core/ctl_layout.rs` —— 控件几何表（`static_geom(ctl)` 静态控件、`media_disc/media_center`、`nav_disc/nav_center`、`seek_knob`、`mail_account`、`mail_tab`、`mail_tab_segment`、`cal_reminder`、`MEDIA_CTL_R/NAV_CTL_R/NAV_FLAT_R`）。`app_ctl.rs::ctl_geom_for` 只保留「控件本帧是否存在」判断并读表；focus/media/mail/todo/calendar_editor/calendar/quota/extras(± 按钮)/app_paint(齿轮)/nav/weather(日出入口与返回胶囊)/paint 的绘制坐标全部改为从 `ctl_layout` 取，页面不再硬编码控件几何。改控件位置/尺寸只改 `ctl_layout.rs` 一处。
 - 未采用「绘制时登记几何」：`update_ctl_springs`（悬停/按压弹簧）在 UI 之前就要几何，且多条测试依赖 `ctl_geom()` 无帧可查；改为共享布局表后两处读同一份数据，语义不变。
 - §7 未提交清单已过时：实际改动见 `git status`（含 `src/render/skin_spec.rs`、`src/paint/kit.rs`、`src/lib.rs`、`src/render/mod.rs`、focus/media/mail/todo/shelf/clipboard/calendar/quota/weather/extras/paint 等相关文件、`docs/SKIN_HANDOFF.md`）。
+- 四款独立 HLSL 皮肤（**2026-12-18 13:16 落地**）：熔岩灯 `lava_lamp`、霓虹灯管 `neon_tube`、冰晶霜花 `ice_frost`（冬季限定）、湖面水波 `lake_ripple`（夏季限定）。新增 `shaders/skin_common.hlsl`（与 `glass.hlsl` 同款 cbuffer / 岛体 SDF 含刘海与左右停靠 / 4 层落影 / `sample_px` / `hash21`/`hash22`/`fbm3`），四个皮肤 shader `#include "skin_common.hlsl"` 只写 `fs`；编译产物 `*_ps.bin` 由 `runtime.rs` 用 `skin_hlsl()` 编码选择（0 默认/液态/材质，1 Lens，2 Fluted，3 Lava，4 Neon，5 Frost，6 Ripple；编码见 `skin_spec::ShaderKind::hlsl_code`，`app_frame::sync_visual_env` 每帧 `set_skin_hlsl`）。四款都在 `skin_spec::TABLE` 登记 `Fixed(调色板)` + `Flat` 控件 + `animates`（熔岩/霓虹/湖面 true，冰晶 false）；`glass_tick` 对 `animates` 的 GPU 皮肤静止空闲给 2 档（30fps）；`light_surface` 含 `IceFrost`。调色板见 `skin_paint.rs`（`LAVA_LAMP/NEON_TUBE/ICE_FROST/LAKE_RIPPLE`）。
 - 皮肤选项变多时 `settings_segmented` 已做响应式等宽网格（窄窗口自动增加行数），但若皮肤数继续增长可再评估封顶 + 滚动方案。

@@ -1004,6 +1004,30 @@ model.fluted_glass:
 model.fluted_glass_description:
   zh-CN: "乳白半透玻璃配细密竖向棱纹，桌面在棱纹中真实折射弯折，迎光高光与背光暗带交错，深色文字清晰可读"
   en: "Milky translucent glass with fine vertical flutes that truly refract the desktop, alternating highlights and soft shadows, with dark readable text"
+model.lava_lamp:
+  zh-CN: "熔岩灯"
+  en: "Lava Lamp"
+model.lava_lamp_description:
+  zh-CN: "暗红玻璃里几团暖色蜡块缓慢融合、分离，像一盏慢慢呼吸的熔岩灯"
+  en: "Warm wax blobs slowly merging and separating inside dark crimson glass"
+model.neon_tube:
+  zh-CN: "霓虹灯管"
+  en: "Neon Tubes"
+model.neon_tube_description:
+  zh-CN: "黑玻璃底上勾出青紫霓虹灯管描边，带脉动与泛光"
+  en: "Glowing cyan-magenta neon outlines over a black glass body, with pulsing bloom"
+model.ice_frost:
+  zh-CN: "冰晶霜花"
+  en: "Ice Frost"
+model.ice_frost_description:
+  zh-CN: "冰蓝乳白霜玻璃，边缘爬满冰晶裂纹与细碎霜花（冬季限定）"
+  en: "Pale icy frosted glass with crystalline cracks and fine frost creeping in from the edges (winter seasonal)"
+model.lake_ripple:
+  zh-CN: "湖面水波"
+  en: "Lake Ripple"
+model.lake_ripple_description:
+  zh-CN: "深青色湖水上缓慢起伏的波纹与粼粼反光，桌面倒影随波晃动（夏季限定）"
+  en: "Deep teal lake water with slow ripples and shimmering reflections that bend the desktop (summer seasonal)"
 model.plugin_material:
   zh-CN: "材质皮肤"
   en: "Material skin"

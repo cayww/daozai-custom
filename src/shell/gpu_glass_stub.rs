@@ -207,6 +207,20 @@ pub fn set_fluted_hlsl(on: bool) {
     FLUTED_HLSL.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// 当前岛体 HLSL 皮肤对应的预编译 PS 编码：0 = 默认/液态/材质，1 = Lens，2 = Fluted，
+/// 3 = Lava，4 = Neon，5 = Frost，6 = Ripple（见 `skin_spec::ShaderKind::hlsl_code`）。
+static SKIN_HLSL: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// runtime 读取：选择岛体预编译 PS（0 时沿用 lens_ps / glass.ps 的旧选择逻辑）。
+pub fn skin_hlsl() -> u8 {
+    SKIN_HLSL.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// 由 app 每帧按 SkinSpec.shader 同步。
+pub fn set_skin_hlsl(code: u8) {
+    SKIN_HLSL.store(code, std::sync::atomic::Ordering::Relaxed);
+}
+
 static MATERIAL_GLASS_UNDER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// App 每帧同步：材质 pass 之前是否需要先跑内置 HLSL 玻璃 pass。
 pub fn set_material_glass_under(on: bool) {

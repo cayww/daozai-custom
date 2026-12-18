@@ -4736,3 +4736,11 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 阶段 3：`skin_spec::{light_surface, status_button_colors}` + `App::light_surface()` 取代 focus 页 `light_skin` 分支与 `label_ink` 硬编码（`ChipGuard::KeepColor` 保留换色豁免）。
 - 阶段 4：新增 `src/core/ctl_layout.rs` 控件几何单一来源；`app_ctl.rs::ctl_geom_for` 只判断存在性并读表，所有页面/齿轮/翻页箭头/天气日出控件的绘制坐标从 `ctl_layout` 取，不再双份硬编码。未用绘制时登记（`update_ctl_springs` 在 UI 前需要几何、测试依赖无帧可查 `ctl_geom`）。
 - 验证：全量 lib 2047 passed / 0 failed / 155 ignored（新增 skin_spec 7 + kit 4 + ctl_layout 4 个单测）；构建 dev-release sha256 前 16 `b6d4fad191d0d557`（32169472 字节），部署重启 PID 19964，`skin=fluted_glass`。细节见 `docs/SKIN_HANDOFF.md` §8。
+
+
+### 四款 HLSL 皮肤：熔岩灯 / 霓虹灯管 / 冰晶霜花 / 湖面水波（2026-12-18 13:16）
+
+- 新增 `shaders/skin_common.hlsl`（与 glass.hlsl 同款 cbuffer、含刘海/左右停靠的 island_sdf、4 层落影、sample_px/sample_soft、hash/fbm），四个皮肤 shader 只写 `fs`：`lava_lamp.hlsl`（sdf_union3 暖色蜡团融合/分离）、`neon_tube.hlsl`（黑底霓虹双灯管+泛光+岛外辉光）、`ice_frost.hlsl`（冰蓝磨砂+双层 Voronoi 裂纹+霜雾，冬季限定）、`lake_ripple.hlsl`（湖水波高度场解析梯度驱动倒影/高光，夏季限定）；fxc 编译出对应 `*_ps.bin`。
+- Rust：`Skin` 13→17（LavaLamp/NeonTube/IceFrost/LakeRipple，PluginMaterial 仍最后）；`locales/system.yml` 8 key；`skin_paint.rs` 4 个 Palette；`skin_spec.rs` ShaderKind 加 Lava/Neon/Frost/Ripple + `is_hlsl_body()/hlsl_code()`，TABLE 17 行，`light_surface` 含 IceFrost；`gpu_glass_stub.rs` 新增 `skin_hlsl()/set_skin_hlsl()`；`app_frame.rs` 同步 PS 编码；`runtime.rs` GlassPipeline 加 4 个 PS 并按 `skin_hlsl()` 选择；`core/frame.rs::glass_tick` 对 `animates` 的 GPU 皮肤空闲 30fps。
+- 测试：新增 `new_hlsl_skins_select_their_own_shader_and_keep_egui_controls`；皮肤网格测试 16 项 4 行；全量 lib 2048 passed / 0 failed / 155 ignored。
+- 构建 dev-release sha256 前 16 `2eb733d7bb06e047`（32134656 字节），部署重启 PID 32204，启动日志正常。
