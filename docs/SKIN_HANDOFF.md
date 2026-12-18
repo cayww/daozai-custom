@@ -10,7 +10,7 @@
 - 最后全量测试：`cargo test --locked --profile dev-release --lib --features record -- --test-threads=1` → **2031 passed / 0 failed / 155 ignored**。
 - 用户偏好：不主动生成预览图（除非明确要求截图）；改完按惯例构建 dev-release 并替换安装目录 exe；汇报时给 sha256 前 16 与 PID。
 
-## 2. 皮肤清单（`src/core/model/appearance.rs::Skin::ALL`，17 项 = 16 个可选 + 材质占位）
+## 2. 皮肤清单（`src/core/model/appearance.rs::Skin::ALL`，18 项 = 17 个可选 + 材质占位）
 
 | Skin                   | key                 | 渲染路径                                   | 调色板                      | animates  | is_gpu_glass |
 | ---------------------- | ------------------- | -------------------------------------- | ------------------------ | --------- | ------------ |
@@ -23,6 +23,7 @@
 | GlassLens（玻璃透镜）        | glass_lens          | HLSL `glass_lens.hlsl`                 | 按 liquid_k               | 否         | 是            |
 | DeepSea（深海）            | deep_sea            | egui 波纹叠加                              | 无                        | 是         | 否            |
 | Aurora（极光）             | aurora              | egui 顶点网格                              | 无                        | 是         | 否            |
+| Starfield（星空）          | starfield           | egui 粒子叠加（星点/星座连线/流星）             | 无                        | 是         | 否            |
 | CrtTerminal（CRT 终端）    | crt_terminal        | egui 顶点网格 + 扫描线                        | CRT_TERMINAL             | 是         | 否            |
 | FlutedGlass（长虹玻璃）      | fluted_glass        | **HLSL `fluted_glass.hlsl`** + egui 回退 | FLUTED_GLASS             | 否         | 是            |
 | LavaLamp（熔岩灯）         | lava_lamp           | **HLSL `lava_lamp.hlsl`**（`sdf_union3` 暖色蜡团） | LAVA_LAMP                | 是         | 是            |
@@ -41,6 +42,7 @@
 | 极光（Aurora）          | 深夜蓝底 + 青绿/紫罗兰流动光带；我原判断「不需要 HLSL，按星雨/深海的 egui 方式加」 | 已实现（egui）                          | `themed_skins.rs::aurora_compose()`；后来用户反馈像散斑，重画为**连续弧带光帘**（下缘亮边 + 上方长光尾 + 竖向光柱 + 绿→青蓝→紫罗兰）。可调参数 `AURORA_FLOW` / `AURORA_MAX_LUMA`。                        |
 | CRT 终端（CrtTerminal） | 复古绿色单色显示器：荧光屏 + 扫描线 + 回扫亮带                        | 已实现（egui）                          | `themed_skins.rs::crt_compose()` + `crt_scanlines()`；扫描线按岛体轮廓逐行裁剪、不越出圆角；调色板 `CRT_TERMINAL` 让整块界面泛荧光绿。                                                      |
 | 长虹玻璃（FlutedGlass）   | 乳白半透玻璃 + 竖向圆柱棱纹；我最初标注「真折射需要 HLSL」                 | 已实现（先 egui 轻量版，后按用户要求升级 HLSL 真折射版） | 旧版 `themed_skins.rs::fluted_compose()` 仍在，作为拓扑变化 settling 期的回退；正式版 `shaders/fluted_glass.hlsl` + `fluted_glass_ps.bin`，按棱面法线折射 WGC 抓屏桌面。用户明确要求过「写 hlsl 的」。 |
+| 星空（Starfield）       | 深蓝夜空 + 闪烁星点 + 星座连线 + 周期流星（2026-12-18 14:42 用户新提，不在最初候选里） | 已实现（egui） | `themed_skins.rs::starfield()`；亮星按空间最近邻连星座（每星最多 2 边、限 30% 面宽），流星 7~14s 一轮、3 颗/2 颗/1 颗随宽度；`SkinSpec` `NoRecolor/Flat/animates=true/Rgba(6,10,28,235)`，调色板无换色。 |
 | 星雨（StarRain）        | 深紫夜空 + 缓缓闪烁的星点                                    | 仓库**原本已有**，本次未新增                   | `themed_skins.rs::star_rain()`；`animates()` 为 true。                                                                                                        |
 | 深海（DeepSea）         | 深蓝渐变 + 缓慢流动的波纹                                    | 仓库**原本已有**，本次未新增                   | `themed_skins.rs::deep_sea()`；`animates()` 为 true。                                                                                                         |
 | 玻璃透镜（GlassLens）     | 暗色棚灯光学、边缘折射聚成亮斑                                   | 仓库**原本已有**，本次未新增                   | HLSL `shaders/glass_lens.hlsl`（`glass_lens_ps.bin`），与长虹玻璃共享 lens 家族 cbuffer / 投影 / 底座语义；PS 不画控件透镜。                                                         |
@@ -150,3 +152,4 @@ sha256sum target/dev-release/daozai.exe
   - 湖面非线性破碎（白沫）+ 调试通道（14:33）：按视觉垂向尺度 `BREAK_VSCALE=0.083`（V≈1/12）把归一化坡度换算为有效表面坡度 `steep = |g|*V`；仅按**风浪场**（不含点击波包）判白沫：`foam = smoothstep(0.85*s, 1.15*s, steep) * crest * (0.60+0.40*gale) * chop`，`s = BREAK_SLOPE = 0.70`、`crest = smoothstep(0.12,0.38,h)*(1-smoothstep(0.50,0.85,h))`；颜色混入前用高频 `fbm3(local/(5*ppp)+...)` 打散成细碎喷沫（`foam_mask = saturate(foam*(0.55+0.75*foam_tex))`，与 `(0.88,0.96,1.0)` 按 0.72 混合）。阈值取值依据：与 HLSL 同式的 CPU 复现（`fbm3`/Voronoi 等一致，24 个时刻 × 160×64 网格，Aspect 2.5，SY=180 逻辑点）测有效坡度 mean 0.26 / p50 0.22 / p90 0.51 / p99 0.80 / max 1.24；最终白沫覆盖率：`s=0.65` 均值 1.42%/峰值 3.10%，`s=0.70` 均值 **1.01%**/强 0.33%/峰值 2.50%，`s=0.75` 均值 0.70%/峰值 1.94%，故选 0.70。调试通道：环境变量 `DAOZAI_LAKE_DEBUG=1|slope` 输出有效坡度灰度（0..0.8→0..1），`=2|mask` 输出白沫 mask（白=触发，可截图量覆盖率）；runtime `lake_debug_mode()` 读一次并只在 `skin_hlsl()==6` 时写入 `meta2.y`（不影响 glass_lens 的同槽含义）。
   - 冰晶霜花动态增强（13:55）：霜雾/冷色流漂移加快（`t*0.14/-0.09`、`cloud2` 反向流动并染蓝）、边缘霜带厚度呼吸 ±5.5 逻辑点、Voronoi 晶脉/细霜宽窄起伏 + 冷光带强弱从 16% 提到约 ±48%、每 ~9.5 秒一道柔光斜扫过冰面、主闪点加亮并新增随风平移的「飘雪冰尘」层。
   - 社区常见做法：水面用「高度场 + 解析梯度」或 2D 波动方程（heightfield simulation）/ Gerstner / FFT；单次点击涟漪常用解析阻尼波包 `A*exp(-d*t)*sin(k*r - w*t)` 或沿波前的高斯包络；多滴用 uniform ring buffer 存点击。冰晶类用 Voronoi/Worley 裂纹 + 格点随机亮点的闪烁（不要用整格 hash 阈值，否则就是方块）。
+- 星空皮肤（**2026-12-18 15:01 落地**）：`Skin::Starfield` 插在 Aurora 之后，`Skin::ALL` 17→18，`skin_spec::TABLE` 18 行（`NoRecolor/Flat/false/NoShader/false/animates=true/Rgba(6,10,28,235)`，无换色、深底白字）；`locales/system.yml` 新增 `model.starfield` / `model.starfield_description`；`app_paint.rs` 的 StarRain/DeepSea 叠加分支扩到 Starfield 调 `themed_skins::starfield()`；`themed_skins.rs`（已修回 LF）新增 `starfield()`：星点 120 颗封顶（索引哈希、独立闪烁相位）、亮星按**空间最近邻**连星座（每颗最多 2 边、距离 12·scale~30% 面宽、最多 14 条）、流星 3/2/1 颗随宽度（周期 7~14s，活跃 1.1s，6 段渐隐尾迹+头部亮点），全部限制在收缩后的内侧矩形内；设置页皮肤网格测试更新为 17 项 5 行（4+4+4+4+1）。新增 3 个 `themed_skins::tests::starfield_*` 单测（确定性/星座+流星线/极小矩形跳过）。

@@ -4744,3 +4744,6 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - Rust：`Skin` 13→17（LavaLamp/NeonTube/IceFrost/LakeRipple，PluginMaterial 仍最后）；`locales/system.yml` 8 key；`skin_paint.rs` 4 个 Palette；`skin_spec.rs` ShaderKind 加 Lava/Neon/Frost/Ripple + `is_hlsl_body()/hlsl_code()`，TABLE 17 行，`light_surface` 含 IceFrost；`gpu_glass_stub.rs` 新增 `skin_hlsl()/set_skin_hlsl()`；`app_frame.rs` 同步 PS 编码；`runtime.rs` GlassPipeline 加 4 个 PS 并按 `skin_hlsl()` 选择；`core/frame.rs::glass_tick` 对 `animates` 的 GPU 皮肤空闲 30fps。
 - 测试：新增 `new_hlsl_skins_select_their_own_shader_and_keep_egui_controls`；皮肤网格测试 16 项 4 行；全量 lib 2048 passed / 0 failed / 155 ignored。
 - 构建 dev-release sha256 前 16 `2eb733d7bb06e047`（32134656 字节），部署重启 PID 32204，启动日志正常。
+
+- 星空皮肤交接（2026-12-18 14:47）：代码已写入 6 个文件（枚举/文案/SkinSpec 表/渲染函数/绘制分支/设置页标签），尚未跑完测试与部署；待办与换行符修复脚本见 `docs/STARFIELD_HANDOFF.md`。
+- 星空皮肤完成并部署（2026-12-18 15:01）：修复 `themed_skins.rs` 换行符（CRLF→LF，diff 从 1213 行收到约 180 行）；星座连线由索引相邻改为亮星空间最近邻（原实现按索引配对距离全部超过上限、一条线都画不出来）；新增 3 个 starfield 单测；全量 lib 2054 passed / 0 failed / 155 ignored；dev-release sha256 前 16 `df002df4df62cf88`（33163776 字节），部署重启 PID 8452，启动日志正常（当前用户 settings.txt 皮肤 `star_rain`，可在 设置→外观→皮肤 切「星空」）。
