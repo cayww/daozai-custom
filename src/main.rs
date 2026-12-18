@@ -1312,13 +1312,18 @@ fn cursor_logical(_ppp: f32) -> Option<(f32, f32)> {
 fn open_path(p: &std::path::Path)->Result<(),String> {
     use std::os::windows::ffi::OsStrExt;
     use windows::core::PCWSTR;
-    use windows::Win32::UI::Shell::{ShellExecuteExW,SHOpenWithDialog,SHELLEXECUTEINFOW,OPENASINFO,SEE_MASK_FLAG_NO_UI,OAIF_EXEC};
+    use windows::Win32::UI::Shell::{ShellExecuteExW,SHELLEXECUTEINFOW,SEE_MASK_FLAG_NO_UI};
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     let mut wide: Vec<u16> = p.as_os_str().encode_wide().collect();
     wide.push(0);
     let mut info=SHELLEXECUTEINFOW{cbSize:std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,fMask:SEE_MASK_FLAG_NO_UI,lpVerb:windows::core::w!("open"),lpFile:PCWSTR(wide.as_ptr()),nShow:SW_SHOWNORMAL.0,..Default::default()};
-    open_path_result(p,unsafe{ShellExecuteExW(&mut info)},||unsafe{
-        SHOpenWithDialog(None,&OPENASINFO{pcszFile:PCWSTR(wide.as_ptr()),oaifInFlags:OAIF_EXEC,..Default::default()})
+    // 没有默认程序的文件（如 .sql/.md）：ShellExecute 返回 ERROR_NO_ASSOCIATION，
+    // 原来的「打开方式」对话框在 UI 线程无 COM 初始化时不会显示，点文件就像没反应。
+    // 改为在资源管理器里选中文件，用户能看到文件并右键选程序；有默认程序时仍直接打开。
+    open_path_result(p,unsafe{ShellExecuteExW(&mut info)},||match reveal_path(p){
+        Ok(())=>Ok(()),
+        Err(_)=>Err(windows::core::Error::from_hresult(
+            windows::core::HRESULT::from_win32(windows::Win32::Foundation::ERROR_FILE_NOT_FOUND.0))),
     })
 }
 

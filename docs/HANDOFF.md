@@ -4800,3 +4800,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - #519 系统音量 HUD 滞后：`ui/input.rs` 低层键盘钩子识别 VK_VOLUME_MUTE/DOWN/UP（0xAD/0xAE/0xAF）并打时间戳（250ms 窗口）；`features/system.rs` 采样线程在该窗口内立即重采 Snapshot 并把 sleep 从 100ms 缩到 25ms（钩子先于系统应用音量，隔 25ms 再读），平时仍 500ms 定时。新增音量键识别/窗口 helper 测试。
 - 置物架长文件名：根因是 `Tooltip::for_widget()` 在 egui 0.35 里是「一直打开」，导致完整路径提示常驻并撑出岛体（另一处 `for_enabled` 又会要求指针静止，和现有悬停测试冲突）。改为手动 `tip.popup.open(r.hovered())`，提示只在悬停时出现；宽度 900→288 且 `LayoutJob.wrap.break_anywhere=true`，长路径（含无空格文件名）折行显示。新增 `shelf_long_filename_label_and_tooltip_stay_inside_the_panel`；原有 `hover_tooltips_fit_native_region_and_release_it_after_leaving` 恢复通过。
 - 全量 lib 测试 **2057 passed / 0 failed / 155 ignored**（新增 3 个）；dev-release sha256 前 16 `2307333b290c191d`（32,057,856 字节，20:08），部署重启 PID 31944，启动日志正常。修复只在 main + dev-release，未进已发布 v1.5.3 包。
+
+### 置物架点击文件没反应（2026-12-18 20:28）
+
+- 现象：点击置物架里的 `.sql` / `.md` 文件完全没反应。UI 层点击链路正常（新增 `shelf_click_opens_the_file`、`shelf_click_with_small_pointer_movement_still_opens_the_file` 两个测试，均确认发出 `Cmd::Open`）；本机 `assoc .sql` / `.md` 均无关联。
+- 根因：`open_path` 用 ShellExecuteExW(verb=open)，无关联时返回 ERROR_NO_ASSOCIATION；原回退 `SHOpenWithDialog` 在未初始化 COM 的 UI 线程里不显示，也没有 toast，因此看起来是「没反应」。
+- 修复：无关联时改为 `reveal_path(p)`，在资源管理器里选中文件（有默认程序时仍直接打开）；`open_path_result` 的失败/取消语义不变，`open_path_tests` 两个测试通过。
+- 全量 lib **2059 passed / 0 failed / 155 ignored**，bin **13 passed / 0 failed**；dev-release sha256 前 16 `95aed684665d31e8`，部署重启 PID 8284，启动日志正常。

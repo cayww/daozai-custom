@@ -1769,3 +1769,36 @@ fn shelf_long_filename_label_and_tooltip_stay_inside_the_panel(){
     assert!(text.galley.rows.len()>1,"长路径提示应自动折行，实际 {} 行",text.galley.rows.len());
     assert!(tip.width()<=300.0,"提示框宽度应限制在岛体内：{}",tip.width());
 }
+
+#[test]
+fn shelf_click_opens_the_file(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    let file=std::env::temp_dir().join(format!("daozai-shelf-click-{}.txt",std::process::id()));
+    std::fs::write(&file,b"x").unwrap();
+    h.app.shelf.items=vec![file.clone()];
+    h.app.show_page(3);
+    h.hover(H::local(209.5,66.0),1.0);
+    h.click(H::local(209.5,66.0));
+    assert!(h.cmds.contains(&crate::app::Cmd::Open(file.clone())),"点击置物架文件应发出打开命令：{:?}",h.cmds);
+    let _=std::fs::remove_file(&file);
+}
+
+#[test]
+fn shelf_click_with_small_pointer_movement_still_opens_the_file(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    let file=std::env::temp_dir().join(format!("daozai-shelf-click-small-{}.txt",std::process::id()));
+    std::fs::write(&file,b"x").unwrap();
+    h.app.shelf.items=vec![file.clone()];
+    h.app.show_page(3);
+    let press=H::local(209.5,66.0);
+    h.hover(press,1.0);
+    h.cursor=Some(press);h.frame(vec![egui::Event::PointerMoved(press)]);
+    h.frame(vec![egui::Event::PointerButton{pos:press,button:egui::PointerButton::Primary,pressed:true,modifiers:Default::default()}]);
+    let release=press+egui::vec2(2.0,1.0);
+    h.cursor=Some(release);h.frame(vec![egui::Event::PointerMoved(release)]);
+    h.frame(vec![egui::Event::PointerButton{pos:release,button:egui::PointerButton::Primary,pressed:false,modifiers:Default::default()}]);
+    assert!(h.cmds.contains(&crate::app::Cmd::Open(file.clone())),"轻微移动后点击也应打开文件：{:?}",h.cmds);
+    let _=std::fs::remove_file(&file);
+}
