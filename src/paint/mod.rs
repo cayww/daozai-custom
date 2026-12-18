@@ -1527,8 +1527,10 @@ pub fn glass_capsule<'a>(
 // 图标与追光 mesh 拆到同级文件；`pub use` 保持 `paint::battery(...)` 等调用路径不变。
 mod chase;
 mod icons;
+pub(crate) mod kit;
 pub use chase::chase;
 pub use icons::*;
+pub(crate) use kit::*;
 
 /// 插件状态用的咖啡杯图标（上游 v0.6.70）。
 #[cfg(feature = "sdk-js")]

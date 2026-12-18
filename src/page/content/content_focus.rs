@@ -4,7 +4,7 @@ use super::*;
 impl App {
     // ================= 专注（番茄钟） =================
     pub(crate) fn page_focus(&mut self, c: &Card, header: &Card, _env: &Env) {
-        let glassy=self.glassy();
+        let kit=self.controls();
         if header.hit(90.0,8.0,42.0,21.0,"focus-settings").on_hover_text("专注设置").clicked(){self.open_settings_category(2);}
         header.text(111.0,23.0,crate::t!("local_ui.settings"),10.5,W::Regular,theme::GRAY,H::Center);        let (rx, ry, rr) = (79.0, 74.0, 32.0);
         let frac = self.ring_shown.pos.clamp(0.0, 1.0);
@@ -42,52 +42,43 @@ impl App {
         c.text(264.0, 61.0, &format!("{:02}:{:02}", secs / 60, secs % 60), size::HERO + 1.0, W::Bold, if resting{theme::SOFT_GREEN}else{theme::WHITE}, H::Center);
         c.text(264.0, 79.0, self.pomo.phase.label(), size::SMALL, W::Regular, theme::GRAY, H::Center);
 
-        // 重置：点一下图标转一圈
-        let r = c.hit(317.0, 38.0, 24.0, 24.0, "f-reset");
-        let (h, _) = c.hover_t(&r);
-        let reset_ctl = Ctl::FocusReset;
-        let rc = c.scaled(329.0, 50.0, self.ctl_scale(reset_ctl)).unsnapped();
-        if glassy {
-            if !self.ctl_on_gpu(reset_ctl) {
-                paint::gpu_preview_disc(&rc, 329.0, 50.0, 11.0, 0.14 + h * 0.40);
-            }
-        } else {
-            rc.circle(329.0, 50.0, 11.0, mix(Color32::from_rgb(28, 28, 30), Color32::from_rgb(50, 50, 54), h));
-        }
-        paint::reset(&rc, 329.0, 50.0, -self.reset_spin.pos, Color32::from_gray(230));
+        // 重置：点一下图标转一圈（几何来自 ctl_layout，底板样式交给控件套件）。
+        let (reset_rect, reset_r) = crate::core::ctl_layout::static_geom(Ctl::FocusReset).expect("focus reset geometry");
+        let rc_pos = reset_rect.center();
+        let r = c.hit(rc_pos.x - 12.0, rc_pos.y - 12.0, 24.0, 24.0, "f-reset");
+        let rc = kit.disc(c, rc_pos.x, rc_pos.y, Ctl::FocusReset, &r, paint::DiscStyle {
+            radius: reset_r, preview: (0.14, 0.40), active: true, gpu_hover: None,
+            flat: paint::DiscFlat::Solid { r: reset_r, base: Color32::from_rgb(28, 28, 30), hover: Color32::from_rgb(50, 50, 54) },
+        });
+        paint::reset(&rc, rc_pos.x, rc_pos.y, -self.reset_spin.pos, Color32::from_gray(230));
         if r.clicked() {
             self.pomo.remaining = self.phase_secs(self.pomo.phase);
             self.pomo.running = false;
             self.reset_spin.target += TAU;
         }
 
-        for (phase,label,x,width,id) in [(Phase::Focus,crate::t!("extras.focus"),148.0,88.0,"f-focus"),(Phase::Rest,crate::t!("app.break"),292.0,88.0,"f-rest")] {            let selected=self.pomo.phase==phase;
+        // 语义强调按钮（专注=红 / 休息=绿）的配色由 `skin_spec::status_button_colors` 统一给出：
+        // 浅色表面（奶油/毛玻璃浅/长虹玻璃，以及插件材质覆盖后的浅调色板）用饱和底 + 纯黑字；
+        // 深色表面用中性深底 + 选中混强调色 + 白字。整块保留原色，不参与自动换色。
+        let light_skin=self.light_surface();
+        for (phase,label,id) in [(Phase::Focus,crate::t!("extras.focus"),"f-focus"),(Phase::Rest,crate::t!("app.break"),"f-rest")] {
+            let selected=self.pomo.phase==phase;
             let accent=if phase==Phase::Focus{theme::RED_TOP}else{theme::SOFT_GREEN};
             let ctl=if phase==Phase::Focus {Ctl::Focus} else {Ctl::Rest};
-            // 上游原仓库（upstream/main:src/pages.rs）的按钮底色：选中混强调色 22%，未选中中性 BTN。
-            let background=if selected{mix(theme::BTN,accent,0.22)}else{theme::BTN};
-            let hover_bg=if selected{mix(theme::BTN_HOVER,accent,0.25)}else{theme::BTN_HOVER};
-            let (response,button)=if glassy {
-                // 展开动画期还没有 GPU 透镜；用同一份选中底色做矢量预览，
-                // 不画白色描边（GPU 接管后白边会消失，提前画只会闪一下）。
-                let response=c.hit(x,94.0,width,25.0,id);
-                let (hover,_)=c.hover_t(&response);
-                let card=c.scaled(x+width/2.0,106.5,self.ctl_scale(ctl)).unsnapped();
-                let tint=if selected{paint::alpha(accent,0.28)}else{paint::alpha(background,0.34)};
-                let fill=mix(tint,Color32::from_white_alpha((12.0+16.0*hover) as u8),hover);
-                let from=paint::chrome_mark(&card);
-                paint::gpu_preview_chip(&card,x,94.0,width,25.0,12.5,fill);
-                // 选中态红/绿强调底保留原色：材质皮肤的调色板会把低饱和深红/深绿当灰色映射。
-                paint::keep_color_since(&card,from);
-                (response,card)
-            } else {
-                let from=paint::chrome_mark(c);
-                let pair=capsule(c,x,94.0,width,25.0,id,background,hover_bg);
-                // 同上：选中态红/绿底不被材质调色板去色成灰。
-                paint::keep_color_since(c,from);
-                pair
-            };
-            button.text(x+width/2.0,110.0,label,size::BODY,W::Semibold,theme::WHITE,H::Center);
+            let (rect,_)=crate::core::ctl_layout::static_geom(ctl).expect("focus tab geometry");
+            let (x,y,width,height)=(rect.min.x,rect.min.y,rect.width(),rect.height());
+            let (background,hover_bg,label_ink)=crate::skin_spec::status_button_colors(accent,selected,light_skin);
+            // 选中底色：玻璃态用染色玻璃片（GPU 接管后仍保留预览以表达选中态），
+            // 普通皮肤为实心胶囊；整块保留原色，不被材质调色板去色成灰。
+            let tint=if selected{paint::alpha(accent,0.28)}else{paint::alpha(background,0.34)};
+            let (response,button)=kit.chip(c,x,y,width,height,id,ctl,
+                paint::ChipStyle::capsule(background,hover_bg)
+                    .preview(paint::PreviewSpec::tinted(tint,12.0,16.0))
+                    .always_preview()
+                    .damp_text(false)
+                    .guard(paint::ChipGuard::KeepColor),
+                selected);
+            button.text(rect.center().x,110.0,label,size::BODY,W::Semibold,label_ink,H::Center);
             if response.clicked(){self.set_phase(phase);}
         }
         let (b2, c2) = capsule(c, 246.0, 94.0, 36.0, 25.0, "f-start", theme::RED, Color32::from_rgb(255, 82, 98));
@@ -115,7 +106,7 @@ impl App {
     /// 大数字、右上开关、状态行、进度条、主按钮 + 设置、右侧进度环都在同一位置，
     /// 只换内容和主色（蓝 / 绿）。设置按钮、分隔线和开关本体不随切换闪动。
     pub(crate) fn page_water(&mut self, c: &Card, header: &Card, env: &Env) {
-        let glassy=self.glassy();
+        let kit=self.controls();
         let sv = self.sit_view_t.pos.clamp(0.0, 1.0);
         self.health_tabs(header, 15.0, sv);
 
@@ -149,20 +140,9 @@ impl App {
             }
         }
 
-        let set_ctl = Ctl::HealthSettings;
-        let set_s = self.ctl_scale(set_ctl);
-        let (s, sc) = if glassy {
-            let s = c.hit(111.0, 98.0, 66.0, 25.0, "w-set");
-            let (hv, _) = c.hover_t(&s);
-            let sc = c.scaled_text_damped(144.0, 110.5, set_s).unsnapped();
-            if !self.ctl_on_gpu(set_ctl) {
-                paint::gpu_preview_chip(&sc, 111.0, 98.0, 66.0, 25.0, 12.5,
-                    Color32::from_white_alpha((12.0 + 16.0 * hv) as u8));
-            }
-            (s, sc)
-        } else {
-            capsule(c, 111.0, 98.0, 66.0, 25.0, "w-set", theme::BTN, theme::BTN_HOVER)
-        };
+        let (set_rect, _) = crate::core::ctl_layout::static_geom(Ctl::HealthSettings).expect("health settings geometry");
+        let (s, sc) = kit.chip(c, set_rect.min.x, set_rect.min.y, set_rect.width(), set_rect.height(), "w-set", Ctl::HealthSettings,
+            paint::ChipStyle::capsule(theme::BTN, theme::BTN_HOVER), false);
         // 图标 + 文字作为一组居中（此前偏左 3px）。
         let (icon_x,label_x,label_size)=if crate::locale::is_english() {(123.0,154.0,10.5)}else{(129.0,152.0,size::BODY)};
         paint::sliders(&sc, icon_x, 110.5, theme::WHITE);
@@ -209,7 +189,7 @@ impl App {
         }
     }
     pub(super) fn water_body(&mut self, c: &Card, env: &Env) {
-        let glassy = self.glassy();
+        let kit = self.controls();
         let pct = self.water.percent();
         let liters = self.water_ml / 1000.0;
         let pending=self.health_pending[crate::extras::HealthReminder::Water as usize];
@@ -239,20 +219,12 @@ impl App {
             c.fill(44.0, 84.0, (151.0 * f).max(3.5), 3.5, 1.75, theme::BLUE);
         }
 
-        let drink_ctl = Ctl::WaterDrink;
-        let drink_s = self.ctl_scale(drink_ctl);
-        let (d, dc) = if glassy {
-            let d = c.hit(43.0, 98.0, 62.0, 25.0, "w-drink");
-            let (hv, _) = c.hover_t(&d);
-            let dc = c.scaled_text_damped(74.0, 110.5, drink_s).unsnapped();
-            if !self.ctl_on_gpu(drink_ctl) {
-                paint::gpu_preview_chip(&dc, 43.0, 98.0, 62.0, 25.0, 12.5,
-                    mix(paint::alpha(theme::BLUE, 0.28), Color32::from_white_alpha((10.0 + 12.0 * hv) as u8), hv));
-            }
-            (d, dc)
-        } else {
-            capsule(c, 43.0, 98.0, 62.0, 25.0, "w-drink", theme::BLUE_DEEP, Color32::from_rgb(22, 92, 165))
-        };
+        // 喝水主按钮：玻璃态为蓝色染色玻璃片，普通皮肤为深蓝胶囊。
+        let (drink_rect, _) = crate::core::ctl_layout::static_geom(Ctl::WaterDrink).expect("water drink geometry");
+        let (d, dc) = kit.chip(c, drink_rect.min.x, drink_rect.min.y, drink_rect.width(), drink_rect.height(), "w-drink", Ctl::WaterDrink,
+            paint::ChipStyle::capsule(theme::BLUE_DEEP, Color32::from_rgb(22, 92, 165))
+                .preview(paint::PreviewSpec::tinted(paint::alpha(theme::BLUE, 0.28), 10.0, 12.0)),
+            false);
         paint::droplet(&dc, 56.0, 110.5, 11.0, Color32::from_rgb(120, 200, 255));
         dc.text(65.0, 114.0, crate::t!("pages.drink"), size::BODY, W::Semibold, Color32::from_rgb(220, 236, 255), H::Left);
         if d.clicked() { self.drink_water(); }
@@ -298,7 +270,7 @@ impl App {
     /// 左边大数字是倒计时，状态行补充已坐多久和几点提醒；右侧环是到下次提醒的进度，环心是椅子，
     /// 提醒后保持待处理，确认或起身后才重新计时。
     pub(super) fn sit_body(&mut self, c: &Card, env: &Env) {
-        let glassy = self.glassy();
+        let kit = self.controls();
         let on = self.settings.sit_remind;
         let sat = self.sat_minutes();
         let goal = self.settings.sit_minutes.max(1);
@@ -341,20 +313,12 @@ impl App {
             c.fill(44.0, 84.0, (151.0 * frac).max(3.5), 3.5, 1.75, fill);
         }
 
-        let stand_ctl = Ctl::SitStand;
-        let stand_s = self.ctl_scale(stand_ctl);
-        let (b, bc) = if glassy {
-            let b = c.hit(43.0, 98.0, 62.0, 25.0, "sit-stand");
-            let (hv, _) = c.hover_t(&b);
-            let bc = c.scaled_text_damped(74.0, 110.5, stand_s).unsnapped();
-            if !self.ctl_on_gpu(stand_ctl) {
-                paint::gpu_preview_chip(&bc, 43.0, 98.0, 62.0, 25.0, 12.5,
-                    mix(paint::alpha(theme::SIT_GREEN, 0.28), Color32::from_white_alpha((10.0 + 12.0 * hv) as u8), hv));
-            }
-            (b, bc)
-        } else {
-            capsule(c, 43.0, 98.0, 62.0, 25.0, "sit-stand", Color32::from_rgb(24, 84, 52), Color32::from_rgb(30, 104, 64))
-        };
+        // 起身主按钮：玻璃态为绿色染色玻璃片，普通皮肤为深绿胶囊。
+        let (stand_rect, _) = crate::core::ctl_layout::static_geom(Ctl::SitStand).expect("sit stand geometry");
+        let (b, bc) = kit.chip(c, stand_rect.min.x, stand_rect.min.y, stand_rect.width(), stand_rect.height(), "sit-stand", Ctl::SitStand,
+            paint::ChipStyle::capsule(Color32::from_rgb(24, 84, 52), Color32::from_rgb(30, 104, 64))
+                .preview(paint::PreviewSpec::tinted(paint::alpha(theme::SIT_GREEN, 0.28), 10.0, 12.0)),
+            false);
         paint::chair(&bc, 55.5, 110.5, 0.36, Color32::from_rgb(150, 230, 180));
         bc.text(64.0, 114.0, crate::t!("pages.stood_up"), if crate::locale::is_english() {9.0} else {size::BODY}, W::Semibold, Color32::from_rgb(220, 244, 228), H::Left);
         if b.on_hover_text(crate::t!("pages.confirm_you_stood_up_and_reset_the_timer")).clicked() { self.stood_up(); }

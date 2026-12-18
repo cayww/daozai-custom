@@ -4637,3 +4637,102 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 凭据：git credential manager 里有 github.com(gho_) 与 gitee.com(oauth2) 的 token，用
   `git credential fill` 取；gh CLI 未安装。
 - 验证：全量 lib `2024 passed / 0 failed / 156 ignored`；两边 release 均已核验 assets 齐全。
+
+
+### 极光皮肤 + 分段控件单行横向滚动（2026-12-17）
+
+- 用户要求：先做出「极光」皮肤；皮肤选项变多后分段控件要限制最大高度、到上限可滚动。
+- 极光 `Skin::Aurora`（key `aurora`，文案 `model.aurora` / `model.aurora_description`）：
+  - `render/themed_skins.rs::aurora_compose(x,y,w,h,t,expand)` 纯函数逐顶点着色（深夜蓝底 + 青绿/紫罗兰/贴顶青三条低频摆动光带 + 帘幕明暗）；
+    亮度上限 0.11 + 底色不透明度（收起 0.90 / 展开顶 0.94 底 0.86），白字叠纯白桌面仍 ≥ 4.5:1。
+  - `core/app/app_paint.rs::paint_body` 走与悬浮云同款 EdgeMap+sections+shade_mesh 网格（刘海/胶囊/侧边停靠都裁得住）；
+    `glass_fill` 兜底色 (8,18,32,232)；`skin_palette` → None（深底白字）；`page/quota.rs` 徽章描边色；`Skin::animates()` 含 Aurora（30fps 环境刷新）。
+  - 验证：`skin_gallery` 导出 aurora-notch/pill-open/closed 预览图，白字可读。
+- 分段控件 `settings/widgets.rs::settings_segmented`：
+  - 改为 `ScrollArea::horizontal().max_width(行内可用宽).max_height(26+12).auto_shrink([true,true])`，外层 `scope_builder`
+    向下借足单行高度（父行只给 28px，直接放会被压到 22px、裁掉 28px 高按钮上下沿，内容下沉导致与左侧标签错位 1.6px）；
+    `always_scroll_the_only_direction = true` 让普通滚轮直接横滚；内层用不折行 `ui.horizontal` 保证始终单行。
+  - 新增测试 `skin_segmented_control_stays_on_one_row_and_scrolls_horizontally`：10 个皮肤选项同一行（<1.5px 漂移），
+    放不下的被横向滚动视口裁掉而非窗口裁切，至少 2 项可见且确实需要滚动。
+- 验证：定向测试 22 passed；全量 lib（dev-release + `--features record`）`2020 passed / 0 failed / 155 ignored`。
+  另：`skin_gallery_resident`（ignored）在 Classic 首项即报 `partial update of unknown texture`，为既有测试夹具问题，与本次改动无关。
+- 未做：未部署、未提交、未打包。
+
+- 部署（2026-12-17 23:49）：dev-release exe sha256 前 16 `e9fce26ff392f785`（`target/dev-release/daozai.exe`，32,984,064 B），
+  停旧进程 PID 27144 → 替换 `C://Program Files (x86)\DaozaiCustom\daozai.exe`（按 AGENTS 不备份旧 exe）→ 启动新进程 PID 31368（halo 5884），
+  `last-startup.log` 显示 1.5.2 定位完成已请求显示；用户配置未动（当前 `skin=liquid_glass`）。
+
+- 修正（2026-12-18 00:16）：首版分段控件做成了单行横向 ScrollArea，实机发现滚轮不滚（`always_scroll_the_only_direction` 设在 `scope_builder` 之前的 ui 上，
+  子 ui 重建样式后丢了标志）、只能看到半截选项，用户反馈「改不了皮肤/不能滚动」。改为**折行 + 两行封顶 + 纵向 ScrollArea**
+  （`horizontal_wrapped` 照旧折行，`VIEW_H = 28*2+5`，滚动条常显细条；`scope_builder` 只向下借高度），并补 widget 级单测
+  `settings::widgets::tests::skin_options_wrap_into_rows_and_cap_at_two_rows` / `skin_options_scroll_with_wheel_and_respond_to_clicks`
+  覆盖折行封顶、滚轮滚到末项「极光」并滚回、点击「奶油」切换。极光流速同步加快：`AURORA_FLOW` 0.16→0.55、帘幕相位 `ph*1.6`→`ph*4.5`（约 57px/s 横向漂移 + 条纹扫动）。
+  全量 lib `2022 passed / 0 failed / 155 ignored`；重新部署 dev-release exe sha256 前 16 `ead914de989a61e1`（PID 29936，halo 18340），用户配置保持 `skin=aurora`。
+
+- 再修正（2026-12-18 00:44）：用户反馈两行封顶+滚动仍会「2×4 时显示不完」，且选中第二行首项时排布会从 2×4 跳成 2×5
+  （选中态把按钮包进带阴影的 `Frame` 改变了项宽/行容量）。改为**响应式等宽网格**（类似 CSS `repeat(auto-fit, minmax(min, 1fr))`，
+  egui 无内置 auto-fit，社区做法即按可用宽度自算列数）：一行放得下时按自然宽紧贴单行；放不下时以最宽选项自然宽为最小单元宽，
+  取能放下全部选项的最少行数、各行数量均衡（4,3,3 / 3,3 / 3,3,2,2 等），格子宽度均分可用宽度；
+  每项先占固定格子再 `ui.put` 落位，选中态阴影只画在按钮下层、不参与布局 → 全部选项始终可见、切换选中不再跳动。
+  去掉 ScrollArea 封顶方案。测试改为 `skin_options_fit_all_items_with_a_responsive_grid`（250/300/520 宽分别 4/3/2 行、全部可见、等宽）、
+  `selection_change_does_not_move_any_option_and_clicks_work`（点第二行首项/末项后所有格子矩形不变）、`short_option_group_stays_on_one_hugging_row`，
+  以及设置页 `skin_segmented_control_shows_all_skins_in_a_responsive_grid`（690 窗 4 列三行 4+3+3，10 项全可见）。
+  全量 lib `2023 passed / 0 failed / 155 ignored`；部署 dev-release exe sha256 前 16 `1df6c367d9ae264d`（PID 4080，halo 26540）。
+
+- 再修正（2026-12-18 00:52）：用户反馈响应式网格版「背景色没了、第二行没占满、选中不够明显」——上版重写时漏掉了外层灰色 `Frame`
+  （底框与白底选中块对比全没了），且用了「均衡分行」导致 4+3+3 出现两行不满。已补回 `Frame`（灰底 + 8 圆角 + 3 内边距）并改为
+  **流式排满**：列数 = 按可用宽度算出的最大列数，前面的行排满、只有最后一行可能不满（690 窗 4 列 → 4+4+2；300 宽 → 4+4+2；520 宽 → 7+3）。
+  同时把极光再调明显：`AURORA_FLOW` 0.55→0.75、帘幕 `ph*4.5`→`ph*5.5`、亮度上限 0.11→0.125（可读性测试仍 ≥4.5:1）。
+  定向测试（widgets 3 测 + 设置页 2 测 + aurora 5 测）通过；按用户要求未跑全量。部署 dev-release exe sha256 前 16 `9bc60ef5225689da`（PID 11300，halo 3884）。
+
+- 极光重绘（2026-12-18 01:02）：用户反馈画面「像散落的光斑、没有连续性」，要求贴近真实极光。原实现三条独立高斯带 + 高频帘幕相乘，交点成团、
+  采样后呈斑块。改为**连续弧带光帘**形态：一条横贯全宽的主弧带（中心线只做低频缓慢起伏）+ 一条更靠上更淡的紫罗兰副带；
+  弧带下缘清晰明亮、上方拖长光尾（非对称高斯）；带面上是沿弧带连续排列的竖向光柱（18/31 rad 平滑条纹，相位沿 u 流动）；
+  颜色自下而上由绿过渡到青蓝，更高处紫罗兰。亮度上限 0.125 不变。新增测试 `aurora_ribbon_is_continuous_across_the_width`
+  （每个水平位置、多个时刻都必须有光带经过）。按用户要求未跑全量；极光 6 测通过。
+  部署 dev-release exe sha256 前 16 `f2153503a9084cb7`（PID 29100，halo 29508），当前 `skin=aurora`。
+
+- 新增两套皮肤（2026-12-18 01:22）：**CRT 终端** `Skin::CrtTerminal`（key `crt_terminal`）与 **长虹玻璃** `Skin::FlutedGlass`（key `fluted_glass`）。
+  - CRT：`render/themed_skins.rs::crt_compose` 顶点着色（墨绿荧光底 + 中央余晖 + 边角压暗 + 自上而下回扫亮带 + ±1.5% 闪烁，亮度上限 0.12），
+    `crt_scanlines` 用 `shape::sections` 行表按轮廓逐行裁剪画 3px 扫描线（`app_paint.rs::paint_body` 分支，网格 + 扫描线）；调色板 `CRT_TERMINAL`
+    （paper 墨绿 / ink 荧光绿 (196,255,212) / accent 中绿 (18,120,66)，白字浅绿字压按钮底仍 ≥4.5:1）；`animates()` 含 CrtTerminal。
+  - 长虹玻璃：`fluted_compose` 顶点着色（乳白半透底 + 15px 周期圆柱棱纹：高光 0.22 / 暗带 0.72、顶部略亮、半透明 alpha 0.88~0.92），
+    为此在 `shape.rs` 拆出 `shade_mesh_with_step`（横向步长 2.5px、列上限 320，默认仍 9px/64 列）；调色板 `FLUTED_GLASS`（乳白底 / 深墨字 / 钢蓝强调），
+    静态不参与 `animates()`。
+  - 同时修正极光/新皮肤在底部停靠时的顶点映射条件（`dock!=Top && !pill` 才映射，原来只映射侧边）。
+  - 文案 `model.crt_terminal(_description)` / `model.fluted_glass(_description)`；quota 徽章色；设置页皮肤网格测试扩到 12 项（690 窗 4 列 3 行全满 4+4+4）。
+  - 测试：themed_skins 新增 crt 可读性/回扫下移/扫描线不越界、fluted 棱纹周期明暗/墨字在黑白桌面可读/半透与顶部更实等；全量 lib `2030 passed / 0 failed / 155 ignored`。
+  - 部署 dev-release exe sha256 前 16 `9e019e05006991cf`（PID 14748，halo 5932）。
+
+- 长虹玻璃升级为 HLSL 真折射版（2026-12-18 02:35）：按用户要求把轻量 egui 版升级为 GPU 抓屏折射。
+  - 新增 `shaders/fluted_glass.hlsl`（复用 glass_lens.hlsl 的 GlassParams cbuffer / t0 抓屏纹理 / s0 采样 / glass_vs.bin）：
+    15 逻辑点周期圆柱棱面 → 法线驱动 x 方向 UV 偏移，3 点小核轻磨砂扩散；乳白底按壁纸亮度调整透光率（亮壁纸透得少，保证深墨字可读）；
+    迎光高光/背光暗带/顶亮底沉/边缘亮线；岛外多层落影与液态/透镜一致。fxc `/T ps_5_0 /E fs` 编译为 `shaders/fluted_glass_ps.bin`
+    （6488 B，sha256 `426DF587DC7F84066299F6F42CA1516E0B085BCFEE07541751A2D4BAB43BB158`，无告警）。
+  - 接入：`d3d11/runtime.rs::GlassPipeline` 新增 fluted_ps（运行时加载 .bin），`gpu_glass::{fluted_hlsl,set_fluted_hlsl}` 新标志；
+    app_frame 每帧同步 lens_hlsl/fluted_hlsl（含材质底座语义），sync_active_material 把长虹玻璃当内置 HLSL 皮肤；
+    `Skin::is_gpu_glass()` 含 FlutedGlass → WGC 抓屏按需启停；paint_gpu_glass 发布真实岛体几何；
+    PS 不处理控件透镜，`hlsl_glass_pass()`/`glassy()` 仍为 false，前景由 egui 矢量绘制；拓扑变化稳定期回退到 egui 顶点着色棱纹版。
+  - 配置页对长虹玻璃显示「系统与兼容 / 优先独立显卡」（需要抓屏）；文案说明改为「桌面在棱纹中真实折射弯折」。
+  - 测试：新增 `ui_tests::misc::fluted_glass_uses_hlsl_refraction_pass`（needs_glass_pass / lens_hlsl / fluted_hlsl / 前景矢量语义 / 切回透镜清标志），
+    全量 lib `2031 passed / 0 failed / 155 ignored`。部署 dev-release exe sha256 前 16 `5d20b53957a10b52`（PID 30272），
+    当前 `skin=fluted_glass`，日志显示 WGC crop 1800x753 正常、无 shader 错误。
+
+- 交接：皮肤开发完整交接文档见 `docs/SKIN_HANDOFF.md`（皮肤清单、egui/HLSL 两套路径、新增清单、坑与命令、未提交文件）。
+
+- 修浅色皮肤专注/休息按钮（2026-12-18 11:40）：`page/content/content_focus.rs` 按 `skin_palette()->light_paper()` 区分——浅色皮肤（奶油/毛玻璃·浅/长虹玻璃）按钮改浅粉/浅绿底 + 调色板深墨字；深色皮肤保持原暗红/暗绿底白字（这块被 keep_color_since 保护不参与自动换色，故必须在绘制时选色）。新增 `ui_tests::focus::fluted_glass_focus_buttons_are_light_with_dark_labels`；全量 lib 2032 passed / 0 failed / 155 ignored；部署 exe sha256 前 16 `bd6ae586021a925d`（PID 25488，halo 20312）。
+
+- 修正上一条（2026-12-18 11:44）：用户要的是**纯黑字 + 饱和红/绿底**（不是浅粉/浅绿底）。`content_focus.rs` 浅色皮肤分支改为：选中直接用 `theme::RED_TOP/SOFT_GREEN`，未选中兑 35% 白；文字用 `Color32::BLACK`。单测同步断言红/绿通道差与纯黑字。按用户要求未跑全量；重新部署 exe sha256 前 16 `00aab9eb52a881dc`（PID 26468，halo 14636）。
+
+- 11:57 长虹玻璃文字改纯黑：`skin_paint.rs::FLUTED_GLASS` 的 ink 从 (26,30,38) 改为 (0,0,0)（专注/休息按钮标签早已是 Color32::BLACK）。按用户要求未跑测试；重新部署 exe sha256 前 16 `61dde15377998461`（PID 16648，halo 20836）。
+
+- 12:00 修「专注/休息文字仍是白色」：根因是插件材质（kirsi.border-styles）会覆盖 `skin_palette()` / `effective_skin()`，单看调色板会把长虹玻璃误判为深色皮肤 → 白字。`content_focus.rs` 改为优先按 `settings.skin`（奶油/毛玻璃浅/长虹玻璃）判定浅色，按钮强制饱和红/绿底 + 纯黑字。按用户要求未跑测试；重新部署 exe sha256 前 16 `12bfe4e27cc5a769`（PID 2320，halo 13668）。
+
+
+### 皮肤控件解耦四阶段（2026-12-18 12:15-12:52）
+
+- 阶段 1：新增 `src/render/skin_spec.rs`（`SkinSpec` 表 + `Skin::spec()`），收敛 `skin_palette` / `glass_fill` / `preview_fill` / `glass_rim` / `deepseek_badge_svg` / `lens_hlsl+fluted_hlsl`（→ `ShaderKind`）/ `glassy`/`hlsl_glass_pass` 的皮肤分支；`is_gpu_glass/animates/is_glass` 由表推导。
+- 阶段 2：新增 `src/paint/kit.rs`（`ControlKit` + `chip/material_chip/soft_capsule/disc/panel/groove/selected`，`App::controls()` 每帧快照）；focus/media/mail/todo/shelf/clipboard/calendar_editor/calendar/quota/weather/extras/app_paint/app(nav) 全部改走套件，页面不再出现 `if glassy / ctl_on_gpu / ctl_scale`。
+- 阶段 3：`skin_spec::{light_surface, status_button_colors}` + `App::light_surface()` 取代 focus 页 `light_skin` 分支与 `label_ink` 硬编码（`ChipGuard::KeepColor` 保留换色豁免）。
+- 阶段 4：新增 `src/core/ctl_layout.rs` 控件几何单一来源；`app_ctl.rs::ctl_geom_for` 只判断存在性并读表，所有页面/齿轮/翻页箭头/天气日出控件的绘制坐标从 `ctl_layout` 取，不再双份硬编码。未用绘制时登记（`update_ctl_springs` 在 UI 前需要几何、测试依赖无帧可查 `ctl_geom`）。
+- 验证：全量 lib 2047 passed / 0 failed / 155 ignored（新增 skin_spec 7 + kit 4 + ctl_layout 4 个单测）；构建 dev-release sha256 前 16 `b6d4fad191d0d557`（32169472 字节），部署重启 PID 19964，`skin=fluted_glass`。细节见 `docs/SKIN_HANDOFF.md` §8。

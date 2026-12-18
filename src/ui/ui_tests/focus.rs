@@ -479,3 +479,33 @@ fn liquid_focus_and_rest_buttons_keep_the_upstream_tinted_background(){
     let rest=tab_fills(&h.shapes);
     assert!(rest.iter().any(|c|c.g()>c.r()+5),"休息选中按钮应有绿色底：{rest:?}");
 }
+
+#[test]
+fn fluted_glass_focus_buttons_are_light_with_dark_labels(){
+    // 长虹玻璃是浅色皮肤（FLUTED_GLASS 调色板）：专注/休息按钮这一块被 keep_color_since 保护、
+    // 不参与自动换色，必须在绘制时就用浅粉/浅绿底 + 深墨字，不能沿用深色皮肤的暗红/暗绿底。
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.app.settings.skin=crate::model::Skin::FlutedGlass;
+    h.app.show_page(crate::app::FOCUS_PAGE);
+    h.hover(H::local(300.0,60.0),1.0);
+    for _ in 0..90 {h.frame(vec![]);}
+    let buttons:Vec<(egui::Rect,egui::Color32)>=h.shapes.iter().filter_map(|s|match &s.shape{
+        egui::Shape::Rect(r) if (r.rect.width()-88.0).abs()<2.0 && (r.rect.height()-25.0).abs()<2.0 => Some((r.rect,r.fill)),
+        _=>None,
+    }).collect();
+    assert!(buttons.len()>=2,"专注页应画出两个 88×25 按钮胶囊：{}",buttons.len());
+    let channels:Vec<(f32,f32,f32)>=buttons.iter().map(|(_,fill)|{
+        let [r,g,b,_]=fill.to_srgba_unmultiplied();
+        assert!(r.max(g).max(b)>180,"浅色皮肤按钮底色应是饱和红/绿，不能暗也不能灰白：{fill:?}");
+        (r as f32,g as f32,b as f32)
+    }).collect();
+    assert!(channels.iter().any(|(r,g,_)|*r>*g+40.0),"专注按钮应是饱和红底：{channels:?}");
+    assert!(channels.iter().any(|(r,g,_)|*g>*r+20.0),"休息按钮应是饱和绿底：{channels:?}");
+    let ink=h.shapes.iter().find_map(|s|match &s.shape{
+        egui::Shape::Text(t) if t.galley.text()=="专注" && buttons.iter().any(|(rect,_)|rect.contains(t.visual_bounding_rect().center())) => Some(t.galley.job.sections[0].format.color),
+        _=>None,
+    }).expect("按钮内应渲染「专注」文字");
+    let [r,g,b,_]=ink.to_srgba_unmultiplied();
+    assert!(r<=10&&g<=10&&b<=10,"浅色皮肤按钮文字应为纯黑，和饱和红/绿底形成鲜明对比：{ink:?}");
+}

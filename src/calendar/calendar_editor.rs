@@ -222,9 +222,7 @@ impl App {
         }
     }
     pub(crate) fn draw_calendar_editor(&mut self,c:&Card){
-        let glassy=self.glassy();
-        let glass_gpu=self.ctl_glass_ready();
-        let glass=|level|glassy.then_some((glass_gpu,level,0.42));
+        let kit=self.controls();
         let Some(d)=self.calendar.draft.as_mut() else{return;};
         if let Some(mut picker)=d.picker.take() {
             if picker.draw(c,d) { d.picker=Some(picker); }
@@ -243,15 +241,11 @@ impl App {
         for (label,y) in [(crate::t!("calendar_editor.title"),49.0),(crate::t!("calendar_editor.start"),82.0),(crate::t!("calendar_editor.end"),114.0),(crate::t!("calendar_editor.alert"),147.0)]{c.centered_text(43.0,y,label,10.0,W::Regular,theme::GRAY,H::Left);}
         for (x,y,w) in [(86.0,38.0,284.0),(86.0,71.0,120.0),(86.0,103.0,120.0)]{c.fill(x,y,w,23.0,6.0,theme::CARD);}
         if !d.all_day {for y in [71.0,103.0]{c.fill(214.0,y,66.0,23.0,6.0,theme::CARD);}}
-        let (all_day,b)=paint::material_capsule(c,294.0,72.0,76.0,21.0,"calendar-editor-all-day",
+        let (all_day_rect,_)=crate::core::ctl_layout::static_geom(crate::app::Ctl::CalAllDay).expect("cal all_day geometry");
+        let (all_day,b)=kit.material_chip(c,all_day_rect.min.x,all_day_rect.min.y,all_day_rect.width(),all_day_rect.height(),"calendar-editor-all-day",
             if d.all_day{Color32::from_rgb(28,65,100)}else{theme::BTN},theme::BTN_HOVER,
-            glass(if d.all_day {0.55}else{0.12}));
-        if glass_gpu && d.all_day {
-            let from=paint::chrome_mark(c);
-            b.fill(294.0,72.0,76.0,21.0,10.5,Color32::from_white_alpha(28));
-            paint::chrome_since(c,from);
-        }
-        b.centered_text(332.0,82.5,if d.all_day{crate::t!("calendar_editor.all_day")}else{crate::t!("calendar_editor.all_day_2")},10.0,W::Regular,if glassy && d.all_day {accent}else{theme::WHITE},H::Center);
+            if d.all_day {0.55}else{0.12}, 0.42, d.all_day.then_some(Color32::from_white_alpha(28)));
+        b.centered_text(all_day_rect.center().x,all_day_rect.center().y,if d.all_day{crate::t!("calendar_editor.all_day")}else{crate::t!("calendar_editor.all_day_2")},10.0,W::Regular,if kit.is_glass() && d.all_day {accent}else{theme::WHITE},H::Center);
         if all_day.clicked(){d.all_day=!d.all_day;d.error.clear();}
         if d.all_day {c.centered_text(214.0,114.0,crate::t!("calendar_editor.includes_end_date"),8.5,W::Regular,theme::GRAY,H::Left);}
         for (end,y) in [(false,71.0),(true,103.0)] {
@@ -267,39 +261,38 @@ impl App {
             }
         }
         let options=if d.all_day{vec![(None,crate::t!("calendar_editor.none")),(Some(0),crate::t!("calendar_editor.at_09_00"))]}else{vec![(None,crate::t!("calendar_editor.none")),(Some(0),crate::t!("calendar_editor.on_time")),(Some(5),crate::t!("calendar_editor.5_min_early")),(Some(15),crate::t!("calendar_editor.15_min_early")),(Some(30),crate::t!("calendar_editor.30_min_early"))]};
-        let width=if d.all_day{126.0}else{54.0};
         for (i,(value,label)) in options.into_iter().enumerate(){
-            let x=86.0+i as f32*(width+3.0);let on=if d.all_day{d.reminder.is_some()==value.is_some()}else{d.reminder==value};
-            let (r,b)=paint::material_capsule(c,x,136.0,width,21.0,&format!("calendar-editor-reminder-{i}"),
+            let Some((seg,_))=crate::core::ctl_layout::cal_reminder(i,d.all_day) else {continue;};
+            let on=if d.all_day{d.reminder.is_some()==value.is_some()}else{d.reminder==value};
+            let (r,b)=kit.material_chip(c,seg.min.x,seg.min.y,seg.width(),seg.height(),&format!("calendar-editor-reminder-{i}"),
                 if on{Color32::from_rgb(28,65,100)}else{theme::BTN},theme::BTN_HOVER,
-                glass(if on {0.55}else{0.12}));
-            if glass_gpu && on {
-                let from=paint::chrome_mark(c);
-                b.fill(x,136.0,width,21.0,10.5,Color32::from_white_alpha(28));
-                paint::chrome_since(c,from);
-            }
-            b.centered_text(x+width/2.0,146.5,label,8.4,W::Regular,if glassy && on {accent}else{theme::WHITE},H::Center);
+                if on {0.55}else{0.12}, 0.42, on.then_some(Color32::from_white_alpha(28)));
+            b.centered_text(seg.center().x,seg.center().y,label,8.4,W::Regular,if kit.is_glass() && on {accent}else{theme::WHITE},H::Center);
             if r.clicked(){d.reminder=value;}
         }
         let message=if d.error.is_empty(){crate::t!("calendar_editor.date_yyyy_mm_dd_time_hh_mm")}else{&d.error};
         c.centered_text(86.0,172.0,&c.fit(message,9.0,W::Regular,284.0-if crate::locale::is_english(){92.0*self.hold_slot}else{68.0*self.hold_slot}),9.0,W::Regular,if d.error.is_empty(){theme::GRAY}else{theme::RED},H::Left);
         let mut delete=false;
         if d.uid.is_some(){
-            let (r,b)=paint::material_capsule(c,43.0,188.0,82.0,22.0,"calendar-editor-delete",theme::BTN,theme::BTN_HOVER,
-                glass(0.16));
-            b.centered_text(84.0,199.0,if d.confirm_delete{crate::t!("calendar_editor.confirm_delete")}else{crate::t!("calendar_editor.delete_event")},9.5,W::Regular,theme::RED,H::Center);
+            let (del_rect,_)=crate::core::ctl_layout::static_geom(crate::app::Ctl::CalDelete).expect("cal delete geometry");
+            let (r,b)=kit.material_chip(c,del_rect.min.x,del_rect.min.y,del_rect.width(),del_rect.height(),"calendar-editor-delete",theme::BTN,theme::BTN_HOVER,
+                0.16, 0.42, None);
+            b.centered_text(del_rect.center().x,del_rect.center().y,if d.confirm_delete{crate::t!("calendar_editor.confirm_delete")}else{crate::t!("calendar_editor.delete_event")},9.5,W::Regular,theme::RED,H::Center);
             if r.clicked(){if d.confirm_delete{delete=true;}else{d.confirm_delete=true;}}
         }
-        let (cancel,b)=paint::material_capsule(c,224.0,188.0,64.0,22.0,"calendar-editor-cancel",theme::BTN,theme::BTN_HOVER,
-            glass(0.16));
-        b.centered_text(256.0,199.0,crate::t!("avoidance.cancel"),10.0,W::Regular,theme::WHITE,H::Center);
-        let (save,b)=paint::material_capsule(c,298.0,188.0,72.0,22.0,"calendar-editor-save",accent,Color32::from_rgb(110,180,255),
-            glass(0.55));
-        if glassy {
+        let (cancel_rect,_)=crate::core::ctl_layout::static_geom(crate::app::Ctl::CalCancel).expect("cal cancel geometry");
+        let (cancel,b)=kit.material_chip(c,cancel_rect.min.x,cancel_rect.min.y,cancel_rect.width(),cancel_rect.height(),"calendar-editor-cancel",theme::BTN,theme::BTN_HOVER,
+            0.16, 0.42, None);
+        b.centered_text(cancel_rect.center().x,cancel_rect.center().y,crate::t!("avoidance.cancel"),10.0,W::Regular,theme::WHITE,H::Center);
+        let (save_rect,save_r)=crate::core::ctl_layout::static_geom(crate::app::Ctl::CalSave).expect("cal save geometry");
+        let (save,b)=kit.material_chip(c,save_rect.min.x,save_rect.min.y,save_rect.width(),save_rect.height(),"calendar-editor-save",accent,Color32::from_rgb(110,180,255),
+            0.55, 0.42, None);
+        if kit.is_glass() {
+            // 保存按钮的强调底色随悬停加深，需要实时 hover，故在套件之外补这一层。
             let (hover,_)=c.hover_t(&save);
-            b.fill(298.0,188.0,72.0,22.0,11.0,paint::alpha(accent,0.42+hover*0.16));
+            b.fill(save_rect.min.x,save_rect.min.y,save_rect.width(),save_rect.height(),save_r,paint::alpha(accent,0.42+hover*0.16));
         }
-        b.centered_text(334.0,199.0,crate::t!("calendar_editor.save_locally"),10.0,W::Semibold,theme::WHITE,H::Center);
+        b.centered_text(save_rect.center().x,save_rect.center().y,crate::t!("calendar_editor.save_locally"),10.0,W::Semibold,theme::WHITE,H::Center);
         if delete{self.delete_calendar_editor();}else if cancel.clicked(){self.calendar.draft=None;}else if save.clicked(){self.save_calendar_editor();}
     }
     pub(crate) fn calendar_editor_inputs(&mut self,ui:&mut egui::Ui,origin:egui::Pos2,cmds:&mut Vec<Cmd>){

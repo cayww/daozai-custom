@@ -266,6 +266,36 @@ fn settings_theme_follows_system_and_preserves_island_style() {
 }
 
 #[test]
+fn skin_segmented_control_shows_all_skins_in_a_responsive_grid() {
+    // 10 套皮肤在 690 宽设置窗里按响应式网格排成 2 行×5 列：全部选项完整可见（不靠滚动藏选项），
+    // 选中任意一项都不改变格子尺寸与换行（旧版选中态包阴影 Frame 会 2×4↔2×5 跳）。
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.app.open_settings();
+    h.app.settings.skin=crate::model::Skin::Classic;
+    h.app.settings_tab=crate::extras::SETTINGS_TAB_APPEARANCE;
+    let shapes=render_settings(&mut h);
+    let labels=["经典","奶油","毛玻璃·浅","毛玻璃·深","悬浮云","液态玻璃","星雨","玻璃透镜","深海","极光","CRT 终端","长虹玻璃"];
+    let window=Rect::from_min_size(Pos2::ZERO,egui::vec2(690.0,1800.0));
+    let mut ys:Vec<f32>=Vec::new();
+    for label in labels {
+        let shape=shapes.iter().find(|s|matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()==label))
+            .unwrap_or_else(||panic!("外观页缺少皮肤选项 {label}"));
+        let rect=shape.shape.visual_bounding_rect();
+        assert!(shape.clip_rect.contains_rect(rect),"皮肤选项 {label} 应完整可见（响应式排布不藏选项）");
+        assert!(window.contains_rect(shape.clip_rect),"皮肤选项 {label} 的裁剪区不应越出窗口");
+        ys.push(rect.center().y);
+    }
+    ys.sort_by(|a,b|a.partial_cmp(b).unwrap());
+    let mut rows:Vec<f32>=Vec::new();
+    for y in ys { if rows.last().is_none_or(|r|(y-r).abs()>10.0) {rows.push(y);} }
+    assert_eq!(rows.len(),3,"10 套皮肤在 690 宽窗口里应按 4 列排成三行（4+3+3）：{rows:?}");
+    // 响应式网格：各行首项落在同一列（左对齐），第二行首项是「悬浮云」。
+    let x_of=|label:&str|shapes.iter().find_map(|s|match &s.shape{egui::Shape::Text(t)if t.galley.text()==label=>Some(t.visual_bounding_rect().center().x),_=>None}).unwrap();
+    assert!((x_of("悬浮云")-x_of("经典")).abs()<1.0,"第二行首项应与第一行首项左对齐");
+}
+
+#[test]
 fn compact_font_atlas_preserves_panel_and_notice_pixels(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     fn draw(texture_side:usize,page:Option<usize>,notice:bool)->Vec<u8>{
@@ -676,7 +706,7 @@ fn public_config_hides_discrete_gpu_preference_for_skins_that_need_no_capture(){
         assert_eq!(h.app.liquid_cfg_tab,3,"{skin:?} 皮肤应自动落到动效与性能页");
     }
     // 需要 WGC 抓屏 / HLSL 折射的皮肤：系统兼容页与优先独立显卡保留。
-    for skin in [crate::model::Skin::Liquid, crate::model::Skin::GlassLens] {
+    for skin in [crate::model::Skin::Liquid, crate::model::Skin::GlassLens, crate::model::Skin::FlutedGlass] {
         h.app.settings.skin=skin;
         h.app.liquid_cfg_tab=4;
         let shapes=render_settings(&mut h);
@@ -812,3 +842,4 @@ fn spring_scaled_controls_bypass_epaint_pixel_rounding_at_195(){
     }
     assert!(icon_path,"设置按钮滑块图标应改用不吸附的 Path 绘制");
 }
+

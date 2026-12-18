@@ -3,7 +3,7 @@
 //! 图标只依赖 [`super::Card`] 的 `pos/fill/stroke/poly/...` 原语。
 //! 从 `paint.rs` 拆出来，让画布/文字与图标库各自独立演进。
 
-use super::{alpha, gpu_preview_disc, mix, Card, H};
+use super::{alpha, Card, ControlKit, DiscFlat, DiscStyle, H};
 use crate::island_status::Glyph;
 use crate::theme::{self, W};
 use eframe::egui::{self, Color32, Stroke};
@@ -15,19 +15,20 @@ pub fn close(c:&Card,cx:f32,cy:f32,r:f32,color:Color32) {
     c.seg((cx-r,cy+r),(cx+r,cy-r),1.2,color);
 }
 
-/// 翻页箭头。`scale` 由控件弹簧给（入场张开 + 按压回弹），`gpu` 表示这块玻璃
-/// 已经由 GPU 着色器画了 —— 那样这里只画箭头本体，不再叠一片矢量玻璃。
-pub fn chevron(c: &Card, x: f32, y: f32, dir: f32, hover: f32, scale: f32, glass: bool, gpu: bool) {
-    let c = c.scaled(x, y, scale).unsnapped();
-    if glass {
-        // 液态玻璃：整颗换成玻璃片，箭头保持白色（浅色皮肤由换色改成墨色）。
-        if !gpu { gpu_preview_disc(&c, x, y, 12.0, 0.18 + hover * 0.82); }
-    } else {
-        c.circle(x, y, 9.0, mix(theme::ARROW_BG, Color32::from_rgb(78, 78, 82), hover));
-    }
+/// 翻页箭头。底板交给控件套件（普通皮肤圆底 / 玻璃皮肤的 GPU 透镜或矢量预览），
+/// 箭头本体跟随弹簧缩放，悬停时沿指向轻推；`response` 由调用方创建（命中区在调用方）。
+pub(crate) fn chevron(c: &Card, x: f32, y: f32, dir: f32, response: &egui::Response, ctl: crate::core::ctl::Ctl, kit: &ControlKit) {
+    let card = kit.disc(c, x, y, ctl, response, DiscStyle {
+        radius: 12.0,
+        preview: (0.18, 0.82),
+        active: true,
+        flat: DiscFlat::Solid { r: 9.0, base: theme::ARROW_BG, hover: Color32::from_rgb(78, 78, 82) },
+        gpu_hover: None,
+    });
+    let hover = c.hover_t(response).0;
     let nudge = dir * 0.8 * hover;
     let (cx, s) = (x + nudge + dir * 0.6, 2.7);
-    c.path(&[(cx - dir * s * 0.75, y - s), (cx + dir * s * 0.45, y), (cx - dir * s * 0.75, y + s)], 1.6, Color32::WHITE);
+    card.path(&[(cx - dir * s * 0.75, y - s), (cx + dir * s * 0.45, y), (cx - dir * s * 0.75, y + s)], 1.6, Color32::WHITE);
 }
 
 /// 下载图标：竖箭头 + 底部托盘线，画在进度环中心。

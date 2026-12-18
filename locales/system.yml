@@ -986,6 +986,24 @@ model.deep_sea:
 model.deep_sea_description:
   zh-CN: "深邃蓝渐变，缓慢流动的波纹"
   en: "Deep blue gradient with slowly drifting ripples"
+model.aurora:
+  zh-CN: "极光"
+  en: "Aurora"
+model.aurora_description:
+  zh-CN: "深夜蓝底上缓慢流动的青绿与紫罗兰极光光带"
+  en: "Slowly flowing teal and violet aurora ribbons over a midnight-blue sky"
+model.crt_terminal:
+  zh-CN: "CRT 终端"
+  en: "CRT Terminal"
+model.crt_terminal_description:
+  zh-CN: "墨绿荧光屏配扫描线，一条回扫亮带缓缓扫过，文字泛着荧光绿"
+  en: "A dark green phosphor screen with scanlines and a slow refresh sweep, with phosphor-green text"
+model.fluted_glass:
+  zh-CN: "长虹玻璃"
+  en: "Fluted Glass"
+model.fluted_glass_description:
+  zh-CN: "乳白半透玻璃配细密竖向棱纹，桌面在棱纹中真实折射弯折，迎光高光与背光暗带交错，深色文字清晰可读"
+  en: "Milky translucent glass with fine vertical flutes that truly refract the desktop, alternating highlights and soft shadows, with dark readable text"
 model.plugin_material:
   zh-CN: "材质皮肤"
   en: "Material skin"

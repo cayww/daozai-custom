@@ -51,31 +51,28 @@ impl App {
     }
     /// 设置页预览用的岛体底色：没有真实模糊，毛玻璃按较实的玻璃表现。
     pub(crate) fn preview_fill(&self)->Color32 {
-        match self.effective_skin() {
-            model::Skin::GlassDark=>{let (r,g,b)=glass::GROUND_DARK;Color32::from_rgba_unmultiplied(r,g,b,215)}
-            model::Skin::GlassLight=>{let [r,g,b]=glass::LIGHT_GROUND.map(|v|(v*255.0).round() as u8);Color32::from_rgba_unmultiplied(r,g,b,225)}
+        use crate::skin_spec::BodyFill;
+        match self.effective_skin().spec().fill {
+            // 设置页预览没有真实模糊，毛玻璃按较实的玻璃表现。
+            BodyFill::Ground{rgb:(r,g,b),preview_alpha}=>Color32::from_rgba_unmultiplied(r,g,b,preview_alpha),
             _=>self.glass_fill(),
         }
     }
     /// 岛体底色：经典为纯黑；奶油为暖白；毛玻璃按当前着色量叠加深色或浅色玻璃。
     pub(super) fn glass_fill(&self)->Color32 {
+        use crate::skin_spec::BodyFill;
         let alpha=(self.glass_tint.clamp(0.0,1.0)*255.0).round() as u8;
-        match self.effective_skin() {
-            model::Skin::GlassDark=>{let (r,g,b)=glass::GROUND_DARK;Color32::from_rgba_unmultiplied(r,g,b,alpha)}
-            model::Skin::GlassLight=>{let [r,g,b]=glass::LIGHT_GROUND.map(|v|(v*255.0).round() as u8);Color32::from_rgba_unmultiplied(r,g,b,alpha)}
-            model::Skin::Cream=>{let [r,g,b]=crate::skin_paint::CREAM.paper;Color32::from_rgb(r,g,b)}
-            model::Skin::Classic=>Color32::BLACK,
-            model::Skin::Fluid=>self.fluid.compose(0.5,0.5,1.0,1.0,0.0),
-            model::Skin::Liquid|model::Skin::PluginMaterial=>if self.liquid_k>0.5 {Color32::from_rgba_unmultiplied(248,248,250,215)}else{Color32::from_rgba_unmultiplied(24,27,33,215)},
-            // 三款 D3D11 新皮肤：星雨深紫夜空、玻璃透镜暗色棚灯、深海蓝渐变。
-            model::Skin::StarRain=>Color32::from_rgba_unmultiplied(18,16,38,225),
-            model::Skin::GlassLens=>Color32::from_rgba_unmultiplied(16,17,22,220),
-            model::Skin::DeepSea=>Color32::from_rgba_unmultiplied(10,38,72,225),
+        // 兜底底色来自皮肤规格表（skin_spec::BodyFill）：通知胶囊 / 设置页预览 / settling 回退都用它。
+        match self.effective_skin().spec().fill {
+            BodyFill::Rgba(r,g,b,a)=>Color32::from_rgba_unmultiplied(r,g,b,a),
+            BodyFill::Ground{rgb:(r,g,b),..}=>Color32::from_rgba_unmultiplied(r,g,b,alpha),
+            BodyFill::Fluid=>self.fluid.compose(0.5,0.5,1.0,1.0,0.0),
+            BodyFill::LiquidAdaptive=>if self.liquid_k>0.5 {Color32::from_rgba_unmultiplied(248,248,250,215)}else{Color32::from_rgba_unmultiplied(24,27,33,215)},
         }
     }
     /// 毛玻璃边缘高光：浅色玻璃更亮，像苹果的玻璃边缘。
     pub(super) fn glass_rim(&self)->Color32 {
-        let strength=if self.effective_skin()==model::Skin::GlassLight {0.55} else {glass::rim_alpha()*0.7};
+        let strength=self.effective_skin().spec().rim_strength.unwrap_or_else(||glass::rim_alpha()*0.7);
         Color32::from_white_alpha((255.0*strength).round() as u8)
     }
     /// 绘制岛体（或通知胶囊）的本体：经典皮肤为纯黑；毛玻璃为着色底 + 顶部柔光 + 边缘高光。
@@ -97,15 +94,19 @@ impl App {
         if skin.is_gpu_glass() {
             // 显示器拓扑刚变过（切扩展/复制/仅主屏）后的稳定期：桌面还在播重建动画，
             // 抓屏会拿到「向内收拢 + 四周发黑」的中间态，旧纹理也是旧拓扑的画面。
-            // 这一小段（2s）临时回退成纯色玻璃，比继续用旧画面花掉要好。
+            // 这一小段（2s）临时回退：长虹玻璃用下面的 egui 顶点着色棱纹版（不抓屏），
+            // 其它 HLSL 玻璃用纯色兜底，比继续用旧画面花掉要好。
             if crate::wgc::settling() {
-                let (r,g,b)=if self.liquid_k>0.5 {(248u8,248u8,250u8)}else{(24u8,27u8,33u8)};
-                painter.rect_filled(rect,radius,Color32::from_rgba_unmultiplied(r,g,b,225));
-                painter.rect_stroke(rect,radius,egui::Stroke::new(1.0_f32,Color32::from_white_alpha(80)),egui::StrokeKind::Inside);
+                if skin != model::Skin::FlutedGlass {
+                    let (r,g,b)=if self.liquid_k>0.5 {(248u8,248u8,250u8)}else{(24u8,27u8,33u8)};
+                    painter.rect_filled(rect,radius,Color32::from_rgba_unmultiplied(r,g,b,225));
+                    painter.rect_stroke(rect,radius,egui::Stroke::new(1.0_f32,Color32::from_white_alpha(80)),egui::StrokeKind::Inside);
+                    return;
+                }
+            } else {
+                self.paint_gpu_glass(painter,rect,flare,flare_h,radius,origin);
                 return;
             }
-            self.paint_gpu_glass(painter,rect,flare,flare_h,radius,origin);
-            return;
         }
         if skin==model::Skin::Fluid {
             // 胶囊 + 顶部停靠：和毛玻璃共用 egui 的精确圆角矩形，颜色走一张小纹理。
@@ -130,6 +131,79 @@ impl App {
                 self.fluid.compose(p.x,p.y,rect.width(),rect.height(),expand)
             });
             if self.dock().is_side() && !pill {
+                for vertex in &mut mesh.vertices {vertex.pos=map.apply(vertex.pos);}
+            }
+            painter.add(egui::Shape::mesh(mesh));
+            return;
+        }
+        // 极光：和悬浮云同一套顶点着色网格（EdgeMap + sections + shade_mesh），
+        // 逐顶点采样 aurora_compose，光带被刘海 / 胶囊轮廓天然裁住；不抓屏、不依赖系统模糊。
+        if skin==model::Skin::Aurora {
+            let pill=self.settings.island_shape==model::IslandShape::Pill;
+            let (map,frame)=shape::EdgeMap::of(rect,if pill {model::Dock::Top}else{self.dock()});
+            let mut rows=shape::sections(frame,flare,flare_h,radius);
+            if pill {
+                let mid=frame.center().y;
+                rows.retain(|row|row.0>mid && row.0>=frame.bottom()-radius);
+                let top=rows.iter().rev().map(|&(y,l,r)|(2.0*mid-y,l,r)).collect::<Vec<_>>();
+                rows.splice(0..0,top);
+            }
+            let expand=self.progress().clamp(0.0,1.0);
+            let (w,h,t)=(rect.width(),rect.height(),self.t);
+            let mut mesh=shape::shade_mesh(frame,rows,feather,&|x,y|{
+                let p=map.apply(Pos2::new(x,y))-rect.min;
+                crate::render::themed_skins::aurora_compose(p.x,p.y,w,h,t,expand)
+            });
+            if self.dock()!=model::Dock::Top && !pill {
+                for vertex in &mut mesh.vertices {vertex.pos=map.apply(vertex.pos);}
+            }
+            painter.add(egui::Shape::mesh(mesh));
+            return;
+        }
+        // CRT 终端：墨绿荧光底 + 回扫亮带（顶点着色网格）+ 沿轮廓裁剪的扫描线。
+        if skin==model::Skin::CrtTerminal {
+            let pill=self.settings.island_shape==model::IslandShape::Pill;
+            let (map,frame)=shape::EdgeMap::of(rect,if pill {model::Dock::Top}else{self.dock()});
+            let mut rows=shape::sections(frame,flare,flare_h,radius);
+            if pill {
+                let mid=frame.center().y;
+                rows.retain(|row|row.0>mid && row.0>=frame.bottom()-radius);
+                let top=rows.iter().rev().map(|&(y,l,r)|(2.0*mid-y,l,r)).collect::<Vec<_>>();
+                rows.splice(0..0,top);
+            }
+            let expand=self.progress().clamp(0.0,1.0);
+            let (w,h,t)=(rect.width(),rect.height(),self.t);
+            let mut mesh=shape::shade_mesh(frame,rows.clone(),feather,&|x,y|{
+                let p=map.apply(Pos2::new(x,y))-rect.min;
+                crate::render::themed_skins::crt_compose(p.x,p.y,w,h,t,expand)
+            });
+            if self.dock()!=model::Dock::Top && !pill {
+                for vertex in &mut mesh.vertices {vertex.pos=map.apply(vertex.pos);}
+            }
+            painter.add(egui::Shape::mesh(mesh));
+            // 扫描线每 3 逻辑像素一条，按岛体轮廓逐行裁剪；宽度随缩放走，避免高 DPI 下发虚。
+            let scale=self.settings.island_scale().max(0.5);
+            crate::render::themed_skins::crt_scanlines(painter,&rows,map,3.0*scale,96);
+            return;
+        }
+        // 长虹玻璃：乳白半透底 + 细密竖向圆柱棱纹（需要更密的横向采样列，棱纹才不被网格抹平）。
+        if skin==model::Skin::FlutedGlass {
+            let pill=self.settings.island_shape==model::IslandShape::Pill;
+            let (map,frame)=shape::EdgeMap::of(rect,if pill {model::Dock::Top}else{self.dock()});
+            let mut rows=shape::sections(frame,flare,flare_h,radius);
+            if pill {
+                let mid=frame.center().y;
+                rows.retain(|row|row.0>mid && row.0>=frame.bottom()-radius);
+                let top=rows.iter().rev().map(|&(y,l,r)|(2.0*mid-y,l,r)).collect::<Vec<_>>();
+                rows.splice(0..0,top);
+            }
+            let expand=self.progress().clamp(0.0,1.0);
+            let (w,h)=(rect.width(),rect.height());
+            let mut mesh=shape::shade_mesh_with_step(frame,rows,feather,2.5,320,&|x,y|{
+                let p=map.apply(Pos2::new(x,y))-rect.min;
+                crate::render::themed_skins::fluted_compose(p.x,p.y,w,h,expand)
+            });
+            if self.dock()!=model::Dock::Top && !pill {
                 for vertex in &mut mesh.vertices {vertex.pos=map.apply(vertex.pos);}
             }
             painter.add(egui::Shape::mesh(mesh));
@@ -359,7 +433,7 @@ impl App {
         let is_notch=self.settings.island_shape!=model::IslandShape::Pill;
         crate::gpu_glass::set_shape(flare,flare_h,is_notch);
         // 玻璃透镜固定走暗色光学（material=0），不随液态深浅主题变化。
-        let material=if self.effective_skin()==model::Skin::GlassLens {0.0} else {self.liquid_k};
+        let material=if self.effective_skin().spec().shader==crate::skin_spec::ShaderKind::Lens {0.0} else {self.liquid_k};
         crate::gpu_glass::set_body(rect,radius,(pointer.x,pointer.y),material);
         // WGSL 材质 Frame 语义：shape.y=展开进度、shape.zw 仅指针在窗口内时有效。
         crate::gpu_glass::set_expansion(self.progress().clamp(0.0, 1.0));
@@ -1341,19 +1415,20 @@ impl App {
             c.circle(374.0, 10.0, 4.0, Color32::from_rgb(255, 90, 90));
         }
         if notices.clicked(){self.notifications_open=true;self.notifications_tab=0;self.notifications_scroll=0;}
-        let settings=c.hit(380.0,4.0,28.0,28.0,"page-settings").on_hover_text(format!("打开{}设置窗口",self.navigation_page_name(self.page)));
+        let (gear_rect,gear_r)=crate::core::ctl_layout::static_geom(Ctl::Gear).expect("gear geometry");
+        let (gx,gy)=(gear_rect.center().x,gear_rect.center().y);
+        let settings=c.hit(gx-14.0,gy-14.0,28.0,28.0,"page-settings").on_hover_text(format!("打开{}设置窗口",self.navigation_page_name(self.page)));
         let (hover,_press)=c.hover_t(&settings);
-        // 齿轮：玻璃（上了 GPU 就由着色器画）+ 图标一起走弹簧缩放；
-        // 普通前景（玻璃透镜/foreground=skin 材质）补回 hover 圆底与图标提亮。
-        let (gear_s, gear_gpu)=(self.ctl_scale(Ctl::Gear), self.ctl_on_gpu(Ctl::Gear));
-        let gear_ink=if self.glassy() {
-            if !gear_gpu {paint::gpu_preview_disc(&c.scaled(394.0,18.0,gear_s).unsnapped(),394.0,18.0,13.0,0.12+hover*0.72);}
-            theme::WHITE
-        } else {
-            c.circle(394.0,18.0,13.0,Color32::from_white_alpha((hover*24.0) as u8));
-            paint::mix(theme::GRAY,theme::WHITE,hover)
-        };
-        paint::gear(&c.scaled(394.0,18.0,0.8*gear_s),394.0,18.0,gear_ink);
+        // 齿轮：几何来自 ctl_layout；底板（玻璃 GPU 透镜 / 矢量预览圆盘 / 普通 hover 圆底）交给控件套件，
+        // 图标与底板一起走弹簧缩放；普通前景（玻璃透镜/foreground=skin 材质）图标随悬停提亮。
+        let kit=self.controls();
+        let gear_s=kit.scale(Ctl::Gear);
+        kit.disc(c, gx, gy, Ctl::Gear, &settings, paint::DiscStyle {
+            radius: gear_r, preview: (0.12, 0.72), active: true, gpu_hover: None,
+            flat: paint::DiscFlat::HoverRing { r: gear_r, alpha: 24.0 },
+        });
+        let gear_ink=if kit.is_glass() {theme::WHITE} else {paint::mix(theme::GRAY,theme::WHITE,hover)};
+        paint::gear(&c.scaled(gx,gy,0.8*gear_s),gx,gy,gear_ink);
         if settings.clicked(){self.open_page_settings(self.page);}
         if self.subpage==Some(self.page) {
             c.text(15.0,25.0,"‹",19.0,W::Bold,theme::WHITE,H::Left);

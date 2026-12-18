@@ -388,6 +388,8 @@ struct GlassPipeline {
     ps: ID3D11PixelShader,
     /// 内置玻璃透镜的 HLSL 预编译 PS（glass_lens_ps.bin）。
     lens_ps: ID3D11PixelShader,
+    /// 长虹玻璃的 HLSL 预编译 PS（fluted_glass_ps.bin）：棱纹法线折射抓屏桌面。
+    fluted_ps: ID3D11PixelShader,
     cbuf: ID3D11Buffer,
     sampler: ID3D11SamplerState,
     blend: ID3D11BlendState,
@@ -832,6 +834,7 @@ impl D3d11Runtime {
         let vs_blob = include_bytes!("../../shaders/glass_vs.bin");
         let ps_blob = include_bytes!("../../shaders/glass_ps.bin");
         let lens_ps_blob = include_bytes!("../../shaders/glass_lens_ps.bin");
+        let fluted_ps_blob = include_bytes!("../../shaders/fluted_glass_ps.bin");
         unsafe {
             let mut vs = None;
             device.CreateVertexShader(vs_blob, None, Some(&mut vs))?;
@@ -839,6 +842,8 @@ impl D3d11Runtime {
             device.CreatePixelShader(ps_blob, None, Some(&mut ps))?;
             let mut lens_ps = None;
             device.CreatePixelShader(lens_ps_blob, None, Some(&mut lens_ps))?;
+            let mut fluted_ps = None;
+            device.CreatePixelShader(fluted_ps_blob, None, Some(&mut fluted_ps))?;
             let mut cbuf = None;
             device.CreateBuffer(
                 &D3D11_BUFFER_DESC {
@@ -911,7 +916,7 @@ impl D3d11Runtime {
                 }, None, Some(&mut wgsl_frame_cbuf))?;
 
             Ok(GlassPipeline {
-                vs: vs.unwrap(), ps: ps.unwrap(), lens_ps: lens_ps.unwrap(), cbuf: cbuf.unwrap(),
+                vs: vs.unwrap(), ps: ps.unwrap(), lens_ps: lens_ps.unwrap(), fluted_ps: fluted_ps.unwrap(), cbuf: cbuf.unwrap(),
                 plugin_cbuf: plugin_cbuf.unwrap(),
                 sampler: sampler.unwrap(), blend: blend.unwrap(),
                 bg_srv: bg_srv.unwrap(), bg_tex, bg_w, bg_h,
@@ -1886,11 +1891,13 @@ impl D3d11Runtime {
             // 玻璃透镜走 HLSL 预编译 PS（与液态玻璃同路径，统一 cbuffer/采样/投影）。
             // 有 WGSL 材质（叠加材质）时主 pass 画材质，底座 pass 画 lens_ps（见下方 under 分支）。
             let lens_hlsl = crate::gpu_glass::lens_hlsl();
+            // 长虹玻璃走独立 HLSL PS（棱纹折射）；它仍复用 lens_hlsl 的投影/材质底座语义。
+            let lens_ps = if crate::gpu_glass::fluted_hlsl() { &self.glass.fluted_ps } else { &self.glass.lens_ps };
             #[cfg(feature="sdk-js")]
             let ps = if wgsl_material { self.material_ps.as_ref().unwrap() }
-                     else if lens_hlsl { &self.glass.lens_ps } else { &self.glass.ps };
+                     else if lens_hlsl { lens_ps } else { &self.glass.ps };
             #[cfg(not(feature="sdk-js"))]
-            let ps = if lens_hlsl { &self.glass.lens_ps } else { &self.glass.ps };
+            let ps = if lens_hlsl { lens_ps } else { &self.glass.ps };
             ctx.PSSetShader(ps, None);
             #[cfg(feature="sdk-js")]
             if wgsl_material {
@@ -1977,7 +1984,7 @@ impl D3d11Runtime {
                     // 叠加型材质 + 玻璃底座：先画内置 HLSL 玻璃 pass（岛体/阴影/控件透镜），
                     // 再让材质 pass 以预乘 alpha 叠在外圈上。玻璃透镜底座用 lens_ps。
                     ctx.VSSetShader(&self.glass.vs, None);
-                    let base_ps = if lens_hlsl { &self.glass.lens_ps } else { &self.glass.ps };
+                    let base_ps = if lens_hlsl { lens_ps } else { &self.glass.ps };
                     ctx.PSSetShader(base_ps, None);
                     ctx.PSSetConstantBuffers(0, Some(&[Some(self.glass.cbuf.clone())]));
                     ctx.PSSetConstantBuffers(1, Some(&[Some(self.glass.plugin_cbuf.clone())]));

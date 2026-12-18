@@ -242,11 +242,11 @@ impl App {
                     } else {
                         (Ctl::FocusMinus1, Ctl::FocusPlus1)
                     };
-                    if setting_button_liquid(self, c, 131.0, y, 27.0, "−", &format!("focus-minus-{i}"), minus_ctl) {
+                    if setting_button_liquid(self, c, minus_ctl, "−", &format!("focus-minus-{i}")) {
                         clear_number_edit(c, ("focus-duration", i));
                         value = value.saturating_sub(1).max(1);
                     }
-                    if setting_button_liquid(self, c, 255.0, y, 27.0, "+", &format!("focus-plus-{i}"), plus_ctl) {
+                    if setting_button_liquid(self, c, plus_ctl, "+", &format!("focus-plus-{i}")) {
                         clear_number_edit(c, ("focus-duration", i));
                         value = (value + 1).min(max);
                     }

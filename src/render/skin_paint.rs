@@ -45,6 +45,11 @@ pub const GLASS_LIGHT: Palette = Palette { paper: [255, 255, 255], ink: [22, 22,
 pub const GLASS_LIGHT_READABLE: Palette = Palette { paper: [255, 255, 255], ink: [22, 22, 26], accent: Some([10, 112, 230]), dark_alpha: 0.8, lift: 0.45, darken: 0.78, chip: 0.6, glass_chrome: true };
 /// 毛玻璃·深：保持黑底白字，只把灰色文字提亮、卡片底调透，适配更通透的深色玻璃。
 pub const GLASS_DARK: Palette = Palette { paper: [0, 0, 0], ink: [255, 255, 255], accent: None, dark_alpha: 0.5, lift: 0.6, darken: 1.0, chip: 1.0, glass_chrome: false };
+/// CRT 终端：墨绿荧光底、荧光绿字、绿色强调——整块界面像一台老式绿色单色显示器。
+/// 强调绿取中等亮度（不是高亮荧光绿）：白字/浅绿字压在按钮底上都还能保持 4.5:1 以上。
+pub const CRT_TERMINAL: Palette = Palette { paper: [4, 16, 10], ink: [196, 255, 212], accent: Some([18, 120, 66]), dark_alpha: 0.88, lift: 1.0, darken: 1.0, chip: 1.0, glass_chrome: false };
+/// 长虹玻璃：乳白半透底、深墨字、钢蓝强调——与浅色毛玻璃同一路数，配细密竖向棱纹底色。
+pub const FLUTED_GLASS: Palette = Palette { paper: [240, 243, 248], ink: [0, 0, 0], accent: Some([40, 112, 205]), dark_alpha: 0.82, lift: 1.0, darken: 0.78, chip: 0.62, glass_chrome: false };
 
 /// 单色图标纹理（白色图形 + 透明度，如 AI 厂商标识）：和文字一样参与换色。
 /// 其余纹理（专辑封面、应用图标、文件预览）保持原样。

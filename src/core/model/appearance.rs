@@ -18,19 +18,27 @@ pub enum Skin {
     GlassLens,
     /// 深海：深蓝渐变 + 缓慢波纹（D3D11 egui 绘制）。
     DeepSea,
+    /// 极光：深夜蓝底 + 缓慢流动的青绿 / 紫罗兰光带（egui 顶点着色网格）。
+    Aurora,
+    /// CRT 终端：墨绿荧光屏 + 扫描线 + 缓慢下扫的回扫亮带（egui 绘制）。
+    CrtTerminal,
+    /// 长虹玻璃：乳白半透底 + 细密竖向圆柱棱纹（egui 顶点着色网格）。
+    FlutedGlass,
     /// 插件材质：由已启用的插件材质包渲染岛体外观（启用材质时自动固定到此项）。
     PluginMaterial,
 }
 impl Skin {
-    pub const ALL: [Skin; 10] = [
+    pub const ALL: [Skin; 13] = [
         Skin::Classic, Skin::Cream, Skin::GlassLight, Skin::GlassDark, Skin::Fluid,
-        Skin::Liquid, Skin::StarRain, Skin::GlassLens, Skin::DeepSea, Skin::PluginMaterial,
+        Skin::Liquid, Skin::StarRain, Skin::GlassLens, Skin::DeepSea, Skin::Aurora,
+        Skin::CrtTerminal, Skin::FlutedGlass, Skin::PluginMaterial,
     ];
     pub fn key(self) -> &'static str {
         match self {
             Self::Classic => "classic", Self::Fluid => "fluid", Self::Cream => "cream",
             Self::GlassLight => "glass_light", Self::GlassDark => "glass", Self::Liquid => "liquid_glass",
             Self::StarRain => "star_rain", Self::GlassLens => "glass_lens", Self::DeepSea => "deep_sea",
+            Self::Aurora => "aurora", Self::CrtTerminal => "crt_terminal", Self::FlutedGlass => "fluted_glass",
             Self::PluginMaterial => "plugin_material",
         }
     }
@@ -44,6 +52,9 @@ impl Skin {
             "star_rain" => Self::StarRain,
             "glass_lens" => Self::GlassLens,
             "deep_sea" => Self::DeepSea,
+            "aurora" => Self::Aurora,
+            "crt_terminal" | "crt" => Self::CrtTerminal,
+            "fluted_glass" | "fluted" => Self::FlutedGlass,
             "plugin_material" | "material" => Self::PluginMaterial,
             _ => Self::Classic,
         }
@@ -54,7 +65,8 @@ impl Skin {
             Self::Cream => crate::t!("model.cream"), Self::GlassLight => crate::t!("model.frosted_light"),
             Self::GlassDark => crate::t!("model.frosted_dark"), Self::Liquid => crate::t!("model.liquid_glass"),
             Self::StarRain => crate::t!("model.star_rain"), Self::GlassLens => crate::t!("model.glass_lens"),
-            Self::DeepSea => crate::t!("model.deep_sea"),
+            Self::DeepSea => crate::t!("model.deep_sea"), Self::Aurora => crate::t!("model.aurora"),
+            Self::CrtTerminal => crate::t!("model.crt_terminal"), Self::FlutedGlass => crate::t!("model.fluted_glass"),
             Self::PluginMaterial => crate::t!("model.plugin_material"),
         }
     }
@@ -69,14 +81,21 @@ impl Skin {
             Self::StarRain => crate::t!("model.star_rain_description"),
             Self::GlassLens => crate::t!("model.glass_lens_description"),
             Self::DeepSea => crate::t!("model.deep_sea_description"),
+            Self::Aurora => crate::t!("model.aurora_description"),
+            Self::CrtTerminal => crate::t!("model.crt_terminal_description"),
+            Self::FlutedGlass => crate::t!("model.fluted_glass_description"),
             Self::PluginMaterial => crate::t!("model.plugin_material_description"),
         }
     }
-    /// 是否走 D3D11 HLSL 玻璃折射 pass（液态玻璃 + 玻璃透镜）。
-    pub fn is_gpu_glass(self) -> bool { matches!(self, Self::Liquid | Self::GlassLens | Self::PluginMaterial) }
-    /// 是否需要持续动画（星雨星点 + 深海波纹 + 悬浮云）。
-    pub fn animates(self) -> bool { matches!(self, Self::Fluid | Self::StarRain | Self::DeepSea) }
-    pub fn is_glass(self) -> bool { matches!(self, Self::GlassLight | Self::GlassDark) }
+    /// 该皮肤的外观规格（调色板 / 控件材质 / 着色器后端 / 兜底填充等；单一来源见 `skin_spec`）。
+    pub fn spec(self) -> &'static crate::skin_spec::SkinSpec { crate::skin_spec::spec_of(self) }
+    /// 是否走 D3D11 HLSL 玻璃折射 pass（液态玻璃 + 玻璃透镜 + 长虹玻璃 + 插件材质）。
+    /// 长虹玻璃用 fluted_glass_ps.bin 按棱纹法线折射抓屏桌面，和液态玻璃一样需要 WGC 抓屏。
+    pub fn is_gpu_glass(self) -> bool { !matches!(self.spec().shader, crate::skin_spec::ShaderKind::None) }
+    /// 是否需要持续动画（星雨星点 + 深海波纹 + 极光光带 + CRT 回扫 + 悬浮云）。
+    pub fn animates(self) -> bool { self.spec().animates }
+    /// 是否 egui + 系统模糊的毛玻璃（决定边缘高光/内描边等 egui 侧细节）。
+    pub fn is_glass(self) -> bool { self.spec().system_blur }
 }
 /// 岛体形状：贴着屏幕顶边的刘海，或悬浮在顶边下方的胶囊。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -232,15 +251,22 @@ mod tests {
 
     #[test]
     fn new_skins_have_distinct_rendering_paths() {
-        // 玻璃透镜走 HLSL 玻璃 pass，星雨/深海走 egui 动态绘制；三者互不混淆。
+        // 玻璃透镜/长虹玻璃走 HLSL 玻璃 pass（长虹玻璃折射桌面），星雨/深海/极光/CRT 走 egui 绘制；互不混淆。
         assert!(Skin::GlassLens.is_gpu_glass());
         assert!(!Skin::StarRain.is_gpu_glass());
         assert!(!Skin::DeepSea.is_gpu_glass());
+        assert!(!Skin::Aurora.is_gpu_glass());
+        assert!(!Skin::CrtTerminal.is_gpu_glass());
+        assert!(Skin::FlutedGlass.is_gpu_glass(), "长虹玻璃走 HLSL 棱纹折射 pass");
         assert!(Skin::StarRain.animates());
         assert!(Skin::DeepSea.animates());
+        assert!(Skin::Aurora.animates(), "极光光带持续流动，需要动态刷新");
+        assert!(Skin::CrtTerminal.animates(), "CRT 回扫亮带与闪烁需要动态刷新");
+        assert!(!Skin::FlutedGlass.animates(), "长虹玻璃是静态玻璃，不需要持续重绘");
         assert!(!Skin::GlassLens.animates());
         assert!(!Skin::Liquid.animates(), "液态玻璃自身有独立的形态动画，不靠此标志");
         assert!(Skin::PluginMaterial.is_gpu_glass(), "插件材质走玻璃 pass 绘制材质包");
         assert!(!Skin::PluginMaterial.animates());
     }
 }
+

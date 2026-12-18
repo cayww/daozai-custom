@@ -380,8 +380,21 @@ pub(crate) fn shade_mesh(
     feather: f32,
     shade: &dyn Fn(f32, f32) -> Color32,
 ) -> egui::Mesh {
+    shade_mesh_with_step(rect, rows, feather, COL_STEP, COLS_MAX, shade)
+}
+
+/// 同 [`shade_mesh`]，但可指定横向采样步长与列数上限：长虹玻璃这类细密竖向棱纹
+/// （棱距十几像素）需要比默认 9px 更密的列，否则棱纹会被网格抹平或产生摩尔纹。
+pub(crate) fn shade_mesh_with_step(
+    rect: Rect,
+    rows: Vec<(f32,f32,f32)>,
+    feather: f32,
+    col_step: f32,
+    max_cols: usize,
+    shade: &dyn Fn(f32, f32) -> Color32,
+) -> egui::Mesh {
     let rows = densify(rows);
-    let cols = ((rect.width() / COL_STEP).ceil() as usize).clamp(COLS_MIN, COLS_MAX);
+    let cols = ((rect.width() / col_step.max(0.5)).ceil() as usize).clamp(COLS_MIN, max_cols.max(COLS_MIN));
     let mut mesh = egui::Mesh::default();
     mesh.vertices.reserve(rows.len() * cols * 4);
     mesh.indices.reserve(rows.len() * cols * 6);

@@ -104,6 +104,14 @@ pub(crate) fn setting_row(ui: &mut egui::Ui, title: &str, description: &str, val
 }
 
 /// 设置页统一的分段选择器（灰色底框 + 选中块）。返回值为是否发生了切换。
+///
+/// 响应式排布（类似 CSS `repeat(auto-fit, minmax(单元宽, 1fr))`；egui 没有内置 auto-fit
+/// 网格，社区通行做法就是按可用宽度自己算列数）：
+/// - 选项少、一行放得下时：按各自自然宽度紧贴排成一行，外观与旧版一致；
+/// - 放不下时：以「最宽选项的自然宽」为最小单元宽算出最多能放几列，格子等宽、
+///   按从左到右流式排布——前面的行排满，只有最后一行可能不满；
+/// - 每个选项先占好固定格子再用 `ui.put` 落位，选中态只多画一层阴影、不改格子尺寸，
+///   切换任何选项都不会改变换行或格子宽度。
 pub(crate) fn settings_segmented<T: PartialEq + Copy>(
     ui: &mut egui::Ui,
     value: &mut T,
@@ -112,6 +120,35 @@ pub(crate) fn settings_segmented<T: PartialEq + Copy>(
 ) -> bool {
     let ctx = &ui.ctx().clone();
     let mut changed = false;
+    const ROW_H: f32 = 28.0;
+    const GAP: f32 = 2.0;
+    const PAD: f32 = 3.0;
+    let n = options.len();
+    if n == 0 {
+        return false;
+    }
+    let avail = (ui.available_width() - PAD * 2.0).max(40.0);
+
+    // 量每个选项的自然宽度（只取文字宽度，颜色不影响宽度）。
+    let probe = settings_color(ctx, Color32::WHITE, Color32::from_rgb(30, 34, 41));
+    let natural: Vec<f32> = options.iter().map(|(_, label)| {
+        let text = ui.painter().layout_no_wrap((*label).to_owned(), egui::FontId::proportional(12.0), probe);
+        item_w.max(text.size().x + 20.0)
+    }).collect();
+
+    let single_w: f32 = natural.iter().sum::<f32>() + GAP * n.saturating_sub(1) as f32;
+    let hug = single_w <= avail;
+    let (cols, cell_w) = if hug {
+        (n, 0.0)
+    } else {
+        let cell_min = natural.iter().cloned().fold(0.0_f32, f32::max);
+        let cols = (((avail + GAP) / (cell_min + GAP)).floor() as usize).clamp(1, n);
+        (cols, ((avail - GAP * cols.saturating_sub(1) as f32) / cols as f32).max(cell_min))
+    };
+    let rows = if hug { 1 } else { (n + cols - 1) / cols };
+    let total_w = if hug { single_w } else { avail };
+    let total_h = rows as f32 * ROW_H + rows.saturating_sub(1) as f32 * GAP;
+
     egui::Frame::new()
         .fill(settings_color(
             ctx,
@@ -119,56 +156,59 @@ pub(crate) fn settings_segmented<T: PartialEq + Copy>(
             Color32::from_rgb(230, 233, 238),
         ))
         .corner_radius(8.0)
-        .inner_margin(3)
+        .inner_margin(PAD)
         .show(ui, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                for (option, label) in options {
-                    let selected = *value == *option;
-                    let text_color = if selected {
-                        settings_color(ctx, Color32::WHITE, Color32::from_rgb(30, 34, 41))
-                    } else {
-                        settings_color(ctx, Color32::from_gray(200), Color32::from_gray(70))
+            let (area, _) = ui.allocate_exact_size(egui::vec2(total_w, total_h), egui::Sense::hover());
+            for (idx, (option, label)) in options.iter().enumerate() {
+                let (option, label) = (*option, *label);
+                let r = idx / cols;
+                let c = idx % cols;
+                let (x, w) = if hug {
+                    let x = area.left() + natural[..idx].iter().sum::<f32>() + GAP * idx as f32;
+                    (x, natural[idx])
+                } else {
+                    (area.left() + c as f32 * (cell_w + GAP), cell_w)
+                };
+                let y = area.top() + r as f32 * (ROW_H + GAP);
+                let rect = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(w, ROW_H));
+                let selected = *value == option;
+                let text_color = if selected {
+                    settings_color(ctx, Color32::WHITE, Color32::from_rgb(30, 34, 41))
+                } else {
+                    settings_color(ctx, Color32::from_gray(200), Color32::from_gray(70))
+                };
+                // 选中态阴影画在按钮下层，纯绘制、不参与布局。
+                if selected {
+                    let shadow = egui::Shadow {
+                        offset: [0, 1], blur: 4, spread: 0,
+                        color: Color32::from_black_alpha(if ui.visuals().dark_mode { 90 } else { 38 }),
                     };
-                    // 用可见字形中心对齐控件：中英文混排时字形高度不同（上游 314dba2）。
-                    let text = ui.painter().layout_no_wrap(
-                        (*label).to_owned(), egui::FontId::proportional(12.0), text_color,
-                    );
-                    let button = egui::Button::new("")
-                        .fill(if selected {
-                            settings_color(ctx, Color32::from_rgb(72, 72, 76), Color32::WHITE)
-                        } else {
-                            Color32::TRANSPARENT
-                        })
-                        .stroke(egui::Stroke::NONE)
-                        .corner_radius(6.0);
-                    let width = item_w.max(text.size().x + 20.0);
-                    let response = if selected {
-                        egui::Frame::new()
-                            .corner_radius(6.0)
-                            .shadow(egui::Shadow {
-                                offset: [0, 1], blur: 4, spread: 0,
-                                color: Color32::from_black_alpha(if ui.visuals().dark_mode { 90 } else { 38 }),
-                            })
-                            .show(ui, |ui| ui.add_sized([width, 26.0], button)).inner
-                    } else {
-                        ui.add_sized([width, 26.0], button)
-                    };
-                    response.widget_info(|| {
-                        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, *label)
-                    });
-                    let center = response.rect.center();
-                    let origin = egui::pos2(
-                        center.x - text.size().x / 2.0,
-                        center.y - text.mesh_bounds.center().y,
-                    );
-                    ui.painter().galley(origin, text, text_color);
-                    if response.clicked() && !selected {
-                        *value = *option;
-                        changed = true;
-                    }
+                    ui.painter().add(shadow.as_shape(rect, 6.0));
                 }
-            });
+                let button = egui::Button::new("")
+                    .fill(if selected {
+                        settings_color(ctx, Color32::from_rgb(72, 72, 76), Color32::WHITE)
+                    } else {
+                        Color32::TRANSPARENT
+                    })
+                    .stroke(egui::Stroke::NONE)
+                    .corner_radius(6.0);
+                let response = ui.put(rect, button);
+                response.widget_info(|| {
+                    egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, label)
+                });
+                // 用可见字形中心对齐控件：中英文混排时字形高度不同（上游 314dba2）。
+                let text = ui.painter().layout_no_wrap((*label).to_owned(), egui::FontId::proportional(12.0), text_color);
+                let origin = egui::pos2(
+                    rect.center().x - text.size().x / 2.0,
+                    rect.center().y - text.mesh_bounds.center().y,
+                );
+                ui.painter().galley(origin, text, text_color);
+                if response.clicked() && !selected {
+                    *value = option;
+                    changed = true;
+                }
+            }
         });
     changed
 }
@@ -721,4 +761,138 @@ pub(crate) fn settings_toggle_chip(ui: &mut egui::Ui, text: &str, on: bool) -> e
             .corner_radius(13.0)
             .min_size(egui::vec2(0.0, 26.0)),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui::{self, Event, Pos2, Rect, Vec2};
+
+    const SKINS: [(&str, &str); 10] = [
+        ("classic", "经典"), ("cream", "奶油"), ("glass_light", "毛玻璃·浅"), ("glass", "毛玻璃·深"),
+        ("fluid", "悬浮云"), ("liquid", "液态玻璃"), ("star_rain", "星雨"), ("glass_lens", "玻璃透镜"),
+        ("deep_sea", "深海"), ("aurora", "极光"),
+    ];
+
+    fn render(ctx: &egui::Context, value: &mut &'static str, width: f32, events: Vec<Event>) -> Vec<egui::epaint::ClippedShape> {
+        let raw = egui::RawInput {
+            // CentralPanel 左右各留 8px，屏宽 = 目标可用宽 + 16。
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(width + 16.0, 260.0))),
+            events,
+            ..Default::default()
+        };
+        ctx.run_ui(raw, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(8.0, 5.0);
+                ui.spacing_mut().button_padding = egui::vec2(12.0, 5.0);
+                ui.spacing_mut().interact_size.y = 28.0;
+                let _ = settings_segmented(ui, value, &SKINS, 64.0);
+            });
+        }).shapes
+    }
+
+    fn text_shape(shapes: &[egui::epaint::ClippedShape], label: &str) -> (Rect, Rect) {
+        let s = shapes.iter().find(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == label))
+            .unwrap_or_else(|| panic!("缺少选项 {label}"));
+        (s.shape.visual_bounding_rect(), s.clip_rect)
+    }
+
+    /// 分段控件里 10 个选项按钮的矩形（按 行, 列 排序）。
+    fn button_rects(shapes: &[egui::epaint::ClippedShape]) -> Vec<Rect> {
+        let mut rects: Vec<Rect> = shapes.iter().filter_map(|s| match &s.shape {
+            // blur_width>0 是选中态的阴影形状（与按钮同尺寸），不是按钮本体。
+            egui::Shape::Rect(r) if r.blur_width == 0.0 && (r.rect.height() - 28.0).abs() < 0.6 && r.rect.width() >= 20.0 => Some(r.rect),
+            _ => None,
+        }).collect();
+        rects.sort_by(|a, b| a.top().partial_cmp(&b.top()).unwrap().then(a.left().partial_cmp(&b.left()).unwrap()));
+        rects
+    }
+
+    #[test]
+    fn skin_options_fit_all_items_with_a_responsive_grid() {
+        for (width, expect_rows) in [(250.0f32, &[3usize, 3, 3, 1][..]), (300.0, &[4, 4, 2][..]), (520.0, &[7, 3][..])] {
+            let ctx = egui::Context::default();
+            let mut value = "classic";
+            for _ in 0..3 { let _ = render(&ctx, &mut value, width, vec![]); }
+            let shapes = render(&ctx, &mut value, width, vec![]);
+            // 所有 10 个选项都完整可见：响应式排布不靠滚动藏选项。
+            for (_, label) in SKINS {
+                let (rect, clip) = text_shape(&shapes, label);
+                assert!(clip.contains_rect(rect), "宽 {width} 时选项 {label} 应完整可见");
+            }
+            let rects = button_rects(&shapes);
+            assert_eq!(rects.len(), SKINS.len(), "宽 {width} 时应渲染 10 个选项格子");
+            let mut row_tops: Vec<f32> = Vec::new();
+            for r in &rects {
+                if row_tops.last().is_none_or(|y| (r.top() - y).abs() > 1.0) { row_tops.push(r.top()); }
+            }
+            assert_eq!(row_tops.len(), expect_rows.len(), "宽 {width} 时行数应自适应为 {} 行：{row_tops:?}", expect_rows.len());
+            // 流式排布：前面的行排满，只有最后一行可能不满。
+            let mut counts = vec![0usize; row_tops.len()];
+            for r in &rects {
+                let row = row_tops.iter().position(|y| (r.top() - y).abs() <= 1.0).unwrap();
+                counts[row] += 1;
+            }
+            assert_eq!(counts, expect_rows, "宽 {width} 时各行数量应按列数流式排满前面的行");
+            // 等宽格子：所有选项格子宽度一致（选中态不改尺寸）。
+            let w0 = rects[0].width();
+            assert!(rects.iter().all(|r| (r.width() - w0).abs() < 0.1), "宽 {width} 时格子应等宽（浮点累计误差 <0.1px）：{w0}");
+            // 整组选项的横向跨度不超过可用宽度（可用宽 = 控件宽 - 左右内边距 6）。
+            let min_left = rects.iter().map(|r| r.left()).fold(f32::INFINITY, f32::min);
+            let max_right = rects.iter().map(|r| r.right()).fold(f32::NEG_INFINITY, f32::max);
+            assert!(max_right - min_left <= width - 6.0 + 0.5, "宽 {width} 时选项越出可用区域：{}..{}", min_left, max_right);
+        }
+    }
+
+    #[test]
+    fn selection_change_does_not_move_any_option_and_clicks_work() {
+        let ctx = egui::Context::default();
+        let mut value = "classic";
+        for _ in 0..3 { let _ = render(&ctx, &mut value, 340.0, vec![]); }
+        let before = button_rects(&render(&ctx, &mut value, 340.0, vec![]));
+        // 点击第二行第一个「液态玻璃」：选中的格子宽度/位置都不能变（旧版选中态包阴影 Frame 会改变换行）。
+        let (rect, _) = text_shape(&render(&ctx, &mut value, 340.0, vec![]), "液态玻璃");
+        let pos = rect.center();
+        let _ = render(&ctx, &mut value, 340.0, vec![Event::PointerMoved(pos)]);
+        let _ = render(&ctx, &mut value, 340.0, vec![Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() }]);
+        let _ = render(&ctx, &mut value, 340.0, vec![Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() }]);
+        assert_eq!(value, "liquid", "点击第二行第一个「液态玻璃」应切换选中");
+        let after = button_rects(&render(&ctx, &mut value, 340.0, vec![]));
+        assert_eq!(before.len(), after.len());
+        for (a, b) in before.iter().zip(&after) {
+            assert!((a.left() - b.left()).abs() < 0.01 && (a.top() - b.top()).abs() < 0.01 && (a.width() - b.width()).abs() < 0.01,
+                "切换选中后选项位置/宽度不应变化：{a:?} -> {b:?}");
+        }
+        // 继续点末项「极光」也能切换。
+        let (rect, _) = text_shape(&render(&ctx, &mut value, 340.0, vec![]), "极光");
+        let pos = rect.center();
+        let _ = render(&ctx, &mut value, 340.0, vec![Event::PointerMoved(pos)]);
+        let _ = render(&ctx, &mut value, 340.0, vec![Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() }]);
+        let _ = render(&ctx, &mut value, 340.0, vec![Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() }]);
+        assert_eq!(value, "aurora", "点击末项「极光」应切换选中");
+    }
+
+    #[test]
+    fn short_option_group_stays_on_one_hugging_row() {
+        let ctx = egui::Context::default();
+        let short: [(&str, &str); 3] = [("a", "定向"), ("b", "环绕"), ("c", "自动")];
+        let mut value = "a";
+        let raw = || egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(380.0, 160.0))), ..Default::default() };
+        let mut shapes = Vec::new();
+        for _ in 0..3 {
+            shapes = ctx.run_ui(raw(), |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
+                    ui.spacing_mut().item_spacing = egui::vec2(8.0, 5.0);
+                    ui.spacing_mut().interact_size.y = 28.0;
+                    ui.set_max_width(340.0);
+                    let _ = settings_segmented(ui, &mut value, &short, 52.0);
+                });
+            }).shapes;
+        }
+        let rects = button_rects(&shapes);
+        assert_eq!(rects.len(), 3);
+        assert!(rects.iter().all(|r| (r.top() - rects[0].top()).abs() < 0.01), "短选项组应保持单行");
+        let total: f32 = rects.iter().map(|r| r.width()).sum::<f32>() + 2.0 * 2.0;
+        assert!(total < 300.0, "短选项组应紧贴内容宽度而不是铺满整行：{total}");
+    }
 }

@@ -79,6 +79,7 @@ pub use calendar::{lunar_calendar, resident_date};
 pub(crate) use calendar::{calendar_editor, local_calendar};
 pub use render::glass;
 pub use render::skin_paint;
+pub use render::skin_spec;
 pub use render::icons;
 pub use ui::input;
 pub mod media;

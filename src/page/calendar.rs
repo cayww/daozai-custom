@@ -395,9 +395,10 @@ impl App {
             if self.calendar.agenda {self.show_calendar_agenda(current_month);}
             else {self.select_calendar_day(today);}
         }
-        let (add,b)=paint::material_capsule(header,101.0,9.0,46.0,18.0,"calendar-add-local",theme::BTN,theme::BTN_HOVER,
-            self.glassy().then_some((self.ctl_glass_ready(),0.16,0.42)));
-        b.centered_text(124.0,18.0,crate::t!("calendar_ui.add"),9.0,W::Regular,theme::WHITE,H::Center);
+        let (add_rect,_)=crate::core::ctl_layout::static_geom(crate::app::Ctl::CalAdd).expect("cal add geometry");
+        let (add,b)=self.controls().material_chip(header,add_rect.min.x,add_rect.min.y,add_rect.width(),add_rect.height(),"calendar-add-local",theme::BTN,theme::BTN_HOVER,
+            0.16, 0.42, None);
+        b.centered_text(add_rect.center().x,add_rect.center().y,crate::t!("calendar_ui.add"),9.0,W::Regular,theme::WHITE,H::Center);
         if add.clicked(){self.open_calendar_editor(None);return;}
 
         c.fill(34.0,33.0,92.0,18.0,9.0,theme::CARD);

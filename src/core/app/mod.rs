@@ -97,10 +97,6 @@ use std::time::Duration;
 // ---------- 几何（逻辑点；原版 125% 截图 ÷ 1.25） ----------
 pub const PW: f32 = 419.0; // 展开面板宽
 pub const PH: f32 = 140.0; // 展开面板高
-/// 液态玻璃下音乐/视频页控制按钮（词/上一首/播放/下一首/音量）的玻璃圆盘半径。
-/// 13.5 时圆盘下沿 131.5 会压到分页指示条上沿 130.8；缩到 11.5 留出约 1.3 点间隙。
-/// pages.rs 的矢量兜底与这里的 GPU 透镜必须同值（ctl_geom 注释要求逐像素一致）。
-pub(crate) const MEDIA_CTL_R: f32 = 11.5;
 const NAV_ARROW_X: f32 = 21.0;
 const NAV_ARROW_HIT_RADIUS: f32 = 13.0;
 #[cfg(feature="sdk-js")]
@@ -329,13 +325,6 @@ mod status_layout_tests {
 
 // ---------- 控件玻璃 ----------
 /// 岛内会上 GPU 玻璃的小控件。**顺序就是 uniform 槽位顺序**。
-
-/// 专注页「专注 / 休息」分段按钮的几何（面板局部坐标），和 pages.rs page_focus 一致。
-/// 返回 (矩形, 圆角)。
-fn focus_tab_geom(focus:bool)->(Rect,f32){
-    let x=if focus {148.0}else{292.0};
-    (Rect::from_min_size(Pos2::new(x,94.0),Vec2::new(88.0,25.0)),12.5)
-}
 
 /// 控件弹簧的档位（手感调参表）：
 /// 按压 300·1.0（临界阻尼，松手不过冲）/ 指示器位置 300·0.5（会冲过头再晃回来）/
@@ -1703,7 +1692,7 @@ impl App {
                 return spec.glass_foreground;
             }
         }
-        matches!(self.effective_skin(), model::Skin::Liquid | model::Skin::PluginMaterial)
+        matches!(self.effective_skin().spec().controls, crate::skin_spec::ControlKind::Glass)
     }
 
     /// D3D11 HLSL 玻璃 pass 是否绘制「控件透镜与融球水滴」——只有液态玻璃的内置
@@ -1712,18 +1701,14 @@ impl App {
     /// 因此这里必须为 false，`ctl_glass_ready_for_controls` 才能让 egui 画回圆底与 hover。
     /// 岛体本身的透镜渲染由独立的 `gpu_glass::lens_hlsl` 标志控制，不受此处影响。
     pub(crate) fn hlsl_glass_pass(&self)->bool{
-        match self.effective_skin() {
-            model::Skin::Liquid => true,
-            // 玻璃透镜 HLSL PS 只画岛体，不画控件透镜 → 前景控件走 egui 矢量兜底。
-            model::Skin::GlassLens => false,
-            model::Skin::PluginMaterial => {
-                #[cfg(all(windows, feature="sdk-js"))]
-                { self.plugins.active_material().is_none() || self.material_overlay() }
-                #[cfg(not(all(windows, feature="sdk-js")))]
-                { true }
-            }
-            _ => false,
+        let skin=self.effective_skin();
+        if skin==model::Skin::PluginMaterial {
+            // 插件材质是否走内置 glass.hlsl 取决于材质清单（整套外观接管时不再叠宿主控件透镜）。
+            #[cfg(all(windows, feature="sdk-js"))]
+            { return self.plugins.active_material().is_none() || self.material_overlay(); }
         }
+        // 其余皮肤来自规格表：Liquid=true；玻璃透镜/长虹玻璃 HLSL PS 只画岛体、不画控件透镜 → false。
+        skin.spec().hlsl_controls
     }
 
     // ---------------------------------------------------------------
@@ -1737,17 +1722,15 @@ impl App {
         let shortcuts = self.page_shortcuts_enabled();
         if self.nav_arrows_visible() {
         let arrow_y=self.nav_arrow_y();
-        let l = c.hit(8.0, arrow_y-13.0, 26.0, 26.0, "nav-l");
-        let r = c.hit(385.0, arrow_y-13.0, 26.0, 26.0, "nav-r");
-        let (lh, _lp) = c.hover_t(&l);
-        let (rh, _rp) = c.hover_t(&r);
-        // 缩放与「玻璃是否已经由 GPU 画」都交给控件弹簧/控件表，按下的小回弹
-        // 现在由弹簧给（k=300、ζ=0.5），不再手写 1-0.08*press。
-        let glass=self.glassy();
-        let (sl, gl)=(self.ctl_scale(Ctl::NavL), self.ctl_on_gpu(Ctl::NavL));
-        let (sr, gr)=(self.ctl_scale(Ctl::NavR), self.ctl_on_gpu(Ctl::NavR));
-        paint::chevron(c, 21.0, arrow_y, -1.0, lh, sl, glass, gl);
-        paint::chevron(c, 398.0, arrow_y, 1.0, rh, sr, glass, gr);
+        let lc = crate::core::ctl_layout::nav_center(false, arrow_y);
+        let rc = crate::core::ctl_layout::nav_center(true, arrow_y);
+        let l = c.hit(lc.x-13.0, lc.y-13.0, 26.0, 26.0, "nav-l");
+        let r = c.hit(rc.x-13.0, rc.y-13.0, 26.0, 26.0, "nav-r");
+        // 底板样式（普通圆底 / 矢量玻璃预览 / GPU 透镜）与弹簧缩放交给控件套件，
+        // 按下的小回弹由弹簧给（k=300、ζ=0.5），不再手写 1-0.08*press。
+        let kit=self.controls();
+        paint::chevron(c, lc.x, lc.y, -1.0, &l, Ctl::NavL, &kit);
+        paint::chevron(c, rc.x, rc.y, 1.0, &r, Ctl::NavR, &kit);
         if l.clicked() { self.navigate_page(false); }
         if r.clicked() { self.navigate_page(true); }        }
         let gap = if shortcuts { 3.0 } else { 4.0 };

@@ -1,6 +1,6 @@
 //! page/content 的 todo 相关方法（对齐上游待办页：内联新建/编辑、滚动、CalDAV 只读条目）。
 use super::*;
-use crate::paint::{self, capsule, mix};
+use crate::paint::{self, mix};
 use crate::theme::{self, size, W};
 use crate::anim::{self, smoothstep};
 use eframe::egui::Color32;
@@ -77,27 +77,18 @@ impl App {
     }
 
     pub(crate) fn page_todo(&mut self, c: &Card, env: &Env, _cmds: &mut Vec<Cmd>) {
-        let glassy = self.glassy();
+        let kit = self.controls();
         let bounds = TODO_LIST_RECT;
-        if glassy {
-            paint::glass_chip(c, bounds.min.x, bounds.min.y, bounds.width(), bounds.height(), 12.0, 0.05);
-        } else {
-            c.fill(bounds.min.x, bounds.min.y, bounds.width(), bounds.height(), 12.0, theme::CARD);
-        }
+        kit.panel(c, bounds.min.x, bounds.min.y, bounds.width(), bounds.height(), 12.0, 0.05, theme::CARD);
 
         let can_add = self.editing.is_none();
         let button = if can_add { c.clone() } else { c.faded(0.45).ghost() };
         // 液态玻璃下走 material_capsule：GPU 控件透镜接管时只保留悬停反馈，
         // 不再叠一层矢量玻璃片（与日历「新增」按钮一致）。
-        let (add, face) = if glassy {
-            paint::material_capsule(
-                &button, 326.0, 34.0, 45.0, 18.0, "t-add", theme::BTN, theme::BTN_HOVER,
-                Some((self.ctl_glass_ready(), 0.16, 0.42)),
-            )
-        } else {
-            capsule(&button, 326.0, 34.0, 45.0, 18.0, "t-add", theme::BTN, theme::BTN_HOVER)
-        };
-        face.centered_text(348.5, 43.0, crate::tr!("添加", "Add"), size::SMALL, W::Regular, theme::WHITE, H::Center);
+        let (add_rect, _) = crate::core::ctl_layout::static_geom(Ctl::TodoAdd).expect("todo add geometry");
+        let (add, face) = kit.material_chip(&button, add_rect.min.x, add_rect.min.y, add_rect.width(), add_rect.height(), "t-add",
+            theme::BTN, theme::BTN_HOVER, 0.16, 0.42, None);
+        face.centered_text(add_rect.center().x, 43.0, crate::tr!("添加", "Add"), size::SMALL, W::Regular, theme::WHITE, H::Center);
         let compose = !self.adding && can_add && c.hit(128.0, 34.0, 193.0, 18.0, "todo-compose").clicked();
         if add.clicked() || compose {
             if self.adding {

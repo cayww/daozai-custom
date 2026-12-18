@@ -17,6 +17,28 @@ fn glass_lens_foreground_keeps_egui_controls() {
 }
 
 #[test]
+fn fluted_glass_uses_hlsl_refraction_pass() {
+    // 长虹玻璃是真折射皮肤：需要 WGC 抓屏，runtime 选 fluted_glass_ps.bin（lens 家族语义），
+    // 但 PS 不处理控件透镜，前景仍走 egui 普通样式（与玻璃透镜一致）。
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.app.settings.skin=crate::model::Skin::FlutedGlass;
+    assert!(h.app.needs_glass_pass(), "长虹玻璃需要抓屏做棱纹折射");
+    h.frame(vec![]);
+    assert!(crate::gpu_glass::lens_hlsl(), "长虹玻璃复用 lens 家族的投影/底座语义");
+    assert!(crate::gpu_glass::fluted_hlsl(), "runtime 应切到 fluted_glass_ps.bin");
+    assert!(!h.app.glassy() && !h.app.hlsl_glass_pass(), "棱纹 PS 不画控件透镜，前景走 egui");
+
+    h.app.settings.skin=crate::model::Skin::GlassLens;
+    h.frame(vec![]);
+    assert!(crate::gpu_glass::lens_hlsl() && !crate::gpu_glass::fluted_hlsl(), "切回玻璃透镜应选 lens_ps");
+
+    h.app.settings.skin=crate::model::Skin::Classic;
+    h.frame(vec![]);
+    assert!(!crate::gpu_glass::lens_hlsl() && !crate::gpu_glass::fluted_hlsl(), "切回普通皮肤应清掉两个标志");
+}
+
+#[test]
 fn notice_detail_takes_over_gpu_glass_controls() {
     // 右侧圆形通知点开详情后，底层页面的翻页/设置控件透镜不得残留：
     // 通知详情页接管面板时 ctl_glass_ready 必须为 false，关闭后恢复。

@@ -428,14 +428,16 @@ fn paint_sun_times(c: &Card, snapshot: &weather::Snapshot, now: i64, t: f32, sli
     // 整块胶囊套一层 scaled：图标、文字和 GPU 透镜共用同一个弹簧缩放。
     // 文字显式用 Follow —— 保证文字与玻璃共用同一个弹簧倍率，不依赖死区阈值。
     let back = crate::t!("weather_ui.back_to_weather");
+    let (back_rect, back_r) = crate::core::ctl_layout::static_geom(Ctl::WeatherBack).expect("weather back geometry");
     {
-        let back_c = c.scaled_text_damped(72.0, 46.5, back_scale).unsnapped();
+        let (bx, by, bw, bh) = (back_rect.min.x, back_rect.min.y, back_rect.width(), back_rect.height());
+        let back_c = c.scaled_text_damped(back_rect.center().x, back_rect.center().y, back_scale).unsnapped();
         let c = &back_c;
         let back_tw = c.text_w(&back, 10.0, W::Regular);
-        let back_left = 34.0 + (76.0 - (8.5 + back_tw)).max(0.0) / 2.0;
+        let back_left = bx + (bw - (8.5 + back_tw)).max(0.0) / 2.0;
         if !gpu {
             // GPU 透镜接管时着色器自己画玻璃和白边，这里再铺一层会把折射盖住。
-            c.fill(34.0, 37.0, 76.0, 19.0, 9.5, Color32::from_white_alpha(14));
+            c.fill(bx, by, bw, bh, back_r, Color32::from_white_alpha(14));
         }
         c.path(&[(back_left + 3.5, 42.5), (back_left, 46.5), (back_left + 3.5, 50.5)], 1.4, theme::GRAY);
         c.text(back_left + 8.5, 50.5, &back, 10.0, W::Regular, theme::GRAY, H::Left);
@@ -593,7 +595,9 @@ fn paint_forecast(c: &Card, snapshot: &weather::Snapshot, t: f32, lift: f32, gpu
     location_glyph(c, 103.0, 112.0, theme::DIM, Color32::BLACK);
     c.text(110.0, 116.0, &c.fit(&snapshot.place, 10.0, W::Regular, PLACE_MAX), 10.0, W::Regular, theme::GRAY, H::Left);
 
-    let (tx, tw) = ([212.0, 300.0], 84.0);
+    let (solar_rect, solar_r) = crate::core::ctl_layout::static_geom(Ctl::WeatherSolar).expect("weather solar geometry");
+    let (sx, sy, sw, sh) = (solar_rect.min.x, solar_rect.min.y, solar_rect.width(), solar_rect.height());
+    let (tx, tw) = ([212.0, sx], sw);
     let dash = "—".to_string();
     stat_tile(c, tx[0], 38.0, tw, crate::t!("weather_ui.feels_like"), &snapshot.feels.map(|v| format!("{v:.0}°")).unwrap_or(dash.clone()), |c, x, y| thermo_glyph(c, x, y, WARN));
     stat_tile(c, tx[1], 38.0, tw, crate::t!("weather_ui.humidity"), &snapshot.humidity.map(|v| format!("{v}%")).unwrap_or(dash.clone()), |c, x, y| paint::droplet(c, x, y, 11.0, RAIN));
@@ -605,24 +609,24 @@ fn paint_forecast(c: &Card, snapshot: &weather::Snapshot, t: f32, lift: f32, gpu
         // 不依赖 TEXT_SCALE_DEADZONE 的阈值；按压档是临界阻尼（ζ=1）没有尾振。
         // 文字用带死区的显式缩放：按压（>2% 死区）与透镜同倍率，展开/翻页尾振冻结，
         // 避免 epaint 的文字像素取整在尾振里 1px 上下跳（按压档 ζ=1 无尾振）。
-        let entry = c.scaled_text_damped(tx[1] + tw / 2.0, 94.0, scale).unsnapped();
+        let entry = c.scaled_text_damped(solar_rect.center().x, solar_rect.center().y, scale).unsnapped();
         let c = &entry;
         if gpu {
             // GPU 透镜（Ctl::WeatherSolar）已经在着色器里做了真折射与白边，
             // 这里不能再铺原来的暖色实底，否则整块玻璃被盖住、折射全看不见。
             // 只留一层很淡的暖色高光，保住「这是日出卡」的身份，悬停时跟着提亮。
             let from = paint::chrome_mark(c);
-            c.fill(tx[1], 77.0, tw, 34.0, 9.0, paint::alpha(SUN, 0.06 + 0.09 * lift));
+            c.fill(sx, sy, sw, sh, solar_r, paint::alpha(SUN, 0.06 + 0.09 * lift));
             // 暖色叠在玻璃上属于材质高光，不参与皮肤换色（浅材质下会被压成暗雾）。
             paint::chrome_since(c, from);
         } else {
-            c.fill(tx[1], 77.0, tw, 34.0, 9.0, paint::alpha(SUN, 0.13 + 0.07 * lift));
+            c.fill(sx, sy, sw, sh, solar_r, paint::alpha(SUN, 0.13 + 0.07 * lift));
         }
-        sunrise_glyph(c, tx[1] + 14.0, 77.0 + 16.0, lift, SUN);
-        c.text(tx[1] + 27.0, 77.0 + 14.5, &crate::t!("weather_ui.sunrise_2", arg0 = snapshot.sunrise.as_deref().unwrap_or("--:--")), 9.5, W::Regular, theme::GRAY, H::Left);
-        c.text(tx[1] + 27.0, 77.0 + 28.0, &crate::t!("weather_ui.sunset_2", arg0 = snapshot.sunset.as_deref().unwrap_or("--:--")), 9.5, W::Semibold, theme::WHITE, H::Left);
+        sunrise_glyph(c, sx + 14.0, sy + 16.0, lift, SUN);
+        c.text(sx + 27.0, sy + 14.5, &crate::t!("weather_ui.sunrise_2", arg0 = snapshot.sunrise.as_deref().unwrap_or("--:--")), 9.5, W::Regular, theme::GRAY, H::Left);
+        c.text(sx + 27.0, sy + 28.0, &crate::t!("weather_ui.sunset_2", arg0 = snapshot.sunset.as_deref().unwrap_or("--:--")), 9.5, W::Semibold, theme::WHITE, H::Left);
         let nudge = (t * 3.0).sin() * 1.2;
-        c.path(&[(tx[1] + tw - 9.0 + nudge, 90.0), (tx[1] + tw - 6.0 + nudge, 94.0), (tx[1] + tw - 9.0 + nudge, 98.0)], 1.3, paint::alpha(SUN, 0.9));
+        c.path(&[(sx + sw - 9.0 + nudge, sy + 13.0), (sx + sw - 6.0 + nudge, sy + 17.0), (sx + sw - 9.0 + nudge, sy + 21.0)], 1.3, paint::alpha(SUN, 0.9));
     }
     c.seg((24.0, 122.0), (395.0, 122.0), 0.8, Color32::from_white_alpha(16));
     if let Some(now) = hourly_now { hourly::paint(c, snapshot, now, t); return; }
@@ -1110,25 +1114,27 @@ impl App {
         ctx.data_mut(|d|d.insert_temp(seen_id,(seen,env.t)));
         let ambient=c.live && (response.hovered() || forecast_hover || env.t-seen<AMBIENT_SECS);
         let t=ambient_clock(&ctx,egui::Id::unique(("weather-ambient",c.live)),ambient,env.t);
-        // 日照入口卡的悬停与按下：只在指针落在卡片范围内时生效。
-        let on_entry=response.hover_pos().map(|p|c.to_local(p)).is_some_and(|p|(300.0..384.0).contains(&p.x)&&(77.0..111.0).contains(&p.y)) && !self.weather.solar_open;
+        // 日照入口卡的悬停与按下：只在指针落在卡片范围内时生效（几何来自 ctl_layout）。
+        let (solar_entry,_) = crate::core::ctl_layout::static_geom(Ctl::WeatherSolar).expect("weather solar geometry");
+        let on_entry=response.hover_pos().map(|p|c.to_local(p)).is_some_and(|p|(solar_entry.min.x..solar_entry.max.x).contains(&p.x)&&(solar_entry.min.y..solar_entry.max.y).contains(&p.y)) && !self.weather.solar_open;
         let lift=ctx.animate_bool_with_time(egui::Id::unique(("weather-entry-lift",c.live)),on_entry,0.25);
         let press=ctx.animate_bool_with_time(egui::Id::unique(("weather-entry-press",c.live)),on_entry&&response.is_pointer_button_down_on(),0.08);
         let mix=ctx.animate_bool_with_time(egui::Id::unique(("weather-view-blend",c.live)),self.weather.solar_open,0.24);
         let slide=((env.t-self.weather.solar_at) as f32/SUN_SLIDE).clamp(0.0,1.0);
         // 两个视图交叉淡入，同时轻微缩放，切换有景深感。
+        let kit=self.controls();
         if mix<1.0 {
             // 日照入口卡的缩放：走 GPU 时用控件弹簧（按压/入场统一，透镜与内容同一个 s），
             // 没上 GPU 时退回原来的手写按压微缩（非液态皮肤没有折射层，只是矢量玻璃片）。
-            let solar_gpu=self.glassy() && self.ctl_on_gpu(Ctl::WeatherSolar);
-            let solar_s=if solar_gpu {self.ctl_scale(Ctl::WeatherSolar)} else {1.0-0.05*press};
+            let solar_gpu=kit.on_gpu(Ctl::WeatherSolar);
+            let solar_s=if solar_gpu {kit.scale(Ctl::WeatherSolar)} else {1.0-0.05*press};
             let forecast=c.faded((1.0-mix).powi(2)).scaled(209.5,128.0,1.0-0.04*mix).ghost();
             paint_forecast(&forecast,&snapshot,t,lift,solar_gpu,solar_s,self.weather.hourly_open.then(||weather_now(env)));
         }
         if mix>0.0 {
             let solar=c.faded(mix.powi(2)).scaled(209.5,128.0,0.96+0.04*mix).ghost();
-            let back_gpu=self.glassy() && self.ctl_on_gpu(Ctl::WeatherBack);
-            let back_s=if back_gpu {self.ctl_scale(Ctl::WeatherBack)} else {1.0};
+            let back_gpu=kit.on_gpu(Ctl::WeatherBack);
+            let back_s=if back_gpu {kit.scale(Ctl::WeatherBack)} else {1.0};
             paint_sun_times(&solar,&snapshot,weather_now(env),t,if self.weather.solar_open{slide}else{1.0},back_gpu,back_s);
         }
         if let Some((x,y,at))=self.weather.tap {

@@ -194,6 +194,19 @@ pub fn set_lens_hlsl(on: bool) {
     LENS_HLSL.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// 长虹玻璃：复用 lens_hlsl 的投影/底座语义，但选 fluted_glass_ps.bin 画棱纹折射。
+static FLUTED_HLSL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// 是否用长虹玻璃 HLSL PS（棱纹法线折射抓屏桌面）。
+pub fn fluted_hlsl() -> bool {
+    FLUTED_HLSL.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// 由 app 每帧同步：皮肤为长虹玻璃时置 true。
+pub fn set_fluted_hlsl(on: bool) {
+    FLUTED_HLSL.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 static MATERIAL_GLASS_UNDER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// App 每帧同步：材质 pass 之前是否需要先跑内置 HLSL 玻璃 pass。
 pub fn set_material_glass_under(on: bool) {

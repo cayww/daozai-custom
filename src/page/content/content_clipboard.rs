@@ -118,16 +118,12 @@ impl App {
         }
     }
     pub(super) fn page_clipboard(&mut self, c: &Card, header: &Card, _env: &Env, _cmds: &mut Vec<Cmd>) {
-        let glassy=self.glassy();
+        let kit=self.controls();
         if !self.settings.clipboard_history {
             c.dashed(42.0, 32.0, 335.0, 91.0, 12.0, 1.2, Color32::from_gray(70), 0.0);
             c.text(209.5, 66.0, "剪贴板记录已关闭", 12.0, W::Semibold, theme::WHITE, H::Center);
             c.text(209.5, 82.0, "开启后，最近复制的文字和图片会出现在这里", size::TINY, W::Regular, theme::GRAY, H::Center);
-            let (r, bc) = if glassy {
-                paint::glass_capsule(c, 179.5, 92.0, 60.0, 20.0, "clip-enable", 0.16, 0.42)
-            } else {
-                capsule(c, 179.5, 92.0, 60.0, 20.0, "clip-enable", theme::BTN, theme::BTN_HOVER)
-            };
+            let (r, bc) = kit.soft_capsule(c, 179.5, 92.0, 60.0, 20.0, "clip-enable", theme::BTN, theme::BTN_HOVER, 0.16, 0.42);
             bc.centered_text(209.5, 102.0, "开启", size::SMALL, W::Semibold, theme::WHITE, H::Center);            if r.clicked() { self.settings.clipboard_history = true; self.clipboard.set_enabled(true); self.settings.save(); }
             return;
         }
@@ -181,10 +177,10 @@ impl App {
             let base = if confirming { Color32::from_rgb(120, 28, 36) } else { theme::BTN };
             let hover = if confirming { Color32::from_rgb(150, 34, 44) } else { theme::BTN_HOVER };
             let x = 351.0 - lw;
-            let (r, bc) = if glassy && !confirming {
-                paint::glass_capsule(header, x, 11.5, lw, 17.0, "clip-clear", 0.14, 0.42)
-            } else {
+            let (r, bc) = if confirming {
                 capsule(header, x, 11.5, lw, 17.0, "clip-clear", base, hover)
+            } else {
+                kit.soft_capsule(header, x, 11.5, lw, 17.0, "clip-clear", base, hover, 0.14, 0.42)
             };
             bc.text(x + lw / 2.0, 23.5, label, size::SMALL, W::Regular, theme::WHITE, H::Center);
             let r = r.on_hover_text(if confirming { crate::t!("pages.click_again_to_clear_unpinned_items") } else { crate::t!("pages.clear_unpinned_items") });
@@ -215,11 +211,7 @@ impl App {
 
         // 卡片白边始终保留。融球材质已与其他控件统一，展开后叠在卡片顶边也不会
         // 出现"双层不同步"——之前抑制卡片白边反而让剪贴板整块丢了轮廓。
-        if glassy {
-            paint::glass_chip(c, 42.0, 31.0, 335.0, 93.0, 12.0, 0.05);
-        } else {
-            c.fill(42.0, 31.0, 335.0, 93.0, 12.0, theme::CARD);
-        }
+        kit.panel(c, 42.0, 31.0, 335.0, 93.0, 12.0, 0.05, theme::CARD);
         // 超过一屏时右侧细滚动条，滚轮查看。
         if n > rows {
             let (top, track) = (38.0, 79.0);

@@ -166,13 +166,8 @@ fn logo(c:&Card,provider:Provider,x:f32,y:f32,size:f32){
     let rect=egui::Rect::from_min_size(min,egui::Vec2::splat(pixels as f32/ppp));
     if let Some(texture)=logo_texture(ctx,provider,pixels){c.painter.image(texture.id(),rect,egui::Rect::from_min_max(egui::pos2(0.0,0.0),egui::pos2(1.0,1.0)),Color32::WHITE);}}
 fn deepseek_badge_svg(skin:crate::model::Skin)->String{
-    use crate::model::Skin;
-    let (fill,rim)=match skin{
-        Skin::Classic=>("#e9edff","#cfd7ff"),Skin::Cream=>("#e9edff","#dce2fc"),
-        Skin::GlassLight|Skin::Liquid|Skin::GlassLens|Skin::PluginMaterial=>("#f5f7ff","#dfe5fa"),
-        Skin::GlassDark|Skin::Fluid=>("#dce4fa","#b8c9ec"),
-        Skin::StarRain=>("#d8d2ff","#b9aeff"),Skin::DeepSea=>("#cfe8ff","#a8cdf5"),
-    };
+    // 徽章圆底/描边配色来自皮肤规格表（skin_spec），换肤时随表走。
+    let (fill,rim)=skin.spec().badge;
     let whale=include_str!("../../assets/ai-icons/deepseek.svg").replace("currentColor","#4d6bfe").replace("width=\"1em\"","x=\"12.5\" width=\"75\"").replace("height=\"1em\"","y=\"12.5\" height=\"75\"");
     format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><circle cx=\"50\" cy=\"50\" r=\"48\" fill=\"{fill}\" stroke=\"{rim}\" stroke-width=\"3\"/>{whale}</svg>")
 }
@@ -430,26 +425,16 @@ impl App {
             c.text(43.0,80.0,"连接 AI 账号，查看剩余额度",10.5,W::Regular,theme::GRAY,H::Left);
             // GPU 玻璃分支：透镜由着色器画（真折射），这里只留命中区、悬停反馈和文字；
             // 玻璃前景但没上 GPU（玻璃透镜 / WGSL 材质）时画矢量玻璃淡底，其他皮肤用实心胶囊。
-            let (r,b)=if self.glassy() && self.ctl_on_gpu(Ctl::QuotaAdd) {
-                let r=c.hit(43.0,92.0,94.0,24.0,"add-quota-account");
-                let (hover,_)=c.hover_t(&r);
-                let b=c.scaled(90.0,104.0,self.ctl_scale(Ctl::QuotaAdd)).unsnapped();
-                if hover>0.01 {
-                    let from=crate::paint::chrome_mark(c);
-                    b.fill(43.0,92.0,94.0,24.0,12.0,Color32::from_white_alpha((12.0+hover*16.0) as u8));
-                    crate::paint::chrome_since(c,from);
-                }
-                (r,b)
-            }else if self.glassy() {
-                let r=c.hit(43.0,92.0,94.0,24.0,"add-quota-account");
-                let (hover,_)=c.hover_t(&r);
-                let b=c.scaled(90.0,104.0,self.ctl_scale(Ctl::QuotaAdd)).unsnapped();
-                crate::paint::gpu_preview_chip(&b,43.0,92.0,94.0,24.0,12.0,Color32::from_white_alpha((10.0+hover*14.0) as u8));
-                (r,b)
-            }else{
-                crate::paint::capsule(c,43.0,92.0,94.0,24.0,"add-quota-account",theme::BTN,theme::BTN_HOVER)
-            };
-            b.text(90.0,108.0,crate::t!("quota_ui.add_account"),10.0,W::Semibold,theme::WHITE,H::Center);if r.clicked(){self.settings_tab=11;self.open_settings();}return;        };
+            // 玻璃态：透镜由着色器画、未接管时矢量玻璃片兜底；普通皮肤为胶囊。
+            let kit=self.controls();
+            let (add_rect,_)=crate::core::ctl_layout::static_geom(Ctl::QuotaAdd).expect("quota add geometry");
+            let (r,b)=kit.chip(c,add_rect.min.x,add_rect.min.y,add_rect.width(),add_rect.height(),"add-quota-account",Ctl::QuotaAdd,
+                crate::paint::ChipStyle::capsule(theme::BTN,theme::BTN_HOVER)
+                    .preview(crate::paint::PreviewSpec::white(10.0,14.0))
+                    .gpu_hover(12.0,16.0)
+                    .damp_text(false),
+                false);
+            b.text(add_rect.center().x,108.0,crate::t!("quota_ui.add_account"),10.0,W::Semibold,theme::WHITE,H::Center);if r.clicked(){self.settings_tab=11;self.open_settings();}return;        };
         #[derive(Clone,Copy)]
         enum Source { Account(usize), #[cfg(feature="sdk-js")] Plugin(usize) }
         let mut sources:Vec<_>=self.quota.config.ordered_indices(false).into_iter().map(Source::Account).collect();
@@ -470,8 +455,9 @@ impl App {
         let Some(pos)=pos.or_else(||(!sources.is_empty()).then_some(0)) else{
             c.text(43.0,61.0,"还没有添加 AI 账号",13.0,W::Bold,theme::WHITE,H::Left);
             c.text(43.0,80.0,"连接 AI 账号，查看剩余额度",10.5,W::Regular,theme::GRAY,H::Left);
-            let (r,b)=crate::paint::capsule(c,43.0,92.0,94.0,24.0,"add-quota-account",theme::BTN,theme::BTN_HOVER);
-            b.text(90.0,108.0,crate::t!("quota_ui.add_account"),10.0,W::Semibold,theme::WHITE,H::Center);
+            let (add_rect,_)=crate::core::ctl_layout::static_geom(Ctl::QuotaAdd).expect("quota add geometry");
+            let (r,b)=crate::paint::capsule(c,add_rect.min.x,add_rect.min.y,add_rect.width(),add_rect.height(),"add-quota-account",theme::BTN,theme::BTN_HOVER);
+            b.text(add_rect.center().x,108.0,crate::t!("quota_ui.add_account"),10.0,W::Semibold,theme::WHITE,H::Center);
             if r.clicked(){self.settings_tab=11;self.open_settings();}
             return;
         };

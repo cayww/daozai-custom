@@ -13,35 +13,21 @@ impl App {
         Rect::from_min_max(Pos2::new(left,54.0),Pos2::new(380.0,122.0))
     }
     pub(crate) fn page_mail(&mut self, c: &Card, _env: &Env, cmds: &mut Vec<Cmd>) {
-        let glassy=self.glassy();
+        let kit=self.controls();
         if self.mail.accounts.is_empty() {
             c.text(42.0, 60.0, crate::t!("pages.no_email_accounts"), 13.0, W::Bold, theme::WHITE, H::Left);
             let hint = c.fit(crate::t!("pages.add_an_account_in_settings_email"), 10.5, W::Regular, 344.0);
             c.text(42.0, 77.0, &hint, 10.5, W::Regular, theme::GRAY, H::Left);
-            // GPU 玻璃分支：透镜由着色器画（真折射），这里只留命中区、悬停反馈和文字；
-            // 没上 GPU 时退回矢量玻璃片（非液态皮肤本来就没有折射层）。
-            let (go, gc) = if glassy && self.ctl_on_gpu(Ctl::MailSetup) {
-                let go = c.hit(42.0, 88.0, 84.0, 26.0, "mail-setup");
-                let (hover, _) = c.hover_t(&go);
-                let gc = c.scaled(84.0, 101.0, self.ctl_scale(Ctl::MailSetup)).unsnapped();
-                if hover > 0.01 {
-                    let from = paint::chrome_mark(c);
-                    gc.fill(42.0, 88.0, 84.0, 26.0, 13.0, Color32::from_white_alpha((12.0 + hover * 16.0) as u8));
-                    paint::chrome_since(c, from);
-                }
-                (go, gc)
-            } else if glassy {
-                let r=c.hit(42.0,88.0,84.0,26.0,"mail-setup");
-                let (hover,_)=c.hover_t(&r);
-                let b=c.scaled(84.0,101.0,self.ctl_scale(Ctl::MailSetup)).unsnapped();
-                paint::gpu_preview_chip(&b,42.0,88.0,84.0,26.0,13.0,
-                    Color32::from_white_alpha((10.0+hover*14.0) as u8));
-                (r,b)
-            } else {
-                capsule(c, 42.0, 88.0, 84.0, 26.0, "mail-setup", theme::BTN, theme::BTN_HOVER)
-            };
+            // 玻璃态：透镜由着色器画（真折射），未接管时矢量玻璃片兜底；普通皮肤为胶囊。
+            let (setup_rect, _) = crate::core::ctl_layout::static_geom(Ctl::MailSetup).expect("mail setup geometry");
+            let (go, gc) = kit.chip(c, setup_rect.min.x, setup_rect.min.y, setup_rect.width(), setup_rect.height(), "mail-setup", Ctl::MailSetup,
+                paint::ChipStyle::capsule(theme::BTN, theme::BTN_HOVER)
+                    .preview(paint::PreviewSpec::white(10.0, 14.0))
+                    .gpu_hover(12.0, 16.0)
+                    .damp_text(false),
+                false);
             // 胶囊横跨 42..126，文字居中就是 84（原来写在 58，整个按钮看着偏左）。
-            gc.text(84.0, 105.0, "去添加", size::BODY, W::Regular, theme::WHITE, H::Center);            if go.clicked() {
+            gc.text(setup_rect.center().x, 105.0, "去添加", size::BODY, W::Regular, theme::WHITE, H::Center);            if go.clicked() {
                 self.open_mail_settings();
             }
             return;
@@ -64,7 +50,7 @@ impl App {
         }
         let code=self.visible_mail_code().cloned();
         if let Some(raw)=&code {
-            if glassy { paint::glass_chip(c, 36.0,36.0,140.0,86.0,11.0, 0.05); } else { c.fill(36.0,36.0,140.0,86.0,11.0,theme::CARD); }
+            kit.panel(c, 36.0,36.0,140.0,86.0,11.0, 0.05, theme::CARD);
             let hidden=self.mail_code_hidden(raw);
             let item=self.display_mail(raw);
             let value=item.code.as_deref().unwrap_or("••••••");
@@ -130,25 +116,14 @@ impl App {
                 Some(email)=>Self::mail_account_label(email),
                 None=>crate::t!("pages.all_accounts_2").to_string(),
             };
-            let (hit_acct,b_acct)=if glassy && self.ctl_on_gpu(Ctl::MailAccount) {
-                // 透镜由着色器出（真折射），这里只留命中区、悬停反馈和文字。
-                let r=c.hit(182.0,33.0,100.0,19.0,"mail-account-filter");
-                let (hover,_)=c.hover_t(&r);
-                let b=c.scaled(232.0,42.5,self.ctl_scale(Ctl::MailAccount)).unsnapped();
-                if hover>0.01 {
-                    let from=paint::chrome_mark(c);
-                    b.fill(182.0,33.0,100.0,19.0,9.5,Color32::from_white_alpha((12.0+hover*16.0) as u8));
-                    paint::chrome_since(c,from);
-                }
-                (r,b)
-            }else{
-                let from=paint::chrome_mark(c);
-                if glassy { paint::gpu_preview_chip(c,182.0,33.0,100.0,19.0,6.0,Color32::from_white_alpha(10)); }
-                else { c.fill(182.0,33.0,100.0,19.0,6.0,theme::CARD); }
-                paint::chrome_since(c,from);
-                (c.hit(182.0,33.0,100.0,19.0,"mail-account-filter"),c.scaled_static(232.0,42.5,1.0))
-            };
-            b_acct.text(232.0,47.0,&c.fit(&filter_label,10.0,W::Semibold,96.0),10.0,W::Semibold,if self.mail.manage.account_filter.is_some(){theme::WHITE}else{theme::GRAY},H::Center);
+            let (acct_rect,acct_r)=crate::core::ctl_layout::mail_account(182.0,100.0);
+            let (hit_acct,b_acct)=kit.chip(c, acct_rect.min.x, acct_rect.min.y, acct_rect.width(), acct_rect.height(), "mail-account-filter", Ctl::MailAccount,
+                paint::ChipStyle::plate(theme::CARD)
+                    .preview(paint::PreviewSpec::white(10.0, 0.0))
+                    .radius(acct_r).hover_radius(9.5).gpu_hover(12.0, 16.0)
+                    .damp_text(false).guard(paint::ChipGuard::GlassChrome),
+                false);
+            b_acct.text(acct_rect.center().x,47.0,&c.fit(&filter_label,10.0,W::Semibold,96.0),10.0,W::Semibold,if self.mail.manage.account_filter.is_some(){theme::WHITE}else{theme::GRAY},H::Center);
             if hit_acct.on_hover_text(crate::t!("pages.choose_a_mail_account_to_view")).clicked(){
                 self.mail.manage.account_menu=!self.mail.manage.account_menu;
             }
@@ -157,46 +132,33 @@ impl App {
             // 布局参数与 GPU 透镜几何共用 App::mail_filter_layout，避免文字与玻璃错位。
             let compact_code = code.is_some();
             let (_, tab_w, tab_gap, acct_x, acct_w) = self.mail_filter_layout();
-            for (x,width,label,selected,id) in [
-                (list_x,tab_w,crate::t!("pages.all_all_count", all_count = all_count),!self.mail.manage.unread_only,"mail-all"),
-                (list_x+tab_w+tab_gap,tab_w,if show_unread {crate::t!("pages.unread_unread", unread = unread)}else{crate::t!("pages.unread").into()},self.mail.manage.unread_only,"mail-unread"),
+            for (i,label,selected,id) in [
+                (0,crate::t!("pages.all_all_count", all_count = all_count),!self.mail.manage.unread_only,"mail-all"),
+                (1,if show_unread {crate::t!("pages.unread_unread", unread = unread)}else{crate::t!("pages.unread").into()},self.mail.manage.unread_only,"mail-unread"),
             ]{
                 // Pack-v2 demo 的 tab：选中的底是**一个滑动指示器透镜**（MailTab，
                 // 随弹簧滑到当前段，滑动拉伸+按压果冻），不是每段一块静止玻璃。
                 // GPU 未接管（非液态皮肤/兜底/回收站）时保留原来的静态选中片。
-                let tab_gpu=glassy && self.ctl_on_gpu(Ctl::MailTab);
-                if selected && !tab_gpu {
-                    if glassy {
-                        paint::gpu_preview_chip(c,x,33.0,width,19.0,6.0,Color32::from_white_alpha(28));
-                    } else { c.fill(x,33.0,width,19.0,6.0,theme::BTN); }
+                let (seg,seg_r)=crate::core::ctl_layout::mail_tab_segment(list_x,tab_w,tab_gap,i);
+                if selected {
+                    kit.selected(c,Ctl::MailTab,seg.min.x,seg.min.y,seg.width(),seg.height(),seg_r,theme::BTN,paint::PreviewSpec::white(28.0,0.0));
                 }
-                c.text(x+width/2.0,47.0,&label,10.0,W::Semibold,if selected{theme::WHITE}else{theme::GRAY},H::Center);
-                if c.hit(x,33.0,width,19.0,id).on_hover_text(crate::t!("pages.recent_emails_loaded_on_this_device")).clicked(){self.mail.manage.unread_only=id=="mail-unread";}
+                c.text(seg.center().x,47.0,&label,10.0,W::Semibold,if selected{theme::WHITE}else{theme::GRAY},H::Center);
+                if c.hit(seg.min.x,seg.min.y,seg.width(),seg.height(),id).on_hover_text(crate::t!("pages.recent_emails_loaded_on_this_device")).clicked(){self.mail.manage.unread_only=id=="mail-unread";}
             }
             // 账号筛选：模式信息放进悬停提示。验证码态压缩到 48px，跟随 list_x。
             let filter_label=match &self.mail.manage.account_filter{
                 Some(email)=>Self::mail_account_label(email),
                 None=>if compact_code {crate::t!("pages.account").into()} else {crate::t!("pages.all_accounts_2").into()},
             };
-            let (hit_acct,b_acct)=if glassy && self.ctl_on_gpu(Ctl::MailAccount) {
-                // 透镜由着色器出（真折射），这里只留命中区、悬停反馈和文字。
-                let r=c.hit(acct_x,33.0,acct_w,19.0,"mail-account-filter");
-                let (hover,_)=c.hover_t(&r);
-                let b=c.scaled(acct_x+acct_w/2.0,42.5,self.ctl_scale(Ctl::MailAccount)).unsnapped();
-                if hover>0.01 {
-                    let from=paint::chrome_mark(c);
-                    b.fill(acct_x,33.0,acct_w,19.0,9.5,Color32::from_white_alpha((12.0+hover*16.0) as u8));
-                    paint::chrome_since(c,from);
-                }
-                (r,b)
-            }else{
-                let from=paint::chrome_mark(c);
-                if glassy { paint::gpu_preview_chip(c,acct_x,33.0,acct_w,19.0,6.0,Color32::from_white_alpha(10)); }
-                else { c.fill(acct_x,33.0,acct_w,19.0,6.0,theme::CARD); }
-                paint::chrome_since(c,from);
-                (c.hit(acct_x,33.0,acct_w,19.0,"mail-account-filter"),c.scaled_static(acct_x+acct_w/2.0,42.5,1.0))
-            };
-            b_acct.text(acct_x+acct_w/2.0,47.0,&c.fit(&filter_label,10.0,W::Semibold,acct_w-4.0),10.0,W::Semibold,if self.mail.manage.account_filter.is_some(){theme::WHITE}else{theme::GRAY},H::Center);
+            let (acct_rect,acct_r)=crate::core::ctl_layout::mail_account(acct_x,acct_w);
+            let (hit_acct,b_acct)=kit.chip(c, acct_rect.min.x, acct_rect.min.y, acct_rect.width(), acct_rect.height(), "mail-account-filter", Ctl::MailAccount,
+                paint::ChipStyle::plate(theme::CARD)
+                    .preview(paint::PreviewSpec::white(10.0, 0.0))
+                    .radius(acct_r).hover_radius(9.5).gpu_hover(12.0, 16.0)
+                    .damp_text(false).guard(paint::ChipGuard::GlassChrome),
+                false);
+            b_acct.text(acct_rect.center().x,47.0,&c.fit(&filter_label,10.0,W::Semibold,acct_w-4.0),10.0,W::Semibold,if self.mail.manage.account_filter.is_some(){theme::WHITE}else{theme::GRAY},H::Center);
             if hit_acct.on_hover_text(format!("选择要看的邮箱账号\n当前模式：{}",if self.settings.mail_sync_operations{"同步邮箱"}else{"仅本机"})).clicked(){
                 self.mail.manage.account_menu=!self.mail.manage.account_menu;
             }
@@ -314,11 +276,11 @@ impl App {
     }
     /// 岛内邮件详情可滚动，也可以进入独立窗口阅读全文。
     pub(crate) fn mail_detail(&mut self, c: &Card, raw: &mail::Item, cmds: &mut Vec<Cmd>) {
-        let glassy=self.glassy();
+        let kit=self.controls();
         let hidden=self.mail_code_hidden(raw);
         let display=self.display_mail(raw);let item=&display;
         let body=self.mail_body_lines(item);
-        if glassy { paint::glass_chip(c, 36.0, 36.0, 347.0, 188.0, 11.0, 0.05); } else { c.fill(36.0, 36.0, 347.0, 188.0, 11.0, theme::CARD); }
+        kit.panel(c, 36.0, 36.0, 347.0, 188.0, 11.0, 0.05, theme::CARD);
         let back = c.hit(330.0, 42.0, 44.0, 14.0, ("mail-back", item.uid));
         let bh = c.hover_t(&back).0;
         c.text(374.0, 50.0, crate::t!("pages.back"), 10.5, W::Regular, if bh > 0.5 { theme::WHITE } else { theme::GRAY }, H::Right);

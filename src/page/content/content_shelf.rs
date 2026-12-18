@@ -11,8 +11,7 @@ impl App {
         let widths: Vec<f32> = labels.iter().map(|l| c.text_w(l, font, W::Bold) + 14.0).collect();
         let total = widths.iter().sum::<f32>() + 4.0;
         // 上游 v0.6.70：静态分栏底色，选中项直接换灰填充，不做滑动透镜。
-        if self.glassy() { paint::glass_chip(c, x, 9.5, total, 21.0, 10.5, 0.12); }
-        else { c.fill(x, 9.5, total, 21.0, 10.5, theme::BTN); }
+        self.controls().panel(c, x, 9.5, total, 21.0, 10.5, 0.12, theme::BTN);
         let mut left = x + 2.0;
         for (i, (label, w)) in labels.iter().zip(&widths).enumerate() {
             let selected = self.shelf_tab == i;
@@ -35,7 +34,7 @@ impl App {
         x + total
     }
     pub(crate) fn page_shelf(&mut self, c: &Card, header: &Card, env: &Env, cmds: &mut Vec<Cmd>) {
-        let glassy=self.glassy();
+        let kit=self.controls();
         let n = self.shelf.items.len();
         let drag = self.drag_a;
         // 拖文件进来时回到「文件」分栏。
@@ -68,10 +67,11 @@ impl App {
             let hover = if confirming { Color32::from_rgb(150, 34, 44) } else { theme::BTN_HOVER };
             // 放在右下角：顶栏中间是日期时间，宽度随 12 小时制等设置变化。
             let (x, y) = (377.0 - lw, 109.0);
-            let (r, bc) = if glassy && !confirming {
-                paint::glass_capsule(&c.faded(1.0 - drag), x, y, lw, 17.0, "shelf-clear", 0.14, 0.42)
+            let clear_c = c.faded(1.0 - drag);
+            let (r, bc) = if confirming {
+                capsule(&clear_c, x, y, lw, 17.0, "shelf-clear", base, hover)
             } else {
-                capsule(&c.faded(1.0 - drag), x, y, lw, 17.0, "shelf-clear", base, hover)
+                kit.soft_capsule(&clear_c, x, y, lw, 17.0, "shelf-clear", base, hover, 0.14, 0.42)
             };
             let r = if confirming { r.on_hover_text(crate::t!("pages.click_again_to_clear_the_shelf_and_keep_the_file")) } else { r.on_hover_text(crate::t!("pages.clear_the_shelf")) };
             bc.text(x + lw / 2.0, y + 12.0, label, size::SMALL, W::Regular, theme::WHITE, H::Center);

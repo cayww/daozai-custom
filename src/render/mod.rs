@@ -3,6 +3,7 @@ pub mod anim;
 pub mod oled_shift;
 pub mod glass;
 pub mod skin_paint;
+pub mod skin_spec;
 pub mod icons;
 #[cfg(windows)]
 pub mod backdrop;

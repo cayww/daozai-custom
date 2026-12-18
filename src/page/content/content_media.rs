@@ -16,7 +16,7 @@ impl App {
         let has=!np.title.is_empty();
         // 视频没有歌词；with_lyrics 会改变封面尺寸和文字列宽，必须一起关掉。
         let with_lyrics=has && self.show_lyrics && !video;
-        let glassy=self.glassy();
+        let kit=self.controls();
         let ctx=c.ui.ctx().clone();
         let playing_t=ctx.animate_bool_with_time(egui::Id::unique("np-playing"),np.playing,0.22);
         let art_size=if with_lyrics {44.0}else{62.0};
@@ -37,7 +37,7 @@ impl App {
         }
         // 封面本身是内容（不能是玻璃，否则会被折射糊掉），但需要一条玻璃边
         // 把它和面板「焊」在一起，不然它就是一块贴纸。
-        if glassy && has {
+        if kit.is_glass() && has {
             c.stroke(44.0,art_y,art_size,art_size,10.0,1.2,Color32::from_white_alpha(70));
         }
 
@@ -87,10 +87,10 @@ impl App {
         // 以前这里坚持中性灰，是因为浅色皮肤换色会把「压暗」翻成「提亮」、整条槽消失；
         // 现在液态皮肤的调色板恒为 GLASS_DARK（描边固定白，不再随背景翻转），
         // 凹槽在深浅两种材质下都成立。
-        if glassy && has {
-            paint::glass_groove(c,bx,by-th/2.0,bw,th);
+        if has {
+            kit.groove(c,bx,by-th/2.0,bw,th,Color32::from_gray(90));
         } else {
-            c.fill(bx,by-th/2.0,bw,th,th/2.0,if has {Color32::from_gray(90)}else{theme::TRACK});
+            c.fill(bx,by-th/2.0,bw,th,th/2.0,theme::TRACK);
         }
         if self.effective_skin()==crate::model::Skin::Fluid {
             let head=bx+bw*frac;
@@ -107,7 +107,7 @@ impl App {
         if frac>0.0 {c.fill(bx,by-th/2.0,(bw*frac).max(th),th,th/2.0,theme::WHITE);}
         // 液态皮肤且 GPU 接管时，圆钮由 gpu_glass 画成真折射玻璃球（拖动时放大镜），
         // 这里不再画矢量白点，否则会盖在玻璃球中心变成一颗实心白芯。
-        let seek_on_gpu=glassy && self.ctl_on_gpu(Ctl::Seek);
+        let seek_on_gpu=kit.on_gpu(Ctl::Seek);
         if !seek_on_gpu && bh>0.01 {
             c.faded(bh).circle(bx+bw*frac,by,4.5,theme::WHITE);
         }
@@ -120,55 +120,49 @@ impl App {
             }
         }
 
-        let y=118.0;
+        // 媒体圆钮的圆心 / 半径来自 `ctl_layout`（与 GPU 透镜几何单一来源）。
+        let (_,y)=crate::core::ctl_layout::media_center(Ctl::Play).expect("media control geometry");
+        let cx=|ctl:Ctl|crate::core::ctl_layout::media_center(ctl).expect("media control geometry").0;
         let ic=if has {theme::WHITE}else{Color32::from_rgb(88,88,92)};
-        // 先一次性把弹簧缩放与「是否已由 GPU 画」取出来：闭包里再调 self 会把
-        // &self 借到整个函数尾部，后面 self.say() / self.show_lyrics 就改不动了。
-        let mut ctl_s=[1.0f32; crate::app::CTL_N];
-        let mut ctl_gpu=[false; crate::app::CTL_N];
-        for ctl in Ctl::ALL {ctl_s[ctl.idx()]=self.ctl_scale(ctl);ctl_gpu[ctl.idx()]=self.ctl_on_gpu(ctl);}
-        let btn=|x:f32,w:f32,id:&str,ctl:Ctl| {
+        // 圆钮底板交给控件套件：玻璃（GPU 透镜 / 矢量预览圆盘）或普通 hover 圈；
+        // 命中区宽度随按钮不同由这里给，缩放走控件弹簧（入场张开 + 按压回弹）。
+        let btn=|w:f32,id:&str,ctl:Ctl| {
+            let x=cx(ctl);
             let response=c.hit(x-w/2.0,y-12.0,w,24.0,id);
-            let (hover,_pressed)=c.hover_t(&response);
-            // 缩放交给弹簧（入场张开 + 按压回弹），按下不再自己算一个小系数。
-            let s=ctl_s[ctl.idx()];
-            let gpu=ctl_gpu[ctl.idx()];
-            if has && glassy && !gpu {
-                // GPU 接管前只给淡底，不画白边；接管后由 shader 画透镜。
-                paint::gpu_preview_disc(&c.scaled(x,y,s),x,y,crate::app::MEDIA_CTL_R,0.16+hover*0.74);
-            } else if has && hover>0.01 {
-                // GPU 玻璃自己不跟悬停变亮，补一层很淡的白，保住「这个能点」的反馈。
-                // 液态玻璃(gpu)跟随圆盘半径；else 12.5 是其他皮肤的悬停圈，不动。
-                let (r,a)=if gpu {(crate::app::MEDIA_CTL_R,14.0)} else {(12.5,20.0)};
-                c.faded(hover).circle(x,y,r,Color32::from_white_alpha(a as u8));
-            }
-            (response,c.scaled(x,y,s).unsnapped())
+            let card=kit.disc(c,x,y,ctl,&response,paint::DiscStyle {
+                radius:crate::core::ctl_layout::MEDIA_CTL_R,
+                preview:(0.16,0.74),
+                flat:paint::DiscFlat::HoverRing{r:12.5,alpha:20.0},
+                gpu_hover:Some(14.0),
+                active:has,
+            });
+            (response,card)
         };
         // 视频页不画「词」和音乐应用音量：网页媒体没有歌词，也没有对应的应用内音量通道。
         let lyrics=if video {
-            let (button,card)=btn(74.0,26.0,"m-open-tab",Ctl::Lyric);
-            card.text(74.0,y+4.0,crate::t!("local_ui.open"),9.5,W::Semibold,ic,H::Center);
+            let (button,card)=btn(26.0,"m-open-tab",Ctl::Lyric);
+            card.text(cx(Ctl::Lyric),y+4.0,crate::t!("local_ui.open"),9.5,W::Semibold,ic,H::Center);
             if c.live && has && button.on_hover_text(crate::t!("pages.jump_to_the_playing_browser_window")).clicked(){
                 if crate::system::focus_browser_tab(&np.title){self.say(crate::t!("pages.switched_to_the_playing_browser_window"));}
                 else{self.say(crate::t!("pages.could_not_switch_to_the_browser_window_click"));}
             }
             None
         }else{
-            let (button,card)=btn(74.0,26.0,"m-lyr",Ctl::Lyric);
-            card.text(74.0,y+5.0,"词",14.0,W::Semibold,if !has {ic}else if self.show_lyrics {theme::WHITE}else{theme::GRAY},H::Center);
+            let (button,card)=btn(26.0,"m-lyr",Ctl::Lyric);
+            card.text(cx(Ctl::Lyric),y+5.0,"词",14.0,W::Semibold,if !has {ic}else if self.show_lyrics {theme::WHITE}else{theme::GRAY},H::Center);
             Some(button)
         };
-        let (previous,previous_card)=btn(162.0,30.0,"m-prev",Ctl::Prev);
+        let (previous,previous_card)=btn(30.0,"m-prev",Ctl::Prev);
         // 玻璃圆盘外圈已有描边，内部图标缩小一档（播放 15→12.5、切歌 12→10）避免拥挤。
-        paint::skip(&previous_card,162.0,y,-1.0,10.0,ic);
-        let (play,play_card)=btn(210.5,30.0,"m-play",Ctl::Play);
-        paint::play_pause(&play_card,211.0,y,12.5,playing_t,ic);
-        let (next,next_card)=btn(258.0,30.0,"m-next",Ctl::Next);
-        paint::skip(&next_card,258.0,y,1.0,10.0,ic);
+        paint::skip(&previous_card,cx(Ctl::Prev),y,-1.0,10.0,ic);
+        let (play,play_card)=btn(30.0,"m-play",Ctl::Play);
+        paint::play_pause(&play_card,cx(Ctl::Play)+0.5,y,12.5,playing_t,ic);
+        let (next,next_card)=btn(30.0,"m-next",Ctl::Next);
+        paint::skip(&next_card,cx(Ctl::Next),y,1.0,10.0,ic);
         let volume=if video {None}else{
-            let (button,card)=btn(367.0,26.0,"m-volume",Ctl::Volume);
+            let (button,card)=btn(26.0,"m-volume",Ctl::Volume);
             let (value,muted)=self.music_volume_ui.unwrap_or((0,false));
-            paint::speaker(&card,367.0,y,muted,0.8,if self.music_volume_ui.is_some(){ic}else{theme::GRAY});
+            paint::speaker(&card,cx(Ctl::Volume),y,muted,0.8,if self.music_volume_ui.is_some(){ic}else{theme::GRAY});
             let hint=if self.music_volume_ui.is_some(){format!("音乐应用音量 {value}%{} · 点击展开 · 滚轮调节",if muted{"（已静音）"}else{""})}else{"暂无可调节的音乐音频会话".into()};
             Some((button.on_hover_text(hint),value))
         };
@@ -199,28 +193,17 @@ impl App {
         // 岛上歌词是横向的，只在顶部停靠时提供，视频页没有歌词可显示。
         if has && !video && !self.side() {
             let on=self.settings.island_lyrics;
-            let is_s=self.ctl_scale(Ctl::IslandLyrics);
-            let is_gpu=self.ctl_on_gpu(Ctl::IslandLyrics);
-            let (button,button_card)=if glassy {
-                // 玻璃胶囊：开着的时候整片「点亮」，关着时只是极淡的一圈边。
-                // 上了 GPU 真折射之后这里只画文字，玻璃由着色器出。
-                let button=c.hit(279.0,108.0,68.0,20.0,"m-island-lyrics");
-                let (hover,_)=c.hover_t(&button);
-                let card=c.scaled(313.0,118.0,is_s).unsnapped();
-                if is_gpu {
-                    // 玻璃由着色器出；「开着」的状态以前靠矢量玻璃片的填充深浅表达，
-                    // 那层现在归 GPU 了，这里补一层很淡的白把开关状态留住。
-                    if on {card.fill(279.0,108.0,68.0,20.0,10.0,Color32::from_white_alpha((24.0+hover*24.0) as u8));}
-                } else {
-                    let fill=if on {Color32::from_white_alpha((18.0+hover*22.0) as u8)}
-                             else {Color32::from_white_alpha((8.0+hover*14.0) as u8)};
-                    paint::gpu_preview_chip(&card,279.0,108.0,68.0,20.0,10.0,fill);
-                }
-                (button,card)
-            } else {
-                capsule(c,279.0,108.0,68.0,20.0,"m-island-lyrics",if on {Color32::from_gray(39)}else{Color32::from_gray(22)},Color32::from_gray(47))
-            };
-            button_card.text(313.0,122.0,crate::t!("extras.lyrics_on_the_island"),10.0,W::Semibold,if on {theme::WHITE}else{theme::GRAY},H::Center);
+            // 玻璃胶囊：开着时整片「点亮」，关着时只是极淡一圈边；GPU 透镜接管后
+            // 用一层淡白底保留开关状态（玻璃本身由着色器出，矢量预览仅作兜底）。
+            let (ly_rect, _) = crate::core::ctl_layout::static_geom(Ctl::IslandLyrics).expect("island lyrics geometry");
+            let (button,button_card)=kit.chip(c,ly_rect.min.x,ly_rect.min.y,ly_rect.width(),ly_rect.height(),"m-island-lyrics",Ctl::IslandLyrics,
+                paint::ChipStyle::capsule(if on {Color32::from_gray(39)}else{Color32::from_gray(22)},Color32::from_gray(47))
+                    .preview(paint::PreviewSpec::white(8.0,14.0))
+                    .selected(paint::PreviewSpec::white(18.0,22.0))
+                    .gpu_selected(24.0,24.0)
+                    .damp_text(false),
+                on);
+            button_card.text(ly_rect.center().x,122.0,crate::t!("extras.lyrics_on_the_island"),10.0,W::Semibold,if on {theme::WHITE}else{theme::GRAY},H::Center);
             if button.on_hover_text(if on {"关闭收起时的歌词"}else{"收起时显示当前歌词"}).clicked() {                self.settings.island_lyrics=!self.settings.island_lyrics;
                 self.settings.save();
             }
@@ -269,7 +252,8 @@ impl App {
         let popup=if self.music_volume_open{popup}else{popup.ghost()};
         // 浮条最后绘制并占据整块命中区域，防止点击穿到后面的翻页按钮。
         popup.hit(bounds.min.x,bounds.min.y,bounds.width(),bounds.height(),"m-volume-surface");
-        if self.glassy() {
+        let kit=self.controls();
+        if kit.is_glass() {
             // 玻璃浮层：它盖住的是歌词，必须真的挡住 —— 换色会按 dark_alpha 把
             // 「深色块」做成半透明（深色玻璃下只剩 50%），所以同一层叠 3 次把
             // 不透明度补到 94%（颜色不变，只累加 alpha），再盖上玻璃片的
@@ -299,15 +283,11 @@ impl App {
         let ink=if muted{theme::GRAY}else{theme::WHITE};
         popup.centered_text(367.0,20.0,&format!("{volume}%"),10.5,W::Semibold,ink,H::Center);
         // 竖槽：玻璃凹槽的「上暗下亮」在竖直方向不成立，这里只用一层压暗的半透明底。
-        popup.fill(364.5,32.0,5.0,43.0,2.5,if self.glassy() {Color32::from_black_alpha(66)}else{Color32::from_gray(68)});
+        popup.fill(364.5,32.0,5.0,43.0,2.5,if kit.is_glass() {Color32::from_black_alpha(66)}else{Color32::from_gray(68)});
         let head=75.0-43.0*volume as f32/100.0;
         if volume>0 {popup.fill(364.5,head,5.0,(75.0-head).max(2.5),2.5,ink);}
         popup.circle(367.0,head,if track.dragged(){5.5}else{4.5},ink);
-        if self.glassy() {
-            paint::glass_chip(&popup,353.0,82.0,28.0,20.0,6.0,0.12+hover*0.6);
-        } else {
-            popup.fill(353.0,82.0,28.0,20.0,6.0,paint::mix(theme::BTN,theme::BTN_HOVER,if muted{1.0}else{hover}));
-        }
+        kit.panel(&popup,353.0,82.0,28.0,20.0,6.0,0.12+hover*0.6,paint::mix(theme::BTN,theme::BTN_HOVER,if muted{1.0}else{hover}));
         let label=if muted{crate::t!("pages.unmute")}else{crate::t!("pages.mute")};
         let label_size=9.5*(24.0/popup.text_w(label,9.5,W::Semibold)).min(1.0);
         popup.scaled(367.0,92.0,1.0-0.06*press).centered_text(367.0,92.0,label,label_size,W::Semibold,theme::WHITE,H::Center);

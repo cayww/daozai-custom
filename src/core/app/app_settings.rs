@@ -40,6 +40,14 @@ impl App {
         }
     }
 
+    /// 当前前景是否按「浅色表面」处理（浅底专用语义配色，如专注页红绿分段按钮的纯黑字）。
+    /// 先看用户选的皮肤：插件材质可能覆盖 skin_palette() / effective_skin()，
+    /// 不能把浅色皮肤判成深色；再兜底看实际调色板（液态浅材质 / 插件浅皮肤）。
+    pub(crate) fn light_surface(&self)->bool {
+        crate::skin_spec::light_surface(self.settings.skin)
+            || self.skin_palette().is_some_and(|p|crate::skin_paint::light_paper(&p))
+    }
+
     /// 当前皮肤的换色调色板（经典为 None）。
     pub(crate) fn skin_palette(&self)->Option<crate::skin_paint::Palette> {
         #[cfg(feature="sdk-js")]
@@ -48,14 +56,13 @@ impl App {
         // 浅背景深墨字（GLASS_LIGHT），让任何壁纸上都看得清。切换阈值走 liquid_k
         // 自带的滞回（相对亮度 0.23/0.39）+ 指数平滑，不会逐帧黑白跳变；玻璃材质深浅仍由
         // liquid_k 驱动 shader。原型 C：先用二选一，实机验证跳变是否可接受。
-        match self.effective_skin() {
-            model::Skin::Cream=>Some(crate::skin_paint::CREAM),
-            model::Skin::GlassLight=>Some(crate::skin_paint::GLASS_LIGHT),
-            model::Skin::GlassDark=>Some(crate::skin_paint::GLASS_DARK),
-            model::Skin::Liquid|model::Skin::PluginMaterial=>Some(if self.liquid_k>0.5 {crate::skin_paint::GLASS_LIGHT_READABLE}else{crate::skin_paint::GLASS_DARK}),
-            // 星雨/深海是深色底配亮字；玻璃透镜沿用液态玻璃的深浅自适应色板。
-            model::Skin::GlassLens=>Some(if self.liquid_k>0.5 {crate::skin_paint::GLASS_LIGHT_READABLE}else{crate::skin_paint::GLASS_DARK}),
-            model::Skin::Classic|model::Skin::Fluid|model::Skin::StarRain|model::Skin::DeepSea=>None,
+        // 调色板策略来自皮肤规格表（skin_spec）；星雨/深海是深色底配亮字不换色，
+        // CRT 终端墨绿荧光底配荧光绿字，长虹玻璃乳白半透底配深墨字。
+        // 只有液态/透镜/插件材质需要看运行时的 liquid_k 滞回决定深/浅色板。
+        match self.effective_skin().spec().palette {
+            crate::skin_spec::PaletteKind::None=>None,
+            crate::skin_spec::PaletteKind::Fixed(p)=>Some(p),
+            crate::skin_spec::PaletteKind::LiquidAdaptive=>Some(if self.liquid_k>0.5 {crate::skin_paint::GLASS_LIGHT_READABLE}else{crate::skin_paint::GLASS_DARK}),
         }
     }
 }

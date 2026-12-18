@@ -1278,18 +1278,13 @@ fn notice_button(c: &Card, x: f32, y: f32, w: f32, text: &str, id: &str) -> bool
     r.clicked()
 }
 /// 岛内设置页按钮：液态皮肤下走 GPU 控件，文字与图标跟按压弹簧一起缩放。
-fn setting_button_liquid(app: &App, c: &Card, x: f32, y: f32, w: f32, text: &str, id: &str, ctl: Ctl) -> bool {
-    if !app.glassy() { return setting_button(c, x, y, w, text, false, id); }
-    let r = c.hit(x, y, w, 19.0, id);
-    let (hv, _) = c.hover_t(&r);
-    let s = app.ctl_scale(ctl);
-    // 这几个小按钮要文字和图标一起弹：显式 k_text=s，保证与图标同一弹簧倍率。
-    let b = c.scaled_text_damped(x + w * 0.5, y + 9.5, s).unsnapped();
-    if !app.ctl_on_gpu(ctl) {
-        crate::paint::gpu_preview_chip(&b, x, y, w, 19.0, 9.5,
-            Color32::from_white_alpha((12.0 + 16.0 * hv) as u8));
-    }
-    b.text(x + w * 0.5, y + 13.3, text, 10.5, W::Semibold, theme::WHITE, H::Center);
+fn setting_button_liquid(app: &App, c: &Card, ctl: Ctl, text: &str, id: &str) -> bool {
+    // 普通皮肤胶囊 / 玻璃皮肤「GPU 透镜或矢量预览」由控件套件统一处理；
+    // 文字与图标同走控件弹簧（scaled_text_damped 默认开启）。几何来自 ctl_layout。
+    let (rect, _) = crate::core::ctl_layout::static_geom(ctl).expect("settings button geometry");
+    let (r, b) = app.controls().chip(c, rect.min.x, rect.min.y, rect.width(), rect.height(), id, ctl,
+        crate::paint::ChipStyle::capsule(theme::BTN, theme::BTN_HOVER), false);
+    b.text(rect.center().x, rect.center().y + 3.8, text, 10.5, W::Semibold, theme::WHITE, H::Center);
     r.clicked()
 }
 

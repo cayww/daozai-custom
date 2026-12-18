@@ -224,14 +224,16 @@ impl App {
             self.glass_tick = 0;
         }
         // 叠加型材质 + GPU 玻璃基础皮肤时，材质 pass 之前还要先画一遍底座玻璃 pass：
-        // 液态玻璃走内置 HLSL 玻璃 pass；玻璃透镜走内置 glass_lens.wgsl 材质（保持原有效果）。
-        let lens_under = self.settings.skin == crate::model::Skin::GlassLens && self.material_overlay();
+        // 液态玻璃走内置 HLSL 玻璃 pass；玻璃透镜 / 长虹玻璃走 lens 家族 HLSL PS（带投影）。
+        let lens_skin = matches!(self.settings.skin.spec().shader, crate::skin_spec::ShaderKind::Lens | crate::skin_spec::ShaderKind::Fluted);
+        let lens_under = lens_skin && self.material_overlay();
         crate::gpu_glass::set_material_glass_under(self.hlsl_glass_pass() || lens_under);
-        // 内置玻璃透镜改走 HLSL 预编译 PS：仅当皮肤=玻璃透镜且无整体接管材质时。
-        // 叠加型材质（多彩描边等）叠在玻璃透镜上时保留底座，lens_hlsl 仍有效（HLSL 底座带投影）。
-        let lens_hlsl = self.effective_skin() == crate::model::Skin::GlassLens
-            || (self.settings.skin == crate::model::Skin::GlassLens && self.material_overlay());
+        // 内置玻璃透镜 / 长虹玻璃走 HLSL 预编译 PS；fluted_hlsl 决定 runtime 选 lens_ps 还是 fluted_ps。
+        // 叠加型材质（多彩描边等）叠在其上时保留底座，lens_hlsl 仍有效（HLSL 底座带投影）。
+        let lens_hlsl = matches!(self.effective_skin().spec().shader, crate::skin_spec::ShaderKind::Lens | crate::skin_spec::ShaderKind::Fluted)
+            || (lens_skin && self.material_overlay());
         crate::gpu_glass::set_lens_hlsl(lens_hlsl);
+        crate::gpu_glass::set_fluted_hlsl(self.effective_skin().spec().shader == crate::skin_spec::ShaderKind::Fluted);
         // 外圈叠加/收起态覆盖材质 + egui 自绘岛体的皮肤：材质 pass 以 PaintCallback
         // 标记插在「岛体底色之后、内容之前」，运行时在 egui 形状流此处切成两段绘制。
         crate::gpu_glass::set_material_via_callback(
@@ -257,7 +259,7 @@ impl App {
         self.glass_morph=(self.glass_morph*0.74).max((dp*0.30).min(1.0));
         // 形变强度倍数来自设置项，每帧同步给着色器（成本就是一次原子写）。
         crate::gpu_glass::set_morph_scale(self.settings.liquid_morph);
-        if render_skin == model::Skin::GlassLens {
+        if render_skin.spec().shader == crate::skin_spec::ShaderKind::Lens {
             // 玻璃透镜：暗色棚灯光学——更强的色散与折射、更细更亮的边缘高光，
             // 与液态玻璃的柔和磨砂观感明显区分（参数不写入用户设置）。
             crate::gpu_glass::set_liquid_optics(24.0, 10.0);
@@ -347,7 +349,7 @@ impl App {
     /// 标志在 runtime 里直接选 PS，不再需要 WGSL 转译或 set_base_lens 底座。
     #[cfg(all(windows, feature="sdk-js"))]
     pub fn sync_active_material(&mut self) {
-        let builtin_lens = self.settings.skin == crate::model::Skin::GlassLens;
+        let builtin_lens = matches!(self.settings.skin.spec().shader, crate::skin_spec::ShaderKind::Lens | crate::skin_spec::ShaderKind::Fluted);
         let applied = if let Some(spec) = self.plugins.active_material() {
             // 选中的插件材质优先于皮肤（含玻璃透镜）：整套外观型接管岛体；
             // 仅外圈叠加型叠在皮肤上，底座由 set_base_lens / HLSL 玻璃 pass 提供。
@@ -746,7 +748,7 @@ impl App {
         let minimal_strip = self.effective_minimal() && !self.island_lyrics_active() && self.notice.is_none() && self.notification_bell().is_none();
         let minimal_pill = minimal_strip && pc < 0.02;
         // 玻璃透镜：展开时把刘海肩部收成圆角矩形（上游 glass_lens 行为）。
-        let flare = if minimal_pill || pill { 0.0 } else if self.settings.skin == model::Skin::GlassLens { lerp(5.0, 0.0, smoothstep(0.0, 1.0, pc)) } else { lerp(5.0, FLARE, pc) };
+        let flare = if minimal_pill || pill { 0.0 } else if self.settings.skin.spec().shader == crate::skin_spec::ShaderKind::Lens { lerp(5.0, 0.0, smoothstep(0.0, 1.0, pc)) } else { lerp(5.0, FLARE, pc) };
         let k = (w / PW).clamp(0.3, 1.1);
         let thickness = if side { crate::side_dock::SIDE_BAR_W } else { BAR_H };
         let radius = if minimal_pill { BAR_H_MIN / 2.0 } else if pill { (w.min(h) * 0.5).min(lerp(thickness * 0.5, 26.0, pc)) } else { lerp(12.5, RAD * k.min(1.0), pc) };
