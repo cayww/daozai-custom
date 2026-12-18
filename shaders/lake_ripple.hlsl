@@ -1,7 +1,8 @@
 // lake_ripple.hlsl — 湖面水波（夏季限定）：深青湖水 + 被风成片吹起的波纹与粼粼反光。
 // 风向涌浪（多组不同波长/方向/相速的解析波，叠加成不规则起伏）+ fbm 阵风包络（阵风扫过处
 // 涟漪成片增强、间歇变弱，像风吹水面）+ 鼠标点击空白处落水的涟漪（最多 4 滴，从点击点扩散并衰减）。
-// 高度场与解析梯度驱动抓屏采样偏移（水面倒影随波扭动），再叠水体深青渐变、镜面高光与波峰微光。
+// 高度场与解析梯度驱动抓屏采样偏移（水面倒影随波扭动，偏移处做 RGB 三点色散），
+// 再叠水体深青渐变、镜面高光、波峰亮脊与波峰微光。
 // 注意：环境里不再放圆形扩散波包——圆形涟漪只来自点击落水，避免没点的地方也出现涟漪。
 
 #include "skin_common.hlsl"
@@ -16,6 +17,16 @@ void ring_wave(float2 rv, float rr, float u, float sigma, float k, float amp,
     h += cs * packet * amp;
     // d/dr [cos(u k) * exp(-u²/σ²)] = -k sin(u k) * packet - 2u/σ² * cos(u k) * packet
     g += (rv / max(rr, 1e-4)) * amp * packet * (-sn * k - cs * (2.0 * u / (sigma * sigma)));
+}
+
+// 三点色散倒影取样：R/G/B 沿波面梯度方向分别向两侧偏移（蓝光折射更强、红光更弱），
+// 中间 G 用 3x3 柔化结果，两侧单点取样再与柔化结果混合，避免纯单点采样太噪。
+// px：抓屏设备像素位置；along：单位方向；disp：色散像素偏移量；soft：柔化半径。
+float3 sample_disp3(float2 px, float2 along, float disp, float soft) {
+    float3 base = sample_soft(px, soft);
+    float3 side_r = sample_px(px + along * disp);
+    float3 side_b = sample_px(px - along * disp);
+    return float3(lerp(base.r, side_r.r, 0.78), base.g, lerp(base.b, side_b.b, 0.78));
 }
 
 // 沿风向旋转一个小角度，得到相邻/交叉的波向（角度单位弧度）。
@@ -100,8 +111,13 @@ float4 fs(VSOut i) : SV_TARGET {
         }
     }
 
-    // 倒影：沿波面梯度偏移抓屏采样，再轻度 3x3 柔化（水面不是镜面）。
-    float3 desk = sample_soft(p + g * (1.15 * ppp), 2.0 * ppp);
+    // 倒影：沿波面梯度偏移抓屏采样，偏移处做 RGB 三点色散（波面倾斜越大色散越明显），
+    // G 通道保留 3x3 柔化（水面不是镜面）。
+    float2 refr = g * (1.15 * ppp);
+    float glen = length(g);
+    float2 along = glen > 1e-4 ? (g / glen) : float2(0.0, 0.0);
+    float disp = 1.8 * ppp * saturate(glen * 0.22);
+    float3 desk = sample_disp3(p + refr, along, disp, 2.0 * ppp);
 
     // 水体：深青 → 青 → 亮青，按波高分层；倒影带一点青蓝色偏；阵风区略提亮。
     float depthT = saturate(0.5 + 0.5 * h);
@@ -119,6 +135,10 @@ float4 fs(VSOut i) : SV_TARGET {
     float3 n = normalize(float3(g * 0.055, 1.0));
     float spec = pow(saturate(dot(n, lightDir)), 42.0);
     col += float3(0.86, 0.96, 1.0) * spec * 0.95;
+    // 波峰亮脊：波面抬升到中高段的窄带提亮（浪尖形成一道偏冷的水光，阵风区更明显；
+    // 点击涟漪的波峰也会被带亮）。只取中段，不整片发白。
+    float crest = smoothstep(0.10, 0.38, h) * (1.0 - smoothstep(0.38, 0.78, h));
+    col += float3(0.30, 0.54, 0.70) * crest * (0.30 + 0.26 * gale) * (0.55 + 0.45 * chop);
     float caust = pow(saturate(1.0 - abs(h) * 1.05), 10.0) * 0.22;
     col += float3(0.26, 0.60, 0.66) * caust;
 
