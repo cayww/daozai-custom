@@ -90,14 +90,14 @@ float4 fs(VSOut i) : SV_TARGET {
 
     // 鼠标点击空白处落水：最多 4 个槽位（runtime 把 misc/meta/look/tint 复用成
     // [点击点x, 点击点y(局部逻辑点, y 向上), 落下时刻, 强度]）。
-    // 点击不只是叠加一圈涟漪，还会「破坏」落点附近正在行进的风浪：
-    //   ① 落点先砸出一个短暂水坑（先下压再回弹）；
-    //   ② 随主波前扩大的圆盘内，风浪被压制到约 12%（disturb）；圆盘里只剩点击涟漪，
-    //      原有风浪的浪脊被「切断」；
-    //   ③ 圆盘随时间扩大并指数衰减，风浪自然恢复；多个点击取最大扰动，避免叠成死水。
+    // 按线性波叠加：点击只是往原有风浪上再加一个向外扩散的径向波包 + 落点凹坑，
+    // 不去「压平」风浪、也不需要让风浪再恢复——
+    //   · 与风浪同相的地方叠加变高（带着一起动）；
+    //   · 与风浪反相的地方自然抵消（浪脊被点击波谷切断/打散）；
+    //   · 风浪本身照常继续传播；点击波包随时间扩散并耗散，能量自然减少。
+    // 点击幅度大于风浪时以点击波纹为主，较小时只是轻微扰动，纯由叠加关系决定。
     float hd = 0.0;
     float2 gd = float2(0.0, 0.0);
-    float disturb = 0.0;
     float4 drops[4] = { misc, meta, look, tint };
     for (int di = 0; di < 4; di++) {
         float4 dp = drops[di];
@@ -110,22 +110,18 @@ float4 fs(VSOut i) : SV_TARGET {
             float sigma = 0.030 + 0.042 * age;
             // 落水瞬间快速渐强，之后能量耗散渐弱（1/(1+age) 让尾波拖得自然）。
             float env = (1.0 - exp(-age * 16.0)) * exp(-age * 1.55) / (1.0 + age * 0.9);
-            ring_wave(rv, rr, rr - front, sigma, 92.0, dp.w * 0.95 * env, hd, gd);
-            // 落水坑：负向位移为主 + 衰减振荡（先压下去再回弹成水花）。
+            ring_wave(rv, rr, rr - front, sigma, 92.0, dp.w * 1.05 * env, hd, gd);
+            // 落点凹坑：负向位移为主 + 衰减振荡（先压下去再回弹成水花），
+            // 凹坑与原本风浪反相处同样会加深局部抵消。
             float pit = exp(-rr * 18.0) * (1.0 - exp(-age * 30.0)) * exp(-age * 4.6);
             float pitAmp = dp.w * pit;
             hd += (0.26 * sin(age * 19.0) - 0.62) * pitAmp;
             gd += (rv / max(rr, 1e-4)) * pitAmp * 18.0 * (0.62 - 0.26 * sin(age * 19.0));
-            // 破坏区：主波前扫过的圆盘内压住原本的风浪。
-            float env_d = (1.0 - exp(-age * 20.0)) * exp(-age * 1.15);
-            float disk = 1.0 - smoothstep(front - 0.06, front + 0.05, rr);
-            disturb = max(disturb, disk * env_d * dp.w);
         }
     }
-    // 先压住被破坏区的风浪，再叠加点击涟漪（残留的约 12% 风浪与涟漪形成轻微干涉）。
-    float quiet = 1.0 - 0.88 * saturate(disturb);
-    h = h * quiet + hd;
-    g = g * quiet + gd;
+    // 线性叠加：风浪照常行进，点击波包叠加其上形成局部加强/抵消，不再人为压制后「恢复」。
+    h += hd;
+    g += gd;
 
     // 倒影：沿波面梯度偏移抓屏采样，偏移处做 RGB 三点色散（波面倾斜越大色散越明显），
     // G 通道保留 3x3 柔化（水面不是镜面）。
