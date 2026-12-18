@@ -4765,3 +4765,9 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - Gitee Release：id `1472859`，`https://gitee.com/ireinasuki/daozai-custom/releases/tag/v1.5.3`；3 资产上传 HTTP 201（另有 Gitee 自动生成源码 `v1.5.3.zip`/`v1.5.3.tar.gz`）；匿名下载 zip 校验 sha256 `46f0dd59f8e66eb0930867a15dd572da657b89928b56e61cb0c5c780521ae1a4`、size 53,757,266 B 与本地一致；raw/main `updates/latest.json` 已是 v1.5.3。
 - 上传方式：GitHub API `POST /repos/cayww/daozai-custom/releases` + `uploads.github.com/.../assets`；Gitee API `POST /repos/ireinasuki/daozai-custom/releases` + `/releases/{id}/attach_files?access_token=…`（multipart 只带 file）；token 用 `git credential fill` 读取，未写入仓库。
 - 临时凭证/响应文件已清理；本机运行目录未部署 release exe（仍停着，用户可自行安装或启动）。
+
+### 修复检查更新偶发「更新信息格式异常」（2026-12-18 15:30）
+
+- 原因：①`check_with_headers` 原逻辑只在 GitHub 耗时 >1.2s 时才回退 Gitee，GitHub **快速失败**（403/断网/被代理或门户页返回 200 HTML/JSON 截断）直接返回错误；②`check_github_with_headers` 把网络读失败、HTML 响应、JSON 解析失败一律报成硬编码中文「更新信息格式异常，请稍后重试」；③Gitee 回退失败会被吞掉，最终仍显示 GitHub 的误导性 format 错误。
+- 修复（`src/shell/updates.rs`）：拆出 `parse_github_body(content_type, bytes, current)`——HTML/首字节 `<` 响应报「无法连接更新服务，请检查网络或代理，请重试」，仅真 JSON 解析/字段错误报本地化格式异常；读 body 失败也按网络错误；`should_try_gitee(result, elapsed)` = `result.is_err() || elapsed > 1.2s`，GitHub 任何失败都会回退 Gitee（慢成功仍切 Gitee）。新增 2 个单测（HTML/坏 JSON/合法响应分类、快速失败回退条件）。
+- 验证：`update_schedule_tests` 5 passed；全量 lib **2053 passed / 0 failed / 155 ignored**。修复在 main，**不在已发布的 v1.5.3 包内**；未重新打包/上传/部署。

@@ -683,21 +683,45 @@ fn check_github_with_headers(headers: CheckHeaders) -> (Result<Option<Release>, 
     };
     out.etag = response.header("etag").map(str::to_owned);
     out.last_modified = response.header("last-modified").map(str::to_owned);
-    let value: serde_json::Value = match serde_json::from_reader(response.into_reader()) {
-        Ok(value) => value,
-        Err(_) => return (Err("更新信息格式异常，请稍后重试".to_owned()), out),
-    };
-    (release_info(&value, env!("CARGO_PKG_VERSION")), out)
+    let content_type = response.header("content-type").unwrap_or("").to_owned();
+    let mut bytes = Vec::new();
+    // 读 body 失败（中途断流/超时）或超过上限是网络/服务异常，不能再报成「格式异常」。
+    if response.into_reader().take((MAX_METADATA + 1) as u64).read_to_end(&mut bytes).is_err() {
+        return (Err(crate::t!("updates.could_not_reach_the_update_service_check_your_co").to_owned()), out);
+    }
+    (parse_github_body(&content_type, &bytes, env!("CARGO_PKG_VERSION")), out)
+}
+
+/// 解析 GitHub `/releases/latest` 的响应体。
+/// - 代理/防火墙/门户页可能返回 HTTP 200 的 HTML，此时报「无法连接更新服务」而不是格式异常；
+/// - 只有确实是 JSON 但解析/字段校验失败才报「更新信息格式异常」。
+fn parse_github_body(content_type: &str, bytes: &[u8], current: &str) -> Result<Option<Release>, String> {
+    let invalid = || crate::t!("updates.invalid_update_data_try_again_later").to_owned();
+    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    if bytes.is_empty() || bytes.len() > MAX_METADATA { return Err(invalid()); }
+    let ct = content_type.to_ascii_lowercase();
+    let first = bytes.iter().copied().find(|b| !b.is_ascii_whitespace());
+    if ct.contains("html") || first == Some(b'<') {
+        return Err(crate::t!("updates.could_not_reach_the_update_service_check_your_co").to_owned());
+    }
+    let value: serde_json::Value = serde_json::from_slice(bytes).map_err(|_| invalid())?;
+    release_info(&value, current)
 }
 
 /// GitHub 检查超过这个耗时就当「网慢」，改用 Gitee 清单（下载链接也跟着换成 Gitee 附件）。
 const SLOW_CHECK_MS: u128 = 1200;
 
+/// GitHub 慢（>1.2s，即使拿到了结果也切换以加快后续下载）或失败（任何耗时，包括快速 403/断网/HTML）
+/// 时都应改走 Gitee 清单。
+fn should_try_gitee(result: &Result<Option<Release>, String>, elapsed: Duration) -> bool {
+    result.is_err() || elapsed.as_millis() > SLOW_CHECK_MS
+}
+
 /// UI 实际走这个入口：GitHub 慢或失败时回退 Gitee，ETag/Last-Modified 仍按 GitHub 的落盘。
 fn check_with_headers(headers: CheckHeaders) -> (Result<Option<Release>, String>, CheckHeaders) {
     let started = Instant::now();
     let (result, out) = check_github_with_headers(headers);
-    if started.elapsed().as_millis() <= SLOW_CHECK_MS { return (result, out); }
+    if !should_try_gitee(&result, started.elapsed()) { return (result, out); }
     match check_gitee() {
         Ok(release) => (Ok(release), out),
         Err(_) => (result, out),
@@ -1607,5 +1631,39 @@ mod update_schedule_tests {
         assert!(migrated.notified_version.is_none());
         assert!(migrated.startup_check_until.is_some() == option_env!("DAOZAI_TEST_BUILD").is_none());
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn html_or_broken_github_response_is_not_reported_as_format_error() {
+        let format_err = crate::t!("updates.invalid_update_data_try_again_later").to_owned();
+        let network_err = crate::t!("updates.could_not_reach_the_update_service_check_your_co").to_owned();
+        // 代理/防火墙/门户页返回 200 HTML：应是连接/服务异常，而不是「格式异常」。
+        assert_eq!(parse_github_body("text/html; charset=utf-8", b"<html>blocked</html>", "1.5.2").unwrap_err(), network_err.clone());
+        assert_eq!(parse_github_body("application/json", b"  <!doctype html>", "1.5.2").unwrap_err(), network_err);
+        // 真正的坏 JSON / 空响应才是格式异常。
+        assert_eq!(parse_github_body("application/json", b"{\"draft\":", "1.5.2").unwrap_err(), format_err.clone());
+        assert_eq!(parse_github_body("application/json", b"", "1.5.2").unwrap_err(), format_err);
+        // 合法响应：能解析并识别新版本；同版本返回 None。
+        let release = serde_json::json!({
+            "draft": false, "prerelease": false, "tag_name": "v9.9.9",
+            "body": "notes", "assets": []
+        }).to_string();
+        let parsed = parse_github_body("application/json; charset=utf-8", release.as_bytes(), "1.5.2").unwrap().unwrap();
+        assert_eq!(parsed.version, "v9.9.9");
+        assert_eq!(parsed.notes, "notes");
+        assert!(parse_github_body("application/json", release.as_bytes(), "9.9.9").unwrap().is_none());
+        // 非 semver tag 仍按格式异常拒绝（不会误当成新版本）。
+        let weird = serde_json::json!({"draft": false, "prerelease": false, "tag_name": "nightly", "assets": []}).to_string();
+        assert_eq!(parse_github_body("application/json", weird.as_bytes(), "1.5.2").unwrap_err(), format_err);
+    }
+
+    #[test]
+    fn gitee_fallback_triggers_on_fast_github_failure_and_on_slow_success() {
+        let ok = Ok(None);
+        let err: Result<Option<Release>, String> = Err("blocked".into());
+        assert!(!should_try_gitee(&ok, Duration::from_millis(200)), "GitHub 快速成功且无更新：不查 Gitee");
+        assert!(should_try_gitee(&err, Duration::from_millis(20)), "GitHub 快速失败（403/断网/HTML）也要回退 Gitee");
+        assert!(should_try_gitee(&ok, Duration::from_millis(1500)), "GitHub 超过 1.2s 时切 Gitee 加速");
+        assert!(should_try_gitee(&err, Duration::from_millis(1500)), "GitHub 慢且失败：回退 Gitee");
     }
 }
