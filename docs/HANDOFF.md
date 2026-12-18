@@ -4771,3 +4771,12 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 原因：①`check_with_headers` 原逻辑只在 GitHub 耗时 >1.2s 时才回退 Gitee，GitHub **快速失败**（403/断网/被代理或门户页返回 200 HTML/JSON 截断）直接返回错误；②`check_github_with_headers` 把网络读失败、HTML 响应、JSON 解析失败一律报成硬编码中文「更新信息格式异常，请稍后重试」；③Gitee 回退失败会被吞掉，最终仍显示 GitHub 的误导性 format 错误。
 - 修复（`src/shell/updates.rs`）：拆出 `parse_github_body(content_type, bytes, current)`——HTML/首字节 `<` 响应报「无法连接更新服务，请检查网络或代理，请重试」，仅真 JSON 解析/字段错误报本地化格式异常；读 body 失败也按网络错误；`should_try_gitee(result, elapsed)` = `result.is_err() || elapsed > 1.2s`，GitHub 任何失败都会回退 Gitee（慢成功仍切 Gitee）。新增 2 个单测（HTML/坏 JSON/合法响应分类、快速失败回退条件）。
 - 验证：`update_schedule_tests` 5 passed；全量 lib **2053 passed / 0 failed / 155 ignored**。修复在 main，**不在已发布的 v1.5.3 包内**；未重新打包/上传/部署。
+
+### v1.5.3 重新打包并覆盖双平台 Release（2026-12-18 15:40）
+
+- 用户要求版本仍用 v1.5.3，把检查更新修复一并重新打包并覆盖远程 releases。
+- 代码：`main` 含 `8fd1c2b1`（检查更新误报与 Gitee 回退修复）+ `c86a883c`（重新打包元数据）；annotated tag `v1.5.3` 移到 `c86a883c`（tag 对象 `aaf0d5f0`），**强推** origin/gitee；两端 main `c86a883c`、tag `aaf0d5f0`。
+- 重打产物（覆盖 dist 同名文件）：setup `Daozai-Setup-v1.5.3-x64.exe` 49,390,025 B sha256 `1cf389d46cf6614452b6963d96640801c6cc2867109de79e7431fd2272784cbc`；zip `Daozai-v1.5.3-windows-x64.zip` 53,752,448 B sha256 `9b16056a4536d950ef244b88bd18e9a1ab2e5ca93d4586a0e7cd449af440c649`；扩展 `2f81f20a…` 4,693 B；release exe 前 16 `4ac7a6ad45a119b1`。`updates/latest.json` 同步 size=53752448 / sha256=9b16056a…；`RELEASE-1.5.3.md` 更新哈希并把检查更新修复写入「其他」；`CHANGELOG.md` 同步。
+- GitHub Release：id 仍 `487525582`，PATCH 正文 → 删除旧 3 asset（899886909/899885651/899886447）→ 同名重传 3 个新 asset，API digest 与本地一致（setup `1cf389d4…`、zip `9b16056a…`、扩展 `2f81f20a…`）。
+- Gitee Release：删除旧 id `1472859` → 重建 **id `1472984`**（tag v1.5.3、正文同步）→ 上传 3 个新 asset HTTP 201；匿名下载 zip 复核 sha256 `9b16056a…`、size 53,752,448 B 与本地一致；raw/main `updates/latest.json` 已是新 size/sha。
+- 注意：仍为 v1.5.3 覆盖发布，未新增版本号；已发布过旧 v1.5.3 的用户需手动下载新包（同版本不会触发应用内更新提示）。未部署 release exe 到本机运行目录。
