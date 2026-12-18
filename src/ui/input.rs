@@ -151,6 +151,22 @@ pub(crate) fn lock_key_recent()->bool {
     at!=0 && unsafe{windows::Win32::System::SystemInformation::GetTickCount64()}.saturating_sub(at)<=500
 }
 
+/// [daozai-custom] 音量键（静音/减小/增大）最近按下的时刻。
+/// system 线程据此立即重采系统音量，音量 HUD 不再等到下一个 500ms 定时采样。
+#[cfg(windows)]
+static VOLUME_AT:std::sync::atomic::AtomicU64=std::sync::atomic::AtomicU64::new(0);
+/// 音量键虚拟键码：VK_VOLUME_MUTE(0xAD) / VK_VOLUME_DOWN(0xAE) / VK_VOLUME_UP(0xAF)。
+pub(crate) fn is_volume_key(vk:u32)->bool { matches!(vk,0xad|0xae|0xaf) }
+fn key_recent(at:u64,now:u64,window_ms:u64)->bool {
+    at!=0 && now.checked_sub(at).is_some_and(|elapsed|elapsed<=window_ms)
+}
+#[cfg(windows)]
+pub(crate) fn volume_key_recent()->bool {
+    let at=VOLUME_AT.load(std::sync::atomic::Ordering::Relaxed);
+    let now=unsafe{windows::Win32::System::SystemInformation::GetTickCount64()};
+    key_recent(at,now,250)
+}
+
 #[derive(Default)]
 struct SwitchKeys {
     held:u8,
@@ -212,6 +228,10 @@ mod shortcuts {
                 if matches!(event.vkCode,0x14|0x90|0x91) && matches!(wp.0 as u32,WM_KEYDOWN|WM_SYSKEYDOWN){
                     LOCK_AT.store(windows::Win32::System::SystemInformation::GetTickCount64(),std::sync::atomic::Ordering::Relaxed);
                 }
+                // 音量键按下即打时间戳，让 system 线程立即重采系统音量（HUD 不再滞后 0.2~0.5s）。
+                if is_volume_key(event.vkCode) && matches!(wp.0 as u32,WM_KEYDOWN|WM_SYSKEYDOWN){
+                    VOLUME_AT.store(windows::Win32::System::SystemInformation::GetTickCount64(),std::sync::atomic::Ordering::Relaxed);
+                }
                 let foreground=GetForegroundWindow();
                 let thread=GetWindowThreadProcessId(foreground,None);
                 let mut info=GUITHREADINFO{cbSize:std::mem::size_of::<GUITHREADINFO>()as u32,..Default::default()};
@@ -263,6 +283,16 @@ mod tests {
         assert_eq!(monitor.observe(Some(chinese(Some(false))),true),Some("英语"));
         assert_eq!(monitor.observe(Some(chinese(Some(true))),true),Some("中文"));
         assert_eq!(monitor.observe(Some(chinese(Some(true))),true),None);
+    }
+    #[test]
+    fn volume_keys_are_recognized_and_recent_window_is_short(){
+        for vk in [0xad,0xae,0xaf] { assert!(is_volume_key(vk),"音量键 {vk:#x} 应被识别"); }
+        for vk in [0x14,0x90,0x91,0x20,0x5b] { assert!(!is_volume_key(vk),"普通键 {vk:#x} 不应触发音量快采"); }
+        assert!(!key_recent(0,10_000,250),"从未按下不算最近");
+        assert!(key_recent(10_000,10_000,250));
+        assert!(key_recent(10_000,10_250,250));
+        assert!(!key_recent(10_000,10_251,250),"窗口过后恢复常规定时采样");
+        assert!(!key_recent(10_000,9_000,250),"时钟回拨不应算最近按键");
     }
     #[test]
     fn ctrl_shift_detects_two_layouts_with_the_same_language_id(){

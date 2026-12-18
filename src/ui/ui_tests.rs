@@ -651,3 +651,41 @@ fn time_island_expanded_page_is_not_blank() {
         egui::Shape::Text(t) if t.galley.text().contains("天气演示") || t.galley.text().contains("Demo")));
     assert!(has_island, "时光岛展开页应画出自己的内容（天气演示标题），实际为空白");
 }
+
+/// 时光岛时间轴：按下后鼠标上下偏出窄轨道仍要继续预览，只按 x 取步数。
+#[test]
+fn timeline_drag_keeps_preview_when_pointer_leaves_the_narrow_track() {
+    let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut h = H::new();
+    h.app.settings.visible_pages[crate::app::TIME_ISLAND_PAGE] = true;
+    h.app.show_page(crate::app::TIME_ISLAND_PAGE);
+    h.hover(H::local(209.5, 182.0), 1.2);
+    assert!(h.app.open && h.app.reveal > 0.9, "时光岛应完全展开");
+    assert_eq!(h.app.time_island.step(), 0);
+    // 在轨道上按下（约 50%），先让预览生效。
+    let press = H::local(209.5, 182.0);
+    h.cursor = Some(press);
+    h.frame(vec![egui::Event::PointerMoved(press)]);
+    h.frame(vec![egui::Event::PointerButton {
+        pos: press, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default(),
+    }]);
+    let s1 = h.app.time_island.step();
+    assert!(s1 > 0, "按下轨道后应进入预览：{s1}");
+    // 沿同一 x 上下拖出轨道（y=110，离轨道 72px），按住不放，预览不应回退。
+    let outside = H::local(209.5, 110.0);
+    h.cursor = Some(outside);
+    for _ in 0..3 { h.frame(vec![egui::Event::PointerMoved(outside)]); }
+    assert_eq!(h.app.time_island.step(), s1, "指针偏出轨道后预览不应停止/回退");
+    // 在轨道外继续横向拖动，预览应跟随 x 更新。
+    let far = H::local(42.0 + 335.0 * 0.75, 90.0);
+    h.cursor = Some(far);
+    h.frame(vec![egui::Event::PointerMoved(far)]);
+    let s2 = h.app.time_island.step();
+    assert!(s2 > s1, "轨道外横向拖动仍应更新预览：{s1} -> {s2}");
+    // 松开后停在轨道外，预览保持当前步数，不再跟随离开的指针。
+    h.frame(vec![egui::Event::PointerButton {
+        pos: far, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default(),
+    }]);
+    h.frame(vec![]);
+    assert_eq!(h.app.time_island.step(), s2);
+}

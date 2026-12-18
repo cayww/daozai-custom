@@ -1737,3 +1737,35 @@ fn lake_ripple_blank_click_spawns_drop_but_control_click_does_not(){
     h.click(H::local(200.0, 43.0));
     assert_eq!(crate::gpu_glass::ripple_drops().1, 0, "点中控件不应再落水");
 }
+#[test]
+fn shelf_long_filename_label_and_tooltip_stay_inside_the_panel(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    let long="这是一个非常非常非常非常非常非常非常非常非常非常长的文件名_超长测试_v2_final_2026.pdf";
+    let path=format!(r"C:\Users\cay\Downloads\{}",long);
+    let path_text=path.clone();
+    h.app.shelf.items=vec![std::path::PathBuf::from(&path)];
+    h.app.show_page(3);
+    let tip_at=|h:&H| h.shapes.iter().find_map(|s|match &s.shape{
+        egui::Shape::Text(t) if t.galley.text()==path_text.as_str() => Some(t.visual_bounding_rect()),
+        _=>None,
+    });
+    // 空白处悬停不应弹出路径提示。
+    h.hover(H::local(60.0,60.0),1.0);
+    assert!(tip_at(&h).is_none(),"未悬停文件时不应显示路径提示");
+    // 悬停文件卡片中央：卡片文件名省略，提示显示完整路径但折行且限制宽度。
+    h.hover(H::local(209.5,66.0),0.3);
+    for _ in 0..90 { h.frame(vec![]); } // 指针静止后提示才出现
+    let label=h.shapes.iter().find_map(|s|match &s.shape{
+        egui::Shape::Text(t) if t.galley.text().starts_with("这是一个") && t.galley.text().ends_with('…') => Some(t.visual_bounding_rect()),
+        _=>None,
+    }).expect("置物架卡片应显示省略后的文件名");
+    assert!(label.width()<=62.0,"卡片文件名不应超出单元格：{}",label.width());
+    let tip=tip_at(&h).expect("悬停文件应显示完整路径提示");
+    let text=h.shapes.iter().find_map(|s|match &s.shape{
+        egui::Shape::Text(t) if t.galley.text()==path_text.as_str() => Some(t),
+        _=>None,
+    }).unwrap();
+    assert!(text.galley.rows.len()>1,"长路径提示应自动折行，实际 {} 行",text.galley.rows.len());
+    assert!(tip.width()<=300.0,"提示框宽度应限制在岛体内：{}",tip.width());
+}

@@ -141,10 +141,21 @@ impl App {
             let r = row.hit_drag(x - 31.0, 30.0, 62.0, 78.0, ("shelf", p));
             let show_hint=self.shelf_menu_rect.is_none() && !r.context_menu_opened() && !r.secondary_clicked();
             if show_hint {
-                // egui 0.35 默认把长路径截断成省略号；置物架提示必须能看到完整路径。
+                // 提示要看完整路径，但长路径不能撑出岛体：限定宽度自动折行（无空格长文件名也能断行）。
                 let path=p.display().to_string();
-                egui::Tooltip::for_widget(&r).width(900.0).show(move |ui| {
-                    ui.add(egui::Label::new(&path).wrap_mode(egui::TextWrapMode::Extend));
+                // for_widget 默认「一直显示」；这里明确只在悬停时打开，
+                // 又不走 for_enabled 的「指针必须静止」判定（悬停移动中也要显示路径）。
+                let mut tip=egui::Tooltip::for_widget(&r);
+                tip.popup=tip.popup.open(r.hovered());
+                tip.width(288.0).show(move |ui| {
+                    let mut job=egui::text::LayoutJob::simple(
+                        path.clone(),
+                        egui::TextStyle::Body.resolve(ui.style()),
+                        ui.visuals().text_color(),
+                        288.0,
+                    );
+                    job.wrap.break_anywhere=true;
+                    ui.add(egui::Label::new(job));
                 });
             }
             let (h, pr) = row.hover_t(&r);

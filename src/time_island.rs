@@ -34,6 +34,12 @@ pub(crate) struct State {
     failed: bool,
 }
 
+impl State {
+    /// 测试用：读取当前预览步数（拖动时是否继续预览）。
+    #[cfg(test)]
+    pub(crate) fn step(&self) -> usize { self.step }
+}
+
 fn clock_hours(now: i64, forecast: &[weather::Hour]) -> Vec<weather::Hour> {
     let first = if let Some(h) = forecast.first() {
         now - (now - h.at).rem_euclid(3600)
@@ -79,7 +85,7 @@ fn local_time(at: i64) -> DateTime<Local> {
     Local.timestamp_opt(at, 0).single().unwrap_or_else(Local::now)
 }
 
-// 指针离开刻度带时恢复系统样式，按住鼠标也不例外。
+// 悬停时只在刻度带内显示拖动手柄；按住拖动时上下偏出轨道也保持显示（x 夹在轨道内）。
 fn scrub_cursor(c: &Card, pos: egui::Pos2, held: bool, night: f32) {
     c.ui.ctx().set_cursor_icon(egui::CursorIcon::None);
     let p = c.to_local(pos);
@@ -172,11 +178,24 @@ impl App {
         }
         state.step_origin = first;
         let drag = c.hit_drag(LEFT - 4., Y - 7., SPAN + 8., 14., "island-timeline");
-        let (pointer, origin) = c.ui.input(|i| (i.pointer.hover_pos(), i.pointer.press_origin()));
-        let held = drag.is_pointer_button_down_on() && origin.is_some_and(|pos| drag.rect.contains(pos));
-        let on_track = pointer.filter(|&pos| {
-            visible && c.live && drag.rect.contains(pos) && (drag.hovered() || held || drag.clicked())
+        let (hover, interact, origin) = c.ui.input(|i| {
+            (i.pointer.hover_pos(), i.pointer.interact_pos(), i.pointer.press_origin())
         });
+        // 在轨道上按下即进入拖动：按住期间指针上下偏出窄轨道也继续预览，
+        // 只取 x 并夹到轨道两端，不会因为 y 偏离而停止预览或回弹。
+        let held = drag.is_pointer_button_down_on() && origin.is_some_and(|pos| drag.rect.contains(pos));
+        let on_track = if visible && c.live {
+            if held {
+                interact.or(hover).map(|pos| {
+                    let x = pos.x.clamp(drag.rect.left(), drag.rect.right());
+                    egui::Pos2::new(x, c.pos(0.0, Y).y)
+                })
+            } else {
+                hover.filter(|&pos| drag.rect.contains(pos) && (drag.hovered() || drag.clicked()))
+            }
+        } else {
+            None
+        };
         let mut next = on_track
             .filter(|_| held || drag.clicked())
             .map_or(state.step, |pos| {

@@ -76,9 +76,9 @@ pub fn observe(ctx:eframe::egui::Context,initial:Snapshot,input:Option<crate::in
                 current.input_switch = switch;
                 input_at=crate::poll_clock::PollClock::now();
             }
-            // [daozai-custom] 锁定键（Caps/Num/Scroll）按下时立即重采系统状态，
-            // 让大写锁定 HUD 即时弹出；平时仍走 500ms 定时，避免高频 COM 采样。
-            if sampled.ready(std::time::Duration::from_millis(500)) || crate::input::lock_key_recent(){
+            // [daozai-custom] 锁定键（Caps/Num/Scroll）或音量键按下时立即重采系统状态，
+            // 让大写锁定 / 音量 HUD 即时弹出；平时仍走 500ms 定时，避免高频 COM 采样。
+            if sampled.ready(std::time::Duration::from_millis(500)) || crate::input::lock_key_recent() || crate::input::volume_key_recent(){
                 current.system=Snapshot::read();current.fullscreen=fullscreen();sampled=crate::poll_clock::PollClock::now();
             }
             #[cfg(feature="sdk-js")]
@@ -93,7 +93,9 @@ pub fn observe(ctx:eframe::egui::Context,initial:Snapshot,input:Option<crate::in
                     Err(mpsc::TrySendError::Full(_))=>{},
                 }
             }
-            std::thread::sleep(std::time::Duration::from_millis(100));
+            // 音量键按下后短暂加密轮询：低层键盘钩子先于系统应用音量，第一次读可能仍是旧值，
+            // 隔 25ms 再读才能在几十毫秒内跟上系统 OSD（窗口约 250ms，之后恢复 100ms）。
+            std::thread::sleep(std::time::Duration::from_millis(if crate::input::volume_key_recent(){25}else{100}));
         }
     }).ok();
     rx

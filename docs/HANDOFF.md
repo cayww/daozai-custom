@@ -4793,3 +4793,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 修复：`Settings` 新增 `mouse_passthrough: bool`（默认 false，settings.txt `mouse_passthrough=1/0`，load/save 同步）；删除 `App.mouse_passthrough_enabled` 字段，改为唯一来源 `settings.mouse_passthrough`（`mouse_passthrough_enabled()` / `active_mouse_passthrough_key()` 读它）；`toggle_mouse_passthrough()` 切换后立即 `settings.save()`（设置页与托盘共用，重启恢复）。快捷键 ComboBox 仍由设置窗口 debug diff 自动保存。
 - 测试：`ui_tests/system.rs` 原测试改 `settings.mouse_passthrough`；新增 `mouse_passthrough_setting_persists_across_settings_load`（切换→settings.txt 写 1→Settings::load 仍为 true→再关写 0，改键不影响开关）；全量 lib **2054 passed / 0 failed / 155 ignored**。
 - dev-release sha256 前 16 `1c16d3ab35c9c543`（32,321,536 字节，19:30）已部署重启 PID 23476，启动日志正常。修复在 main，不在已发布 v1.5.3 包内。
+
+### 上游 issue #580 / #519 + 置物架路径提示（2026-12-18 20:10）
+
+- #580 时光岛时间轴：按下轨道后鼠标上下偏出窄轨道不再停止预览；`time_island.rs` 按住期间用 `interact_pos` 只取 x 并夹到轨道两端，y 统一按轨道中心处理，悬停仍只在轨道内显示手柄。新增 `timeline_drag_keeps_preview_when_pointer_leaves_the_narrow_track`（偏出后保持步数、轨道外横拖继续更新）。
+- #519 系统音量 HUD 滞后：`ui/input.rs` 低层键盘钩子识别 VK_VOLUME_MUTE/DOWN/UP（0xAD/0xAE/0xAF）并打时间戳（250ms 窗口）；`features/system.rs` 采样线程在该窗口内立即重采 Snapshot 并把 sleep 从 100ms 缩到 25ms（钩子先于系统应用音量，隔 25ms 再读），平时仍 500ms 定时。新增音量键识别/窗口 helper 测试。
+- 置物架长文件名：根因是 `Tooltip::for_widget()` 在 egui 0.35 里是「一直打开」，导致完整路径提示常驻并撑出岛体（另一处 `for_enabled` 又会要求指针静止，和现有悬停测试冲突）。改为手动 `tip.popup.open(r.hovered())`，提示只在悬停时出现；宽度 900→288 且 `LayoutJob.wrap.break_anywhere=true`，长路径（含无空格文件名）折行显示。新增 `shelf_long_filename_label_and_tooltip_stay_inside_the_panel`；原有 `hover_tooltips_fit_native_region_and_release_it_after_leaving` 恢复通过。
+- 全量 lib 测试 **2057 passed / 0 failed / 155 ignored**（新增 3 个）；dev-release sha256 前 16 `2307333b290c191d`（32,057,856 字节，20:08），部署重启 PID 31944，启动日志正常。修复只在 main + dev-release，未进已发布 v1.5.3 包。
