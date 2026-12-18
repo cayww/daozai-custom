@@ -20,8 +20,6 @@ pub enum Skin {
     DeepSea,
     /// 极光：深夜蓝底 + 缓慢流动的青绿 / 紫罗兰光带（egui 顶点着色网格）。
     Aurora,
-    /// 星空：深蓝夜空 + 闪烁星点、星座连线与周期掠过的流星（egui 绘制叠加）。
-    Starfield,
     /// CRT 终端：墨绿荧光屏 + 扫描线 + 缓慢下扫的回扫亮带（egui 绘制）。
     CrtTerminal,
     /// 长虹玻璃：乳白半透底 + 细密竖向圆柱棱纹（egui 顶点着色网格）。
@@ -38,18 +36,18 @@ pub enum Skin {
     PluginMaterial,
 }
 impl Skin {
-    pub const ALL: [Skin; 18] = [
+    pub const ALL: [Skin; 17] = [
         Skin::Classic, Skin::Cream, Skin::GlassLight, Skin::GlassDark, Skin::Fluid,
         Skin::Liquid, Skin::StarRain, Skin::GlassLens, Skin::DeepSea, Skin::Aurora,
-        Skin::Starfield, Skin::CrtTerminal, Skin::FlutedGlass, Skin::LavaLamp, Skin::NeonTube,
-        Skin::IceFrost, Skin::LakeRipple, Skin::PluginMaterial,
+        Skin::CrtTerminal, Skin::FlutedGlass, Skin::LavaLamp, Skin::NeonTube, Skin::IceFrost,
+        Skin::LakeRipple, Skin::PluginMaterial,
     ];
     pub fn key(self) -> &'static str {
         match self {
             Self::Classic => "classic", Self::Fluid => "fluid", Self::Cream => "cream",
             Self::GlassLight => "glass_light", Self::GlassDark => "glass", Self::Liquid => "liquid_glass",
             Self::StarRain => "star_rain", Self::GlassLens => "glass_lens", Self::DeepSea => "deep_sea",
-            Self::Aurora => "aurora", Self::Starfield => "starfield", Self::CrtTerminal => "crt_terminal", Self::FlutedGlass => "fluted_glass",
+            Self::Aurora => "aurora", Self::CrtTerminal => "crt_terminal", Self::FlutedGlass => "fluted_glass",
             Self::LavaLamp => "lava_lamp", Self::NeonTube => "neon_tube", Self::IceFrost => "ice_frost",
             Self::LakeRipple => "lake_ripple", Self::PluginMaterial => "plugin_material",
         }
@@ -65,7 +63,6 @@ impl Skin {
             "glass_lens" => Self::GlassLens,
             "deep_sea" => Self::DeepSea,
             "aurora" => Self::Aurora,
-            "starfield" | "star_sky" => Self::Starfield,
             "crt_terminal" | "crt" => Self::CrtTerminal,
             "fluted_glass" | "fluted" => Self::FlutedGlass,
             "lava_lamp" | "lava" => Self::LavaLamp,
@@ -83,7 +80,6 @@ impl Skin {
             Self::GlassDark => crate::t!("model.frosted_dark"), Self::Liquid => crate::t!("model.liquid_glass"),
             Self::StarRain => crate::t!("model.star_rain"), Self::GlassLens => crate::t!("model.glass_lens"),
             Self::DeepSea => crate::t!("model.deep_sea"), Self::Aurora => crate::t!("model.aurora"),
-            Self::Starfield => crate::t!("model.starfield"),
             Self::CrtTerminal => crate::t!("model.crt_terminal"), Self::FlutedGlass => crate::t!("model.fluted_glass"),
             Self::LavaLamp => crate::t!("model.lava_lamp"), Self::NeonTube => crate::t!("model.neon_tube"),
             Self::IceFrost => crate::t!("model.ice_frost"), Self::LakeRipple => crate::t!("model.lake_ripple"),
@@ -102,7 +98,6 @@ impl Skin {
             Self::GlassLens => crate::t!("model.glass_lens_description"),
             Self::DeepSea => crate::t!("model.deep_sea_description"),
             Self::Aurora => crate::t!("model.aurora_description"),
-            Self::Starfield => crate::t!("model.starfield_description"),
             Self::CrtTerminal => crate::t!("model.crt_terminal_description"),
             Self::FlutedGlass => crate::t!("model.fluted_glass_description"),
             Self::LavaLamp => crate::t!("model.lava_lamp_description"),

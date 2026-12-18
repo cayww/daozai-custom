@@ -992,12 +992,6 @@ model.aurora:
 model.aurora_description:
   zh-CN: "深夜蓝底上缓慢流动的青绿与紫罗兰极光光带"
   en: "Slowly flowing teal and violet aurora ribbons over a midnight-blue sky"
-model.starfield:
-  zh-CN: "星空"
-  en: "Starfield"
-model.starfield_description:
-  zh-CN: "深蓝夜空里的闪烁星点、星座连线与不定时掠过的流星"
-  en: "A deep-blue night sky with twinkling stars, constellation lines and occasional meteors"
 model.crt_terminal:
   zh-CN: "CRT 终端"
   en: "CRT Terminal"

@@ -132,7 +132,7 @@ use PaletteKind::{Fixed, LiquidAdaptive as PaletteAdaptive, None as NoRecolor};
 use ShaderKind::{Fluted, Frost, Lava, Lens, Liquid as LiquidShader, Material, Neon, None as NoShader, Ripple};
 
 /// 规格表：顺序与 `Skin::ALL` 的展示顺序一致（有单测保证覆盖完备且不重复）。
-const TABLE: [(Skin, SkinSpec); 18] = [
+const TABLE: [(Skin, SkinSpec); 17] = [
     (Skin::Classic, spec(NoRecolor, Flat, false, NoShader, false, false, Rgba(0, 0, 0, 255), None, ("#e9edff", "#cfd7ff"))),
     (Skin::Cream, spec(Fixed(CREAM), Flat, false, NoShader, false, false, Rgba(255, 243, 228, 255), None, ("#e9edff", "#dce2fc"))),
     (Skin::GlassLight, spec(Fixed(GLASS_LIGHT), Flat, false, NoShader, true, false, Ground { rgb: (248, 248, 250), preview_alpha: 225 }, Some(0.55), ("#f5f7ff", "#dfe5fa"))),
@@ -143,7 +143,6 @@ const TABLE: [(Skin, SkinSpec); 18] = [
     (Skin::GlassLens, spec(PaletteAdaptive, Flat, false, Lens, false, false, Rgba(16, 17, 22, 220), None, ("#f5f7ff", "#dfe5fa"))),
     (Skin::DeepSea, spec(NoRecolor, Flat, false, NoShader, false, true, Rgba(10, 38, 72, 225), None, ("#cfe8ff", "#a8cdf5"))),
     (Skin::Aurora, spec(NoRecolor, Flat, false, NoShader, false, true, Rgba(8, 18, 32, 232), None, ("#d2ecff", "#a9d2f0"))),
-    (Skin::Starfield, spec(NoRecolor, Flat, false, NoShader, false, true, Rgba(6, 10, 28, 235), None, ("#d8d2ff", "#b9aeff"))),
     (Skin::CrtTerminal, spec(Fixed(CRT_TERMINAL), Flat, false, NoShader, false, true, Rgba(4, 16, 10, 240), None, ("#d8ffe4", "#a8f0c0"))),
     (Skin::FlutedGlass, spec(Fixed(FLUTED_GLASS), Flat, false, Fluted, false, false, Rgba(236, 240, 246, 225), None, ("#f5f7ff", "#dfe5fa"))),
     (Skin::LavaLamp, spec(Fixed(LAVA_LAMP), Flat, false, Lava, false, true, Rgba(34, 10, 16, 235), None, ("#ffe6d0", "#ffb48a"))),
@@ -241,7 +240,7 @@ mod tests {
         assert_eq!(fixed(Skin::NeonTube), Some(NEON_TUBE));
         assert_eq!(fixed(Skin::IceFrost), Some(ICE_FROST));
         assert_eq!(fixed(Skin::LakeRipple), Some(LAKE_RIPPLE));
-        for skin in [Skin::Classic, Skin::Fluid, Skin::StarRain, Skin::DeepSea, Skin::Aurora, Skin::Starfield] {
+        for skin in [Skin::Classic, Skin::Fluid, Skin::StarRain, Skin::DeepSea, Skin::Aurora] {
             assert_eq!(spec_of(skin).palette, NoRecolor, "{} 不换色", skin.key());
         }
         for skin in [Skin::Liquid, Skin::GlassLens, Skin::PluginMaterial] {

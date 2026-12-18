@@ -275,7 +275,7 @@ fn skin_segmented_control_shows_all_skins_in_a_responsive_grid() {
     h.app.settings.skin=crate::model::Skin::Classic;
     h.app.settings_tab=crate::extras::SETTINGS_TAB_APPEARANCE;
     let shapes=render_settings(&mut h);
-    let labels=["经典","奶油","毛玻璃·浅","毛玻璃·深","悬浮云","液态玻璃","星雨","玻璃透镜","深海","极光","星空","CRT 终端","长虹玻璃","熔岩灯","霓虹灯管","冰晶霜花","湖面水波"];
+    let labels=["经典","奶油","毛玻璃·浅","毛玻璃·深","悬浮云","液态玻璃","星雨","玻璃透镜","深海","极光","CRT 终端","长虹玻璃","熔岩灯","霓虹灯管","冰晶霜花","湖面水波"];
     let window=Rect::from_min_size(Pos2::ZERO,egui::vec2(690.0,1800.0));
     let mut ys:Vec<f32>=Vec::new();
     for label in labels {
@@ -289,7 +289,7 @@ fn skin_segmented_control_shows_all_skins_in_a_responsive_grid() {
     ys.sort_by(|a,b|a.partial_cmp(b).unwrap());
     let mut rows:Vec<f32>=Vec::new();
     for y in ys { if rows.last().is_none_or(|r|(y-r).abs()>10.0) {rows.push(y);} }
-    assert_eq!(rows.len(),5,"17 套皮肤在 690 宽窗口里应按 4 列排成五行（4+4+4+4+1）：{rows:?}");
+    assert_eq!(rows.len(),4,"16 套皮肤在 690 宽窗口里应按 4 列排成四行（4+4+4+4）：{rows:?}");
     // 响应式网格：各行首项落在同一列（左对齐），第二行首项是「悬浮云」。
     let x_of=|label:&str|shapes.iter().find_map(|s|match &s.shape{egui::Shape::Text(t)if t.galley.text()==label=>Some(t.visual_bounding_rect().center().x),_=>None}).unwrap();
     assert!((x_of("悬浮云")-x_of("经典")).abs()<1.0,"第二行首项应与第一行首项左对齐");

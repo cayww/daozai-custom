@@ -210,7 +210,7 @@ impl App {
             return;
         }
         // 星雨 / 深海：D3D11 egui 绘制的定制皮肤，不依赖 HLSL 玻璃 pass。
-        if skin==model::Skin::StarRain || skin==model::Skin::DeepSea || skin==model::Skin::Starfield {
+        if skin==model::Skin::StarRain || skin==model::Skin::DeepSea {
             // 先画岛体形状（用 glass_fill 给的专属底色），再叠动态特效。
             if self.settings.island_shape==model::IslandShape::Pill {
                 let rr=radius.min(rect.height().min(rect.width())*0.5);
@@ -224,8 +224,6 @@ impl App {
             let scale=self.settings.island_scale();
             if skin==model::Skin::StarRain {
                 crate::render::themed_skins::star_rain(painter,rect,self.t,scale);
-            } else if skin==model::Skin::Starfield {
-                crate::render::themed_skins::starfield(painter,rect,self.t,scale);
             } else {
                 crate::render::themed_skins::deep_sea(painter,rect,self.t,scale);
             }
