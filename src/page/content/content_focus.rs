@@ -71,14 +71,17 @@ impl App {
             // 选中底色：玻璃态用染色玻璃片（GPU 接管后仍保留预览以表达选中态），
             // 普通皮肤为实心胶囊；整块保留原色，不被材质调色板去色成灰。
             let tint=if selected{paint::alpha(accent,0.28)}else{paint::alpha(background,0.34)};
+            // 整块（底 + 玻璃预览 + 文字）一起登记为保留原色：文字必须画在 keep_color_since 之前，
+            // 否则会被换色后处理把纯黑映射成纸色（看起来是白字）——保护区间曾在 chip 返回时就关闭。
+            let keep_from=paint::chrome_mark(c);
             let (response,button)=kit.chip(c,x,y,width,height,id,ctl,
                 paint::ChipStyle::capsule(background,hover_bg)
                     .preview(paint::PreviewSpec::tinted(tint,12.0,16.0))
                     .always_preview()
-                    .damp_text(false)
-                    .guard(paint::ChipGuard::KeepColor),
+                    .damp_text(false),
                 selected);
             button.text(rect.center().x,110.0,label,size::BODY,W::Semibold,label_ink,H::Center);
+            paint::keep_color_since(c,keep_from);
             if response.clicked(){self.set_phase(phase);}
         }
         let (b2, c2) = capsule(c, 246.0, 94.0, 36.0, 25.0, "f-start", theme::RED, Color32::from_rgb(255, 82, 98));

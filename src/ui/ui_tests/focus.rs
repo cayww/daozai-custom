@@ -502,10 +502,12 @@ fn fluted_glass_focus_buttons_are_light_with_dark_labels(){
     }).collect();
     assert!(channels.iter().any(|(r,g,_)|*r>*g+40.0),"专注按钮应是饱和红底：{channels:?}");
     assert!(channels.iter().any(|(r,g,_)|*g>*r+20.0),"休息按钮应是饱和绿底：{channels:?}");
+    // 必须看渲染后的字形顶点色（换色后处理会改写它），只看 layout 时的 format.color 抓不到漏保护：
+    // 以前文字画在 keep_color_since 保护区间之外，被 map_color 把纯黑映射成了纸色（看起来是白字）。
     let ink=h.shapes.iter().find_map(|s|match &s.shape{
-        egui::Shape::Text(t) if t.galley.text()=="专注" && buttons.iter().any(|(rect,_)|rect.contains(t.visual_bounding_rect().center())) => Some(t.galley.job.sections[0].format.color),
+        egui::Shape::Text(t) if t.galley.text()=="专注" && buttons.iter().any(|(rect,_)|rect.contains(t.visual_bounding_rect().center())) => t.galley.rows.iter().flat_map(|row|row.visuals.mesh.vertices.iter()).next().map(|v|v.color),
         _=>None,
     }).expect("按钮内应渲染「专注」文字");
     let [r,g,b,_]=ink.to_srgba_unmultiplied();
-    assert!(r<=10&&g<=10&&b<=10,"浅色皮肤按钮文字应为纯黑，和饱和红/绿底形成鲜明对比：{ink:?}");
+    assert!(r<=10&&g<=10&&b<=10,"浅色皮肤按钮文字应为纯黑（换色后仍须是纯黑），和饱和红/绿底形成鲜明对比：{ink:?}");
 }

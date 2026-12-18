@@ -124,7 +124,7 @@ sha256sum target/dev-release/daozai.exe
 ## 8. 可继续的方向
 
 - 长虹玻璃：`fluted_glass.hlsl` 里折射深度 `13.0 * ppp`、磨砂核 `2.6 * ppp`、透光率 `0.40 - 0.16 * smoothstep(...)` 都可调；egui 回退版参数在 `themed_skins.rs::fluted_compose`。
-- 浅色皮肤的专注/休息按钮：配色统一由 `skin_spec::status_button_colors(accent, selected, light)` 给出（浅色表面=饱和红/绿底 + `Color32::BLACK` 字，深色表面=中性深底 + 白字），浅色判定走 `App::light_surface()`（`skin_spec::light_surface(settings.skin)` 或调色板 `light_paper`）。按钮仍用 `ChipGuard::KeepColor` 整块保留原色、不参与自动换色——改配色公式去 `skin_spec.rs`，不要再在页面里写 `light_skin` 分支。
+- 浅色皮肤的专注/休息按钮：配色统一由 `skin_spec::status_button_colors(accent, selected, light)` 给出（浅色表面=饱和红/绿底 + `Color32::BLACK` 字，深色表面=中性深底 + 白字），浅色判定走 `App::light_surface()`（`skin_spec::light_surface(settings.skin)` 或调色板 `light_paper`）。整块（底+预览+文字）必须由调用方用 `chrome_mark` / `keep_color_since` 包住，**文字要在 keep_color_since 之前画完**——否则换色后处理会把纯黑字映射成纸色（表现为白字，历史「改了几次还是白」的根因）。不要只看 `galley.job.sections[].format.color`，要断言 `galley.rows[..].visuals.mesh.vertices[].color`（渲染后的最终顶点色）。
 - CRT：`crt_scanlines` 的 `step=3.0*scale, alpha=96`、回扫速度 `CRT_SWEEP=0.16`、调色板强调绿亮度可调。
 - 极光：`AURORA_FLOW=0.55`、`AURORA_MAX_LUMA=0.125`，连续光帘形态见 `aurora_compose` 注释。
 - 结构（**阶段 1 已落地，2026-12-18 12:15**）：新增 `src/render/skin_spec.rs`（`SkinSpec` 规格表，单一来源：调色板策略 / 控件材质 / shader 类型 / 兜底填充 / 徽章色 / 边缘高光），`Skin::spec()` 可查；`is_gpu_glass()/animates()/is_glass()`、`skin_palette()`、`glass_fill()/preview_fill()/glass_rim()`、`deepseek_badge_svg()`、`app_frame` 的 `lens_hlsl/fluted_hlsl` 与 `glassy()/hlsl_glass_pass()` 均改为读表；`lens_hlsl + fluted_hlsl` 两个 bool 已收为 `ShaderKind`。新增皮肤时先在 `Skin` 枚举 + `skin_spec::TABLE` 各补一项。

@@ -17,7 +17,7 @@
 
 use super::{
     capsule, chrome_mark, chrome_since, glass_capsule, glass_chip, glass_groove,
-    gpu_preview_chip, gpu_preview_disc, keep_color_since, material_capsule, mix, Card,
+    gpu_preview_chip, gpu_preview_disc, material_capsule, mix, Card,
 };
 use crate::core::ctl::{Ctl, CTL_N};
 use eframe::egui::{Color32, Response};
@@ -79,10 +79,12 @@ impl ControlKit {
         style: ChipStyle,
         selected: bool,
     ) -> (Response, Card<'a>) {
-        // 需要保留配色/材质白边的区段：先记起点，画完再登记 tone 区间。
+        // 需要保留玻璃白边的区段：先记起点，画完再登记 tone 区间。
+        // （「整块保留原色」由调用方用 chrome_mark / keep_color_since 包住 chip 与随后的文字，
+        // 放在这里关闭区间会把之后画的标签文字漏进换色后处理。）
         let guard_from = match style.guard {
             ChipGuard::None => None,
-            ChipGuard::KeepColor | ChipGuard::GlassChrome => Some(chrome_mark(c)),
+            ChipGuard::GlassChrome => Some(chrome_mark(c)),
         };
         let out = if !self.glass {
             match style.flat {
@@ -126,17 +128,9 @@ impl ControlKit {
             }
             (r, card)
         };
-        match style.guard {
-            ChipGuard::None => {}
-            ChipGuard::KeepColor => {
-                if let Some(from) = guard_from {
-                    keep_color_since(c, from);
-                }
-            }
-            ChipGuard::GlassChrome => {
-                if let Some(from) = guard_from {
-                    chrome_since(c, from);
-                }
+        if let ChipGuard::GlassChrome = style.guard {
+            if let Some(from) = guard_from {
+                chrome_since(c, from);
             }
         }
         out
@@ -322,8 +316,6 @@ pub(crate) enum ChipFlat {
 pub(crate) enum ChipGuard {
     /// 不保护，参与通用换色。
     None,
-    /// 保留原色（选中态红/绿强调底，不被材质调色板去色成灰）。
-    KeepColor,
     /// 保留玻璃白边（与 GPU 着色器恒白边一致，避免翻页时黑边跳白边）。
     GlassChrome,
 }
