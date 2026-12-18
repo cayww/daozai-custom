@@ -191,6 +191,17 @@ impl WgslFrame {
     }
 }
 
+/// 湖面水波调试通道（环境变量 `DAOZAI_LAKE_DEBUG`）：0=正常，1=有效坡度灰度，2=白沫 mask。
+/// 只在湖面皮肤（skin_hlsl()==6）时写进 meta2.y，避免影响 glass_lens.hlsl 的同槽含义。
+fn lake_debug_mode() -> f32 {
+    static MODE: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *MODE.get_or_init(|| match std::env::var("DAOZAI_LAKE_DEBUG").ok().as_deref() {
+        Some("1") | Some("slope") => 1.0,
+        Some("2") | Some("mask") => 2.0,
+        _ => 0.0,
+    })
+}
+
 /// app 的 `paint_gpu_glass` 在 `run_ui` 内写当帧的岛体几何/刘海形状/染色快照，
 /// 而 `build_glass_params` 在 `run_ui` 之前读，拿到的是上一帧。收起成超宽岛体时
 /// body_rect 与肩部 flare 逐帧变化，差一帧就会让玻璃边缘扫过常驻宠物和电量图标，
@@ -224,9 +235,10 @@ fn refresh_glass_uniforms(u: &mut GlassParams) {
     u.lightcfg = [snap.light_follow, 0.0,
         snap.shadow * crate::gpu_glass::material_shadow_scale(), snap.expansion];
     // glass_lens.hlsl 的参数通道（内置液态玻璃不使用 meta2）：
-    // x=棚灯动画开关, y=透明反光模式, z=水滴开关(透镜时为0), w=时间。
+    // x=棚灯动画开关, y=透明反光模式（湖面皮肤时改作调试通道，见 lake_debug_mode）, z=水滴开关, w=时间。
     // 动画开关跟随动效设置；时间用 uniform 里的 env 时间（与 app 的 frame.env.x 同源）。
-    u.meta2 = [if crate::bar_layout::animations_enabled() { 1.0 } else { 0.0 }, 0.0, 0.0, snap.time];
+    let lake_dbg = if crate::gpu_glass::skin_hlsl() == 6 { lake_debug_mode() } else { 0.0 };
+    u.meta2 = [if crate::bar_layout::animations_enabled() { 1.0 } else { 0.0 }, lake_dbg, 0.0, snap.time];
     u.tint = if snap.material > 0.5 { [0.96, 0.97, 1.0, 0.10] } else { [0.55, 0.72, 0.90, 0.10] };
     let shape = crate::gpu_glass::shape_params();
     u.notch = [shape[0] * ppp, shape[1] * ppp, shape[2], 1.0];

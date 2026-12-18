@@ -7,6 +7,16 @@
 
 #include "skin_common.hlsl"
 
+// 非线性破碎（白沫/白冠）阈值。
+// h 是归一化视觉高度（单位=岛体高度），g = ∂h/∂w 是归一化坡度；用视觉垂向尺度 V≈1/12
+// 换算成有效表面坡度 s = |g| * V（sin/cos 单波的有效坡度≈ak，深水 Stokes 极限约 0.44）。
+// 实测当前风浪有效坡度：p50≈0.22、p90≈0.51、p99≈0.80、最大≈1.24。
+// 取 0.70 作为触发坡度（配合波峰高位 + 阵风/细风纹打散）：平均可见白沫约 1%，
+// 阵风峰值帧约 2.6% —— 很轻的波峰白沫；若取 0.44 覆盖率会到 5%+，整片发白。
+// 点击波包不参与白沫（保持点击涟漪干净），只按风浪场计算。
+static const float BREAK_VSCALE = 0.083;
+static const float BREAK_SLOPE = 0.70;
+
 // 单个环形波包对高度/梯度的贡献（解析导数），仅用于点击落水。
 // rv：像素→波源的方向向量；rr：距离；u = rr - front；k：波数；amp：整体强度。
 void ring_wave(float2 rv, float rr, float u, float sigma, float k, float amp,
@@ -88,6 +98,13 @@ float4 fs(VSOut i) : SV_TARGET {
     // 一条横风交叉浪，打破纯单向的平行感。
     dir_wave(w, wind_rot(wind, 1.35), 16.0, 0.40, 0.055 * (0.55 + 0.45 * gust), 2.2, t, h, g);
 
+    // 非线性破碎（很轻的波峰白沫）：只按风浪场判定——有效坡度超过阈值、位于波峰中高段、
+    // 且处在阵风/细风纹里，避免平静处与整条浪脊均匀发白。
+    float steep_wind = length(g) * BREAK_VSCALE;
+    float crest_wind = smoothstep(0.12, 0.38, h) * (1.0 - smoothstep(0.50, 0.85, h));
+    float break_over = smoothstep(BREAK_SLOPE * 0.85, BREAK_SLOPE * 1.15, steep_wind);
+    float foam = break_over * crest_wind * (0.60 + 0.40 * gale) * (0.55 + 0.45 * chop);
+
     // 鼠标点击空白处落水：最多 4 个槽位（runtime 把 misc/meta/look/tint 复用成
     // [点击点x, 点击点y(局部逻辑点, y 向上), 落下时刻, 强度]）。
     // 按线性波叠加：点击只是往原有风浪上再加一个向外扩散的径向波包 + 落点凹坑，
@@ -160,6 +177,18 @@ float4 fs(VSOut i) : SV_TARGET {
     float inner = (1.0 - smoothstep(0.0, 10.0 * ppp, -d)) * (1.0 - edge);
     col *= 1.0 - 0.26 * inner;
     col *= lerp(0.86, 1.04, saturate(q.y));
+
+    // 白沫：在高亮和边缘处理之后混入，用高频 fbm 打散成细碎喷沫（只占波峰极陡的一小撮）。
+    float foam_tex = fbm3(local / (5.0 * ppp) + float2(t * 0.45, -t * 0.30) + 19.0);
+    float foam_mask = saturate(foam * (0.55 + 0.75 * foam_tex));
+    col = lerp(col, float3(0.88, 0.96, 1.0), foam_mask * 0.72);
+
+    // 调试通道（runtime 由环境变量 DAOZAI_LAKE_DEBUG 写入 meta2.y）：
+    // 0=正常；1=有效坡度灰度（0..0.8 映射 0..1）；2=白沫 mask（白=触发，用于截图量覆盖率）。
+    if (meta2.y > 0.5) {
+        float dbg = (meta2.y > 1.5) ? saturate(foam * 2.0) : saturate(steep_wind / 0.8);
+        col = float3(dbg, dbg, dbg);
+    }
 
     col = saturate(col);
     float dth = (hash21(p) - 0.5) * (1.7 / 255.0);
