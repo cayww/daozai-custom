@@ -4744,3 +4744,16 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - Rust：`Skin` 13→17（LavaLamp/NeonTube/IceFrost/LakeRipple，PluginMaterial 仍最后）；`locales/system.yml` 8 key；`skin_paint.rs` 4 个 Palette；`skin_spec.rs` ShaderKind 加 Lava/Neon/Frost/Ripple + `is_hlsl_body()/hlsl_code()`，TABLE 17 行，`light_surface` 含 IceFrost；`gpu_glass_stub.rs` 新增 `skin_hlsl()/set_skin_hlsl()`；`app_frame.rs` 同步 PS 编码；`runtime.rs` GlassPipeline 加 4 个 PS 并按 `skin_hlsl()` 选择；`core/frame.rs::glass_tick` 对 `animates` 的 GPU 皮肤空闲 30fps。
 - 测试：新增 `new_hlsl_skins_select_their_own_shader_and_keep_egui_controls`；皮肤网格测试 16 项 4 行；全量 lib 2048 passed / 0 failed / 155 ignored。
 - 构建 dev-release sha256 前 16 `2eb733d7bb06e047`（32134656 字节），部署重启 PID 32204，启动日志正常。
+
+### v1.5.3 release 打包，准备上传（2026-12-18 15:17）
+
+- 版本：Cargo.toml / Cargo.lock 1.5.2→1.5.3；新增 `RELEASE-1.5.3.md` 与 `CHANGELOG.md` v1.5.3 条目；`updates/latest.json` 更新为 v1.5.3（size=zip 字节数 53,757,266，sha256=zip `46f0dd59…`）。
+- 背景：v1.5.2 之后合入 7 款新皮肤（极光/CRT 终端/长虹玻璃/熔岩灯/霓虹灯管/冰晶霜花/湖面水波）+ 皮肤系统重构（SkinSpec/ControlKit/语义色/ctl_layout）+ 浅色皮肤按钮文字修复 + 冰晶/湖面动态细节；曾加星空皮肤后按用户要求整体 revert（`06db5e75` → `20fd81fd`），不在本版内。
+- 测试：升版后全量 lib **2051 passed / 0 failed / 155 ignored**（dev-release，features record）。
+- 打包：`installer/build-innosetup.ps1 -CargoProfile release`（PATH 前置 `C:\Users\cay\.dotnet`；前台 600000ms，输出重定向 `release-build-v153.log`），EXIT=0；ISCC `Successful compile (10.719 sec)`，仅历史 PrivilegesRequired 警告。
+- 产物：
+  - `dist/Daozai-Setup-v1.5.3-x64.exe` 49,390,074 B sha256 `e99b2077f42fe7188bb465fc5def5e17254052abf4eda7fb1ded0458f781e546`
+  - `dist/Daozai-v1.5.3-windows-x64.zip` 53,757,266 B sha256 `46f0dd59f8e66eb0930867a15dd572da657b89928b56e61cb0c5c780521ae1a4`
+  - `dist/Daozai-BrowserExtension.zip` 4,693 B sha256 `2f81f20a075fbd29eb41d8bfd3341b5549c744fdc568a07a9760533074a6dd52`
+  - `target/release/daozai.exe` 70,746,624 B sha256 前 16 `1eaf4c255e0296b6`；`dist/SHA256SUMS.txt` 已更新。
+- 未做：未 git push、未上传 GitHub/Gitee Release、未建 tag、未部署 release exe 到本机运行目录（本机进程已停，继续用 dev-release）。上传时用上面 sha256 核对。
