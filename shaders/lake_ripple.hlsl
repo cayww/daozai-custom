@@ -89,8 +89,15 @@ float4 fs(VSOut i) : SV_TARGET {
     dir_wave(w, wind_rot(wind, 1.35), 16.0, 0.40, 0.055 * (0.55 + 0.45 * gust), 2.2, t, h, g);
 
     // 鼠标点击空白处落水：最多 4 个槽位（runtime 把 misc/meta/look/tint 复用成
-    // [点击点x, 点击点y(局部逻辑点, y 向上), 落下时刻, 强度]）。每个槽位独立扩散与衰减，
-    // 主波前向外扩散、波包随时间变宽（色散），并带一个短暂上鼓的落水中心。
+    // [点击点x, 点击点y(局部逻辑点, y 向上), 落下时刻, 强度]）。
+    // 点击不只是叠加一圈涟漪，还会「破坏」落点附近正在行进的风浪：
+    //   ① 落点先砸出一个短暂水坑（先下压再回弹）；
+    //   ② 随主波前扩大的圆盘内，风浪被压制到约 12%（disturb）；圆盘里只剩点击涟漪，
+    //      原有风浪的浪脊被「切断」；
+    //   ③ 圆盘随时间扩大并指数衰减，风浪自然恢复；多个点击取最大扰动，避免叠成死水。
+    float hd = 0.0;
+    float2 gd = float2(0.0, 0.0);
+    float disturb = 0.0;
     float4 drops[4] = { misc, meta, look, tint };
     for (int di = 0; di < 4; di++) {
         float4 dp = drops[di];
@@ -103,13 +110,22 @@ float4 fs(VSOut i) : SV_TARGET {
             float sigma = 0.030 + 0.042 * age;
             // 落水瞬间快速渐强，之后能量耗散渐弱（1/(1+age) 让尾波拖得自然）。
             float env = (1.0 - exp(-age * 16.0)) * exp(-age * 1.55) / (1.0 + age * 0.9);
-            ring_wave(rv, rr, rr - front, sigma, 92.0, dp.w * 0.95 * env, h, g);
-            // 落水中心的小水花：短暂鼓起再回落。
-            float splash = exp(-rr * 16.0) * (1.0 - exp(-age * 26.0)) * exp(-age * 5.2);
-            h += sin(age * 17.0) * splash * 0.34 * dp.w;
-            g += (rv / max(rr, 1e-4)) * splash * 0.34 * dp.w * 16.0 * sin(age * 17.0 + 0.6);
+            ring_wave(rv, rr, rr - front, sigma, 92.0, dp.w * 0.95 * env, hd, gd);
+            // 落水坑：负向位移为主 + 衰减振荡（先压下去再回弹成水花）。
+            float pit = exp(-rr * 18.0) * (1.0 - exp(-age * 30.0)) * exp(-age * 4.6);
+            float pitAmp = dp.w * pit;
+            hd += (0.26 * sin(age * 19.0) - 0.62) * pitAmp;
+            gd += (rv / max(rr, 1e-4)) * pitAmp * 18.0 * (0.62 - 0.26 * sin(age * 19.0));
+            // 破坏区：主波前扫过的圆盘内压住原本的风浪。
+            float env_d = (1.0 - exp(-age * 20.0)) * exp(-age * 1.15);
+            float disk = 1.0 - smoothstep(front - 0.06, front + 0.05, rr);
+            disturb = max(disturb, disk * env_d * dp.w);
         }
     }
+    // 先压住被破坏区的风浪，再叠加点击涟漪（残留的约 12% 风浪与涟漪形成轻微干涉）。
+    float quiet = 1.0 - 0.88 * saturate(disturb);
+    h = h * quiet + hd;
+    g = g * quiet + gd;
 
     // 倒影：沿波面梯度偏移抓屏采样，偏移处做 RGB 三点色散（波面倾斜越大色散越明显），
     // G 通道保留 3x3 柔化（水面不是镜面）。
