@@ -1,5 +1,6 @@
 // ice_frost.hlsl — 冰晶霜花（冬季限定）：冰蓝乳白磨砂玻璃，边缘爬满冰晶裂纹与细碎霜花。
 // 多层 Voronoi 裂纹（大晶格 + 细霜花）+ fbm 霜雾，边缘霜重、中心薄；桌面只轻微透出（保持浅色底深墨字可读）。
+// 动态（meta2.x=1 时）：霜雾缓慢漂移、裂纹上有冷光游走、细碎闪点按各自相位明灭。
 
 #include "skin_common.hlsl"
 
@@ -36,10 +37,12 @@ float4 fs(VSOut i) : SV_TARGET {
     float2 size = max(bounds.zw, float2(1.0, 1.0));
     float2 q = local / size + 0.5;                           // 0..1，y 向上
     float inner_d = max(-d, 0.0);
+    float t = meta2.w * meta2.x;                             // 动效关闭时 t=0 → 静止
 
-    // 霜雾：边缘浓、中心薄；fbm 给霜花自然的疏密起伏。
-    float rim = exp(-inner_d / (16.0 * ppp));
-    float cloud = fbm3(local / (42.0 * ppp) + 7.3);
+    // 霜雾：边缘浓、中心薄；fbm 给霜花自然的疏密起伏，并随时间缓慢漂移。
+    float frost_drift = 16.0 + 2.4 * sin(t * 0.33 + local.x / (130.0 * ppp));
+    float rim = exp(-inner_d / (frost_drift * ppp));
+    float cloud = fbm3(local / (42.0 * ppp) + 7.3 + float2(t * 0.045, -t * 0.030));
     float frost = saturate(rim * 1.05 + 0.20 + 0.32 * cloud);
 
     // 冰晶裂纹：大晶格（约 46 逻辑点）+ 细霜花（约 13 逻辑点），用 fbm 做域扭曲。
@@ -61,14 +64,30 @@ float4 fs(VSOut i) : SV_TARGET {
     float3 col = lerp(iceBot, iceTop, saturate(q.y));
     col = lerp(col, desk, trans);
 
-    // 裂纹与霜花：亮白冰晶线 + 柔和霜雾，越靠边越密越亮。
-    float crackAmt = cracks * (0.32 + 0.68 * rim);
+    // 裂纹与霜花：亮白冰晶线 + 柔和霜雾，越靠边越密越亮；裂纹上有一道缓慢游走的冷光。
+    float glint = 0.84 + 0.16 * sin(t * 0.62 + (local.x * 0.75 - local.y) / (85.0 * ppp));
+    float crackAmt = cracks * (0.32 + 0.68 * rim) * glint;
     col = lerp(col, float3(0.985, 0.996, 1.0), saturate(crackAmt) * 0.58);
-    col = lerp(col, float3(0.965, 0.985, 1.0), needles * frost * 0.32);
+    // 细霜花也随冷光呼吸，靠近冷光带时略亮。
+    float glint_fine = 0.72 + 0.28 * glint;
+    col = lerp(col, float3(0.965, 0.985, 1.0), needles * frost * 0.32 * glint_fine);
     col = lerp(col, float3(0.88, 0.94, 0.99), (1.0 - cracks) * frost * 0.16);
-    // 细碎霜点（静态闪点）。
-    float sp = pow(hash21(floor(local / (4.0 * ppp)) + 3.1), 26.0) * frost;
-    col += float3(0.86, 0.95, 1.0) * sp * 0.45;
+
+    // 细碎霜点：每个晶格内取随机中心画一个小圆点并随机相位闪烁。
+    // （以前用 floor(local/(4*ppp)) 做整格判定，亮格是 4x4 的实心小方块，已废弃。）
+    float2 cell_p = local / (7.5 * ppp) + 3.1;
+    float2 cell = floor(cell_p);
+    float2 f = frac(cell_p) - 0.5;
+    float2 rnd = hash22(cell);
+    float2 dot_pos = (rnd - 0.5) * 0.56;
+    float dd = length(f - dot_pos);
+    float dot_r = lerp(0.070, 0.135, rnd.x);
+    float dot_shape = 1.0 - smoothstep(dot_r * 0.30, dot_r, dd);
+    float tw = 0.5 + 0.5 * sin(t * (1.05 + rnd.x * 1.65) + rnd.y * 6.2831);
+    tw = tw * tw * tw;
+    float gate = smoothstep(0.58, 0.90, rnd.y);
+    float sp = dot_shape * gate * tw * (0.35 + 0.65 * frost);
+    col += float3(0.86, 0.95, 1.0) * sp * 0.72;
 
     // 上亮下沉 + 顶部柔光带 + 边缘白霜亮线 + 内侧轻压暗。
     col *= lerp(0.945, 1.035, saturate(q.y));

@@ -1010,6 +1010,31 @@ impl App {
         if !plugin_notice_detail && self.task_dialog.is_some() && reveal>0.9 {self.task_editor_inputs(ui,origin,&mut cmds);}
         if !plugin_notice_detail && self.calendar.draft.is_some() && reveal>0.9 {self.calendar_editor_inputs(ui,origin,&mut cmds);}
 
+        // ---------- 湖面水波：点击空白处落水 ----------
+        // 点中任何可交互控件时 egui 的 interaction snapshot 会记下 clicked；
+        // 只有没人认领、且落在岛体面板内的主键点击，才从点击处扩散一圈涟漪。
+        let ripple_skin = render_skin.spec().shader == crate::skin_spec::ShaderKind::Ripple;
+        if !ripple_skin || !self.open || reveal < 0.55 || !crate::bar_layout::animations_enabled() {
+            // 切走皮肤 / 收起 / 动效关闭时清空落水，避免残留涟漪下次出现。
+            crate::gpu_glass::clear_ripple_drops();
+        } else {
+            let clicked = ctx.input(|i| i.pointer.primary_clicked());
+            let pos = ctx.input(|i| i.pointer.interact_pos());
+            let consumed = ctx.interaction_snapshot(|i| i.clicked.is_some());
+            if clicked && !consumed {
+                if let Some(p) = pos.filter(|p| panel.contains(*p)) {
+                    // 传给着色器的局部坐标：相对岛体中心、y 向上（与 shader 的 local 一致）。
+                    crate::gpu_glass::push_ripple_drop(
+                        p.x - panel.center().x,
+                        panel.center().y - p.y,
+                        self.t as f32,
+                        1.0,
+                    );
+                    ctx.request_repaint();
+                }
+            }
+        }
+
         // ---------- 输出 ----------
         let rel = |r: Rect| r.translate(-win.min.to_vec2());
         let mut region = if side {

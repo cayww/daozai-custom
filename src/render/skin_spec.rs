@@ -147,7 +147,7 @@ const TABLE: [(Skin, SkinSpec); 17] = [
     (Skin::FlutedGlass, spec(Fixed(FLUTED_GLASS), Flat, false, Fluted, false, false, Rgba(236, 240, 246, 225), None, ("#f5f7ff", "#dfe5fa"))),
     (Skin::LavaLamp, spec(Fixed(LAVA_LAMP), Flat, false, Lava, false, true, Rgba(34, 10, 16, 235), None, ("#ffe6d0", "#ffb48a"))),
     (Skin::NeonTube, spec(Fixed(NEON_TUBE), Flat, false, Neon, false, true, Rgba(6, 6, 14, 242), None, ("#e8e2ff", "#c6b4ff"))),
-    (Skin::IceFrost, spec(Fixed(ICE_FROST), Flat, false, Frost, false, false, Rgba(236, 244, 253, 230), None, ("#f2f9ff", "#cfe4fb"))),
+    (Skin::IceFrost, spec(Fixed(ICE_FROST), Flat, false, Frost, false, true, Rgba(236, 244, 253, 230), None, ("#f2f9ff", "#cfe4fb"))),
     (Skin::LakeRipple, spec(Fixed(LAKE_RIPPLE), Flat, false, Ripple, false, true, Rgba(6, 26, 40, 232), None, ("#d6f3ff", "#9cdcf5"))),
     (Skin::PluginMaterial, spec(PaletteAdaptive, Glass, true, Material, false, false, LiquidAdaptive, None, ("#f5f7ff", "#dfe5fa"))),
 ];
@@ -294,7 +294,7 @@ mod tests {
         // 新 HLSL 皮肤：独立预编译 PS 编码 + 是否需要持续动画。
         assert_eq!((spec_of(Skin::LavaLamp).shader, spec_of(Skin::LavaLamp).animates), (Lava, true));
         assert_eq!((spec_of(Skin::NeonTube).shader, spec_of(Skin::NeonTube).animates), (Neon, true));
-        assert_eq!((spec_of(Skin::IceFrost).shader, spec_of(Skin::IceFrost).animates), (Frost, false));
+        assert_eq!((spec_of(Skin::IceFrost).shader, spec_of(Skin::IceFrost).animates), (Frost, true));
         assert_eq!((spec_of(Skin::LakeRipple).shader, spec_of(Skin::LakeRipple).animates), (Ripple, true));
         assert_eq!(Lava.hlsl_code(), 3);
         assert_eq!(Neon.hlsl_code(), 4);

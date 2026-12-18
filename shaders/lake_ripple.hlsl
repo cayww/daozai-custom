@@ -1,8 +1,21 @@
 // lake_ripple.hlsl — 湖面水波（夏季限定）：深青湖水 + 缓慢起伏的波纹与粼粼反光。
-// 3 条方向波 + 2 组扩散涟漪求高度场与解析梯度：梯度驱动抓屏采样偏移（水面倒影随波扭动），
-// 再叠水体深青渐变、镜面高光与波峰微光。
+// 3 条方向涌浪（振幅缓慢渐强渐弱）+ 2 组扩散波包（周期性鼓起→扩散→消散）+
+// 鼠标点击空白处落水的涟漪（最多 4 滴，从点击点扩散并衰减）。高度场与解析梯度驱动
+// 抓屏采样偏移（水面倒影随波扭动），再叠水体深青渐变、镜面高光与波峰微光。
 
 #include "skin_common.hlsl"
+
+// 单个环形波包对高度/梯度的贡献（解析导数）。
+// rv：像素→波源的方向向量；rr：距离；u = rr - front；k：波数；amp：整体强度。
+void ring_wave(float2 rv, float rr, float u, float sigma, float k, float amp,
+               inout float h, inout float2 g) {
+    float packet = exp(-(u * u) / (sigma * sigma));
+    float cs = cos(u * k);
+    float sn = sin(u * k);
+    h += cs * packet * amp;
+    // d/dr [cos(u k) * exp(-u²/σ²)] = -k sin(u k) * packet - 2u/σ² * cos(u k) * packet
+    g += (rv / max(rr, 1e-4)) * amp * packet * (-sn * k - cs * (2.0 * u / (sigma * sigma)));
+}
 
 float4 fs(VSOut i) : SV_TARGET {
     float ppp = max(params.y, 0.01);
@@ -20,45 +33,81 @@ float4 fs(VSOut i) : SV_TARGET {
     float aspect = size.x / size.y;
     float2 w = float2((q.x - 0.5) * aspect, q.y - 0.5);
     float t = meta2.w * meta2.x;
+    float sy = max(size.y / ppp, 1.0);                        // 岛体高度（逻辑点）
 
     // 高度场 h 与解析梯度 g（导数直接解析求，避免 fwidth 的块状噪声）。
     float h = 0.0;
     float2 g = float2(0.0, 0.0);
 
+    // 三条方向涌浪：各自带慢速包络，有起有伏（渐强渐弱），不再恒定等幅。
     float2 d1 = normalize(float2(1.00, 0.22));
     float k1 = 13.0;
+    float a1 = 0.42 * (0.60 + 0.40 * sin(t * 0.47 + 0.3));
     float ph1 = dot(w, d1) * k1 + t * 1.15;
-    h += 0.42 * sin(ph1);
-    g += d1 * (0.42 * k1 * cos(ph1));
+    h += a1 * sin(ph1);
+    g += d1 * (a1 * k1 * cos(ph1));
 
     float2 d2 = normalize(float2(-0.35, 1.00));
     float k2 = 19.0;
+    float a2 = 0.22 * (0.55 + 0.45 * sin(t * 0.33 + 2.1));
     float ph2 = dot(w, d2) * k2 - t * 1.55;
-    h += 0.22 * sin(ph2);
-    g += d2 * (0.22 * k2 * cos(ph2));
+    h += a2 * sin(ph2);
+    g += d2 * (a2 * k2 * cos(ph2));
 
     float2 d3 = normalize(float2(0.80, -0.60));
     float k3 = 31.0;
+    float a3 = 0.10 * (0.50 + 0.50 * sin(t * 0.61 + 4.4));
     float ph3 = dot(w, d3) * k3 + t * 2.10;
-    h += 0.10 * sin(ph3);
-    g += d3 * (0.10 * k3 * cos(ph3));
+    h += a3 * sin(ph3);
+    g += d3 * (a3 * k3 * cos(ph3));
 
-    // 两组缓慢漂移的扩散涟漪环。
-    float2 c0 = float2(0.50 * sin(t * 0.12), 0.26 * sin(t * 0.17 + 1.0));
-    float2 r0 = w - c0;
-    float rr0 = length(r0) + 1e-4;
-    float env0 = exp(-rr0 * 2.6);
-    float rp0 = rr0 * 34.0 - t * 1.9;
-    h += 0.16 * sin(rp0) * env0;
-    g += (r0 / rr0) * (0.16 * 34.0 * cos(rp0) * env0);
+    // 环境涟漪：漂移波源周期性释放一圈波包——落水后快速渐强 → 扩散拉开 → 指数渐弱消散，
+    // 不再是永远存在的等幅圆环。两组源周期/相位错开。
+    {
+        float cyc = 4.6;
+        float age = frac(t / cyc + 0.17) * cyc;
+        float2 c = float2(0.50 * sin(t * 0.12), 0.26 * sin(t * 0.17 + 1.0));
+        float2 rv = w - c;
+        float rr = length(rv);
+        float front = age * 0.42;
+        float sigma = 0.050 + 0.052 * age;
+        float env = (1.0 - exp(-age * 4.6)) * exp(-age * 0.82);
+        ring_wave(rv, rr, rr - front, sigma, 74.0, 0.24 * env, h, g);
+    }
+    {
+        float cyc = 5.8;
+        float age = frac(t / cyc + 0.63) * cyc;
+        float2 c = float2(-0.55 * sin(t * 0.09 + 0.7), -0.22 + 0.16 * cos(t * 0.13));
+        float2 rv = w - c;
+        float rr = length(rv);
+        float front = age * 0.38;
+        float sigma = 0.048 + 0.048 * age;
+        float env = (1.0 - exp(-age * 4.2)) * exp(-age * 0.78);
+        ring_wave(rv, rr, rr - front, sigma, 82.0, 0.19 * env, h, g);
+    }
 
-    float2 c1 = float2(-0.55 * sin(t * 0.09 + 0.7), -0.22 + 0.16 * cos(t * 0.13));
-    float2 r1 = w - c1;
-    float rr1 = length(r1) + 1e-4;
-    float env1 = exp(-rr1 * 2.9);
-    float rp1 = rr1 * 41.0 - t * 2.3 + 0.8;
-    h += 0.11 * sin(rp1) * env1;
-    g += (r1 / rr1) * (0.11 * 41.0 * cos(rp1) * env1);
+    // 鼠标点击空白处落水：最多 4 个槽位（runtime 把 misc/meta/look/tint 复用成
+    // [点击点x, 点击点y(局部逻辑点, y 向上), 落下时刻, 强度]）。每个槽位独立扩散与衰减，
+    // 主波前向外扩散、波包随时间变宽（色散），并带一个短暂上鼓的落水中心。
+    float4 drops[4] = { misc, meta, look, tint };
+    for (int di = 0; di < 4; di++) {
+        float4 dp = drops[di];
+        float age = t - dp.z;
+        if (dp.w > 0.001 && age > 0.0 && age < 3.4) {
+            float2 cw = dp.xy / sy;
+            float2 rv = w - cw;
+            float rr = length(rv);
+            float front = age * 0.52;
+            float sigma = 0.030 + 0.042 * age;
+            // 落水瞬间快速渐强，之后能量耗散渐弱（1/(1+age) 让尾波拖得自然）。
+            float env = (1.0 - exp(-age * 16.0)) * exp(-age * 1.55) / (1.0 + age * 0.9);
+            ring_wave(rv, rr, rr - front, sigma, 92.0, dp.w * 0.85 * env, h, g);
+            // 落水中心的小水花：短暂鼓起再回落。
+            float splash = exp(-rr * 16.0) * (1.0 - exp(-age * 26.0)) * exp(-age * 5.2);
+            h += sin(age * 17.0) * splash * 0.34 * dp.w;
+            g += (rv / max(rr, 1e-4)) * splash * 0.34 * dp.w * 16.0 * sin(age * 17.0 + 0.6);
+        }
+    }
 
     // 倒影：沿波面梯度偏移抓屏采样，再轻度 3x3 柔化（水面不是镜面）。
     float3 desk = sample_soft(p + g * (1.15 * ppp), 2.0 * ppp);

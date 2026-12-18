@@ -51,6 +51,43 @@ pub fn metaball_snapshot() -> ([f32; 4], [f32; 4]) {
     METABALL.lock().map(|g| *g).unwrap_or(([0.0; 4], [0.0; 4]))
 }
 
+/// 湖面水波皮肤的点击落水槽位（最多 4 滴）：xy=点击点（岛体局部逻辑点，相对中心、y 向上），
+/// t0=落下时刻（与 shader 的 `meta2.w * meta2.x` 同一时间基准），amp=强度（0 表示空槽）。
+#[derive(Clone, Copy, Default)]
+pub struct RippleDrop {
+    pub x: f32,
+    pub y: f32,
+    pub t0: f32,
+    pub amp: f32,
+}
+
+static RIPPLE_DROPS: std::sync::Mutex<([RippleDrop; 4], usize)> =
+    std::sync::Mutex::new(([RippleDrop { x: 0.0, y: 0.0, t0: 0.0, amp: 0.0 }; 4], 0));
+
+/// 记录一次点击落水；新滴放最前，超过 4 滴挤掉最旧的。
+pub fn push_ripple_drop(x: f32, y: f32, t0: f32, amp: f32) {
+    if let Ok(mut g) = RIPPLE_DROPS.lock() {
+        for i in (1..4).rev() {
+            g.0[i] = g.0[i - 1];
+        }
+        g.0[0] = RippleDrop { x, y, t0, amp };
+        g.1 = (g.1 + 1).min(4);
+    }
+}
+
+/// 收起 / 切走皮肤时清空落水，避免残留涟漪下次切回时突然出现。
+pub fn clear_ripple_drops() {
+    if let Ok(mut g) = RIPPLE_DROPS.lock() {
+        g.0 = [RippleDrop::default(); 4];
+        g.1 = 0;
+    }
+}
+
+/// runtime 每帧打包成 4 个 vec4（misc/meta/look/tint）交给湖面着色器。
+pub fn ripple_drops() -> ([RippleDrop; 4], usize) {
+    RIPPLE_DROPS.lock().map(|g| *g).unwrap_or(([RippleDrop::default(); 4], 0))
+}
+
 /// 本帧的岛内控件玻璃列表，由 app::paint_gpu_glass 每帧写入，
 /// winit_runner::build_glass_params 读出转成 shader 的 crect/cprm。
 /// 用固定数组避免每帧分配；MAX_CTL = shader cbuffer 的槽位数。
@@ -462,5 +499,25 @@ mod tests {
         assert_eq!(material_shadow_scale(), 0.0);
         set_material_shadow_scale(f32::NAN);
         assert_eq!(material_shadow_scale(), 1.0);
+    }
+
+    #[test]
+    fn ripple_drops_keep_newest_four_and_can_be_cleared() {
+        clear_ripple_drops();
+        assert_eq!(ripple_drops().1, 0);
+        for i in 0..6 {
+            push_ripple_drop(i as f32, -(i as f32), 10.0 + i as f32, 1.0);
+        }
+        let (drops, n) = ripple_drops();
+        assert_eq!(n, 4, "最多保留 4 滴");
+        // 最新在前，最旧两滴被挤掉。
+        assert_eq!((drops[0].x, drops[0].t0), (5.0, 15.0));
+        assert_eq!((drops[1].x, drops[1].t0), (4.0, 14.0));
+        assert_eq!((drops[2].x, drops[2].t0), (3.0, 13.0));
+        assert_eq!((drops[3].x, drops[3].t0), (2.0, 12.0));
+        clear_ripple_drops();
+        let (drops, n) = ripple_drops();
+        assert_eq!(n, 0);
+        assert!(drops.iter().all(|d| d.amp == 0.0));
     }
 }

@@ -230,6 +230,16 @@ fn refresh_glass_uniforms(u: &mut GlassParams) {
     u.tint = if snap.material > 0.5 { [0.96, 0.97, 1.0, 0.10] } else { [0.55, 0.72, 0.90, 0.10] };
     let shape = crate::gpu_glass::shape_params();
     u.notch = [shape[0] * ppp, shape[1] * ppp, shape[2], 1.0];
+    // 湖面水波：把点击落水槽位复用进 misc/meta/look/tint（湖面着色器不读这四路的常规含义，
+    // 每路 = [局部逻辑点 x, 局部逻辑点 y(y 向上), 落下时刻, 强度]）。仅当湖面皮肤真正出图时覆盖；
+    // 叠加材质接管时（material_glass_under）保留原 misc 指针，避免材质 Frame 的指针坐标被污染。
+    if crate::gpu_glass::skin_hlsl() == 6 && !crate::gpu_glass::material_glass_under() {
+        let (drops, _) = crate::gpu_glass::ripple_drops();
+        u.misc = [drops[0].x, drops[0].y, drops[0].t0, drops[0].amp];
+        u.meta = [drops[1].x, drops[1].y, drops[1].t0, drops[1].amp];
+        u.look = [drops[2].x, drops[2].y, drops[2].t0, drops[2].amp];
+        u.tint = [drops[3].x, drops[3].y, drops[3].t0, drops[3].amp];
+    }
 }
 
 /// 把 app 本帧写入的控件玻璃快照（egui 逻辑点、y 从顶）同步到 shader uniform。

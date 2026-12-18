@@ -19,13 +19,13 @@ fn glass_lens_foreground_keeps_egui_controls() {
 #[test]
 fn new_hlsl_skins_select_their_own_shader_and_keep_egui_controls() {
     // 熔岩灯 / 霓虹灯管 / 冰晶霜花 / 湖面水波：独立预编译 PS（lens 家族投影语义），
-    // 需要抓屏、不画控件透镜、前景走 egui；只有带持续动画的三款置 animates。
+    // 需要抓屏、不画控件透镜、前景走 egui；四款都带持续动画（冰晶霜花是霜雾/冷光/闪点呼吸）。
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let mut h=H::new();
     for (skin, code, animates) in [
         (crate::model::Skin::LavaLamp, 3u8, true),
         (crate::model::Skin::NeonTube, 4, true),
-        (crate::model::Skin::IceFrost, 5, false),
+        (crate::model::Skin::IceFrost, 5, true),
         (crate::model::Skin::LakeRipple, 6, true),
     ] {
         h.app.settings.skin=skin;
@@ -1713,4 +1713,27 @@ fn download_capsule_progress_fills_whole_chip(){
     }).expect("应画出状态色进度填充");
     assert!((fill.height()-chip.height()).abs()<0.6,"进度应从底部细条改为填满胶囊高度");
     assert!((clip.width()-chip.width()*0.5).abs()<2.0,"50% 进度应填满约一半胶囊宽度");
+}
+
+#[test]
+fn lake_ripple_blank_click_spawns_drop_but_control_click_does_not(){
+    // 湖面水波：点空白处要从点击点落水（写入 ripple 槽位），点中控件则由控件消费掉、不落水。
+    let _g = ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h = H::new();
+    h.app.settings.skin = crate::model::Skin::LakeRipple;
+    h.app.show_page(4); // 待办页：左侧 x<122 为空白区
+    h.hover(H::local(60.0, 80.0), 1.5);
+    assert!(h.app.open && h.app.reveal > 0.55, "待办页应完全展开再点击");
+    crate::gpu_glass::clear_ripple_drops();
+    h.click(H::local(60.0, 80.0));
+    let (drops, n) = crate::gpu_glass::ripple_drops();
+    assert_eq!(n, 1, "空白处点击应落下一滴");
+    // 局部坐标相对岛体中心、y 向上：x=60-419/2=-149.5；y=面板半高-80。
+    assert!((drops[0].x + 149.5).abs() < 1.0, "点击点 x 应对齐面板局部坐标：{}", drops[0].x);
+    assert!(drops[0].y < 0.0 && drops[0].y > -80.0, "点击点 y 应从顶原点翻成 y 向上：{}", drops[0].y);
+    assert!(drops[0].t0 > 0.0 && drops[0].amp > 0.0);
+    // 点「新增待办」输入区（c.hit 128,34,193,18）：被控件消费，不落水。
+    crate::gpu_glass::clear_ripple_drops();
+    h.click(H::local(200.0, 43.0));
+    assert_eq!(crate::gpu_glass::ripple_drops().1, 0, "点中控件不应再落水");
 }
