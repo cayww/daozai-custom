@@ -45,16 +45,17 @@ impl App {
 
     /// 是否已开启鼠标穿透（按住指定快捷键临时穿透到下层窗口）。
     pub fn mouse_passthrough_enabled(&self) -> bool {
-        self.mouse_passthrough_enabled
+        self.settings.mouse_passthrough
     }
 
     /// 开启鼠标穿透时生效的按住键；未开启返回 None（原生层据此忽略按键）。
     pub fn active_mouse_passthrough_key(&self) -> Option<crate::model::MousePassthroughKey> {
-        self.mouse_passthrough_enabled.then_some(self.settings.mouse_passthrough_key)
+        self.mouse_passthrough_enabled().then_some(self.settings.mouse_passthrough_key)
     }
 
     pub fn toggle_mouse_passthrough(&mut self) {
-        self.mouse_passthrough_enabled = !self.mouse_passthrough_enabled;
+        self.settings.mouse_passthrough = !self.settings.mouse_passthrough;
+        self.settings.save();
     }
 
     pub fn page(&self) -> usize {

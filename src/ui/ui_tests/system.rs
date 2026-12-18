@@ -76,12 +76,33 @@ fn mouse_passthrough_enabled_keeps_hover_expansion(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let mut h=H::new();
     assert!(h.app.active_mouse_passthrough_key().is_none());
-    h.app.mouse_passthrough_enabled = true;
+    h.app.settings.mouse_passthrough = true;
     assert_eq!(h.app.active_mouse_passthrough_key().map(|key| key.name()), Some("Alt"));
     h.app.settings.mouse_passthrough_key = crate::model::MousePassthroughKey::parse("Ctrl");
     assert_eq!(h.app.active_mouse_passthrough_key().map(|key| key.name()), Some("Ctrl"));
     h.hover(H::local(209.5, 12.0), 1.0);
     assert!(h.app.progress() > 0.95, "开启鼠标穿透时，普通悬停仍应能展开岛仔");
+}
+
+#[test]
+fn mouse_passthrough_setting_persists_across_settings_load(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    assert!(!h.app.mouse_passthrough_enabled());
+    h.app.toggle_mouse_passthrough();
+    assert!(h.app.mouse_passthrough_enabled());
+    let path=crate::model::config_dir().join("settings.txt");
+    let saved=std::fs::read_to_string(&path).expect("切换后应写出 settings.txt");
+    assert!(saved.lines().any(|l|l=="mouse_passthrough=1"), "鼠标穿透开关应写入 settings.txt：{saved}");
+    assert!(crate::model::Settings::load().mouse_passthrough, "重启重新加载应保持开启");
+    // 快捷键与开关互不干扰：改键不改变开关状态。
+    h.app.settings.mouse_passthrough_key=crate::model::MousePassthroughKey::parse("F9");
+    assert!(h.app.mouse_passthrough_enabled());
+    h.app.toggle_mouse_passthrough();
+    assert!(!h.app.mouse_passthrough_enabled());
+    let saved=std::fs::read_to_string(&path).unwrap();
+    assert!(saved.lines().any(|l|l=="mouse_passthrough=0"), "关闭也应写入 settings.txt：{saved}");
+    assert!(!crate::model::Settings::load().mouse_passthrough);
 }
 
 #[test]

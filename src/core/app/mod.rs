@@ -950,9 +950,6 @@ pub struct App {
     pub(crate) music_artwork: Option<(egui::TextureHandle,[f32;3],usize)>,
 
     forced_open_until:f64,
-    /// 鼠标穿透开关：开启后按住 `settings.mouse_passthrough_key` 临时让主岛
-    /// 点击穿透到下层窗口，松开恢复；普通悬停展开与自动避让不受影响。
-    pub(crate) mouse_passthrough_enabled: bool,
     #[cfg(windows)]
     pub island_hotkey_error: bool,
     /// 控件弹簧：入场（跟着 `reveal` 张开，带过冲）与按压（果冻回弹）。
@@ -1400,7 +1397,6 @@ impl App {
             player:crate::state::MediaState::default(),
             music_artwork: None,
             forced_open_until:0.0,
-            mouse_passthrough_enabled: false,
             #[cfg(windows)]
             island_hotkey_error: false,
             ctl_appear:std::array::from_fn(|_|anim::Spring::new(0.0,CTL_APPEAR.0,CTL_APPEAR.1)),

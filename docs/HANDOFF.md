@@ -4786,3 +4786,10 @@ zip `174137f5b05bb2fc43ca22276cc3efbfaa2486fc2c057af6b3ba1a7a1f2a36ea`、exe `60
 - 用户反馈霓虹灯管皮肤在岛体四周也有霓虹光超出岛体；根因是 `shaders/neon_tube.hlsl` 的 `d > 0.65` 岛外分支有意加了 `ga = exp(-d/(12*ppp))*0.34` 的预乘外溢霓虹（12 逻辑点衰减）。
 - 按用户要求在 `neon_tube.hlsl` 两侧改动：`d > 0.65` 改为直接 `return island_outside(d, ppp)`（只保留落影），顶部注释同步；岛内灯管/近场辉光/bloom 不变。fxc 重编译 `neon_tube_ps.bin` 8028 字节。
 - dev-release 构建 sha256 前 16 `77c573432dfa6511`（32344064 字节，19:20），已部署重启 PID 10744，当前 skin=neon_tube，启动日志正常。Rust 未改（无新测试）。
+
+### 鼠标穿透开关持久化（2026-12-18 19:30）
+
+- 用户反馈鼠标穿透设置疑似没持久化：确认 `Settings` 之前只持久化 `mouse_passthrough_key`，开关本身只存在 `App.mouse_passthrough_enabled`（默认 false），重启必回关闭；且托盘/设置页切换都不写盘。
+- 修复：`Settings` 新增 `mouse_passthrough: bool`（默认 false，settings.txt `mouse_passthrough=1/0`，load/save 同步）；删除 `App.mouse_passthrough_enabled` 字段，改为唯一来源 `settings.mouse_passthrough`（`mouse_passthrough_enabled()` / `active_mouse_passthrough_key()` 读它）；`toggle_mouse_passthrough()` 切换后立即 `settings.save()`（设置页与托盘共用，重启恢复）。快捷键 ComboBox 仍由设置窗口 debug diff 自动保存。
+- 测试：`ui_tests/system.rs` 原测试改 `settings.mouse_passthrough`；新增 `mouse_passthrough_setting_persists_across_settings_load`（切换→settings.txt 写 1→Settings::load 仍为 true→再关写 0，改键不影响开关）；全量 lib **2054 passed / 0 failed / 155 ignored**。
+- dev-release sha256 前 16 `1c16d3ab35c9c543`（32,321,536 字节，19:30）已部署重启 PID 23476，启动日志正常。修复在 main，不在已发布 v1.5.3 包内。
